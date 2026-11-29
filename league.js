@@ -209,14 +209,40 @@ function calculateClubMatchStrength(clubId, isHome) {
         if (isHome) str += 0.35 + getFanHomeBonus();
         return Math.max(1.0, str);
     }
-    const squad = [...getClubPlayers(clubId)].sort((a, b) => b.rating - a.rating);
-    const top11 = squad.slice(0, 11);
-    let avg = top11.length > 0
-        ? top11.reduce((sum, p) => sum + p.rating, 0) / top11.length
-        : 6.5;
-
+    let avg = getAiFormationStrength(clubId);
     if (isHome) avg += 0.35;
     return Math.max(1.0, avg);
+}
+
+// v1.22: KI-Teams werden wie dein Team formationsgerecht bewertet (Positionen, Nebenpositionen, Fähigkeiten).
+// Vorher zählten einfach die 11 stärksten Spieler – dadurch war die KI bei gleicher Spielerstärke ca. 0,2 stärker.
+const AI_FORMATION = ["TW", "LV", "IV", "IV", "RV", "LM", "ZM", "ZM", "RM", "ST", "ST"];
+const aiStrCache = new Map();
+let aiStrCacheTick = null;
+function getAiFormationStrength(clubId) {
+    const tick = (GameState.meta.tick || 0) + ':' + (GameState.meta.currentDate || '');
+    if (aiStrCacheTick !== tick) { aiStrCache.clear(); aiStrCacheTick = tick; }
+    if (aiStrCache.has(clubId)) return aiStrCache.get(clubId);
+    const squad = getClubPlayers(clubId).filter(p => !isPlayerUnavailable(p)).sort((a, b) => b.rating - a.rating);
+    if (squad.length === 0) { aiStrCache.set(clubId, 6.5); return 6.5; }
+    const used = new Set();
+    let total = 0, n = 0;
+    // knappe Positionen zuerst besetzen (Torwart, Außenverteidiger, Flügel …)
+    const order = AI_FORMATION.map((pos, i) => ({ pos, i })).sort((a, b) => squad.filter(p => p.pos === a.pos).length - squad.filter(p => p.pos === b.pos).length);
+    order.forEach(({ pos }) => {
+        let best = null, bestR = -1;
+        for (const p of squad) {
+            if (used.has(p.id)) continue;
+            const r = calculateSlotEffectiveRating(p, pos);
+            if (r > bestR) { bestR = r; best = p; }
+        }
+        if (best) { used.add(best.id); total += bestR; n++; }
+    });
+    let str = n ? total / 11 : 6.5;
+    const xi = squad.filter(p => used.has(p.id));
+    str += Math.min(0.06, xi.filter(p => hasSkill(p, 'stratege')).length * 0.03);   // Spielmacher
+    aiStrCache.set(clubId, str);
+    return str;
 }
 
 function pickScorerForClub(clubId) {
@@ -477,6 +503,7 @@ function finishSeasonAndAdvance() {
     if (typeof intlBeforeSeasonFinish === 'function' && !intlBeforeSeasonFinish()) return;
 
     ensurePlayerStatsInitialized();
+    cleanupExpiredNegoBlocks();
     flushAllPendingEvents();
     flushRemainingLeagueMatchdays();
     const seasonEnd = getCurrentSeasonEndYear();
@@ -628,6 +655,13 @@ function finishSeasonAndAdvance() {
     }
     if (GameState.sponsors.kit && GameState.sponsors.kit.untilYear <= seasonEnd) {
         GameState.sponsors.kit = null;
+    }
+    if (GameState.sponsors.naming && GameState.sponsors.naming.untilYear <= seasonEnd) {
+        const old = GameState.sponsors.naming;
+        GameState.sponsors.naming = null;
+        GameState.sponsors.offersNaming = [];
+        addInbox('🏟️', 'Stadion trägt wieder seinen alten Namen', `Der Namensvertrag mit ${old.name} ist ausgelaufen – das Stadion heißt wieder „${(GameState.clubs[GameState.activeClubId].stadium || {}).name}“. Die Fans freuen sich. In der Vorbereitung kannst du einen neuen Namenssponsor suchen.`, 'sponsor');
+        if (typeof changeFanMood === 'function') changeFanMood(3, 'Alter Stadionname ist zurück');
     }
     processStaffContractsAtSeasonEnd(seasonEnd);
     aiDevelopPlayers(1);                       // KI-Vereine: Positionen & Fähigkeiten

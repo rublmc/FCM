@@ -42,11 +42,24 @@ function getAbbrevName(fullName) {
     return `${initial} ${parts.slice(1).join(' ')}`;
 }
 
+// v1.22: Nachname inkl. Namenszusätzen ("De Bruyne", "ter Stegen", "van Dijk", "da Silva") und
+// asiatischer Reihenfolge ("Son Heung-min" -> "Son")
+const NAME_PARTICLES = ['de', 'der', 'den', 'van', 'von', 'ter', 'ten', 'da', 'das', 'do', 'dos', 'di', 'del', 'della', 'le', 'la', 'du', 'mac', 'el', 'al', 'ben', 'bin', 'st.', 'dal', 'van der', 'van de'];
 function getShortName(fullName) {
     if (!fullName) return "-";
-    const parts = fullName.trim().split(" ");
+    const parts = String(fullName).trim().split(/\s+/);
     if (parts.length === 1) return parts[0];
-    return parts[parts.length - 1];
+    if (parts.length === 2 && parts[1].includes('-') && parts[0].length <= 4) return parts[0];   // Son Heung-min
+    let i = parts.length - 1;
+    while (i > 1 && NAME_PARTICLES.includes(parts[i - 1].toLowerCase())) i--;
+    return parts.slice(i).join(' ');
+}
+
+// v1.22: Nebenpositionen klein unter der Hauptposition (auf dem Spielfeld)
+function secondPosHtml(player, slotPos = null) {
+    const all = getPlayerPositions(player);
+    if (all.length <= 1 && (!slotPos || player.pos === slotPos)) return '';
+    return `<div class="pitch-node-pos2" title="Positionen: ${all.join(', ')}">${all.map((p, i) => i === 0 ? `<b>${p}</b>` : p).join('·')}</div>`;
 }
 
 // ==========================================
@@ -473,6 +486,7 @@ function renderTacticsView(viewport) {
                     <span class="pitch-node-form">${player ? getFormArrow(player) : ''}</span>
                     <span class="pitch-node-rating">${player ? effRating.toFixed(1) : '--'}</span>
                 </div>
+                ${player ? secondPosHtml(player, slotPos) : ''}
 <div class="pitch-node-name">${player ? getShortName(player.name) + (getFitness(player) < 70 ? ' 😓' : '') : '+ FREI'}</div>
             </div>
         `;
@@ -608,6 +622,8 @@ function renderTacticsView(viewport) {
             ${pitchNodesHtml}
         </div>
 
+        ${buildSetPiecesHtml()}
+
         <div class="bmh-box" style="padding:8px;">
             <div class="squad-zone-header">
                 <span><span class="zone-badge bench">ERSATZBANK</span> (${benchSet.size}/${MAX_BENCH_SIZE})</span>
@@ -666,6 +682,8 @@ function renderTacticsView(viewport) {
             renderTacticsView(viewport);
         });
     }
+
+    bindSetPieces(() => renderTacticsView(viewport));
 
     document.getElementById('btn-auto-lineup').addEventListener('click', () => {
         autoPickBestLineup(true);

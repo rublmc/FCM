@@ -147,6 +147,7 @@ function negoStart(cfg) {
         targetId: cfg.targetId,
         name: cfg.name,
         reservation: cfg.reservation,
+        minReservation: cfg.minReservation || null,  // v1.22: Untergrenze beim Nachgeben (z. B. Budget des Käufers)
         maxReservation: cfg.maxReservation || null, // Obergrenze (z. B. Sponsor: eigenes Angebot ist immer annehmbar)
         round: 0,
         maxRounds: 3,
@@ -206,7 +207,7 @@ function negoSubmit(score, offerLabel, hintBuilder) {
             mood = 'happy';
             accepted = true;
             quoteKey = 'concede';
-        } else if (Math.random() < negoConcedeChance(n, 0.28)) {
+        } else if ((!n.minReservation || score >= n.minReservation) && Math.random() < negoConcedeChance(n, 0.28)) {
             // v1.21: Ab und zu gibt die Gegenseite bei einem knappen Angebot einfach nach
             mood = 'happy';
             accepted = true;
@@ -221,7 +222,7 @@ function negoSubmit(score, offerLabel, hintBuilder) {
         // v1.21: Ab und zu kommt die Gegenseite ein großes Stück entgegen (höchstens einmal je Verhandlung)
         if (!n.metHalfway && Math.random() < negoConcedeChance(n, 0.16)) {
             n.metHalfway = true;
-            n.reservation = (n.reservation + score) / 2;
+            n.reservation = Math.max(n.minReservation || 0, (n.reservation + score) / 2);
             n.concessions = (n.concessions || 0) + 1;
             mood = 'positive';
             ratio = score / n.reservation;
@@ -266,6 +267,15 @@ function negoConcedeChance(n, base) {
         if (d.nego <= 0) c *= 1.25; else if (d.nego >= 0.05) c *= 0.75;
     }
     return Math.min(0.6, c);
+}
+
+// v1.22: abgelaufene Gesprächssperren & Spielerzusagen entfernen (Spielstand wächst sonst über die Saisons)
+function cleanupExpiredNegoBlocks() {
+    const t = GameState.meta.tick || 0;
+    const b = GameState.negoBlocks || {};
+    Object.keys(b).forEach(k => { if (typeof b[k] !== 'number' || b[k] <= t) delete b[k]; });
+    const c = GameState.playerCommits || {};
+    Object.keys(c).forEach(k => { if (!c[k] || (c[k].untilTick || 0) <= t) delete c[k]; });
 }
 
 function blockNego(key, ticks = 3) {

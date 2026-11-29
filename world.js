@@ -152,6 +152,11 @@ function syncGameClock() {
         processStadiumProject();
     }
     if (oldISO && newISO > oldISO && typeof intlProcess === 'function') intlProcess(newISO);      // Länderspiele austragen
+    // v1.22: taggenaue Termine ausführen und den Wochenablauf für die Tagesansicht vorbereiten
+    if (oldISO && newISO > oldISO && typeof processAgenda === 'function') {
+        processAgenda(oldISO, newISO);
+        try { pendingDayRun = buildDayRun(oldISO, newISO); } catch (e) { pendingDayRun = null; }
+    }
 }
 
 // Alte Spielstände / Spielstart: Transferlisten passend zum aktuellen Fenster aufbauen
@@ -182,7 +187,7 @@ function processBirthdays(oldISO, newISO) {
                 if (p.clubId === GameState.activeClubId) {
                     adjustPlayerMotivation(p, 3);
                     addInbox('🎂', `Geburtstag: ${p.name} wird ${p.age}`,
-                        `${p.name} (${p.pos}) hat am ${formatGameDate(toISODate(bd), true)} seinen ${p.age}. Geburtstag gefeiert. Die Mannschaft hat in der Kabine gratuliert – Kuchen inklusive (+3% Motivation).`,
+                        typeof buildBirthdayText === 'function' ? buildBirthdayText(p, formatGameDate(toISODate(bd), true)) : `${p.name} (${p.pos}) hat am ${formatGameDate(toISODate(bd), true)} seinen ${p.age}. Geburtstag gefeiert (+3% Motivation).`,
                         'birthday', toISODate(bd));
                 }
             }
@@ -830,8 +835,9 @@ function processTransferListOffers() {
         });
         if (buyers.length === 0) return;
         const buyer = buyers[Math.floor(Math.random() * buyers.length)];
-        const fee = Math.round((value * (0.70 + Math.random() * 0.30) * Math.min(1.15, ask)) / 50000) * 50000;
-        const maxFee = Math.round((fee * (1.0 + Math.random() * 0.30)) / 50000) * 50000;
+        const cap = Math.floor((buyer.budget || 0) / 50000) * 50000;       // v1.22: nie mehr bieten, als der Käufer hat
+        const fee = Math.min(cap, Math.round((value * (0.70 + Math.random() * 0.30) * Math.min(1.15, ask)) / 50000) * 50000);
+        const maxFee = Math.min(cap, Math.round((fee * (1.0 + Math.random() * 0.30)) / 50000) * 50000);
         const offer = {
             id: `off_${Date.now().toString(36)}_${Math.floor(Math.random() * 1e5)}`,
             playerId: p.id,
@@ -1023,12 +1029,13 @@ function maybeUnsolicitedOffer() {
     const buyers = Object.values(GameState.clubs).filter(c => c.id !== uid && getClubAverageRating(c.id) >= p.rating - 0.4 && (c.budget || 0) >= value * 1.2 && getClubPlayers(c.id).length < MAX_SQUAD_SIZE);
     if (buyers.length === 0) return;
     const buyer = buyers[Math.floor(Math.random() * buyers.length)];
-    const fee = Math.round(value * (1.0 + Math.random() * 0.35) / 50000) * 50000;
+    const cap = Math.floor((buyer.budget || 0) / 50000) * 50000;
+    const fee = Math.min(cap, Math.round(value * (1.0 + Math.random() * 0.35) / 50000) * 50000);
     const tick = GameState.meta.tick || 0;
     const offer = {
         id: `off_${Date.now().toString(36)}_${Math.floor(Math.random() * 1e5)}`,
         playerId: p.id, clubId: buyer.id, fee,
-        maxFee: Math.round(fee * (1.05 + Math.random() * 0.25) / 50000) * 50000,
+        maxFee: Math.min(cap, Math.round(fee * (1.05 + Math.random() * 0.25) / 50000) * 50000),
         createdTick: tick, expiresTick: tick + 2, status: 'open', unsolicited: true
     };
     GameState.transferOffers.push(offer);

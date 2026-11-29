@@ -83,17 +83,24 @@ function defaultTrainingPlan() {
 
 function ensureTrainingInitialized() {
     if (!GameState.training || typeof GameState.training !== 'object') {
-        GameState.training = { mode: 'co', plan: defaultTrainingPlan(), team: { tactics: 50, pressing: 50, standards: 50 }, lastReport: null, history: [] };
+        // v1.22: Start auf KI-Niveau – sonst ist dein Team zum Saisonstart schwächer als gleich starke KI-Teams
+        GameState.training = { mode: 'co', plan: defaultTrainingPlan(), team: { ...TRAIN_AI_TEAM }, lastReport: null, history: [] };
     }
     const t = GameState.training;
     if (!t.plan) t.plan = defaultTrainingPlan();
-    if (!t.team) t.team = { tactics: 50, pressing: 50, standards: 50 };
-    ['tactics', 'pressing', 'standards'].forEach(k => { if (typeof t.team[k] !== 'number') t.team[k] = 50; });
+    if (!t.team) t.team = { ...TRAIN_AI_TEAM };
+    ['tactics', 'pressing', 'standards'].forEach(k => { if (typeof t.team[k] !== 'number') t.team[k] = TRAIN_AI_TEAM[k]; });
     if (!Array.isArray(t.history)) t.history = [];
     return t;
 }
 
 // ---------- Spieler-Werte ----------
+// v1.22: Erster Trainingsstand = KI-Niveau (gewichteter Stand 0,25), damit der Bonus beim Start 0 ist
+function newTrainingState() {
+    const o = {};
+    ['tech', 'cond', 'speed', 'duel', 'iq', 'shoot', 'gk'].forEach(k => { o[k] = TRAIN_AI_STATE; });
+    return o;
+}
 function trJitter(p, k) {
     return (((traitHash(String(p.id) + ':' + k) % 81) - 40) / 100);       // -0,40 … +0,40, je Spieler fest
 }
@@ -111,7 +118,8 @@ function getPlayerAttr(p, k) {
 
 // Gewichteter Trainingsstand (für die Spielstärke)
 function getWeightedTrainingState(p) {
-    if (!p || !p.tr) return 0;
+    if (!p) return 0;
+    if (!p.tr) return TRAIN_AI_STATE;          // v1.22: Neuzugänge/untrainierte Spieler starten auf KI-Niveau (Bonus 0)
     const w = TRAIN_PROFILES[trainGroupOf(p)].w;
     let s = 0;
     Object.keys(w).forEach(k => { s += w[k] * getTrainedOffset(p, k); });
@@ -268,7 +276,7 @@ function trainingAgeFactor(age) {
 function applyTrainingSession(p, unitKey, eff, log) {
     const u = TRAINING_UNITS[unitKey];
     if (!u) return;
-    if (!p.tr) p.tr = {};
+    if (!p.tr) p.tr = newTrainingState();
     const isGk = p.pos === 'TW';
     const attrMap = (!isGk && u.fieldAttr) ? u.fieldAttr : u.attr;
     let traitF = 1;

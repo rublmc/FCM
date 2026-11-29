@@ -2,9 +2,9 @@
 // FC MANAGER 27 - MODUL: DATA & KONSTANTEN
 // ==========================================
 window.FCM_APP_STARTED = true;
-const GAME_VERSION = "1.21.0";
-const ASSET_VERSION = "31.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
-const GAME_BUILD_DATE = "27.11.2026";
+const GAME_VERSION = "1.22.0";
+const ASSET_VERSION = "32.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
+const GAME_BUILD_DATE = "29.11.2026";
 
 
 const FORMATIONS = {
@@ -99,6 +99,18 @@ const SPONSOR_BRANDS_KIT = [
     { name: "Eleven Gear", sector: "Ausrüster & Fanartikel", style: "Ausgewogen" },
     { name: "Vantaro Sport", sector: "Ausrüster & Fanartikel", style: "Sicher" },
     { name: "Tribuna Wear", sector: "Ausrüster & Fanartikel", style: "Erfolg" }
+];
+
+// v1.22: Namensrechte am Stadion (Fantasie-Marken)
+const SPONSOR_BRANDS_NAMING = [
+    { name: "Alpina Versicherung", short: "Alpina", suffix: "Arena", sector: "Versicherung", style: "Sicher" },
+    { name: "VoltaNet Telekom", short: "VoltaNet", suffix: "Park", sector: "Telekommunikation", style: "Ausgewogen" },
+    { name: "Brauhaus Kaltenberger", short: "Kaltenberger", suffix: "Stadion", sector: "Getränke", style: "Sicher" },
+    { name: "Orbis Motors", short: "Orbis", suffix: "Arena", sector: "Automobil", style: "Erfolg" },
+    { name: "Helvion Pharma", short: "Helvion", suffix: "Dome", sector: "Gesundheit", style: "Ausgewogen" },
+    { name: "Quantis Bank", short: "Quantis", suffix: "Arena", sector: "Finanzen", style: "Erfolg" },
+    { name: "Grünfeld Energie", short: "Grünfeld", suffix: "Stadion", sector: "Energie", style: "Sicher" },
+    { name: "SkyLine Logistics", short: "SkyLine", suffix: "Park", sector: "Logistik", style: "Ausgewogen" }
 ];
 
 const SPONSOR_BRANDS_BOARDS = [
@@ -274,7 +286,7 @@ const WINTER_EVENTS = [
 
 let GameState = {
     meta: {
-        coreVersion: "1.21.0",
+        coreVersion: "1.22.0",
         season: "2026/27",
         phase: "preseason", // 'preseason' | 'season' | 'winter'
         preseasonWeek: 1,   // 1..4

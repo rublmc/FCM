@@ -1921,3 +1921,38 @@ button, a, select, input, label, .mini-action-btn, .sub-tab-btn, .bmh-btn { touc
 .trophy-card.stadium-card { max-width: 560px; }
 .stadium-svg { width: 100%; height: auto; display: block; border: 1px solid #0b1c10; background: #0d1a10; }
 .pc-pos span { color: #e2e5e3; font-weight: normal; }
+
+/* ==========================================
+   v1.22: NEBENPOSITIONEN, STANDARDS, GEGNER-ANSICHT, VERLÄNGERUNG
+   ========================================== */
+.pitch-node-pos2 { font-size: 0.46rem; line-height: 1; opacity: 0.85; color: #fff3bf; text-align: center; margin: -1px 0 1px 0; letter-spacing: 0.2px; white-space: nowrap; }
+.pitch-node-pos2 b { color: #ffffff; font-weight: bold; }
+html[data-theme="win31"] .pitch-node-pos2 { color: #ffff80; }
+.setpiece-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+.setpiece-row label { display: block; font-size: 0.62rem; font-weight: bold; margin-bottom: 1px; }
+.setpiece-row .bmh-select { margin-bottom: 0; font-size: 0.68rem; padding: 3px; }
+@media (max-width: 360px) { .setpiece-grid { grid-template-columns: 1fr; } }
+.opp-pitch .pitch-node { background: rgba(120, 20, 20, 0.88); border-color: #ffb3b3; cursor: default; }
+/* Kalender: 14-Tage-Übersicht & Termine */
+.agenda-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin-top: 6px; }
+.agenda-cell { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; min-height: 50px; padding: 3px 1px; border: 1px solid #8aa58f; background: #f4f8f3; color: #111; font-family: inherit; cursor: pointer; border-radius: 3px; }
+.agenda-cell .ag-dow { font-size: 0.56rem; font-weight: bold; color: #555; }
+.agenda-cell .ag-num { font-size: 0.78rem; font-weight: bold; }
+.agenda-cell .ag-ic { font-size: 0.66rem; line-height: 1.1; min-height: 0.8rem; }
+.agenda-cell.today { border: 2px solid #e5b822; background: #fff9db; }
+.agenda-cell.matchday { background: #d3f9d8; }
+.agenda-cell.sel { outline: 2px solid #184d25; }
+.agenda-detail { margin-top: 6px; padding: 6px; background: #eef3ee; border: 1px solid #8aa58f; font-size: 0.68rem; }
+.agenda-detail > div > div { margin: 2px 0; }
+html[data-theme="win31"] .agenda-cell { background: #ffffff; border-color: #000; border-radius: 0; }
+html[data-theme="win31"] .agenda-cell.matchday { background: #c0ffc0; }
+/* Wochenablauf */
+.dayrun-card { max-width: 560px; width: 100%; }
+.dayrun-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 4px; max-height: 60vh; overflow-y: auto; }
+.dayrun-day { background: #0e2e16; border: 1px solid #246b35; padding: 4px 5px; opacity: 0.15; transition: opacity 0.25s, transform 0.25s; text-align: left; }
+.dayrun-day.shown { opacity: 1; }
+.dayrun-day.current { border-color: #e5b822; transform: scale(1.03); }
+.dayrun-head { font-size: 0.66rem; color: #e5b822; border-bottom: 1px solid #246b35; margin-bottom: 2px; }
+.dayrun-items { font-size: 0.6rem; color: #e9f5ea; line-height: 1.3; }
+.dayrun-items .dr-strong { color: #ffe066; font-weight: bold; }
+.dayrun-items .dr-match { color: #fff; background: #a82424; padding: 1px 3px; font-weight: bold; }

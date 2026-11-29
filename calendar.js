@@ -124,6 +124,22 @@ function getFriendlyOptionsForClub(isWinter = false) {
     ];
 }
 
+// v1.22: Termin in der Pause auf einen bestimmten Tag legen (1 = 2. Tag der Woche … 6 = letzter Tag)
+function breakWeekDayOptions(brk, week, selected) {
+    const start = fromISODate(brk.key === 'winter' ? getWinterWeekDate(week) : getPreseasonWeekDate(week));
+    const out = [];
+    for (let d = 1; d <= 6; d++) {
+        const day = addDaysDate(start, d);
+        out.push(`<option value="${d}" ${d === selected ? 'selected' : ''}>${WEEKDAY_LONG[day.getDay()]}, ${formatGameDate(toISODate(day))}</option>`);
+    }
+    return out.join('');
+}
+function breakBookingDateLabel(brk, week, dow) {
+    const start = fromISODate(brk.key === 'winter' ? getWinterWeekDate(week) : getPreseasonWeekDate(week));
+    const day = addDaysDate(start, dow || 3);
+    return `${WEEKDAY_LONG[day.getDay()]}, ${formatGameDate(toISODate(day))}`;
+}
+
 function bookPreseasonActivity(weekNum, item) {
     const brk = getActiveBreak();
     const club = GameState.clubs[GameState.activeClubId];
@@ -175,7 +191,7 @@ function autoPlanPreseason() {
             const candidate = planTemplates[idx];
             if (candidate && club.budget >= (candidate.cost || 0)) {
                 if (candidate.cost > 0) bookMoney('preseason', -candidate.cost);
-                w.booking = { ...candidate };
+                w.booking = { ...candidate, dow: candidate.category === 'friendly' ? 5 : (candidate.category === 'camp' ? 1 : 3) };
                 bookedCount++;
             }
         }
@@ -388,6 +404,7 @@ function buildBreakWeeksHtml(brk, isActive) {
                                 <div>
                                     <span class="cal-badge ${b.category}">${catLabel[b.category]}</span>
                                     <strong style="margin-left:4px;">${b.icon} ${b.title}</strong>
+                                    <span style="display:block; font-size:0.62rem; color:#184d25; font-weight:bold;">📅 ${breakBookingDateLabel(brk, w.week, b.dow)}</span>
                                     <p style="font-size:0.66rem; color:#333; margin-top:2px;">${b.desc}</p>
                                 </div>
                                 ${isActive ? `<button type="button" class="bmh-btn danger small-btn btn-cancel-booking" data-week="${w.week}" style="padding:3px 6px;">✕</button>` : ''}
@@ -650,6 +667,8 @@ function renderCalendarView(viewport) {
                     <h3 style="margin:0;">${dialogTitle}</h3>
                     <button id="btn-close-booking" type="button" class="bmh-btn danger small-btn" style="padding:2px 6px;">✕</button>
                 </div>
+                <label style="font-size:0.64rem; display:block; margin-bottom:2px;">📅 TAG IN DIESER WOCHE</label>
+                <select id="booking-dow" class="bmh-select" style="font-size:0.72rem;">${breakWeekDayOptions(brk, week, bookingDialogState.dow ?? 3)}</select>
                 ${options.map((opt, i) => {
                     const canAfford = club.budget >= (opt.cost || 0);
                     const priceLabel = opt.cost > 0 ? `Kosten: -${formatMoneyShort(opt.cost)}` : (opt.revenue > 0 ? `Erlös: +${formatMoneyShort(opt.revenue)}` : 'Kostenlos');
@@ -699,6 +718,7 @@ function renderCalendarView(viewport) {
     viewport.innerHTML = `
         <h2 class="section-title">📅 KALENDER • ${formatGameDate(GameState.meta.currentDate || getCurrentGameDate(), true).toUpperCase()}</h2>
         ${phaseBannerHtml}
+        ${buildAgendaCalendarHtml()}
         ${typeof buildIntlCalendarHtml === 'function' ? buildIntlCalendarHtml() : ''}
         ${devReportHtml}
         ${weekReportHtml}
@@ -713,6 +733,7 @@ function renderCalendarView(viewport) {
     `;
 
     bindNextEventBanner();
+    bindAgendaCalendar(() => renderCalendarView(viewport));
     bindSeasonFanEvents(() => renderCalendarView(viewport));
     const hideDevBtn = document.getElementById('btn-hide-dev-report');
     if (hideDevBtn) hideDevBtn.addEventListener('click', () => { GameState.lastSeasonDevelopmentReport = null; saveGame(); renderCalendarView(viewport); });
@@ -753,7 +774,8 @@ function renderCalendarView(viewport) {
         btn.addEventListener('click', (e) => {
             if (!bookingDialogState || !bookingDialogState.currentOptions) return;
             const chosen = bookingDialogState.currentOptions[parseInt(e.currentTarget.dataset.idx, 10)];
-            if (chosen) bookPreseasonActivity(bookingDialogState.week, chosen);
+            const dowSel = document.getElementById('booking-dow');
+            if (chosen) bookPreseasonActivity(bookingDialogState.week, { ...chosen, dow: dowSel ? parseInt(dowSel.value, 10) || 3 : 3 });
         });
     });
     viewport.querySelectorAll('.btn-cancel-booking').forEach(btn => {

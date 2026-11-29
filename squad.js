@@ -183,6 +183,7 @@ function computePlayerReservation(player, kind) {
         // Wer aktuell mehr verdient als marktüblich, will keine großen Einbußen
         if ((player.salary || 0) > ref) r += Math.min(0.15, ((player.salary / ref) - 1) * 0.5);
         if (hasTrait(player, 'loyal')) r -= 0.06;
+        if ((player.talkPrepUntil || -1) >= (GameState.meta.tick || 0)) r -= 0.04;     // v1.22: vorbereitetes Vertragsgespräch (Termin)
     } else {
         const myAvg = getClubAverageRating(GameState.activeClubId);
         if (player.rating > myAvg + 0.8) r += 0.06;
@@ -1110,7 +1111,9 @@ function startSaleNegotiation(offerId) {
     // Gegenseite akzeptiert maximal off.maxFee -> Anforderung = fee / maxFee (<= 1: Basisangebot ist immer annehmbar)
     negoStart({
         kind: 'sale', voice: 'club', key: 'sale:' + off.id, targetId: off.id, name: getAnyClubName(off.clubId),
-        reservation: off.fee / off.maxFee, maxReservation: 1.0, extra: { offerId: off.id }
+        reservation: off.fee / off.maxFee, maxReservation: 1.0, extra: { offerId: off.id },
+        // v1.22: Mehr als sein Budget kann der Käufer auch beim Nachgeben nicht zahlen
+        minReservation: off.fee / Math.max(off.fee, Math.min(off.maxFee * 1.1, (GameState.clubs[off.clubId] || {}).budget || off.maxFee))
     });
     return true;
 }
@@ -1149,6 +1152,12 @@ function bindSaleNegotiation(rerender) {
                 const step = findMaxAcceptableStep(SALE_DEMAND_STEPS, v => SALE_SCORE(v), r);
                 return step ? `Der Sportdirektor deutet an: Bis ${formatMoneyShort(Math.round(off.fee * step.value / 50000) * 50000)} würden wir mitgehen.` : '';
             });
+            const buyerClub = GameState.clubs[off.clubId];
+            if (res.status === 'accepted' && buyerClub && (buyerClub.budget || 0) < fee) {
+                // Käufer kann die Summe nicht (mehr) aufbringen
+                res.status = 'aborted';
+                res.log[res.log.length - 1].hint = `${buyerClub.name} kann maximal ${formatMoneyShort(Math.floor((buyerClub.budget || 0) / 50000) * 50000)} aufbringen – das Angebot ist vom Tisch.`;
+            }
             if (res.status === 'accepted') {
                 const buyerName = getAnyClubName(off.clubId);
                 const state = finalizePlayerSale(p, off.clubId, fee);

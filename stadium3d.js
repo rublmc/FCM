@@ -39,8 +39,12 @@ function st3dShade(hex, f) {
 // ---------- Kamera (fest) ----------
 // Welt: x = Spielfeldlänge (±52,5 m), y = Tiefe (positiv = weg von der Kamera), z = Höhe
 const ST3D_CAM = { D: 240, H: 92, lookY: 4, F: 262, cx: 160, cy: 118 };
-function st3dProject(x, y, z) {
+// v1.22: Drehung um die Stadionmitte (Bogenmaß) – zum Betrachten von allen Seiten
+let st3dAngle = 0;
+function st3dProject(x0, y0, z) {
     const c = ST3D_CAM;
+    const ca = Math.cos(st3dAngle), sa = Math.sin(st3dAngle);
+    const x = x0 * ca - y0 * sa, y = x0 * sa + y0 * ca;
     const a = Math.atan2(c.H, c.D + c.lookY);
     const Y = y + c.D, Z = z - c.H;
     const depth = Y * Math.cos(a) - Z * Math.sin(a);
@@ -65,11 +69,7 @@ function buildStadium3DScene(club, opts = {}) {
     const L = 52.5, B = 34, G = 7;
     const TD = 12, TR = 7.2;
     const faces = [];
-    const add = (pts3, c, bias = 0) => {
-        const pr = pts3.map(p => st3dProject(p[0], p[1], p[2]));
-        const d = pr.reduce((s, p) => s + p.d, 0) / pr.length + bias;
-        faces.push({ pts: pr.map(p => [p.x, p.y]), c, d });
-    };
+    const add = (pts3, c, bias = 0) => { faces.push({ w: pts3, c, bias }); };
     const sides = {
         N: { toW: (u, w, z) => [u, B + G + w, z] },
         S: { toW: (u, w, z) => [-u, -(B + G + w), z] },
@@ -247,14 +247,15 @@ function buildStadium3DScene(club, opts = {}) {
         add([[x + 30, y, h - 8], [x + 31, y, h - 8], [x + 31, y, h], [x + 30, y, h]], '#333', -3);
     }
 
-    faces.sort((a, b) => b.d - a.d);
     return { faces, cap, tiers };
 }
 
 function buildStadium3DBackground(club) {
     const out = [];
     const W = STADIUM3D_W, H = STADIUM3D_H;
-    const hz = st3dProject(0, 1500, 0).y;
+    const keep = st3dAngle; st3dAngle = 0;
+    const hz = st3dProject(0, 1500, 0).y;          // Horizont bleibt beim Drehen gleich
+    st3dAngle = keep;
     const sky = ['#1d2b53', '#26407a', '#2f5aa0', '#4a7fc4', '#7ea9dc', '#b3cfee'];
     sky.forEach((c, i) => out.push({ pts: [[0, (hz * i) / sky.length], [W, (hz * i) / sky.length], [W, (hz * (i + 1)) / sky.length + 1], [0, (hz * (i + 1)) / sky.length + 1]], c }));
     const rng = st3dRng(String(club.id) + 'sky');
@@ -267,15 +268,14 @@ function buildStadium3DBackground(club) {
     }
     const ground = ['#3d6b2f', '#3a662d', '#36602a', '#335a28'];
     ground.forEach((c, i) => out.push({ pts: [[0, hz + (H - hz) * i / ground.length], [W, hz + (H - hz) * i / ground.length], [W, hz + (H - hz) * (i + 1) / ground.length + 1], [0, hz + (H - hz) * (i + 1) / ground.length + 1]], c }));
-    const p = (x3, y3) => { const q = st3dProject(x3, y3, 0); return [q.x, q.y]; };
-    out.push({ pts: [p(-170, -150), p(170, -150), p(170, -120), p(-170, -120)], c: '#6f6a5f' });
+    // Vorplatz rund ums Stadion (sieht von allen Seiten gleich aus)
+    const ring = [];
+    for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; ring.push([Math.cos(a) * 118, Math.sin(a) * 92]); }
+    out.push({ ground: true, w: ring, c: '#5f6b52' });
     for (let i = 0; i < 26; i++) {
         const ang = (i / 26) * Math.PI * 2;
         const R = 150 + (st3dHash('t' + i) % 40);
-        const tx = Math.cos(ang) * R * 1.25, ty = Math.sin(ang) * R * 0.95;
-        const base = st3dProject(tx, ty, 0), top = st3dProject(tx, ty, 11);
-        const r = Math.max(1.5, (base.y - top.y) * 0.45);
-        out.push({ tree: true, x: base.x, y: top.y + r, r, d: base.d, trunk: [base.x, base.y] });
+        out.push({ tree: true, wx: Math.cos(ang) * R * 1.25, wy: Math.sin(ang) * R * 0.95 });
     }
     return out;
 }
@@ -302,11 +302,17 @@ function buildStadium3DPitch() {
     return out;
 }
 
-function drawStadium3D(canvas, club, opts = {}) {
+// Szene & Hintergrund werden einmal gebaut (Weltkoordinaten) und je Bild neu projiziert -> flüssiges Drehen
+function prepareStadium3D(club, opts = {}) {
+    return { bg: buildStadium3DBackground(club), scene: buildStadium3DScene(club, opts) };
+}
+
+function drawStadium3D(canvas, club, opts = {}, prepared = null) {
     const ctx = canvas.getContext('2d');
-    canvas.width = STADIUM3D_W;
-    canvas.height = STADIUM3D_H;
+    if (canvas.width !== STADIUM3D_W) canvas.width = STADIUM3D_W;
+    if (canvas.height !== STADIUM3D_H) canvas.height = STADIUM3D_H;
     ctx.imageSmoothingEnabled = false;
+    const prep = prepared || prepareStadium3D(club, opts);
     const poly = (pts, c) => {
         ctx.fillStyle = c;
         ctx.beginPath();
@@ -314,10 +320,17 @@ function drawStadium3D(canvas, club, opts = {}) {
         ctx.closePath();
         ctx.fill();
     };
-    const bg = buildStadium3DBackground(club);
-    const scene = buildStadium3DScene(club, opts);
+    const proj2 = (x, y, z = 0) => { const q = st3dProject(x, y, z); return [q.x, q.y]; };
+    // Himmel, Skyline, Boden (fest)
+    prep.bg.filter(o => o.pts).forEach(o => poly(o.pts, o.c));
+    prep.bg.filter(o => o.ground).forEach(o => poly(o.w.map(([x, y]) => proj2(x, y)), o.c));
+    // Bäume
     const centerD = st3dProject(0, 0, 0).d;
-    const trees = bg.filter(t => t.tree);
+    const trees = prep.bg.filter(t => t.tree).map(t => {
+        const base = st3dProject(t.wx, t.wy, 0), top = st3dProject(t.wx, t.wy, 11);
+        const r = Math.max(1.5, (base.y - top.y) * 0.45);
+        return { x: base.x, y: top.y + r, r, d: base.d, trunk: [base.x, base.y] };
+    });
     const tree = (t) => {
         ctx.fillStyle = '#4a3420';
         ctx.fillRect(Math.round(t.trunk[0]) - 1, Math.round(t.y), 2, Math.max(1, Math.round(t.trunk[1] - t.y)));
@@ -326,7 +339,6 @@ function drawStadium3D(canvas, club, opts = {}) {
         ctx.fillStyle = '#2d6630';
         ctx.beginPath(); ctx.arc(Math.round(t.x - t.r * 0.3), Math.round(t.y - t.r * 0.3), t.r * 0.55, 0, Math.PI * 2); ctx.fill();
     };
-    bg.filter(o => o.pts).forEach(o => poly(o.pts, o.c));
     trees.filter(t => t.d > centerD).sort((a, b) => b.d - a.d).forEach(tree);
     buildStadium3DPitch().forEach(o => {
         if (o.pts) poly(o.pts, o.c);
@@ -338,11 +350,16 @@ function drawStadium3D(canvas, club, opts = {}) {
             ctx.stroke();
         }
     });
-    scene.faces.forEach(f => poly(f.pts, f.c));
+    // Stadion: projizieren, nach Tiefe sortieren (Maler-Algorithmus)
+    const faces = prep.scene.faces.map(f => {
+        const pr = f.w.map(p => st3dProject(p[0], p[1], p[2]));
+        return { pts: pr.map(p => [p.x, p.y]), c: f.c, d: pr.reduce((s, p) => s + p.d, 0) / pr.length + f.bias };
+    }).sort((a, b) => b.d - a.d);
+    faces.forEach(f => poly(f.pts, f.c));
     trees.filter(t => t.d <= centerD).sort((a, b) => b.d - a.d).forEach(tree);
     ctx.fillStyle = 'rgba(0,0,0,0.10)';
     for (let y = 0; y < STADIUM3D_H; y += 2) ctx.fillRect(0, y, STADIUM3D_W, 1);
-    return scene;
+    return prep.scene;
 }
 
 function stadiumSizeLabel(cap) {
@@ -358,14 +375,21 @@ function showStadiumView(club) {
     const st = club.stadium || {};
     const esc = typeof escHtml === 'function' ? escHtml : (s) => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     const canPreviewRoof = !st.roof && (st.capacity || 0) >= 6000;
+    const shownName = typeof getStadiumDisplayName === 'function' ? getStadiumDisplayName(club) : (st.name || 'Stadion');
     const div = document.createElement('div');
     div.id = 'stadium-overlay';
     div.className = 'trophy-overlay';
     div.innerHTML = `
         <div class="trophy-card" style="max-width:640px; width:100%;">
-            <div class="trophy-kicker">🏟️ ${esc((st.name || 'STADION').toUpperCase())}</div>
-            <canvas id="stadium3d-canvas" width="${STADIUM3D_W}" height="${STADIUM3D_H}" role="img" aria-label="${esc(`${st.name || 'Stadion'}, ${(st.capacity || 0).toLocaleString('de-DE')} Plätze`)}"
-                style="width:100%; height:auto; aspect-ratio:${STADIUM3D_W}/${STADIUM3D_H}; image-rendering:pixelated; image-rendering:crisp-edges; display:block; border:2px solid #0b1c10; background:#0d1a10;"></canvas>
+            <div class="trophy-kicker">🏟️ ${esc(shownName.toUpperCase())}</div>
+            <canvas id="stadium3d-canvas" width="${STADIUM3D_W}" height="${STADIUM3D_H}" role="img" aria-label="${esc(`${shownName}, ${(st.capacity || 0).toLocaleString('de-DE')} Plätze`)}"
+                style="width:100%; height:auto; aspect-ratio:${STADIUM3D_W}/${STADIUM3D_H}; image-rendering:pixelated; image-rendering:crisp-edges; display:block; border:2px solid #0b1c10; background:#0d1a10; touch-action:none; cursor:grab;"></canvas>
+            <div style="display:flex; gap:4px; margin-top:5px;">
+                <button id="btn-st3d-left" type="button" class="bmh-btn small-btn" style="flex:1;" aria-label="Nach links drehen">◀ DREHEN</button>
+                <button id="btn-st3d-auto" type="button" class="bmh-btn small-btn" style="flex:1;">🔄 AUTO</button>
+                <button id="btn-st3d-right" type="button" class="bmh-btn small-btn" style="flex:1;" aria-label="Nach rechts drehen">DREHEN ▶</button>
+            </div>
+            <p style="font-size:0.58rem; color:#ddd; margin:3px 0 0 0;">Tipp: Mit dem Finger über das Bild wischen, um das Stadion zu drehen.</p>
             <div class="trophy-title" style="font-size:0.86rem; margin-top:6px;">${(st.capacity || 0).toLocaleString('de-DE')} PLÄTZE</div>
             <div class="trophy-sub" id="stadium3d-sub">${stadiumSizeLabel(st.capacity || 0)} • Steh ${(st.standing || 0).toLocaleString('de-DE')} / Sitz ${(st.seated || 0).toLocaleString('de-DE')} • ${st.roof ? '🏗️ komplett überdacht' : 'Teildach über der Haupttribüne'}${st.vipLevel ? ` • VIP-Stufe ${st.vipLevel}` : ''}</div>
             ${canPreviewRoof ? '<button id="btn-stadium-roofprev" type="button" class="bmh-btn small-btn" style="width:100%; margin-top:6px;">👁️ VORSCHAU: MIT KOMPLETT-ÜBERDACHUNG</button>' : ''}
@@ -373,17 +397,52 @@ function showStadiumView(club) {
         </div>`;
     document.body.appendChild(div);
     const canvas = document.getElementById('stadium3d-canvas');
-    try { drawStadium3D(canvas, club); } catch (e) { console.error('Stadionansicht konnte nicht gezeichnet werden', e); }
+    let opts = {};
+    let prep = null;
+    st3dAngle = 0;
+    const draw = () => { try { drawStadium3D(canvas, club, opts, prep); } catch (e) { console.error('Stadionansicht konnte nicht gezeichnet werden', e); } };
+    const rebuild = () => { try { prep = prepareStadium3D(club, opts); } catch (e) { prep = null; } draw(); };
+    rebuild();
+    // Drehen: Knöpfe, automatisch, Wischen
+    let auto = false, raf = null, last = 0;
+    const loop = (t) => {
+        if (!auto || !document.getElementById('stadium-overlay')) return;
+        if (t - last > 45) { st3dAngle += 0.025; draw(); last = t; }        // ca. 20 Bilder/Sekunde (Retro & schonend für den Akku)
+        raf = requestAnimationFrame(loop);
+    };
+    const setAuto = (on) => {
+        auto = on;
+        const b = document.getElementById('btn-st3d-auto');
+        if (b) b.textContent = on ? '⏸ STOPP' : '🔄 AUTO';
+        if (on) raf = requestAnimationFrame(loop); else if (raf) cancelAnimationFrame(raf);
+    };
+    const turn = (d) => { setAuto(false); st3dAngle += d; draw(); };
+    document.getElementById('btn-st3d-left').addEventListener('click', () => turn(-Math.PI / 8));
+    document.getElementById('btn-st3d-right').addEventListener('click', () => turn(Math.PI / 8));
+    document.getElementById('btn-st3d-auto').addEventListener('click', () => setAuto(!auto));
+    let dragX = null;
+    canvas.addEventListener('pointerdown', (e) => { dragX = e.clientX; setAuto(false); try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* ignorieren */ } });
+    canvas.addEventListener('pointermove', (e) => {
+        if (dragX === null) return;
+        const w = canvas.getBoundingClientRect().width || 300;
+        st3dAngle += ((e.clientX - dragX) / w) * Math.PI;
+        dragX = e.clientX;
+        draw();
+    });
+    const endDrag = () => { dragX = null; };
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
     const prev = document.getElementById('btn-stadium-roofprev');
     if (prev) {
         let on = false;
         prev.addEventListener('click', () => {
             on = !on;
-            try { drawStadium3D(canvas, club, on ? { override: { roof: true } } : {}); } catch (e) { /* ignorieren */ }
+            opts = on ? { override: { roof: true } } : {};
+            rebuild();
             prev.textContent = on ? '👁️ ZURÜCK ZUM AKTUELLEN STADION' : '👁️ VORSCHAU: MIT KOMPLETT-ÜBERDACHUNG';
         });
     }
-    const close = () => div.remove();
+    const close = () => { setAuto(false); div.remove(); };
     document.getElementById('btn-stadium-close').addEventListener('click', close);
     div.addEventListener('click', (e) => { if (e.target === div) close(); });
 }

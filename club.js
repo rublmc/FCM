@@ -139,7 +139,46 @@ function ensureKitOffers() {
 }
 
 function sponsorPoolKey(slot) {
+    if (slot === 'naming') return 'offersNaming';
     return slot === 'main' ? 'offersMain' : (slot === 'kit' ? 'offersKit' : 'offersBoards');
+}
+
+// ==========================================
+// v1.22: STADIONNAMEN-SPONSOR
+// Zahlt pro Heimspiel und eine hohe Antrittsprämie. Das Stadion trägt solange den Sponsornamen.
+// Je größer & bekannter das Stadion, desto mehr Geld. Traditionsfans mögen das nicht (Fan-Stimmung sinkt beim Abschluss).
+// ==========================================
+function getStadiumDisplayName(club) {
+    if (!club) return 'Stadion';
+    const n = GameState.sponsors && GameState.sponsors.naming;
+    if (club.id === GameState.activeClubId && n && n.stadiumName) return n.stadiumName;
+    return (club.stadium && club.stadium.name) || `${club.name} Arena`;
+}
+
+function generateNamingOffers() {
+    const club = GameState.clubs[GameState.activeClubId];
+    if (!club) return [];
+    const cap = (club.stadium && club.stadium.capacity) || 15000;
+    const lg = GameState.leagues[club.leagueId];
+    const top = !lg || (lg.tier || 1) === 1;
+    const base = Math.round((cap * (top ? 9 : 4.5)) * getRevCalib(club.id) / 5000) * 5000;      // pro Heimspiel
+    const pick = [...SPONSOR_BRANDS_NAMING].sort(() => Math.random() - 0.5).slice(0, 3);
+    return pick.map((b, idx) => {
+        const m = b.style === 'Sicher' ? 1.1 : (b.style === 'Erfolg' ? 0.85 : 1.0);
+        return {
+            id: `sp_nam_${Date.now()}_${idx}`, slot: 'naming', name: b.name, sector: b.sector, style: b.style,
+            stadiumName: `${b.short} ${b.suffix}`,
+            perMatch: Math.max(10000, Math.round(base * m / 5000) * 5000),
+            winBonus: b.style === 'Erfolg' ? Math.round(base * 0.35 / 5000) * 5000 : 0,
+            signOnBonus: Math.round(base * (b.style === 'Erfolg' ? 6 : 4.5) / 10000) * 10000
+        };
+    });
+}
+
+function ensureNamingOffers() {
+    if (!Array.isArray(GameState.sponsors.offersNaming) || (GameState.sponsors.offersNaming.length === 0 && !GameState.sponsors.naming)) {
+        GameState.sponsors.offersNaming = GameState.sponsors.naming ? [] : generateNamingOffers();
+    }
 }
 
 const KIT_SHARE_STEPS = [
@@ -664,11 +703,12 @@ const SPONSOR_DEMAND_STEPS = [
     { value: 1.30, label: "+30% fordern" }
 ];
 const sponsorScore = (demand, years) => (1 + 0.03 * (years - 1)) / demand;
-const sponsorYearsMult = (years) => (years === 3 ? 1.16 : (years === 2 ? 1.08 : 1.0));
+const sponsorYearsMult = (years) => (years >= 5 ? 1.25 : (years === 3 ? 1.16 : (years === 2 ? 1.08 : 1.0)));
 
 function renderSponsorsView(viewport) {
     ensureSponsorOffersInitialized(false);
     ensureKitOffers();
+    ensureNamingOffers();
     const club = GameState.clubs[GameState.activeClubId];
     const seasonEnd = getCurrentSeasonEndYear();
     const mainDeal = GameState.sponsors.main;
@@ -695,12 +735,12 @@ function renderSponsorsView(viewport) {
         const offer = pool.find(o => o.id === activeNegotiation.targetId);
         if (offer) {
             const n = activeNegotiation;
-            const slotLabel = offer.slot === 'main' ? 'Trikot- & Hauptsponsor' : (offer.slot === 'kit' ? 'Ausrüster & Fanartikel' : 'Bandenwerbung & Stadion');
-            const yearOpts = [1, 2, 3].map(y => ({ value: y, label: `${y} ${y === 1 ? 'Jahr' : 'Jahre'} (bis ${seasonEnd + y - 1})${y > 1 ? ` • +${Math.round((sponsorYearsMult(y) - 1) * 100)}% Treue` : ''}` }));
+            const slotLabel = offer.slot === 'main' ? 'Trikot- & Hauptsponsor' : (offer.slot === 'kit' ? 'Ausrüster & Fanartikel' : (offer.slot === 'naming' ? `Stadionname „${offer.stadiumName}“ – die Fans werden murren` : 'Bandenwerbung & Stadion'));
+            const yearOpts = (offer.slot === 'naming' ? [2, 3, 5] : [1, 2, 3]).map(y => ({ value: y, label: `${y} ${y === 1 ? 'Jahr' : 'Jahre'} (bis ${seasonEnd + y - 1})${y > 1 ? ` • +${Math.round((sponsorYearsMult(y) - 1) * 100)}% Treue` : ''}` }));
             negotiationHtml = buildNegotiationPanelHtml({
                 title: `💼 ${offer.name}`,
                 infoHtml: `<p>${slotLabel} • ${offer.sector}</p>
-                           <p>Basisangebot: Antritt <strong>${formatMoneyShort(offer.signOnBonus)}</strong> • Fix <strong>${formatMoneyShort(offer.perMatch)}/${offer.slot === 'boards' ? 'HS' : 'ST'}</strong> • Sieg <strong>+${formatMoneyShort(offer.winBonus)}</strong></p>
+                           <p>Basisangebot: Antritt <strong>${formatMoneyShort(offer.signOnBonus)}</strong> • Fix <strong>${formatMoneyShort(offer.perMatch)}/${['boards', 'naming'].includes(offer.slot) ? 'HS' : 'ST'}</strong> • Sieg <strong>+${formatMoneyShort(offer.winBonus)}</strong></p>
                            ${offer.slot === 'kit' ? `<p style="font-size:0.66rem;">👕 Zusätzlich verhandelbar: <strong>Beteiligung an den Fanartikel-Einnahmen</strong> (aktuell ca. ${formatMoneyShort(getAnnualMerchMoney(GameState.activeClubId))}/Saison). Mehr Beteiligung = höhere Einnahmen, aber der Ausrüster wird zögerlicher.</p>` : ''}
                            <p style="font-size:0.64rem; color:#d3f9d8;">Das Basisangebot (100%${offer.slot === 'kit' ? ', 10% Beteiligung' : ''}) nimmt der Sponsor immer an.</p>`,
                 optionsHtml: `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;">
@@ -723,6 +763,7 @@ function renderSponsorsView(viewport) {
                     <div class="sponsor-card active-deal">
                         <div class="sponsor-card-header"><strong>✅ ${activeDeal.name}</strong><span class="sponsor-tag">BIS ${activeDeal.untilYear}</span></div>
                         <p style="font-size:0.72rem; color:#333;">Branche: ${activeDeal.sector} (${activeDeal.years} J. Laufzeit)</p>
+                        ${activeDeal.stadiumName ? `<p style="font-size:0.72rem;">🏟️ Stadionname: <strong>${escHtml(activeDeal.stadiumName)}</strong></p>` : ''}
                         <p style="font-size:0.75rem; margin-top:4px;">Fixum: <strong>${formatMoneyShort(activeDeal.perMatch)}/${unitLabel}</strong> • Siegprämie: <strong>+${formatMoneyShort(activeDeal.winBonus)}</strong>${typeof activeDeal.share === 'number' ? ` • 👕 Fanartikel-Beteiligung <strong>${Math.round(activeDeal.share * 100)}%</strong>` : ''}</p>
                     </div>
                 </div>
@@ -737,7 +778,7 @@ function renderSponsorsView(viewport) {
                     return `
                     <div class="sponsor-card" style="${!isPreseason ? 'opacity:0.72;' : ''}">
                         <div class="sponsor-card-header"><strong>${o.name}</strong><span class="sponsor-tag">${o.style.toUpperCase()}</span></div>
-                        <p style="font-size:0.68rem; color:#444;">${o.sector}</p>
+                        <p style="font-size:0.68rem; color:#444;">${o.sector}${o.stadiumName ? ` • 🏟️ Stadion heißt dann <strong>„${escHtml(o.stadiumName)}“</strong>` : ''}</p>
                         <p style="font-size:0.73rem; margin-top:4px;">Antritt: <strong style="color:#184d25;">+${formatMoneyShort(o.signOnBonus)}</strong> | Fix: <strong>${formatMoneyShort(o.perMatch)}/${unitLabel}</strong> | Sieg: <strong>+${formatMoneyShort(o.winBonus)}</strong></p>
                         <button type="button" class="bmh-btn ${isPreseason ? 'primary' : ''} small-btn btn-open-sponsor" data-slot="${slotKey}" data-oid="${o.id}" style="width:100%; margin-top:6px;" ${!isPreseason || blocked ? 'disabled' : ''}>
                             ${!isPreseason ? '🔒 NUR IN SAISONVORBEREITUNG MÖGLICH' : (blocked ? '🔒 GESPRÄCHSSPERRE' : '✍️ VERHANDELN')}
@@ -755,7 +796,8 @@ function renderSponsorsView(viewport) {
         ${renderSlotSection('main', '👕 TRIKOT- & HAUPTSPONSOR', 'ST', mainDeal, GameState.sponsors.offersMain)}
         ${renderSlotSection('boards', '📺 BANDENWERBUNG & PARTNER', 'HS', boardsDeal, GameState.sponsors.offersBoards)}
         ${renderSlotSection('kit', '👕 AUSRÜSTER & FANARTIKEL', 'ST', GameState.sponsors.kit, GameState.sponsors.offersKit || [])}
-        ${(isPreseason && (!mainDeal || !boardsDeal || !GameState.sponsors.kit)) ? `
+        ${renderSlotSection('naming', '🏟️ STADIONNAME', 'HS', GameState.sponsors.naming, GameState.sponsors.offersNaming || [])}
+        ${(isPreseason && (!mainDeal || !boardsDeal || !GameState.sponsors.kit || !GameState.sponsors.naming)) ? `
             <div class="bmh-box">
                 <button id="btn-refresh-sponsors" type="button" class="bmh-btn" style="width:100%; background:#e5b822;">🔄 NEUE SPONSOREN-ANGEBOTE EINHOLEN (100k €)</button>
             </div>
@@ -810,11 +852,13 @@ function renderSponsorsView(viewport) {
                         sector: offer.sector,
                         years,
                         untilYear: seasonEnd + (years - 1),
+                        stadiumName: offer.stadiumName || undefined,
                         perMatch: Math.round((offer.perMatch * mult) / 5000) * 5000,
                         winBonus: Math.round((offer.winBonus * mult) / 5000) * 5000,
                         share: share !== null ? share : undefined
                     };
-                    addInbox('💼', `Sponsorvertrag: ${offer.name}`, `${offer.name} ist neuer ${slot === 'main' ? 'Trikotsponsor' : (slot === 'kit' ? 'Ausrüster' : 'Bandenpartner')} bis ${seasonEnd + years - 1}. Antrittsprämie: +${formatMoneyShort(finalSignOn)}.${share !== null ? ` Fanartikel-Beteiligung: ${Math.round(share * 100)}%.` : ''}`, 'sponsor');
+                    if (slot === 'naming' && typeof changeFanMood === 'function') changeFanMood(-6, `Stadion wird umbenannt in „${offer.stadiumName}“`);
+                    addInbox('💼', `Sponsorvertrag: ${offer.name}`, `${offer.name} ist neuer ${slot === 'main' ? 'Trikotsponsor' : (slot === 'kit' ? 'Ausrüster' : (slot === 'naming' ? `Namenssponsor – das Stadion heißt ab sofort „${offer.stadiumName}“. Viele Fans sind wenig begeistert (−6 Fan-Stimmung)` : 'Bandenpartner'))} bis ${seasonEnd + years - 1}. Antrittsprämie: +${formatMoneyShort(finalSignOn)}.${share !== null ? ` Fanartikel-Beteiligung: ${Math.round(share * 100)}%.` : ''}`, 'sponsor');
                     setStatus(`💼 Vertrag mit ${offer.name} unterschrieben (+${formatMoneyShort(finalSignOn)} Antritt)!`);
                 } else if (n.status === 'aborted') {
                     GameState.sponsors[poolKey] = GameState.sponsors[poolKey].filter(o => o.id !== offer.id);
@@ -838,6 +882,7 @@ function renderSponsorsView(viewport) {
             activeNegotiation = null;
             ensureSponsorOffersInitialized(true);
             if (GameState.sponsors.kit) GameState.sponsors.offersKit = [];
+            GameState.sponsors.offersNaming = GameState.sponsors.naming ? [] : generateNamingOffers();
             renderHeader();
             setStatus("Neue Sponsoren-Angebote eingetroffen (-100k €)!");
             renderSponsorsView(viewport);
@@ -875,7 +920,7 @@ function renderStadiumView(viewport) {
     }
     const upgrades = STADIUM_UPGRADES.map(up => ({ up, offer: getUpgradeOffer(club, up) }));
     viewport.innerHTML = `
-        <h2 class="section-title">🏟️ ${st.name.toUpperCase()}</h2>
+        <h2 class="section-title">🏟️ ${escHtml(getStadiumDisplayName(club).toUpperCase())}</h2>${GameState.sponsors.naming ? `<p style="font-size:0.62rem; color:#444; margin:-4px 0 6px 0;">Traditionsname: ${escHtml(st.name)} • Namenssponsor ${escHtml(GameState.sponsors.naming.name)} bis ${GameState.sponsors.naming.untilYear}</p>` : ''}
         <button id="btn-view-stadium" type="button" class="bmh-btn primary" style="width:100%; margin-bottom:8px; padding:10px;">🏟️ STADION ANSEHEN</button>
         <div class="kpi-grid">
             <div class="kpi-card">

@@ -374,6 +374,10 @@ function toggleLivePause() {
         finalizeLiveMatchday();
         return;
     }
+    if (liveMatchState.etBreak && liveMatchState.isPaused) {      // v1.22: Pause in der Verlängerung / vor dem Elfmeterschießen
+        resumeFromEtBreak();
+        return;
+    }
     liveMatchState.isPaused = !liveMatchState.isPaused;
     liveMatchState.pauseReason = liveMatchState.isPaused ? "⏸ MANUELLE PAUSE" : "";
     if (!liveMatchState.isPaused) {
@@ -1122,8 +1126,8 @@ const ACTION_LIB = [
     [2, 'free', false, c => `Freistoß von der rechten Seite, ${c.a} schlägt ihn in die Box – ${c.d} klärt per Kopf.`],
     [1, 'free', true,  c => `Freistoß aus 18 Metern! ${c.a} schießt – Pfosten! Der Nachschuss von ${c.b} wird geblockt.`],
     [2, 'free', false, c => `Freistoß aus 30 Metern: ${c.a} versucht es einfach mal – der Ball fliegt weit über das Tor.`],
-    [3, 'corner', false, c => `Eckball von der rechten Seite durch ${c.a} – ${c.d} köpft die Kugel aus der Gefahrenzone.`],
-    [3, 'corner', false, c => `Ecke von links: ${c.a} zirkelt den Ball an den Fünfer, ${c.b} verpasst um Zentimeter.`],
+    [3, 'cornerR', false, c => `Eckball von der rechten Seite durch ${c.a} – ${c.d} köpft die Kugel aus der Gefahrenzone.`],
+    [3, 'cornerL', false, c => `Ecke von links: ${c.a} zirkelt den Ball an den Fünfer, ${c.b} verpasst um Zentimeter.`],
     [2, 'corner', false, c => `Kurz ausgeführte Ecke von ${c.a} auf ${c.b} – der Abschluss wird geblockt.`],
     [1, 'corner', true,  c => `Eckball: ${c.a} schlägt ihn scharf an den ersten Pfosten – ${c.gk} faustet im letzten Moment weg, gefährlich!`],
     [3, 'shot', false, c => `${c.a} zieht aus 20 Metern ab – ${c.gk} hat keine Mühe.`],
@@ -1176,10 +1180,12 @@ function buildActionTickerEntry(minLabel, um, hStr, aStr) {
     } while (idx === st.lastActionIdx && guard++ < 6);
     st.lastActionIdx = idx;
     const [, kind, big, fn] = ACTION_LIB[idx];
-        let a = pickAttackerName(attXI);
-    if (kind === 'free' && attId === uid) {
-        const fk = getLineupPlayers().find(p => hasSkill(p, 'freistoss'));
-        if (fk && attXI.all.some(x => x.name === fk.name)) a = fk.name;
+    let a = pickAttackerName(attXI);
+    // v1.22: Standards schießt der festgelegte Schütze (eigenes Team) bzw. der beste Schütze (Gegner)
+    const spKind = kind === 'free' ? 'fk' : (kind === 'cornerL' ? 'cl' : (kind === 'cornerR' ? 'cr' : (kind === 'corner' ? (Math.random() < 0.5 ? 'cl' : 'cr') : null)));
+    if (spKind) {
+        const t = pickSetPieceTakerFor(attId, spKind);
+        if (t && attXI.all.some(x => x.name === t.name)) a = t.name;
     }
     // Spieler der ausführenden Mannschaft fett, Spieler der anderen Mannschaft mit Vereinskürzel – jede Szene ist eindeutig
     const defTag = getTickerShortName(homeAttacks ? um.awayName : um.homeName);
@@ -1192,7 +1198,7 @@ function buildActionTickerEntry(minLabel, um, hStr, aStr) {
         opp: homeAttacks ? um.awayName : um.homeName
     };
     if (kind === 'shot' || big) { if (homeAttacks) st.stats.homeShots++; else st.stats.awayShots++; }
-    if (kind === 'corner') { if (homeAttacks) st.stats.homeCorners++; else st.stats.awayCorners++; }
+    if (kind.startsWith('corner')) { if (homeAttacks) st.stats.homeCorners++; else st.stats.awayCorners++; }
     addLiveTickerEntry(minLabel, homeAttacks ? 'home' : 'away', 'info', fn(ctx));
 }
 
@@ -1237,12 +1243,25 @@ function tickLiveMatchday(silentRender = false) {
             return;
         }
         const endMin = liveMatchState.etStage ? 120 : 90;
+        if (liveMatchState.etStage && liveMatchState.minute === 105 && !liveMatchState.etHalfDone) {
+            // v1.22: Halbzeitpause in der Verlängerung
+            liveMatchState.etHalfDone = true;
+            liveMatchState.isPaused = true;
+            liveMatchState.etBreak = 'half';
+            liveMatchState.pauseReason = '⏸ HALBZEIT DER VERLÄNGERUNG';
+            stopLiveTickerTimer();
+            SoundFX.playWhistle('halftime');
+            const um = liveMatchState.userMatch;
+            addLiveTickerEntry("105'", "system", "halftime", `⏸ HALBZEIT DER VERLÄNGERUNG – Stand: ${um.homeName} ${um.homeGoals}:${um.awayGoals} ${um.awayName}. Noch 15 Minuten!`);
+            if (!silentRender) { renderHeader(); renderView('liveticker'); }
+            return;
+        }
         if (liveMatchState.minute < endMin) {
             liveMatchState.minute++;
             minLabel = `${liveMatchState.minute}'`;
             if (liveMatchState.etStage) {
                 isStoppageMinute = true;                          // andere Spiele sind bereits beendet
-                if (liveMatchState.minute === 106) addLiveTickerEntry("105'", "system", "halftime", `🔄 SEITENWECHSEL in der Verlängerung – Stand: ${liveMatchState.userMatch.homeName} ${liveMatchState.userMatch.homeGoals}:${liveMatchState.userMatch.awayGoals} ${liveMatchState.userMatch.awayName}`);
+                if (liveMatchState.minute === 106) addLiveTickerEntry("106'", "system", "halftime", `🔄 Weiter geht's – die zweite Hälfte der Verlängerung läuft!`);
             }
         } else if (liveMatchState.etStage) {
             // Ende der Verlängerung
@@ -1347,7 +1366,7 @@ function tickLiveMatchday(silentRender = false) {
         // Rote Karte gegen den Gegner: er wird schwächer, du stärker
         const oppRedMult = (liveMatchState.oppReds || 0) > 0 ? { own: 1 + 0.18 * liveMatchState.oppReds, opp: Math.pow(0.82, liveMatchState.oppReds) } : { own: 1, opp: 1 };
         const userHome = um.homeId === GameState.activeClubId;
-                const stdMult = getStandardsGoalMult() * getSkillGoalMult();   // Standards-Training & Freistoß-/Elfmeterspezialisten                                  // Standards-Training: eigene Torgefahr
+                const stdMult = getStandardsGoalMult() * getSetPieceGoalMult();   // Standards-Training & Freistoß-/Elfmeterspezialisten                                  // Standards-Training: eigene Torgefahr
         const pHomeGoal = Math.max(0.003, Math.min(0.058, (rates.lh * goalFactor * (userHome ? oppRedMult.own * stdMult : oppRedMult.opp)) / 90));
         const pAwayGoal = Math.max(0.003, Math.min(0.055, (rates.la * goalFactor * (userHome ? oppRedMult.opp : oppRedMult.own * stdMult)) / 90));
 
@@ -1357,7 +1376,8 @@ function tickLiveMatchday(silentRender = false) {
         if (Math.random() < pHomeGoal) {
             um.homeGoals++;
             liveMatchState.stats.homeShots++;
-            const scorer = pickLiveScorer(um.homeId);
+            const gv = buildGoalVariant(um.homeId, userIsHome, um, minLabel);
+            const scorer = gv.scorer;
             um.events.push({
                 minute: liveMatchState.minute,
                 side: "home",
@@ -1367,9 +1387,9 @@ function tickLiveMatchday(silentRender = false) {
             });
             if (userIsHome) {
                 if (scorer) adjustPlayerMotivation(scorer, 3);
-                addLiveTickerEntry(minLabel, "home", "goal", `⚽ TOR FÜR ${um.homeName.toUpperCase()}! <strong>${scorer ? scorer.name : 'Stürmer'}</strong> trifft zum ${um.homeGoals}:${um.awayGoals}!`);
+                addLiveTickerEntry(minLabel, "home", "goal", `⚽ TOR FÜR ${um.homeName.toUpperCase()}! ${gv.text} ${um.homeGoals}:${um.awayGoals}!`);
             } else {
-                addLiveTickerEntry(minLabel, "home", "opp-goal", `⚽ TOR FÜR ${um.homeName.toUpperCase()}! <strong>${scorer ? scorer.name : 'Stürmer'}</strong> trifft zum ${um.homeGoals}:${um.awayGoals}.`);
+                addLiveTickerEntry(minLabel, "home", "opp-goal", `⚽ TOR FÜR ${um.homeName.toUpperCase()}! ${gv.text} ${um.homeGoals}:${um.awayGoals}.`);
             }
             highlightOccurred = true;
         }
@@ -1378,7 +1398,8 @@ function tickLiveMatchday(silentRender = false) {
         if (!highlightOccurred && Math.random() < pAwayGoal) {
             um.awayGoals++;
             liveMatchState.stats.awayShots++;
-            const scorer = pickLiveScorer(um.awayId);
+            const gv = buildGoalVariant(um.awayId, !userIsHome, um, minLabel);
+            const scorer = gv.scorer;
             um.events.push({
                 minute: liveMatchState.minute,
                 side: "away",
@@ -1388,9 +1409,9 @@ function tickLiveMatchday(silentRender = false) {
             });
             if (!userIsHome) {
                 if (scorer) adjustPlayerMotivation(scorer, 3);
-                addLiveTickerEntry(minLabel, "away", "goal", `⚽ TOR FÜR ${um.awayName.toUpperCase()}! <strong>${scorer ? scorer.name : 'Stürmer'}</strong> trifft zum ${um.homeGoals}:${um.awayGoals}!`);
+                addLiveTickerEntry(minLabel, "away", "goal", `⚽ TOR FÜR ${um.awayName.toUpperCase()}! ${gv.text} ${um.homeGoals}:${um.awayGoals}!`);
             } else {
-                addLiveTickerEntry(minLabel, "away", "opp-goal", `⚽ TOR FÜR ${um.awayName.toUpperCase()}! <strong>${scorer ? scorer.name : 'Stürmer'}</strong> trifft zum ${um.homeGoals}:${um.awayGoals}.`);
+                addLiveTickerEntry(minLabel, "away", "opp-goal", `⚽ TOR FÜR ${um.awayName.toUpperCase()}! ${gv.text} ${um.homeGoals}:${um.awayGoals}.`);
             }
             highlightOccurred = true;
         }
@@ -1427,7 +1448,7 @@ function tickLiveMatchday(silentRender = false) {
                         minLabel,
                         "user",
                         "injury",
-                        `🚑 VERLETZUNG! ${victimObj.player.name} (${reason}) muss raus → 🔄 AUTO-WECHSEL: ${subRes.subIn.name} (${subRes.subIn.pos}) kommt aufs Feld! (Wechsel ${subRes.subsUsed}/5)`
+                        `🚑 VERLETZUNG! ${victimObj.player.name} (${reason}) muss raus → 🔄 AUTO-WECHSEL: ${subRes.subIn.name} (${subRes.subIn.pos}) kommt aufs Feld! (Wechsel ${subRes.subsUsed}/${liveMatchState.maxSubs})`
                     );
                 } else {
                     addLiveTickerEntry(
@@ -1450,7 +1471,7 @@ function tickLiveMatchday(silentRender = false) {
                     minLabel,
                     "user",
                     "injury",
-                    `🚑 VERLETZUNG! ${victimObj.player.name} (${victimObj.player.pos} • ${reason}) muss verletzt vom Platz! ${subHint}`
+                    `${typeof INJURY_TICKER_TEXTS !== 'undefined' ? pickOne(INJURY_TICKER_TEXTS)(victimObj.player.name, reason) : `🚑 VERLETZUNG! ${victimObj.player.name} (${reason}) muss verletzt vom Platz!`} ${subHint}`
                 );
                 showLiveInAppAlert({
                     type: "injury",
@@ -1574,7 +1595,9 @@ function tickLiveMatchday(silentRender = false) {
                         if (Math.random() < 0.115) {
                 // Spielszenen immer mit Mannschaft und Spielernamen; ohne Mannschaftsbezug nur noch Wetter-Hinweise
                 const wxComments = WEATHER_COMMENTS[um.weather];
-                if (wxComments && Math.random() < 0.12) {
+                if (typeof TICKER_QUIPS !== 'undefined' && Math.random() < 0.07) {
+                    addLiveTickerEntry(minLabel, "neutral", "info", `💬 ${pickOne(TICKER_QUIPS)}`);
+                } else if (wxComments && Math.random() < 0.12) {
                     addLiveTickerEntry(minLabel, "neutral", "info", `${wx.icon} ${wxComments[Math.floor(Math.random() * wxComments.length)]}`);
                 } else {
                     buildActionTickerEntry(minLabel, um, hStr, aStr);
@@ -1644,7 +1667,7 @@ function performManualLiveSub(pitchSlotIdx, benchIdx) {
         minLbl,
         "user",
         "sub",
-        `🔄 WECHSEL (${liveMatchState.subsUsed}/5): ${inPlayer.name} (${inPlayer.pos}) kommt für ${outPlayer ? outPlayer.name : 'freien Platz'}.`
+        `🔄 WECHSEL (${liveMatchState.subsUsed}/${liveMatchState.maxSubs}): ${inPlayer.name} (${inPlayer.pos}) kommt für ${outPlayer ? outPlayer.name : 'freien Platz'}.`
     );
     setStatus(`🔄 Wechsel ${liveMatchState.subsUsed}/5: ${inPlayer.name} eingewechselt!`);
     renderView('liveticker');
@@ -1870,6 +1893,10 @@ function finalizeLiveMatchdayInner() {
             if (isHome && GameState.sponsors.boards) {
                 sponsorIncome += GameState.sponsors.boards.perMatch || 0;
                 if (won) sponsorIncome += GameState.sponsors.boards.winBonus || 0;
+            }
+            if (isHome && GameState.sponsors.naming) {
+                sponsorIncome += GameState.sponsors.naming.perMatch || 0;
+                if (won) sponsorIncome += GameState.sponsors.naming.winBonus || 0;
             }
             if (GameState.sponsors.kit) {
                 sponsorIncome += GameState.sponsors.kit.perMatch || 0;
@@ -2136,12 +2163,14 @@ function startLiveExtraTime(silentRender) {
     st.minute = 90;
     st.stoppageElapsed = 0;
     st.isPaused = true;
+    st.etBreak = 'start';
+    st.maxSubs = Math.max(st.maxSubs || 5, 6);                 // Regel: ein zusätzlicher Wechsel in der Verlängerung
     st.pauseReason = "⏱ VERLÄNGERUNG – kurze Pause, dann geht es weiter";
     stopLiveTickerTimer();
     SoundFX.playWhistle('halftime');
     const agg = liveKoAggregate();
     if (agg.leg1) addLiveTickerEntry("90'", "system", "halftime", `📊 Gesamtstand nach 90 Minuten: ${um.homeName} ${agg.hg}:${agg.ag} ${um.awayName} (Hinspiel ${agg.leg1.homeGoals}:${agg.leg1.awayGoals})`);
-    addLiveTickerEntry("90'", "system", "halftime", `⏱️ VERLÄNGERUNG! Nach 90 Minuten steht es ${um.homeName} ${um.homeGoals}:${um.awayGoals} ${um.awayName} – es geht in die Extrazeit (2 × 15 Minuten). Jetzt noch Wechsel oder Taktik anpassen, dann ▶ WEITER.`);
+    addLiveTickerEntry("90'", "system", "halftime", `⏱️ VERLÄNGERUNG! Nach 90 Minuten steht es ${um.homeName} ${um.homeGoals}:${um.awayGoals} ${um.awayName} – es geht in die Extrazeit (2 × 15 Minuten). Ein 6. Wechsel ist jetzt erlaubt.`);
     if (!silentRender) {
         renderHeader();
         renderView('liveticker');
@@ -2196,6 +2225,7 @@ function startLivePenalties() {
     st.penState.first = st.penState.turn;
     st.minute = 120;
     st.isPaused = true;
+    st.etBreak = 'pens';
     st.pauseReason = "🎯 ELFMETERSCHIESSEN – mit ▶ WEITER geht es los";
     stopLiveTickerTimer();
     SoundFX.playWhistle('halftime');
@@ -2217,6 +2247,7 @@ function tickLivePenalty(silentRender) {
     const ps = st.penState;
     const um = st.userMatch;
     if (!ps || ps.done) return;
+    if (!ps.orderApplied) applyUserPenaltyOrder();         // Auswahl bzw. Co-Trainer
     const side = ps.turn;
     const isHome = side === 'h';
     const clubId = isHome ? um.homeId : um.awayId;

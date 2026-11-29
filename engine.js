@@ -489,6 +489,7 @@ function renderView(viewName) {
     }
     // Titel gewonnen? Feier mit Pokalbild zeigen – liegt über einer anschließenden Pressekonferenz (erst feiern, dann Interview)
     if (!liveMatchState && typeof showPendingCelebration === 'function') showPendingCelebration();
+    if (!liveMatchState && typeof showDayRunOverlay === 'function' && viewName !== 'interview') showDayRunOverlay();
 }
 
 function setStatus(msg) {

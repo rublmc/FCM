@@ -180,6 +180,12 @@ function executePendingTransfers() {
               executeAiSigning(pt, p);
           } else if (pt.dir === 'out') {
               if (p.clubId !== uid) return;
+            const buyer = GameState.clubs[pt.toId];
+            if (buyer && (buyer.budget || 0) < pt.fee) {
+                p.pendingMove = false;
+                addInbox('❌', `Verkauf geplatzt: ${p.name}`, `${buyer.name} kann die vereinbarte Ablöse (${formatMoneyShort(pt.fee)}) zum Fensterstart nicht aufbringen. ${p.name} bleibt bei dir und kann wieder auf die Transferliste.`, 'transfer');
+                return;
+            }
             completePlayerSale(p, pt.toId, pt.fee);
             addInbox('✅', `Wechsel vollzogen: ${p.name}`, `${p.name} ist jetzt offiziell bei ${getAnyClubName(pt.toId)}. Ablöse: ${formatMoneyShort(pt.fee)}.`, 'transfer');
         }
@@ -327,7 +333,7 @@ function buildClubSquadHtml(clubId) {
                 </div>
                 <button id="btn-club-back" type="button" class="bmh-btn small-btn">◀ TABELLE</button>
             </div>
-${isOwn ? '<p style="font-size:0.68rem; color:#555; margin-bottom:4px;">Das ist dein eigener Kader.</p>' : '<p style="font-size:0.64rem; color:#444; margin-bottom:6px;">👆 Tippe auf einen Spieler für die <strong>Spielerkarte</strong>. Mit <strong>ANGEBOT</strong> wirbst du ihn ab: erst Ablöse mit dem Verein, dann Vertrag mit dem Spieler. Stammspieler sind teuer, und andere Vereine können mitbieten.</p>'}
+${isOwn ? '<p style="font-size:0.68rem; color:#555; margin-bottom:4px;">Das ist dein eigener Kader.</p>' : '<p style="font-size:0.64rem; color:#444; margin-bottom:6px;">👆 Tippe auf einen Spieler für die <strong>Spielerkarte</strong>. Mit <strong>KAUF</strong> wirbst du ihn ab: erst Vertrag mit dem Spieler, dann Ablöse mit dem Verein. Mit <strong>LEIHE</strong> holst du ihn bis Saisonende. Stammspieler sind teuer, und andere Vereine können mitbieten.</p>'}
             ${viewedPlayerId && squad.some(p => p.id === viewedPlayerId) ? buildOtherPlayerCardHtml(squad.find(p => p.id === viewedPlayerId)) : ''}
             <table class="bmh-table">
 <thead><tr><th style="width:9%;">POS</th><th style="width:8%;">FORM</th><th style="width:38%;">SPIELER</th><th style="width:11%;">STÄ</th><th style="width:17%;">WERT</th><th style="width:17%;">AKT.</th></tr></thead>

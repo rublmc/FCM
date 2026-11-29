@@ -17,7 +17,7 @@ function buildMenuTiles() {
     const c = ensureCareerInitialized();
     const titles = c.titles.filter(x => x.type !== 'promo').length;
     const ev = phase === 'season' ? describeUserEvent(getNextUserEvent()) : null;
-    const openSponsors = ['main', 'boards', 'kit'].filter(k => !GameState.sponsors[k]).length;
+    const openSponsors = ['main', 'boards', 'kit', 'naming'].filter(k => !GameState.sponsors[k]).length;
     const myComps = GameState.cups ? Object.values(GameState.cups.comps).filter(x => x.teams.includes(GameState.activeClubId)) : [];
     const aliveComps = myComps.filter(x => x.alive[GameState.activeClubId] || x.winner === GameState.activeClubId).length;
     const proj = GameState.stadiumProject;

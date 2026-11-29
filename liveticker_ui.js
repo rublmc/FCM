@@ -138,7 +138,7 @@ function renderLiveTickerView(viewport) {
 
     // 2b. Kompaktes Unterbrechungs-Banner (nur bei manueller Pause ohne In-App-Alert)
     let interruptionHtml = "";
-    if (!inAppAlertHtml && st.isPaused && st.phase !== 'HALFTIME' && st.phase !== 'FULLTIME' && st.phase !== 'PREMATCH') {
+    if (!inAppAlertHtml && st.isPaused && !st.etBreak && st.phase !== 'HALFTIME' && st.phase !== 'FULLTIME' && st.phase !== 'PREMATCH') {
         interruptionHtml = `
             <div class="live-pause-banner" style="padding:7px 9px; margin-bottom:6px;">
                 <div style="font-weight:bold; font-size:0.74rem; margin-bottom:4px;">${st.pauseReason || '⏸ PAUSE'}</div>
@@ -388,6 +388,7 @@ function renderLiveTickerView(viewport) {
                             <span class="pitch-node-form">${player ? getFormArrow(player) : ''}</span>
                             <span class="pitch-node-rating">${player ? effRating.toFixed(1) : '--'}</span>
                         </div>
+                        ${player ? secondPosHtml(player, slotPos) : ''}
                         <div class="pitch-node-name">${labelText}</div>
                         ${player && typeof liveGrades[player.id] === 'number' ? `<div class="pitch-node-grade ${gradeClass(liveGrades[player.id])}">Note ${gradeLabel(liveGrades[player.id])}</div>` : ''}
                     </div>
@@ -405,6 +406,8 @@ function renderLiveTickerView(viewport) {
                 </div>
                 ${redHintHtml}
             `;
+        } else if (liveTacticsDisplayMode === 'opp') {
+            pitchOrListHtml = buildOpponentPitchHtml();
         } else if (liveTacticsDisplayMode === 'grades') {
             const gr = getGradeRows(getLiveGrades());
             pitchOrListHtml = `
@@ -463,6 +466,7 @@ function renderLiveTickerView(viewport) {
                         <button type="button" class="sort-btn btn-live-tac-mode ${liveTacticsDisplayMode === 'pitch' ? 'active' : ''}" data-mode="pitch" style="padding:2px 7px; font-size:0.64rem;">⚽ SPIELFELD</button>
                         <button type="button" class="sort-btn btn-live-tac-mode ${liveTacticsDisplayMode === 'list' ? 'active' : ''}" data-mode="list" style="padding:2px 7px; font-size:0.64rem;">☰ LISTE</button>
                         <button type="button" class="sort-btn btn-live-tac-mode ${liveTacticsDisplayMode === 'grades' ? 'active' : ''}" data-mode="grades" style="padding:2px 7px; font-size:0.64rem;">📝 NOTEN</button>
+                        <button type="button" class="sort-btn btn-live-tac-mode ${liveTacticsDisplayMode === 'opp' ? 'active' : ''}" data-mode="opp" style="padding:2px 7px; font-size:0.64rem;">👀 GEGNER</button>
                     </div>
                 </div>
 
@@ -504,6 +508,7 @@ ${!liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH' ?
         ${inAppAlertHtml}
         ${scoreboardHtml}
         ${interruptionHtml}
+        ${inAppAlertHtml ? '' : buildExtraTimeBreakHtml()}
         ${prematchHtml}
         ${halftimeHtml}
         ${fulltimeHtml}
@@ -573,6 +578,7 @@ ${!liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH' ?
         });
     }
 
+    bindExtraTimeBreak(() => renderLiveTickerView(viewport));
     const resumeBannerBtn = document.getElementById('btn-resume-from-banner');
     if (resumeBannerBtn) resumeBannerBtn.addEventListener('click', () => toggleLivePause());
 
@@ -621,7 +627,7 @@ ${!liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH' ?
     document.querySelectorAll('.btn-live-tac-mode').forEach(btn => {
         btn.addEventListener('click', (e) => {
             const m = e.currentTarget.dataset.mode;
-            if (m === 'pitch' || m === 'list' || m === 'grades') {
+            if (m === 'pitch' || m === 'list' || m === 'grades' || m === 'opp') {
                 liveTacticsDisplayMode = m;
                 renderLiveTickerView(viewport);
             }

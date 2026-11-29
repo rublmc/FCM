@@ -588,7 +588,10 @@ function finishInterview() {
         provocative: 'Trainer provoziert – und spaltet die Gemüter',
         angry: 'Trainer verliert die Contenance vor der Presse',
         humble: 'Trainer überzeugt mit Bescheidenheit',
-        cool: 'Trainer wirkt souverän und gelassen'
+        cool: 'Trainer wirkt souverän und gelassen',
+        yes: 'Trainer bezieht klar Stellung',
+        no: 'Trainer erteilt klare Absagen',
+        dodge: 'Trainer weicht heiklen Fragen aus'
     };
     addInbox('🎙️', `Pressestimmen: ${headlines[dom]}`, `${st.reporter} fasst dein Interview zusammen.\nPräsidium ${t.b >= 0 ? '+' : ''}${t.b} • Fans ${t.f >= 0 ? '+' : ''}${Math.round(t.f * 0.8)} • Öffentlichkeit ${t.p >= 0 ? '+' : ''}${t.p}${t.m ? ` • Mannschaft ${t.m > 0 ? '+' : ''}${Math.round(t.m / 2)}% Motivation` : ''}`, 'board');
     const after = st.after;
