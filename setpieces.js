@@ -1,5 +1,5 @@
 // ==========================================
-// FC MANAGER 27 - MODUL: STANDARDS, ELFMETERSCHÜTZEN & GEGNER-AUFSTELLUNG (v1.22)
+// FC MANAGER 27 - MODUL: STANDARDS, ELFMETERSCHÜTZEN & GEGNER-AUFSTELLUNG
 // • Unter 📋 TAKTIK legst du feste Schützen fest: Freistöße, Elfmeter, Ecken links, Ecken rechts.
 //   Steht der Schütze nicht (mehr) auf dem Platz, übernimmt automatisch der beste verfügbare Spieler.
 // • Vor dem Elfmeterschießen wählst du die 5 Schützen und ihre Reihenfolge – oder lässt den Co-Trainer entscheiden.
@@ -23,7 +23,7 @@ function ensureSetPieces() {
 // Spieler, die gerade auf dem Platz stehen (live: ohne Verletzte/Rote Karte)
 function getOnPitchPlayers() {
     const sq = getClubPlayers();
-    const st = typeof liveMatchState !== 'undefined' ? liveMatchState : null;
+    const st = liveMatchState;
     return (GameState.tactics.lineup || []).map(id => sq.find(p => p.id === id)).filter(p => {
         if (!p) return false;
         if (st && st.userMatch) {
@@ -37,7 +37,7 @@ function getOnPitchPlayers() {
 function setPieceScore(p, kind) {
     if (!p) return -99;
     if (p.pos === 'TW') return -50;
-    const attr = (k) => (typeof getPlayerAttr === 'function' ? (getPlayerAttr(p, k) || p.rating) : p.rating);
+    const attr = (k) => (getPlayerAttr(p, k) || p.rating);
     let s;
     if (kind === 'pen') s = attr('shoot') * 0.7 + attr('iq') * 0.3 + (hasSkill(p, 'elfmeter') ? 2.5 : 0) + (hasSkill(p, 'freistoss') ? 0.4 : 0);
     else if (kind === 'fk') s = attr('shoot') * 0.5 + attr('tech') * 0.5 + (hasSkill(p, 'freistoss') ? 2.5 : 0);
@@ -70,7 +70,7 @@ function pickSetPieceTakerFor(clubId, kind) {
         const p = getSetPieceTaker(kind);
         return p ? { id: p.id, name: p.name } : null;
     }
-    const xi = typeof getLiveSideXI === 'function' && liveMatchState ? getLiveSideXI(clubId) : null;
+    const xi = liveMatchState ? getLiveSideXI(clubId) : null;
     if (!xi || !xi.outfield.length) return null;
     const real = xi.outfield.map(x => (x.id ? GameState.players.find(p => p.id === x.id) : null)).filter(Boolean);
     if (real.length) {
@@ -181,7 +181,7 @@ function buildPenaltyPickHtml() {
         </select>`;
     const dup = new Set(pick.filter(Boolean)).size < pick.filter(Boolean).length;
     return `
-        <p style="font-size:0.64rem; color:#d3f9d8; margin:4px 0;">Wähle deine 5 Schützen in der Reihenfolge – oder überlasse es dem Co-Trainer. Steht es nach 5 Schützen unentschieden, schießen die übrigen Spieler weiter.</p>
+        <p style="font-size:0.64rem; color:var(--ic-mint); margin:4px 0;">Wähle deine 5 Schützen in der Reihenfolge – oder überlasse es dem Co-Trainer. Steht es nach 5 Schützen unentschieden, schießen die übrigen Spieler weiter.</p>
         <div style="display:grid; grid-template-columns:1fr; gap:2px;">${[0, 1, 2, 3, 4].map(sel).join('')}</div>
         ${dup ? '<p style="font-size:0.62rem; color:#ffb3b3;">⚠️ Ein Spieler steht doppelt in der Liste – er schießt nur einmal, die Lücke füllt der Co-Trainer.</p>' : ''}
         <button id="btn-pen-coach" type="button" class="bmh-btn small-btn" style="width:100%; margin:4px 0;">🧑‍🏫 CO-TRAINER WÄHLT DIE SCHÜTZEN</button>`;
@@ -210,13 +210,13 @@ function buildExtraTimeBreakHtml() {
     const next = st.etBreak === 'start' ? "▶ ANPFIFF VERLÄNGERUNG (91')" : (st.etBreak === 'half' ? "▶ ANPFIFF 2. HÄLFTE DER VERLÄNGERUNG (106')" : '▶ ELFMETERSCHIESSEN STARTEN');
     const talk = st.etBreak !== 'pens' ? `
         <div class="teamtalk-grid" style="gap:4px; margin-bottom:6px;">
-            ${ET_TALKS.map(t => `<button type="button" class="teamtalk-btn btn-et-talk ${st.etTalk === t.id ? 'selected' : ''}" data-talk="${t.id}" style="padding:4px 6px;"><strong style="font-size:0.68rem;">${t.icon} ${t.title}</strong><span style="display:block; font-size:0.58rem; color:#d3f9d8;">${t.desc}</span></button>`).join('')}
+            ${ET_TALKS.map(t => `<button type="button" class="teamtalk-btn btn-et-talk ${st.etTalk === t.id ? 'selected' : ''}" data-talk="${t.id}" style="padding:4px 6px;"><strong style="font-size:0.68rem;">${t.icon} ${t.title}</strong><span style="display:block; font-size:0.58rem; color:var(--ic-mint);">${t.desc}</span></button>`).join('')}
         </div>` : buildPenaltyPickHtml();
     return `
         <div class="negotiation-box" style="padding:8px; margin-bottom:6px;">
             <h3 style="font-size:0.78rem; margin-bottom:2px;">${title}</h3>
             <p style="font-size:0.7rem; margin:2px 0 6px 0;">Stand: <strong>${um.homeName} ${um.homeGoals}:${um.awayGoals} ${um.awayName}</strong> • Wechsel ${st.subsUsed}/${st.maxSubs}</p>
-            ${typeof buildHalftimeGradesHtml === 'function' && st.etBreak !== 'pens' ? buildHalftimeGradesHtml() : ''}
+            ${st.etBreak !== 'pens' ? buildHalftimeGradesHtml() : ''}
             ${talk}
             ${st.etBreak !== 'pens' ? '<button id="btn-et-open-tactics" type="button" class="bmh-btn small-btn" style="width:100%; margin-bottom:6px;">📋 TAKTIK, WECHSEL & FORMATION ANPASSEN</button>' : ''}
             <button id="btn-et-continue" class="bmh-btn gold-btn" style="width:100%; padding:9px; font-size:0.80rem;">${next}</button>
@@ -247,7 +247,7 @@ function bindExtraTimeBreak(rerender) {
     if (!st || !st.etBreak) return;
     document.querySelectorAll('.btn-et-talk').forEach(b => b.addEventListener('click', (e) => { applyEtTalk(e.currentTarget.dataset.talk); rerender(); }));
     const tac = document.getElementById('btn-et-open-tactics');
-    if (tac) tac.addEventListener('click', () => { st.activeSubTab = 'livetactics'; liveTacticsDisplayMode = 'pitch'; rerender(); });
+    if (tac) tac.addEventListener('click', () => { st.activeSubTab = 'livetactics'; UI.liveTacticsDisplayMode = 'pitch'; rerender(); });
     const go = document.getElementById('btn-et-continue');
     if (go) go.addEventListener('click', () => { resumeFromEtBreak(); });
     bindPenaltyPick(rerender);
@@ -262,14 +262,13 @@ function resumeFromEtBreak() {
     st.isPaused = false;
     st.pauseReason = '';
     st.activeSubTab = 'ticker';
-    if (typeof SoundFX !== 'undefined' && SoundFX.playWhistle) SoundFX.playWhistle('kickoff');
+    if (SoundFX.playWhistle) SoundFX.playWhistle('kickoff');
     startLiveTickerTimer();
     renderHeader();
     renderView('liveticker');
 }
 
 // ---------- Gegner-Aufstellung auf dem Spielfeld ----------
-let liveShowOpponent = false;
 const OPP_FORMATION_COORDS = {
     TW: [{ x: 50, y: 88 }], LV: [{ x: 15, y: 69 }], IV: [{ x: 38, y: 72 }, { x: 62, y: 72 }, { x: 50, y: 74 }], RV: [{ x: 85, y: 69 }],
     DM: [{ x: 50, y: 58 }, { x: 35, y: 58 }], ZM: [{ x: 38, y: 47 }, { x: 62, y: 47 }, { x: 50, y: 50 }], LM: [{ x: 15, y: 45 }], RM: [{ x: 85, y: 45 }],
@@ -288,7 +287,7 @@ function buildOpponentPitchHtml() {
         const jitter = k > list.length ? (k - list.length) * 9 : 0;
         const real = p.id ? GameState.players.find(x => x.id === p.id) : null;
         const sec = real ? getSecondPositions(real) : [];
-        const sent = (st.oppSentOffNames || []).includes(p.name);
+        const sent = (st.oppSentOff || []).includes(p.name);
         return `<div class="pitch-node opp-node ${sent ? 'empty-slot' : ''}" style="left:${Math.min(92, c.x + jitter)}%; top:${c.y}%;">
                     <div class="pitch-node-top"><span class="pitch-node-pos">${p.pos}</span>${real ? `<span class="pitch-node-rating">${real.rating.toFixed(1)}</span>` : ''}</div>
                     ${sec.length ? `<div class="pitch-node-pos2">${sec.join('/')}</div>` : ''}

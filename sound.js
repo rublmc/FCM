@@ -14,7 +14,7 @@ const SoundFX = {
     silentEl: null,
 
     enabled() {
-        return typeof getSetting === 'function' ? Boolean(getSetting('sound')) : true;
+        return Boolean(getSetting('sound'));
     },
 
     // AudioContext erst nach einer Nutzer-Interaktion erzeugen (iPhone-Vorgabe)
@@ -232,7 +232,7 @@ const SoundFX = {
 
     // Berechnet alle Publikums-Klänge im Hintergrund (einmalig, ca. 2–8 Sekunden Rechenzeit in kleinen Scheiben)
     ensureCrowd() {
-        if (this.crowdQueued || typeof CrowdSynth === 'undefined') return;
+        if (this.crowdQueued) return;
         const ctx = this.ensure();
         if (!ctx) return;
         this.crowdQueued = true;
@@ -259,7 +259,7 @@ const SoundFX = {
     },
 
     crowdStatusLabel() {
-        const total = typeof CrowdSynth !== 'undefined' ? CrowdSynth.JOB_NAMES.length : 0;
+        const total = CrowdSynth.JOB_NAMES.length;
         if (!this.enabled()) return 'aus';
         if (this.crowdProgress >= total) return '✅ fertig berechnet';
         if (!this.crowdQueued) return '⏳ startet beim nächsten Tippen';
@@ -287,7 +287,7 @@ const SoundFX = {
     },
 
     baseExcite() {
-        const st = typeof liveMatchState !== 'undefined' ? liveMatchState : null;
+        const st = liveMatchState;
         if (!st || !st.userMatch) return 0.3;
         const m = st.minute || 0;
         let b = m <= 3 ? 0.5 : (m < 70 ? 0.22 : (m < 82 ? 0.32 : 0.42));
@@ -617,7 +617,7 @@ const SoundFX = {
 
     // Atmosphäre passend zum Live-Spiel an/aus (wird bei jeder Header-Aktualisierung geprüft)
     syncAmbience() {
-        const st = typeof liveMatchState !== 'undefined' ? liveMatchState : null;
+        const st = liveMatchState;
         const shouldRun = this.enabled() && st && st.userMatch && !st.isPaused &&
             (st.phase === 'FIRST_HALF' || st.phase === 'SECOND_HALF') &&
             (typeof document === 'undefined' || document.visibilityState !== 'hidden');

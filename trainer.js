@@ -40,13 +40,13 @@ const CLUB_COLOR_PALETTE = [
 ];
 
 function getClubColors(clubId) {
-    if (String(clubId).startsWith('nat_') && typeof natColors === 'function') return natColors(String(clubId).slice(4));   // Nationalmannschaft
+    if (String(clubId).startsWith('nat_')) return natColors(String(clubId).slice(4));   // Nationalmannschaft
     const club = GameState.clubs[clubId];
     if (club && Array.isArray(club.colors) && club.colors.length >= 2) return [club.colors[0], club.colors[1]];
     const name = (club ? club.name : getAnyClubName(clubId) || '').toLowerCase();
     const hit = CLUB_COLOR_HINTS.find(h => name.includes(h[0]));
     if (hit) return [hit[1], hit[2]];
-    return CLUB_COLOR_PALETTE[traitHash(String(clubId)) % CLUB_COLOR_PALETTE.length];
+    return CLUB_COLOR_PALETTE[hashString(String(clubId)) % CLUB_COLOR_PALETTE.length];
 }
 
 // ---------- Pokal-Formen ----------
@@ -123,14 +123,14 @@ function buildTrophySvg(type, clubId, opts = {}) {
     const [c1, c2] = getClubColors(clubId);
     const uid = 'tr' + (++trophySvgCounter) + '_' + Math.floor(Math.random() * 1e6);   // eindeutig je Bild (sonst schwarze Flächen in Safari)
     const w = 320, h = 400;
-    const skin = opts.skin || ['#f1c7a5', '#d9a47c', '#a8714c', '#7a4b2f'][traitHash(String(clubId) + 'skin') % 4];
-    const hair = ['#2b1d14', '#5a3a22', '#111111', '#c9a15a'][traitHash(String(clubId) + 'hair') % 4];
-    const striped = traitHash(String(clubId) + 'kit') % 3 === 0;
+    const skin = opts.skin || ['#f1c7a5', '#d9a47c', '#a8714c', '#7a4b2f'][hashString(String(clubId) + 'skin') % 4];
+    const hair = ['#2b1d14', '#5a3a22', '#111111', '#c9a15a'][hashString(String(clubId) + 'hair') % 4];
+    const striped = hashString(String(clubId) + 'kit') % 3 === 0;
     const small = opts.small;
     const confetti = small ? '' : Array.from({ length: 46 }, (_, i) => {
-        const x = (traitHash(uid + 'x' + i) % w), y = (traitHash(uid + 'y' + i) % (h - 120));
+        const x = (hashString(uid + 'x' + i) % w), y = (hashString(uid + 'y' + i) % (h - 120));
         const col = [c1, c2, '#e5b822', '#ffffff'][i % 4];
-        return `<rect x="${x}" y="${y}" width="6" height="11" fill="${col}" opacity="0.9" transform="rotate(${(traitHash(uid + 'r' + i) % 90) - 45} ${x} ${y})"/>`;
+        return `<rect x="${x}" y="${y}" width="6" height="11" fill="${col}" opacity="0.9" transform="rotate(${(hashString(uid + 'r' + i) % 90) - 45} ${x} ${y})"/>`;
     }).join('');
     return `
     <svg class="trophy-svg" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Spieler stemmt den Pokal">
@@ -263,17 +263,15 @@ function showPendingCelebration() {
     div.innerHTML = `
         <div class="trophy-card">
             <div class="trophy-kicker">🏆 ${TITLE_TYPE_LABEL[t.type] || 'TITEL!'}</div>
-            ${buildTrophySvg(t.type, t.clubId, { caption: `${t.club} • ${t.season}`, number: captain ? (traitHash(captain.id) % 23) + 1 : 10 })}
+            ${buildTrophySvg(t.type, t.clubId, { caption: `${t.club} • ${t.season}`, number: captain ? (hashString(captain.id) % 23) + 1 : 10 })}
             <div class="trophy-title">${t.name}</div>
             <div class="trophy-sub">${captain ? `Kapitän ${captain.name} stemmt den Pokal in den Nachthimmel!` : 'Die Mannschaft feiert!'}</div>
             <button id="btn-trophy-close" type="button" class="bmh-btn gold-btn" style="width:100%; padding:10px; margin-top:8px;">🎉 WEITER FEIERN</button>
         </div>`;
     document.body.appendChild(div);
-    if (typeof SoundFX !== 'undefined') {
-        SoundFX.ensureCrowd();
-        if (!SoundFX.playBuf('roar', { gain: 1 })) SoundFX.playUi('on');
-        setTimeout(() => SoundFX.playBuf('applause', { gain: 0.8 }), 2200);
-    }
+    SoundFX.ensureCrowd();
+    if (!SoundFX.playBuf('roar', { gain: 1 })) SoundFX.playUi('on');
+    setTimeout(() => SoundFX.playBuf('applause', { gain: 0.8 }), 2200);
     document.getElementById('btn-trophy-close').addEventListener('click', () => {
         GameState.pendingCelebrations.shift();
         saveGame();
@@ -284,7 +282,6 @@ function showPendingCelebration() {
 }
 
 // ---------- Ansicht ----------
-let trainerSubTab = 'career';           // 'career' | 'titles' | 'contract'
 
 function buildCareerHtml() {
     const c = ensureCareerInitialized();
@@ -315,7 +312,7 @@ function buildCareerHtml() {
     }).join('');
     return `
         <div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.84rem; color:#184d25; margin-bottom:6px;">🎓 ${GameState.meta.managerName || 'Trainer'}</h3>
+            <h3 style="font-size:0.84rem; color:var(--ic-green); margin-bottom:6px;">🎓 ${GameState.meta.managerName || 'Trainer'}</h3>
             <div class="kpi-grid">
                 <div class="kpi-card"><span class="kpi-label">STATIONEN</span><span class="kpi-value">${c.stations.length}</span></div>
                 <div class="kpi-card"><span class="kpi-label">TITEL / AUFSTIEGE</span><span class="kpi-value">🏆 ${majors} • ⬆️ ${promos}</span></div>
@@ -325,10 +322,10 @@ function buildCareerHtml() {
             <p style="font-size:0.66rem; color:#333;">Vertrag bis <strong>${coach.untilYear}</strong> • ${formatMoneyShort(coach.salary)}/J. • Präsidium ${getBoardMoodInfo().icon} ${Math.round(GameState.board.mood)}%</p>
         </div>
         <div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.80rem; color:#184d25; margin-bottom:6px;">🧭 STATIONEN</h3>
+            <h3 style="font-size:0.80rem; color:var(--ic-green); margin-bottom:6px;">🧭 STATIONEN</h3>
             ${stationHtml}
         </div>
-        ${typeof buildNationalCareerHtml === 'function' ? buildNationalCareerHtml() : ''}`;
+        ${buildNationalCareerHtml()}`;
 }
 
 function buildTitlesHtml() {
@@ -337,7 +334,7 @@ function buildTitlesHtml() {
     const promos = c.titles.filter(t => t.type === 'promo');
     return `
         <div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.84rem; color:#184d25; margin-bottom:6px;">🏆 TROPHÄENSCHRANK (${titles.length})</h3>
+            <h3 style="font-size:0.84rem; color:var(--ic-green); margin-bottom:6px;">🏆 TROPHÄENSCHRANK (${titles.length})</h3>
             ${titles.length === 0 ? '<p style="font-size:0.72rem;">Noch kein Titel – Meisterschaft, Pokal und Europapokal warten! Bei jedem Titel gibt es eine Feier mit Pokalbild.</p>' : `
             <div class="trophy-grid">
                 ${[...titles].reverse().map((t, i) => `
@@ -350,7 +347,7 @@ function buildTitlesHtml() {
         </div>
         ${promos.length ? `
         <div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.80rem; color:#184d25; margin-bottom:4px;">⬆️ AUFSTIEGE (${promos.length})</h3>
+            <h3 style="font-size:0.80rem; color:var(--ic-green); margin-bottom:4px;">⬆️ AUFSTIEGE (${promos.length})</h3>
             <p style="font-size:0.70rem; line-height:1.5;">${promos.map(t => `⬆️ ${t.club}: ${t.name} (${t.season})`).join('<br>')}</p>
         </div>` : ''}`;
 }
@@ -358,19 +355,19 @@ function buildTitlesHtml() {
 function renderTrainerView(viewport) {
     ensureCareerInitialized();
     let body;
-    if (trainerSubTab === 'titles') body = buildTitlesHtml();
-    else if (trainerSubTab === 'contract') body = buildCoachTabHtml();
+    if (UI.trainerSubTab === 'titles') body = buildTitlesHtml();
+    else if (UI.trainerSubTab === 'contract') body = buildCoachTabHtml();
     else body = buildCareerHtml();
     viewport.innerHTML = `
         <h2 class="section-title">🎓 TRAINER • ${GameState.meta.managerName || ''}</h2>
         <div class="sub-tab-bar">
-            <button type="button" class="sub-tab-btn ${trainerSubTab === 'career' ? 'active' : ''}" data-trtab="career">🧭 KARRIERE</button>
-            <button type="button" class="sub-tab-btn ${trainerSubTab === 'titles' ? 'active' : ''}" data-trtab="titles">🏆 ERFOLGE</button>
-            <button type="button" class="sub-tab-btn ${trainerSubTab === 'contract' ? 'active' : ''}" data-trtab="contract">✍️ VERTRAG</button>
+            <button type="button" class="sub-tab-btn ${UI.trainerSubTab === 'career' ? 'active' : ''}" data-trtab="career">🧭 KARRIERE</button>
+            <button type="button" class="sub-tab-btn ${UI.trainerSubTab === 'titles' ? 'active' : ''}" data-trtab="titles">🏆 ERFOLGE</button>
+            <button type="button" class="sub-tab-btn ${UI.trainerSubTab === 'contract' ? 'active' : ''}" data-trtab="contract">✍️ VERTRAG</button>
         </div>
         ${body}`;
     const rerender = () => renderTrainerView(viewport);
-    viewport.querySelectorAll('[data-trtab]').forEach(b => b.addEventListener('click', (e) => { trainerSubTab = e.currentTarget.dataset.trtab; activeNegotiation = null; rerender(); }));
+    viewport.querySelectorAll('[data-trtab]').forEach(b => b.addEventListener('click', (e) => { UI.trainerSubTab = e.currentTarget.dataset.trtab; activeNegotiation = null; rerender(); }));
     viewport.querySelectorAll('.trophy-tile').forEach(b => b.addEventListener('click', (e) => {
         const titles = GameState.career.titles.filter(t => t.type !== 'promo');
         const t = titles[parseInt(e.currentTarget.dataset.tidx, 10)];
@@ -378,5 +375,5 @@ function renderTrainerView(viewport) {
         GameState.pendingCelebrations.unshift(t);
         showPendingCelebration();
     }));
-    if (trainerSubTab === 'contract') bindCoachTabEvents(viewport, rerender);
+    if (UI.trainerSubTab === 'contract') bindCoachTabEvents(viewport, rerender);
 }

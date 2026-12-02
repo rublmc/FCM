@@ -17,7 +17,7 @@ const NAT_STAGE_SHORT = { g: 'Vorrunde', r32: 'Sechzehntelfinale', r16: 'Achtelf
 const NAT_STAGE_RANK = { g: 0, r32: 1, r16: 2, qf: 3, sf: 4, f: 5, win: 6 };
 const NAT_TOUR_DAYS = { EM: { g1: 0, g2: 6, g3: 11, r16: 17, qf: 23, sf: 27, f: 31 }, WM: { g1: 0, g2: 6, g3: 12, r32: 17, r16: 22, qf: 27, sf: 31, f: 36 } };
 
-function natName(c) { return NATIONS[c] ? NATIONS[c][0] : ((typeof COUNTRY_LABELS !== 'undefined' && COUNTRY_LABELS[c]) || c || '?'); }
+function natName(c) { return NATIONS[c] ? NATIONS[c][0] : (COUNTRY_LABELS[c] || c || '?'); }
 function natConf(c) { return NATIONS[c] ? NATIONS[c][1] : 'UEFA'; }
 function natBase(c) { return NATIONS[c] ? NATIONS[c][2] : 6.0; }
 function natColors(c) { return NATIONS[c] ? [NATIONS[c][3], NATIONS[c][4]] : ['#ffffff', '#000000']; }
@@ -121,7 +121,7 @@ function deriveNationality(p) {
     const clubC = natClubCountry(p);
     const home = clubC && NATIONS[clubC] ? clubC : null;
     const cands = natNameCandidates(p.name).filter(c => NATIONS[c]);
-    const h = traitHash(String(p.id) + 'nat');
+    const h = hashString(String(p.id) + 'nat');
     if (cands.length > 0) {
         if (home && cands.includes(home)) return home;
         // Viele Spieler mit Wurzeln im Ausland sind im Land ihres Vereins aufgewachsen
@@ -173,7 +173,7 @@ function getVirtualNatPlayers(code) {
     const used = new Set();
     const list = NAT_VIRTUAL_POS.map((pos, i) => {
         const k = seenPos[pos] = (seenPos[pos] || 0) + 1;
-        const h = traitHash(code + 'v' + i);
+        const h = hashString(code + 'v' + i);
         let name = `${pool[0][h % pool[0].length]} ${pool[1][(h >>> 5) % pool[1].length]}`;
         if (used.has(name)) name = `${pool[0][(h >>> 9) % pool[0].length]} ${pool[1][(h >>> 13) % pool[1].length]}`;
         used.add(name);
@@ -212,7 +212,7 @@ function natPlayerClubLabel(p) {
 function natEffRating(p) {
     if (!p) return 5;
     if (p.virtual) return p.rating;
-    return p.rating - (typeof fitnessPenalty === 'function' ? fitnessPenalty(p) : 0) + (p.form || 0) * 0.3;
+    return p.rating - fitnessPenalty(p) + (p.form || 0) * 0.3;
 }
 function natCandidates(code) {
     const real = (natIndex().byNat[code] || []).filter(p => !isPlayerInjured(p));
@@ -369,30 +369,14 @@ function drawQualification(comp, year) {
 
 function natGroupTable(teams, matches) {
     const rows = {};
-    teams.forEach(c => { rows[c] = { c, sp: 0, s: 0, u: 0, n: 0, gf: 0, ga: 0, pts: 0 }; });
-    matches.forEach(m => {
-        if (m[2] === null || m[2] === undefined) return;
-        const [h, a, hg, ag] = m;
-        if (!rows[h] || !rows[a]) return;
-        rows[h].sp++; rows[a].sp++;
-        rows[h].gf += hg; rows[h].ga += ag; rows[a].gf += ag; rows[a].ga += hg;
-        if (hg > ag) { rows[h].s++; rows[a].n++; rows[h].pts += 3; }
-        else if (hg < ag) { rows[a].s++; rows[h].n++; rows[a].pts += 3; }
-        else { rows[h].u++; rows[a].u++; rows[h].pts++; rows[a].pts++; }
-    });
+    teams.forEach(c => { rows[c] = newTableRow(c, c); });
+    matches.forEach(m => tableAddResult(rows, m[0], m[1], m[2], m[3]));
     const elo = GameState.intl.elo;
-    return Object.values(rows).sort((x, y) => y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf || elo[y.c] - elo[x.c]);
+    return finishTable(rows, (x, y) => elo[y.clubId] - elo[x.clubId])
+        .map(r => ({ c: r.clubId, sp: r.played, s: r.won, u: r.drawn, n: r.lost, gf: r.gf, ga: r.ga, pts: r.points }));
 }
 
-// ---------- Spiel-Simulation ----------
-function natPoisson(l) {
-    const L = Math.exp(-l);
-    let k = 0, p = 1;
-    do { k++; p *= Math.random(); } while (p > L && k < 12);
-    return k - 1;
-}
-
-const natAttackW = (pos) => ((typeof ATTACK_WEIGHTS !== 'undefined' && ATTACK_WEIGHTS[pos]) || ({ ST: 5, LA: 4, RA: 4, OM: 4, LM: 3, RM: 3, ZM: 3, DM: 1.5, LV: 1.2, RV: 1.2, IV: 1, TW: 0.02 })[pos] || 1);
+const natAttackW = (pos) => (ATTACK_WEIGHTS[pos] || ({ ST: 5, LA: 4, RA: 4, OM: 4, LM: 3, RM: 3, ZM: 3, DM: 1.5, LV: 1.2, RV: 1.2, IV: 1, TW: 0.02 })[pos] || 1);
 
 // ctx: { squads, knockout, homeAdv (true = Heimspiel für h), hosts, effects, comp, date, k }
 function natPlayMatch(h, a, ctx) {
@@ -412,11 +396,11 @@ function natPlayMatch(h, a, ctx) {
         if (t.user.nat === h) { lh *= tac[0]; la *= tac[1]; }
         if (t.user.nat === a) { la *= tac[0]; lh *= tac[1]; }
     }
-    let hg = natPoisson(lh), ag = natPoisson(la);
+    let hg = poissonSample(lh, 11), ag = poissonSample(la, 11);
     let et = false, pens = null;
     if (ctx.knockout && hg === ag) {
         et = true;
-        hg += natPoisson(lh * 0.33); ag += natPoisson(la * 0.33);
+        hg += poissonSample(lh * 0.33, 11); ag += poissonSample(la * 0.33, 11);
         if (hg === ag) pens = Math.random() < 0.5 + natClamp(d * 0.08, -0.15, 0.15) ? 'h' : 'a';
     }
     // Torschützen
@@ -454,7 +438,7 @@ function natApplyAppearance(p, mins, ctx) {
     const own = p.clubId === GameState.activeClubId;
     // Belastung nur für eigene Spieler festhalten (hält den Spielstand klein)
     if (own) {
-        const drain = (mins >= 90 ? 7 : 2) * (typeof getConditionDrainFactor === 'function' ? getConditionDrainFactor(p) : 1);
+        const drain = (mins >= 90 ? 7 : 2) * getConditionDrainFactor(p);
         p.fit = Math.max(25, parseFloat((getFitness(p) - drain).toFixed(1)));
         if (ctx.tourFatigue) p.tFat = Math.min(30, (p.tFat || 0) + (mins >= 90 ? 4 : 1.5));
     }
@@ -635,7 +619,6 @@ function natPlayWindow(w, wi, silent) {
     if (report.goals.length) text += `\n⚽ Tore: ${report.goals.join(', ')}`;
     if (report.injuries.length) text += `\n🚑 Verletzt zurück: ${report.injuries.join(', ')}`;
     addInbox('🌍', 'Länderspielpause beendet', text, report.injuries.length ? 'injury' : 'league');
-    if (t.user) natBoardReactAfterWindow();
 }
 
 function natResultLine(r) {
@@ -989,10 +972,6 @@ function intlUserLeaves(reason, silent = false) {
     addInbox('🚪', `Nicht mehr Nationaltrainer von ${natName(nat)}`, txt + ' Dein Verein ist davon nicht betroffen.', 'board');
 }
 
-function natBoardReactAfterWindow() {
-    // Platzhalter für spätere Verbandsstimmung – die Bewertung erfolgt nach Qualifikation und Turnier
-}
-
 // Vor dem Saisonabschluss: restliche Länderspiele und das Turnier
 function intlBeforeSeasonFinish() {
     const t = GameState.intl;
@@ -1007,7 +986,7 @@ function intlBeforeSeasonFinish() {
             const goPlay = confirm(`🏆 Die ${tour.name} steht an – und du bist Trainer von ${natName(u)}!\n\nOK = Turnier selbst Runde für Runde spielen\nAbbrechen = Turnier automatisch simulieren und Saison abschließen`);
             if (goPlay) {
                 saveGame();
-                intlSubTab = 'tour';
+                UI.intlSubTab = 'tour';
                 switchToView('intl');
                 return false;
             }
@@ -1038,10 +1017,6 @@ function intlCheckTournamentHoliday(p, iso) {
 }
 
 // ---------- Ansicht ----------
-let intlSubTab = 'overview';
-let intlViewNat = null;
-let intlViewGroup = null;
-let intlSquadFilter = 'ALL';
 let intlLastStageResults = null;
 
 function natLabel(c, h = 10) { return `${natFlagSvg(c, h)} ${natName(c)}`; }
@@ -1071,14 +1046,14 @@ function buildIntlOverviewHtml() {
             </div>
         </div>` : `
         <div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.82rem; color:#184d25;">🎓 DEIN ANSEHEN: ${rep}/100</h3>
-            <div class="progress-bar-wrap" style="margin:4px 0;"><div class="progress-bar-fill" style="width:${rep}%; background:#e5b822;"></div></div>
+            <h3 style="font-size:0.82rem; color:var(--ic-green);">🎓 DEIN ANSEHEN: ${rep}/100</h3>
+            <div class="progress-bar-wrap" style="margin:4px 0;"><div class="progress-bar-fill" style="width:${rep}%; background:var(--ib-gold);"></div></div>
             <p style="font-size:0.64rem; color:#333;">Du bist kein Nationaltrainer. Verbände melden sich, wenn ihr Posten frei wird und dein Ansehen reicht – vor allem nach Qualifikation und Turnieren sowie im Sommer. Ansehen steigt durch Titel, Aufstiege, gute Platzierungen und einen Verein in der 1. Liga.</p>
             <p style="font-size:0.64rem; margin-top:4px;"><strong>Realistisch für dich:</strong> ${eligible.length ? eligible.map(c => natLabel(c, 9)).join(' • ') : 'noch keine Nation'}</p>
         </div>`}
         ${t.offers.length ? `
-        <div class="bmh-box" style="padding:8px; border-color:#e5b822; background:#fff9db;">
-            <h3 style="font-size:0.82rem; color:#184d25; margin-bottom:4px;">📨 ANGEBOTE VON VERBÄNDEN</h3>
+        <div class="bmh-box" style="padding:8px; border-color:var(--ibd-gold); background:#fff9db;">
+            <h3 style="font-size:0.82rem; color:var(--ic-green); margin-bottom:4px;">📨 ANGEBOTE VON VERBÄNDEN</h3>
             ${t.offers.map(o => `
                 <div class="intl-offer">
                     <div>${natFlagSvg(o.nat, 18)} <strong>${natName(o.nat)}</strong><br><span>${natConf(o.nat)} • Weltrangliste ${natWorldRank(o.nat)}. • Anspruch ${natReq(o.nat)} • gilt bis ${formatGameDate(o.until)}</span></div>
@@ -1090,7 +1065,7 @@ function buildIntlOverviewHtml() {
             ${u ? `<p style="font-size:0.60rem; color:#a82424; margin-top:4px;">Wenn du annimmst, gibst du ${natName(u.nat)} ab.</p>` : ''}
         </div>` : ''}
         <div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.82rem; color:#184d25; margin-bottom:4px;">🗓️ LÄNDERSPIEL-TERMINE ${GameState.meta.season}</h3>
+            <h3 style="font-size:0.82rem; color:var(--ic-green); margin-bottom:4px;">🗓️ LÄNDERSPIEL-TERMINE ${GameState.meta.season}</h3>
             <table class="bmh-table finance-table"><tbody>
                 ${t.windows.map((w, i) => {
                     const own = w.nominated && !w.done ? natOwnCalled(w).length : null;
@@ -1102,7 +1077,7 @@ function buildIntlOverviewHtml() {
             <p style="font-size:0.60rem; color:#555; margin-top:4px;">${t.quali ? `Diese Saison läuft die Qualifikation für die ${t.quali.comp} ${t.quali.year}.` : `Nächstes Turnier: ${intlTourComp(nextY)} ${nextY} – die Qualifikation läuft in der Saison davor.`} Abgestellte Spieler fehlen 2 Tage vor und während der Länderspielwoche im Vereinstraining.</p>
         </div>
         <div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.80rem; color:#184d25; margin-bottom:4px;">🌍 DEINE NATIONALSPIELER</h3>
+            <h3 style="font-size:0.80rem; color:var(--ic-green); margin-bottom:4px;">🌍 DEINE NATIONALSPIELER</h3>
             ${(() => {
                 const sq = getClubPlayers().filter(p => (p.caps || 0) > 0 || ownNext.includes(p)).sort((a, b) => (b.caps || 0) - (a.caps || 0));
                 if (!sq.length) return '<p style="font-size:0.66rem;">Aktuell spielt keiner deiner Spieler für eine Nationalmannschaft.</p>';
@@ -1124,7 +1099,7 @@ function natSquadLimit() {
 function buildIntlSquadHtml() {
     const t = GameState.intl;
     const u = t.user;
-    const code = u ? u.nat : (intlViewNat || intlFollowNat());
+    const code = u ? u.nat : (UI.intlViewNat || intlFollowNat());
     if (!u) {
         const w = t.windows.find(x => x.nominated && !x.done);
         const ids = (w && w.called[code]) || (t.lastCalled && t.lastCalled[code]) || [];
@@ -1140,9 +1115,9 @@ function buildIntlSquadHtml() {
     const sel = new Set(t.userSquad);
     const cands = natCandidates(code).concat((natIndex().byNat[code] || []).filter(p => isPlayerInjured(p)));
     const groupOrder = ['TW', 'DEF', 'MID', 'FWD'];
-    const filtered = cands.filter(p => intlSquadFilter === 'ALL' || natGroupOf(p.pos) === intlSquadFilter || (intlSquadFilter === 'SEL' && sel.has(p.id)));
+    const filtered = cands.filter(p => UI.intlSquadFilter === 'ALL' || natGroupOf(p.pos) === UI.intlSquadFilter || (UI.intlSquadFilter === 'SEL' && sel.has(p.id)));
     const sorted = filtered.sort((a, b) => (sel.has(b.id) - sel.has(a.id)) || groupOrder.indexOf(natGroupOf(a.pos)) - groupOrder.indexOf(natGroupOf(b.pos)) || natEffRating(b) - natEffRating(a));
-    const shown = sorted.slice(0, intlSquadFilter === 'ALL' ? 70 : 120);
+    const shown = sorted.slice(0, UI.intlSquadFilter === 'ALL' ? 70 : 120);
     const cnt = { TW: 0, DEF: 0, MID: 0, FWD: 0 };
     t.userSquad.forEach(id => { const p = natPlayerById(id); if (p) cnt[natGroupOf(p.pos)]++; });
     const xi = natBestXI(t.userSquad);
@@ -1166,7 +1141,7 @@ function buildIntlSquadHtml() {
             </label>
         </div>
         <div class="filter-bar" style="display:flex; gap:4px; margin-bottom:6px; flex-wrap:wrap;">
-            ${[['ALL', 'ALLE'], ['SEL', 'NOMINIERT'], ['TW', 'TW'], ['DEF', 'ABWEHR'], ['MID', 'MITTELFELD'], ['FWD', 'ANGRIFF']].map(([k, l]) => `<button type="button" class="sort-btn ${intlSquadFilter === k ? 'active' : ''}" data-isf="${k}">${l}</button>`).join('')}
+            ${[['ALL', 'ALLE'], ['SEL', 'NOMINIERT'], ['TW', 'TW'], ['DEF', 'ABWEHR'], ['MID', 'MITTELFELD'], ['FWD', 'ANGRIFF']].map(([k, l]) => `<button type="button" class="sort-btn ${UI.intlSquadFilter === k ? 'active' : ''}" data-isf="${k}">${l}</button>`).join('')}
         </div>
         <div class="bmh-box" style="padding:4px;">
             ${natSquadTableHtml(shown, sel, xi.xi)}
@@ -1198,20 +1173,20 @@ function natNatSelectHtml(code) {
 
 function natGroupTableHtml(rows, highlight, qualifyN = 2, thirdHint = false) {
     return `<table class="bmh-table intl-group-table"><thead><tr><th style="width:8%;">#</th><th>TEAM</th><th style="width:10%;">SP</th><th style="width:15%;">TORE</th><th style="width:11%;">PKT</th></tr></thead><tbody>
-        ${rows.map((r, i) => `<tr style="${r.c === highlight ? 'font-weight:bold; background:#fff3bf;' : (i < qualifyN ? 'background:#d7eadc;' : (thirdHint && i === qualifyN ? 'background:#f1f3f5;' : ''))}"><td>${i + 1}</td><td>${natLabel(r.c, 9)}</td><td>${r.sp}</td><td>${r.gf}:${r.ga}</td><td><strong>${r.pts}</strong></td></tr>`).join('')}
+        ${rows.map((r, i) => `<tr style="${r.c === highlight ? 'font-weight:bold; background:#fff3bf;' : (i < qualifyN ? 'background:var(--ib-pale);' : (thirdHint && i === qualifyN ? 'background:#f1f3f5;' : ''))}"><td>${i + 1}</td><td>${natLabel(r.c, 9)}</td><td>${r.sp}</td><td>${r.gf}:${r.ga}</td><td><strong>${r.pts}</strong></td></tr>`).join('')}
     </tbody></table>`;
 }
 
 function buildIntlGamesHtml() {
     const t = GameState.intl;
-    const code = intlViewNat || intlFollowNat();
+    const code = UI.intlViewNat || intlFollowNat();
     const res = t.results.filter(r => r.h === code || r.a === code);
     const upcoming = [];
     t.windows.forEach(w => { if (w.done) return; if (w.fx) w.fx.forEach((day, k) => { const m = day.find(x => x.includes(code)); if (m) upcoming.push([w.d[k], m]); }); else if (w.type === 'quali' && t.quali) { /* Termine aus der Gruppe */ } });
     let groupHtml = '';
     if (t.quali) {
         const myG = t.quali.groups.find(g => g.t.includes(code));
-        const gName = intlViewGroup && t.quali.groups.find(g => g.n === intlViewGroup) ? intlViewGroup : (myG ? myG.n : 'A');
+        const gName = UI.intlViewGroup && t.quali.groups.find(g => g.n === UI.intlViewGroup) ? UI.intlViewGroup : (myG ? myG.n : 'A');
         const g = t.quali.groups.find(x => x.n === gName);
         const open = g.m.filter(m => m[2] === null || m[2] === undefined);
         groupHtml = `
@@ -1232,7 +1207,7 @@ function buildIntlGamesHtml() {
         </div>
         ${groupHtml}
         <div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.78rem; color:#184d25; margin-bottom:4px;">📋 SPIELE ${GameState.meta.season}</h3>
+            <h3 style="font-size:0.78rem; color:var(--ic-green); margin-bottom:4px;">📋 SPIELE ${GameState.meta.season}</h3>
             ${res.length === 0 && upcoming.length === 0 ? '<p style="font-size:0.66rem;">Noch keine Länderspiele in dieser Saison.</p>' : ''}
             <table class="bmh-table finance-table"><tbody>
                 ${res.map(r => `<tr><td style="white-space:normal;"><span style="font-size:0.58rem; color:#555;">${formatGameDate(r.d)} • ${r.c === 'Q' ? 'Qualifikation' : 'Test'}</span><br>${natFlagSvg(r.h, 9)} ${natName(r.h)} <strong>${r.hg}:${r.ag}</strong> ${natName(r.a)} ${natFlagSvg(r.a, 9)}${r.sc && r.sc.length ? `<br><span style="font-size:0.58rem; color:#444;">⚽ ${r.sc.map(s => `${s[1]} ${s[2]}'`).join(', ')}</span>` : ''}</td></tr>`).join('')}
@@ -1247,7 +1222,7 @@ function buildIntlTourHtml() {
     const u = t.user && t.user.nat;
     const history = t.history.length ? `
         <div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.78rem; color:#184d25; margin-bottom:4px;">📜 TURNIERSIEGER</h3>
+            <h3 style="font-size:0.78rem; color:var(--ic-green); margin-bottom:4px;">📜 TURNIERSIEGER</h3>
             <table class="bmh-table finance-table"><tbody>${t.history.map(h => `<tr><td><strong>${h.comp} ${h.year}</strong></td><td>${natLabel(h.winner, 10)}</td><td style="font-size:0.60rem; color:#555;">${h.runnerUp ? 'vor ' + natName(h.runnerUp) : ''}${h.user ? `<br>du: ${natName(h.user[0])} – ${NAT_STAGE_SHORT[h.user[1]]}` : ''}</td></tr>`).join('')}</tbody></table>
         </div>` : '';
     if (!tour) {
@@ -1255,7 +1230,7 @@ function buildIntlTourHtml() {
         const nextY = nextTournamentYear(Y);
         return `
             <div class="bmh-box" style="padding:8px;">
-                <h3 style="font-size:0.82rem; color:#184d25;">🏆 NÄCHSTES TURNIER: ${intlTourComp(nextY)} ${nextY}</h3>
+                <h3 style="font-size:0.82rem; color:var(--ic-green);">🏆 NÄCHSTES TURNIER: ${intlTourComp(nextY)} ${nextY}</h3>
                 <p style="font-size:0.68rem; margin-top:4px;">${t.quali ? `Die Qualifikation läuft gerade (${t.quali.groups.length} Gruppen à 4). Nach dem letzten Quali-Spieltag stehen die Teilnehmer fest, das Turnier startet nach dem letzten Liga-Spieltag.` : `Die Qualifikation beginnt mit der Saison ${nextY - 1}/${String(nextY).slice(-2)}.`}</p>
                 <p style="font-size:0.62rem; color:#555; margin-top:4px;">EM: 24 Teams (6 Gruppen, dann Achtelfinale). WM: 48 Teams (12 Gruppen, dann Sechzehntelfinale). Europa spielt eine Qualifikation, die anderen Kontinente werden über ihre Stärke ermittelt.</p>
             </div>${history}`;
@@ -1276,12 +1251,12 @@ function buildIntlTourHtml() {
     const scorers = Object.entries(tour.scorers).sort((a, b) => b[1] - a[1]).slice(0, 8);
     const last = intlLastStageResults && intlLastStageResults.length ? `
         <div class="match-report-card">
-            <p style="color:#e5b822; font-weight:bold; font-size:0.76rem;">📋 ERGEBNISSE: ${intlLastStageResults.label}</p>
+            <p style="color:var(--ic-gold); font-weight:bold; font-size:0.76rem;">📋 ERGEBNISSE: ${intlLastStageResults.label}</p>
             <div class="match-events-list">${intlLastStageResults.filter(r => r.h === u || r.a === u).map(r => `<strong>${natResultLine(r)}</strong>`).join('<br>')}${intlLastStageResults.filter(r => r.h !== u && r.a !== u).slice(0, 24).map(r => `<br>${natName(r.h)} ${r.hg}:${r.ag}${r.pens ? ' n.E.' : ''} ${natName(r.a)}`).join('')}</div>
         </div>` : '';
     return `
-        <div class="bmh-box" style="padding:8px; background:#122918; color:#fff; border-color:#e5b822;">
-            <p style="font-size:0.86rem; font-weight:bold; color:#e5b822;">🏆 ${tour.name.toUpperCase()}</p>
+        <div class="bmh-box" style="padding:8px; background:var(--ib-dark1); color:#fff; border-color:var(--ibd-gold);">
+            <p style="font-size:0.86rem; font-weight:bold; color:var(--ic-gold);">🏆 ${tour.name.toUpperCase()}</p>
             <p style="font-size:0.66rem;">${tour.hosts.length ? `Gastgeber: ${tour.hosts.map(c => natLabel(c, 9)).join(', ')} • ` : ''}${tour.teams.length} Teams</p>
             ${tour.done ? `<p style="font-size:0.78rem; margin-top:4px;">🥇 ${natLabel(tour.winner, 14)}</p>` : `
             <p style="font-size:0.70rem; margin-top:4px;">Nächste Runde: <strong>${NAT_STAGE_LABEL[stage]}</strong> (${formatGameDate(natTourDate(tour, stage))})${u ? ` • ${natName(u)}: ${tour.teams.includes(u) ? (alive ? '✅ noch dabei' : `❌ ausgeschieden (${NAT_STAGE_SHORT[tour.elim[u]]})`) : 'nicht qualifiziert'}` : ''}</p>
@@ -1290,12 +1265,12 @@ function buildIntlTourHtml() {
                     ${alive ? `<button type="button" id="btn-tour-next" class="bmh-btn gold-btn small-btn" style="flex:2;">▶ ${NAT_STAGE_LABEL[stage].toUpperCase()} SPIELEN</button>` : ''}
                     <button type="button" id="btn-tour-sim" class="bmh-btn small-btn" style="flex:1;">⏩ ${alive ? 'REST SIMULIEREN' : 'TURNIER SIMULIEREN'}</button>
                 </div>
-                ${!tour.squads && u && tour.teams.includes(u) ? `<p style="font-size:0.60rem; color:#d3f9d8; margin-top:4px;">Vorher den Turnierkader prüfen: bis zu 26 Spieler (🌍 KADER).</p>` : ''}` : `<p style="font-size:0.62rem; color:#d3f9d8; margin-top:4px;">Das Turnier startet nach dem letzten Liga-Spieltag deiner Saison.</p>`}`}
+                ${!tour.squads && u && tour.teams.includes(u) ? `<p style="font-size:0.60rem; color:var(--ic-mint); margin-top:4px;">Vorher den Turnierkader prüfen: bis zu 26 Spieler (🌍 KADER).</p>` : ''}` : `<p style="font-size:0.62rem; color:var(--ic-mint); margin-top:4px;">Das Turnier startet nach dem letzten Liga-Spieltag deiner Saison.</p>`}`}
         </div>
         ${last}
         ${koHtml}
         <div class="intl-groups-grid">${groupsHtml}</div>
-        ${scorers.length ? `<div class="bmh-box" style="padding:8px;"><h3 style="font-size:0.78rem; color:#184d25;">👟 TORJÄGER</h3><p style="font-size:0.66rem; line-height:1.5;">${scorers.map(([k, n], i) => `${i + 1}. ${k.split('|')[0]} ${natFlagSvg(k.split('|')[1], 9)} – <strong>${n}</strong>`).join('<br>')}</p></div>` : ''}
+        ${scorers.length ? `<div class="bmh-box" style="padding:8px;"><h3 style="font-size:0.78rem; color:var(--ic-green);">👟 TORJÄGER</h3><p style="font-size:0.66rem; line-height:1.5;">${scorers.map(([k, n], i) => `${i + 1}. ${k.split('|')[0]} ${natFlagSvg(k.split('|')[1], 9)} – <strong>${n}</strong>`).join('<br>')}</p></div>` : ''}
         ${history}`;
 }
 
@@ -1305,7 +1280,7 @@ function buildIntlRankHtml() {
     const u = t.user && t.user.nat;
     return `
         <div class="bmh-box" style="padding:6px;">
-            <h3 style="font-size:0.80rem; color:#184d25; margin-bottom:4px;">🌐 WELTRANGLISTE</h3>
+            <h3 style="font-size:0.80rem; color:var(--ic-green); margin-bottom:4px;">🌐 WELTRANGLISTE</h3>
             <table class="bmh-table"><thead><tr><th style="width:10%;">#</th><th>NATION</th><th style="width:18%;">VERBAND</th><th style="width:14%;">PKT</th></tr></thead><tbody>
                 ${list.map((c, i) => `<tr style="${c === u ? 'background:#fff3bf; font-weight:bold;' : ''}"><td>${i + 1}</td><td>${natLabel(c, 10)}</td><td style="font-size:0.60rem;">${natConf(c)}</td><td>${t.elo[c]}</td></tr>`).join('')}
             </tbody></table>
@@ -1317,18 +1292,18 @@ function renderIntlView(viewport) {
     ensureIntlInitialized();
     const t = GameState.intl;
     let body;
-    if (intlSubTab === 'squad') body = buildIntlSquadHtml();
-    else if (intlSubTab === 'games') body = buildIntlGamesHtml();
-    else if (intlSubTab === 'tour') body = buildIntlTourHtml();
-    else if (intlSubTab === 'rank') body = buildIntlRankHtml();
+    if (UI.intlSubTab === 'squad') body = buildIntlSquadHtml();
+    else if (UI.intlSubTab === 'games') body = buildIntlGamesHtml();
+    else if (UI.intlSubTab === 'tour') body = buildIntlTourHtml();
+    else if (UI.intlSubTab === 'rank') body = buildIntlRankHtml();
     else body = buildIntlOverviewHtml();
     const tabs = [['overview', '🏠 ÜBERSICHT'], ['squad', '📋 KADER'], ['games', '⚽ SPIELE'], ['tour', `🏆 ${t.tour ? t.tour.short : 'EM / WM'}`], ['rank', '🌐 RANGLISTE']];
     viewport.innerHTML = `
         <h2 class="section-title">🌍 NATIONALTEAM${t.user ? ` • ${natName(t.user.nat).toUpperCase()}` : ''}</h2>
-        <div class="sub-tab-bar intl-tabs">${tabs.map(([k, l]) => `<button type="button" class="sub-tab-btn ${intlSubTab === k ? 'active' : ''}" data-itab="${k}">${l}</button>`).join('')}</div>
+        <div class="sub-tab-bar intl-tabs">${tabs.map(([k, l]) => `<button type="button" class="sub-tab-btn ${UI.intlSubTab === k ? 'active' : ''}" data-itab="${k}">${l}</button>`).join('')}</div>
         ${body}`;
     const rerender = () => renderIntlView(viewport);
-    viewport.querySelectorAll('[data-itab]').forEach(b => b.addEventListener('click', (e) => { intlSubTab = e.currentTarget.dataset.itab; rerender(); }));
+    viewport.querySelectorAll('[data-itab]').forEach(b => b.addEventListener('click', (e) => { UI.intlSubTab = e.currentTarget.dataset.itab; rerender(); }));
     bindIntlOfferButtons(viewport, rerender);
     const resign = document.getElementById('btn-intl-resign');
     if (resign) resign.addEventListener('click', () => {
@@ -1339,10 +1314,10 @@ function renderIntlView(viewport) {
         rerender();
     });
     const natSel = document.getElementById('intl-nat-select');
-    if (natSel) natSel.addEventListener('change', (e) => { intlViewNat = e.target.value; if (!t.user) t.followNat = e.target.value; intlViewGroup = null; saveGame(); rerender(); });
+    if (natSel) natSel.addEventListener('change', (e) => { UI.intlViewNat = e.target.value; if (!t.user) t.followNat = e.target.value; UI.intlViewGroup = null; saveGame(); rerender(); });
     const grpSel = document.getElementById('intl-group-select');
-    if (grpSel) grpSel.addEventListener('change', (e) => { intlViewGroup = e.target.value; rerender(); });
-    viewport.querySelectorAll('[data-isf]').forEach(b => b.addEventListener('click', (e) => { intlSquadFilter = e.currentTarget.dataset.isf; rerender(); }));
+    if (grpSel) grpSel.addEventListener('change', (e) => { UI.intlViewGroup = e.target.value; rerender(); });
+    viewport.querySelectorAll('[data-isf]').forEach(b => b.addEventListener('click', (e) => { UI.intlSquadFilter = e.currentTarget.dataset.isf; rerender(); }));
     viewport.querySelectorAll('.intl-pick').forEach(cb => cb.addEventListener('change', (e) => {
         const id = e.currentTarget.dataset.pid;
         const limit = natSquadLimit();
@@ -1368,7 +1343,7 @@ function renderIntlView(viewport) {
         intlLastStageResults = res;
         saveGame();
         renderHeader();
-        if (t.tour.done && typeof showPendingCelebration === 'function') showPendingCelebration();
+        if (t.tour.done) showPendingCelebration();
         rerender();
     });
     const sim = document.getElementById('btn-tour-sim');
@@ -1377,7 +1352,7 @@ function renderIntlView(viewport) {
         intlLastStageResults = null;
         saveGame();
         renderHeader();
-        if (typeof showPendingCelebration === 'function') showPendingCelebration();
+        showPendingCelebration();
         rerender();
     });
 }
@@ -1436,7 +1411,7 @@ function buildNationalCareerHtml() {
     if (!c || !Array.isArray(c.national) || c.national.length === 0) return '';
     return `
         <div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.80rem; color:#184d25; margin-bottom:6px;">🌍 NATIONALTRAINER</h3>
+            <h3 style="font-size:0.80rem; color:var(--ic-green); margin-bottom:6px;">🌍 NATIONALTRAINER</h3>
             ${[...c.national].reverse().map(s => `
                 <div class="career-station ${s.to ? '' : 'current'}">
                     <div class="career-head">${natFlagSvg(s.nat, 18)}<div style="flex:1;"><strong>${natName(s.nat)}</strong><br><span>${s.from} – ${s.to || 'heute'}</span></div>${s.to ? '' : '<span class="sponsor-tag">AKTUELL</span>'}</div>
@@ -1452,5 +1427,5 @@ function buildIntlSeasonEndHintHtml() {
     if (!t || !t.tour || t.tour.done) return '';
     const u = t.user && t.user.nat;
     const mine = u && natTourAlive(t.tour, u);
-    return `<p style="font-size:0.70rem; margin:0 0 8px 0; color:#e5b822;">🏆 ${t.tour.name}: ${mine ? `Du bist mit ${natName(u)} dabei! Spiele das Turnier unter 🌍 NATIONALTEAM – sonst wird es beim Saisonabschluss automatisch simuliert.` : 'Wird beim Saisonabschluss ausgespielt.'}</p>${mine ? '<button type="button" id="btn-goto-tour" class="bmh-btn small-btn" style="width:100%; margin-bottom:6px;">🌍 ZUM TURNIER</button>' : ''}`;
+    return `<p style="font-size:0.70rem; margin:0 0 8px 0; color:var(--ic-gold);">🏆 ${t.tour.name}: ${mine ? `Du bist mit ${natName(u)} dabei! Spiele das Turnier unter 🌍 NATIONALTEAM – sonst wird es beim Saisonabschluss automatisch simuliert.` : 'Wird beim Saisonabschluss ausgespielt.'}</p>${mine ? '<button type="button" id="btn-goto-tour" class="bmh-btn small-btn" style="width:100%; margin-bottom:6px;">🌍 ZUM TURNIER</button>' : ''}`;
 }

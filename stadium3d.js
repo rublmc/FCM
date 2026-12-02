@@ -14,21 +14,6 @@
 const STADIUM3D_W = 320;
 const STADIUM3D_H = 200;
 
-function st3dHash(str) {
-    if (typeof traitHash === 'function') return traitHash(str);
-    let h = 7;
-    for (const ch of String(str)) h = (h * 131 + ch.charCodeAt(0)) >>> 0;
-    return h;
-}
-function st3dRng(seed) {
-    let a = st3dHash(seed) || 1;
-    return () => {
-        a = (a + 0x6D2B79F5) | 0;
-        let t = Math.imul(a ^ (a >>> 15), 1 | a);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
 function st3dShade(hex, f) {
     const h = String(hex || '#888888').replace('#', '');
     const n = h.length === 3 ? h.split('').map(c => c + c).join('') : h.padEnd(6, '0');
@@ -40,10 +25,9 @@ function st3dShade(hex, f) {
 // Welt: x = Spielfeldlänge (±52,5 m), y = Tiefe (positiv = weg von der Kamera), z = Höhe
 const ST3D_CAM = { D: 240, H: 92, lookY: 4, F: 262, cx: 160, cy: 118 };
 // v1.22: Drehung um die Stadionmitte (Bogenmaß) – zum Betrachten von allen Seiten
-let st3dAngle = 0;
 function st3dProject(x0, y0, z) {
     const c = ST3D_CAM;
-    const ca = Math.cos(st3dAngle), sa = Math.sin(st3dAngle);
+    const ca = Math.cos(UI.st3dAngle), sa = Math.sin(UI.st3dAngle);
     const x = x0 * ca - y0 * sa, y = x0 * sa + y0 * ca;
     const a = Math.atan2(c.H, c.D + c.lookY);
     const Y = y + c.D, Z = z - c.H;
@@ -56,15 +40,15 @@ function st3dProject(x0, y0, z) {
 function buildStadium3DScene(club, opts = {}) {
     const st = { ...(club.stadium || {}), ...(opts.override || {}) };
     const cap = Math.max(500, st.capacity || 10000);
-    let [c1, c2] = typeof getClubColors === 'function' ? getClubColors(club.id) : ['#c8102e', '#ffffff'];
+    let [c1, c2] = getClubColors(club.id);
     if (c1 === c2) c2 = '#202020';
-    const rng = st3dRng(String(club.id) + ':' + cap);
+    const rng = seededRng(hashString(String(club.id) + ':' + cap) || 1);
     const tiers = cap < 12000 ? 1 : (cap < 30000 ? 2 : (cap < 60000 ? 3 : 4));
     const bowl = cap >= 30000;
     const four = cap >= 15000;
     const tiny = cap < 6000;
     const standingShare = cap ? Math.min(1, (st.standing || 0) / cap) : 0.3;
-    const proj = !opts.override && typeof GameState !== 'undefined' && GameState.stadiumProject && GameState.stadiumProject.clubId === club.id ? GameState.stadiumProject : null;
+    const proj = !opts.override && GameState.stadiumProject && GameState.stadiumProject.clubId === club.id ? GameState.stadiumProject : null;
 
     const L = 52.5, B = 34, G = 7;
     const TD = 12, TR = 7.2;
@@ -253,12 +237,12 @@ function buildStadium3DScene(club, opts = {}) {
 function buildStadium3DBackground(club) {
     const out = [];
     const W = STADIUM3D_W, H = STADIUM3D_H;
-    const keep = st3dAngle; st3dAngle = 0;
+    const keep = UI.st3dAngle; UI.st3dAngle = 0;
     const hz = st3dProject(0, 1500, 0).y;          // Horizont bleibt beim Drehen gleich
-    st3dAngle = keep;
+    UI.st3dAngle = keep;
     const sky = ['#1d2b53', '#26407a', '#2f5aa0', '#4a7fc4', '#7ea9dc', '#b3cfee'];
     sky.forEach((c, i) => out.push({ pts: [[0, (hz * i) / sky.length], [W, (hz * i) / sky.length], [W, (hz * (i + 1)) / sky.length + 1], [0, (hz * (i + 1)) / sky.length + 1]], c }));
-    const rng = st3dRng(String(club.id) + 'sky');
+    const rng = seededRng(hashString(String(club.id) + 'sky') || 1);
     let x = 0;
     while (x < W) {
         const w = 6 + Math.floor(rng() * 14), h = 4 + Math.floor(rng() * 14);
@@ -274,7 +258,7 @@ function buildStadium3DBackground(club) {
     out.push({ ground: true, w: ring, c: '#5f6b52' });
     for (let i = 0; i < 26; i++) {
         const ang = (i / 26) * Math.PI * 2;
-        const R = 150 + (st3dHash('t' + i) % 40);
+        const R = 150 + (hashString('t' + i) % 40);
         out.push({ tree: true, wx: Math.cos(ang) * R * 1.25, wy: Math.sin(ang) * R * 0.95 });
     }
     return out;
@@ -373,9 +357,9 @@ function stadiumSizeLabel(cap) {
 function showStadiumView(club) {
     if (document.getElementById('stadium-overlay')) return;
     const st = club.stadium || {};
-    const esc = typeof escHtml === 'function' ? escHtml : (s) => String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const esc = escHtml;
     const canPreviewRoof = !st.roof && (st.capacity || 0) >= 6000;
-    const shownName = typeof getStadiumDisplayName === 'function' ? getStadiumDisplayName(club) : (st.name || 'Stadion');
+    const shownName = getStadiumDisplayName(club);
     const div = document.createElement('div');
     div.id = 'stadium-overlay';
     div.className = 'trophy-overlay';
@@ -399,7 +383,7 @@ function showStadiumView(club) {
     const canvas = document.getElementById('stadium3d-canvas');
     let opts = {};
     let prep = null;
-    st3dAngle = 0;
+    UI.st3dAngle = 0;
     const draw = () => { try { drawStadium3D(canvas, club, opts, prep); } catch (e) { console.error('Stadionansicht konnte nicht gezeichnet werden', e); } };
     const rebuild = () => { try { prep = prepareStadium3D(club, opts); } catch (e) { prep = null; } draw(); };
     rebuild();
@@ -407,7 +391,7 @@ function showStadiumView(club) {
     let auto = false, raf = null, last = 0;
     const loop = (t) => {
         if (!auto || !document.getElementById('stadium-overlay')) return;
-        if (t - last > 45) { st3dAngle += 0.025; draw(); last = t; }        // ca. 20 Bilder/Sekunde (Retro & schonend für den Akku)
+        if (t - last > 45) { UI.st3dAngle += 0.025; draw(); last = t; }        // ca. 20 Bilder/Sekunde (Retro & schonend für den Akku)
         raf = requestAnimationFrame(loop);
     };
     const setAuto = (on) => {
@@ -416,7 +400,7 @@ function showStadiumView(club) {
         if (b) b.textContent = on ? '⏸ STOPP' : '🔄 AUTO';
         if (on) raf = requestAnimationFrame(loop); else if (raf) cancelAnimationFrame(raf);
     };
-    const turn = (d) => { setAuto(false); st3dAngle += d; draw(); };
+    const turn = (d) => { setAuto(false); UI.st3dAngle += d; draw(); };
     document.getElementById('btn-st3d-left').addEventListener('click', () => turn(-Math.PI / 8));
     document.getElementById('btn-st3d-right').addEventListener('click', () => turn(Math.PI / 8));
     document.getElementById('btn-st3d-auto').addEventListener('click', () => setAuto(!auto));
@@ -425,7 +409,7 @@ function showStadiumView(club) {
     canvas.addEventListener('pointermove', (e) => {
         if (dragX === null) return;
         const w = canvas.getBoundingClientRect().width || 300;
-        st3dAngle += ((e.clientX - dragX) / w) * Math.PI;
+        UI.st3dAngle += ((e.clientX - dragX) / w) * Math.PI;
         dragX = e.clientX;
         draw();
     });

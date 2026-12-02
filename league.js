@@ -12,13 +12,13 @@ function ensureAllSchedulesInitialized(forceRegenerate = false) {
 }
 
 function ensureLeagueSchedule(leagueId, forceRegenerate = false) {
-    const clubsInLeague = Object.values(GameState.clubs).filter(c => c.leagueId === leagueId);
-    if (clubsInLeague.length < 2) return;
-
+    // v1.23: zuerst prüfen, ob der Spielplan schon existiert (wird sehr oft aufgerufen) – erst dann die Vereine filtern
     const existing = GameState.schedule[leagueId];
     if (!forceRegenerate && existing && Array.isArray(existing.matchdays) && existing.matchdays.length > 0) {
         return;
     }
+    const clubsInLeague = Object.values(GameState.clubs).filter(c => c.leagueId === leagueId);
+    if (clubsInLeague.length < 2) return;
 
     const teamIds = clubsInLeague.map(c => c.id).sort(() => Math.random() - 0.5);
     if (teamIds.length % 2 !== 0) {
@@ -87,74 +87,19 @@ function getLeagueTotalMatchdays(leagueId) {
     return sched ? sched.totalMatchdays : 34;
 }
 
-function computeLeagueStandings(leagueId) {
+function computeLeagueStandings(leagueId, extraMatches = null) {
     ensureLeagueSchedule(leagueId, false);
-    const clubsInLeague = Object.values(GameState.clubs).filter(c => c.leagueId === leagueId);
-    const tableMap = {};
-
-    clubsInLeague.forEach(c => {
-        tableMap[c.id] = {
-            clubId: c.id,
-            name: c.name,
-            played: 0,
-            won: 0,
-            drawn: 0,
-            lost: 0,
-            gf: 0,
-            ga: 0,
-            gd: 0,
-            points: 0
-        };
-    });
-
+    const rows = {};
+    Object.values(GameState.clubs).forEach(c => { if (c.leagueId === leagueId) rows[c.id] = newTableRow(c.id, c.name); });
     const sched = GameState.schedule[leagueId];
     if (sched && Array.isArray(sched.matchdays)) {
         sched.matchdays.forEach(md => {
-            if (!md.played) return;
-            md.matches.forEach(m => {
-                if (m.homeGoals === null || m.awayGoals === null) return;
-                const home = tableMap[m.homeId];
-                const away = tableMap[m.awayId];
-                if (!home || !away) return;
-
-                home.played++;
-                away.played++;
-                home.gf += m.homeGoals;
-                home.ga += m.awayGoals;
-                away.gf += m.awayGoals;
-                away.ga += m.homeGoals;
-
-                if (m.homeGoals > m.awayGoals) {
-                    home.won++;
-                    home.points += 3;
-                    away.lost++;
-                } else if (m.homeGoals < m.awayGoals) {
-                    away.won++;
-                    away.points += 3;
-                    home.lost++;
-                } else {
-                    home.drawn++;
-                    away.drawn++;
-                    home.points += 1;
-                    away.points += 1;
-                }
-            });
+            if (md.played) md.matches.forEach(m => tableAddResult(rows, m.homeId, m.awayId, m.homeGoals, m.awayGoals));
         });
     }
-
-    const standings = Object.values(tableMap).map(row => ({
-        ...row,
-        gd: row.gf - row.ga
-    }));
-
-    standings.sort((a, b) => {
-        if (b.points !== a.points) return b.points - a.points;
-        if (b.gd !== a.gd) return b.gd - a.gd;
-        if (b.gf !== a.gf) return b.gf - a.gf;
-        return a.name.localeCompare(b.name);
-    });
-
-    return standings;
+    // Live-Blitztabelle: laufende Spiele zusätzlich einrechnen
+    if (extraMatches) extraMatches.forEach(m => tableAddResult(rows, m.homeId, m.awayId, m.homeGoals, m.awayGoals));
+    return finishTable(rows);
 }
 
 function getLeagueTopScorers(leagueId) {
@@ -182,30 +127,40 @@ function getGoalRates(diff) {
     return { lh: 1.42 * Math.exp(0.32 * d), la: 1.15 * Math.exp(-0.32 * d) };
 }
 
+// ==========================================
+// GEMEINSAME ZU-/ABSCHLÄGE FÜR DEIN TEAM (Simulation & Live-Ticker)
+// ==========================================
+const MENTALITY_STR_BONUS = { all_out: 0.25, offensive: 0.12, defensive: -0.08, ultra_def: -0.15 };
+const MENTALITY_GOAL_MULT = { all_out: 1.32, offensive: 1.15, defensive: 0.85, ultra_def: 0.72 };
+
+function getMentalityGoalMult() {
+    return MENTALITY_GOAL_MULT[GameState.tactics.mentality] || 1;
+}
+
+// Mentalität, Motivation der Startelf, Co-Trainer, Führungsspieler, Training, Spielmacher, Schwierigkeit
+function getUserTeamStrengthMods(squad) {
+    let s = MENTALITY_STR_BONUS[GameState.tactics.mentality] || 0;
+    const lineupIds = new Set(GameState.tactics.lineup.filter(Boolean));
+    const starters = squad.filter(p => lineupIds.has(p.id));
+    if (starters.length > 0) {
+        const avgMot = starters.reduce((sum, p) => sum + (p.motivation || 78), 0) / starters.length;
+        s += (avgMot - 75) * 0.008;      // leichter Motivations-Einfluss auf die Tagesform
+    }
+    s += getStaffQuality('co') * 0.04;
+    s += getLeaderStrengthBonus();
+    s += getTrainingTeamBonus();          // Taktik & Pressing aus dem Training
+    s += getSkillTeamBonus();             // Spielmacher in der Startelf
+    s += getDifficulty().str;
+    return s;
+}
+
 function calculateClubMatchStrength(clubId, isHome) {
     const ext = getExtClub(clubId);
     if (ext) return Math.max(1.0, ext.strength + (isHome ? 0.35 : 0));
     if (clubId === GameState.activeClubId) {
         ensureValidSquadAssignment();
         let str = parseFloat(calculateTeamStrength()) || 6.5;
-        const ment = GameState.tactics.mentality || "normal";
-        if (ment === "all_out") str += 0.25;
-        else if (ment === "offensive") str += 0.12;
-        else if (ment === "defensive") str -= 0.08;
-        else if (ment === "ultra_def") str -= 0.15;
-
-        // Leichter Motivations-Einfluss auf Tagesform
-        const lineupIds = new Set(GameState.tactics.lineup.filter(Boolean));
-        const starters = getClubPlayers(clubId).filter(p => lineupIds.has(p.id));
-        if (starters.length > 0) {
-            const avgMot = starters.reduce((s, p) => s + (p.motivation || 78), 0) / starters.length;
-            str += (avgMot - 75) * 0.008;
-        }
-                str += getStaffQuality('co') * 0.04;
-        str += getLeaderStrengthBonus();
-        str += getTrainingTeamBonus();
-        str += getSkillTeamBonus();
-        str += getDifficulty().str;
+        str += getUserTeamStrengthMods(getClubPlayers(clubId));
         if (isHome) str += 0.35 + getFanHomeBonus();
         return Math.max(1.0, str);
     }
@@ -293,18 +248,14 @@ function simulateSingleMatch(match, isOfficialLeagueMatch = true) {
 
     let goalFactor = match.weather ? getWeather(match.weather).goalMult : 1.0;
     if (match.homeId === GameState.activeClubId || match.awayId === GameState.activeClubId) {
-        const ment = GameState.tactics.mentality || "normal";
-        if (ment === "all_out") goalFactor *= 1.32;
-        else if (ment === "offensive") goalFactor *= 1.15;
-        else if (ment === "defensive") goalFactor *= 0.85;
-        else if (ment === "ultra_def") goalFactor *= 0.72;
+        goalFactor *= getMentalityGoalMult();
     }
     const rates = getGoalRates(diff);
     const expectedHome = Math.max(0.25, Math.min(4.6, rates.lh * goalFactor));
     const expectedAway = Math.max(0.20, Math.min(4.3, rates.la * goalFactor));
 
-    const homeGoals = samplePoisson(expectedHome);
-    const awayGoals = samplePoisson(expectedAway);
+    const homeGoals = poissonSample(expectedHome);
+    const awayGoals = poissonSample(expectedAway);
 
     const events = [];
     const totalGoals = homeGoals + awayGoals;
@@ -500,7 +451,7 @@ function finishSeasonAndAdvance() {
     const club = GameState.clubs[GameState.activeClubId];
     if (!club) return;
     // Restliche Länderspiele & EM/WM vor dem Saisonwechsel (bei eigenem Turnier: Frage, ob man selbst spielen will)
-    if (typeof intlBeforeSeasonFinish === 'function' && !intlBeforeSeasonFinish()) return;
+    if (!intlBeforeSeasonFinish()) return;
 
     ensurePlayerStatsInitialized();
     cleanupExpiredNegoBlocks();
@@ -532,20 +483,26 @@ function finishSeasonAndAdvance() {
     const tvPrize = (ensureFinanceLedger().items.tv || 0);
 
     // Saisonabschluss-/Meisterfeier (falls gebucht)
+    // v1.26: Auf-/Abstieg inkl. Play-offs jetzt vorab berechnen (die Wechsel selbst folgen weiter unten)
+    const plan = planPromotionRelegation();
+    const hasChampPlayoff = typeof getLeagueRule(club.leagueId, 'champPlayoff') === 'number';
+    const champWin = plan.champions.find(c => c.clubId === club.id) || null;
     const titles = [];
-    if (myRank === 1) titles.push(`Meister der ${league ? league.name : 'Liga'}`);
+    if (myRank === 1 && !hasChampPlayoff) titles.push(`Meister der ${league ? league.name : 'Liga'}`);
+    if (champWin) titles.push(`${champWin.name}-Sieger`);
     if (natCup && natCup.winner === club.id) titles.push(`${natCup.name}-Sieger`);
     if (GameState.cups) Object.values(GameState.cups.comps).forEach(c => { if (c.type === 'euro' && c.winner === club.id) titles.push(`${c.name}-Sieger`); });
-    if (!isTopTier && myRank <= getPromoCount(club.leagueId)) titles.push('Aufsteiger');
+    if (!isTopTier && plan.promoted.includes(club.id)) titles.push('Aufsteiger');
     runSeasonFanEvents('end', { title: titles.join(' & ') });
     if (titles.length > 0) changeFanMood(12, `Titel: ${titles.join(' & ')}`);
     postSeasonFinanceReport();
 
-    // 2. Auf- und Abstieg zwischen 1. und 2. Liga je Land
+    // 2. Auf- und Abstieg zwischen allen Spielklassen eines Landes (Wechsel ausführen, Play-offs melden)
     let promoRelMsg = "";
     let userPromoted = false;
     let userRelegated = false;
-    const moves = applyPromotionRelegation();
+    const moves = commitPromotionRelegation(plan);
+    moves.playoffs.forEach(po => addInbox('⚔️', po.title, po.lines.join('\n'), 'league'));
     if (moves.relegated.includes(club.id)) {
         userRelegated = true;
         promoRelMsg = ` Leider abgestiegen in die ${GameState.leagues[club.leagueId]?.name || '2. Liga'}.`;
@@ -566,7 +523,8 @@ function finishSeasonAndAdvance() {
         evaluateBoardAfterSeason(myRank, standings.length, userPromoted, userRelegated, titles, isTopTier);
     // Trainerkarriere: Saison eintragen, Meisterschaft feiern
     ensureCareerInitialized();
-    if (myRank === 1) recordCareerTitle('league', `Meister ${league ? league.name : 'der Liga'}`);
+    if (myRank === 1 && !hasChampPlayoff) recordCareerTitle('league', `Meister ${league ? league.name : 'der Liga'}`);
+    if (champWin) recordCareerTitle('league', `${champWin.name}-Sieger ${GameState.meta.season}`);
     recordCareerSeason(myRank, standings.length, userPromoted, userRelegated, league ? league.name : '');
     processCoachContractAtSeasonEnd(seasonEnd);
 
@@ -612,6 +570,7 @@ function finishSeasonAndAdvance() {
                 if (isUserPlayer) {
                     leftPlayersCount++;
                     addInbox('👋', `${p.name} verlässt den Verein`, `Der Vertrag von ${p.name} (${p.pos}, ${p.rating.toFixed(1)}) ist ausgelaufen. Er wechselt ablösefrei und steht jetzt auf dem Transfermarkt.`, 'squad');
+                    clubIndexMove(p, p.clubId, "free");
                     p.clubId = "free";
                 } else {
                     // KI-Vereine verlängern einen Teil der auslaufenden Verträge
@@ -619,6 +578,7 @@ function finishSeasonAndAdvance() {
                     if (Math.random() < extendChance) {
                         p.contractUntil = seasonEnd + 1 + Math.floor(Math.random() * 3);
                     } else {
+                        clubIndexMove(p, p.clubId, "free");
                         p.clubId = "free";
                     }
                 }
@@ -661,7 +621,7 @@ function finishSeasonAndAdvance() {
         GameState.sponsors.naming = null;
         GameState.sponsors.offersNaming = [];
         addInbox('🏟️', 'Stadion trägt wieder seinen alten Namen', `Der Namensvertrag mit ${old.name} ist ausgelaufen – das Stadion heißt wieder „${(GameState.clubs[GameState.activeClubId].stadium || {}).name}“. Die Fans freuen sich. In der Vorbereitung kannst du einen neuen Namenssponsor suchen.`, 'sponsor');
-        if (typeof changeFanMood === 'function') changeFanMood(3, 'Alter Stadionname ist zurück');
+        changeFanMood(3, 'Alter Stadionname ist zurück');
     }
     processStaffContractsAtSeasonEnd(seasonEnd);
     aiDevelopPlayers(1);                       // KI-Vereine: Positionen & Fähigkeiten
@@ -703,10 +663,10 @@ function finishSeasonAndAdvance() {
     const winnersTxt = Object.keys(w).filter(k => w[k]).map(k => `${k === 'national' ? 'Pokal' : k.toUpperCase()}: ${w[k]}`).join(' • ');
     addInbox('🏆', `Saison ${finishedSeasonLabel} abgeschlossen`, `Abschlussplatz: ${myRank}. • TV-Gelder gesamt: +${formatMoneyShort(tvPrize)}.${promoRelMsg} ${leftPlayersCount > 0 ? leftPlayersCount + ' Spieler haben den Verein nach Vertragsende verlassen. ' : ''}${winnersTxt ? '\nTitelträger: ' + winnersTxt : ''}\nDie Vorbereitung auf die Saison ${nextSeasonLabel} beginnt – die Stärkeentwicklung findest du im Kalender.`, 'board');
 
-    selectedLeagueViewId = club.leagueId;
-    selectedFixtureMatchday = 1;
-    calendarSubTab = 'preseason';
-    preseasonCollapsedInSeason = true;
+    UI.selectedLeagueViewId = club.leagueId;
+    UI.selectedFixtureMatchday = 1;
+    UI.calendarSubTab = 'preseason';
+    UI.preseasonCollapsedInSeason = true;
     autosaveAfterRound(`Saisonwechsel ${nextSeasonLabel}`);
     renderHeader();
     setStatus(`Saisonübergang ${nextSeasonLabel}: Stärkeentwicklung berechnet & Vorbereitung gestartet!`);
@@ -735,45 +695,248 @@ function flushRemainingLeagueMatchdaysInner() {
     });
 }
 
-// Anzahl Auf-/Absteiger: aus dem Datenpaket (league.promo) oder Standard 2
-function getPromoCount(leagueId) {
+// ==========================================
+// REGELN JE LIGA (v1.26)
+// Gelten für die mitgelieferten Länderpakete (Liga-ID). Ein Datenpaket kann dieselben Felder auch selbst setzen
+// (league.promo / releg / playoff / champPlayoff) – die Regeln hier haben aber Vorrang.
+//   promo        Aufsteiger je Staffel dieser Liga (Obergrenze)
+//   releg        Absteiger aus dieser Liga (sonst gleich promo)
+//   playoff      Aufstieg: Gruppensieger direkt, die übrigen Plätze über Play-offs (Platz 2–5 der Staffeln)
+//   champPlayoff Meister wird in Play-offs ermittelt: Anzahl Teilnehmer je Staffel (z. B. MLS: 8 je Conference)
+// ==========================================
+const LEAGUE_RULES = {
+    it2:  { releg: 4 },
+    it3a: { promo: 2, playoff: true }, it3b: { promo: 2, playoff: true }, it3c: { promo: 2, playoff: true },
+    es2:  { releg: 4 },
+    es3a: { promo: 2, playoff: true }, es3b: { promo: 2, playoff: true },
+    us1e: { champPlayoff: 8 }, us1w: { champPlayoff: 8 }
+};
+const PLAYOFF_RANKS = 5;   // Platz 2–5 jeder Staffel kommt für die Aufstiegs-Play-offs infrage
+const CHAMP_PLAYOFF_NAMES = { US: 'MLS Cup' };
+
+function getLeagueRule(leagueId, key) {
+    const r = LEAGUE_RULES[leagueId];
+    if (r && r[key] !== undefined) return r[key];
     const lg = GameState.leagues[leagueId];
-    return lg && typeof lg.promo === 'number' ? lg.promo : 2;
+    return lg ? lg[key] : undefined;
 }
 
-// Auf- und Abstieg zwischen der 1. und 2. Liga jedes Landes
-function applyPromotionRelegation() {
-    const result = { promoted: [], relegated: [], lines: [] };
+// Anzahl Aufsteiger je Staffel: Regel > Datenpaket (league.promo) > Standard 2
+function getPromoCount(leagueId) {
+    const v = getLeagueRule(leagueId, 'promo');
+    return typeof v === 'number' ? v : 2;
+}
+
+// Anzahl Absteiger aus dieser Liga (nach unten): Regel > Datenpaket (league.releg) > gleich der Aufsteigerzahl
+function getRelegCount(leagueId) {
+    const v = getLeagueRule(leagueId, 'releg');
+    return typeof v === 'number' ? v : getPromoCount(leagueId);
+}
+
+// ---------- Play-off-Spiele (still berechnet) ----------
+// aId = besser gesetzt (Heimrecht, außer neutral). Verlängerung & Elfmeterschießen wie im Pokal.
+function playoffTie(aId, bId, neutral = false) {
+    const hs = calculateClubMatchStrength(aId, !neutral);
+    const as = calculateClubMatchStrength(bId, false);
+    const rt = getGoalRates(hs - as + gaussRandom() * 0.38);
+    let hg = poissonSample(rt.lh), ag = poissonSample(rt.la), et = false, pens = null, winnerId;
+    if (hg === ag) {
+        et = true;
+        hg += poissonSample(Math.max(0.1, rt.lh * 0.28));
+        ag += poissonSample(Math.max(0.1, rt.la * 0.28));
+    }
+    if (hg === ag) {
+        const p = simulatePenalties(hs, as);
+        pens = `${p.h}:${p.a}`;
+        winnerId = p.h > p.a ? aId : bId;
+    } else {
+        winnerId = hg > ag ? aId : bId;
+    }
+    return { aId, bId, hg, ag, et, pens, winnerId };
+}
+
+function playoffRoundName(n) {
+    return n >= 16 ? 'Achtelfinale' : (n === 8 ? 'Viertelfinale' : (n === 4 ? 'Halbfinale' : 'Finale'));
+}
+
+function playoffLine(round, t) {
+    const uid = GameState.activeClubId;
+    const nm = (id) => (id === uid ? '⭐ ' : '') + getAnyClubName(id);
+    return `${round}: ${nm(t.aId)} ${t.hg}:${t.ag}${t.pens ? ' i.E. ' + t.pens : (t.et ? ' n.V.' : '')} ${nm(t.bId)}`;
+}
+
+// Aufstiegs-Play-offs: seeds = Teams in Setzreihenfolge, slots = Zahl der Aufsteiger.
+// Jede Runde setzt Platz i gegen Platz n−1−i, der besser Gesetzte hat Heimrecht; es geht weiter, bis nur noch `slots` Teams übrig sind.
+function runPromotionPlayoff(seeds, slots) {
+    let list = [...seeds];
+    // Feldgröße: slots × 2^k (mindestens k = 1); sonst ist kein Play-off möglich
+    let size = slots * 2;
+    while (size * 2 <= list.length) size *= 2;
+    if (list.length < slots * 2) return { winners: list.slice(0, slots), lines: [] };
+    list = list.slice(0, size);
+    const order = new Map(list.map((id, i) => [id, i]));
+    const lines = [];
+    while (list.length > slots) {
+        const n = list.length;
+        const name = playoffRoundName(n);
+        const next = [];
+        for (let i = 0; i < n / 2; i++) {
+            const t = playoffTie(list[i], list[n - 1 - i], false);
+            lines.push(playoffLine(name, t));
+            next.push(t.winnerId);
+        }
+        list = next.sort((x, y) => order.get(x) - order.get(y));
+    }
+    return { winners: list, lines };
+}
+
+// Meister-Play-offs (z. B. MLS): je Staffel die besten N, Setzliste 1v8, 4v5, 2v7, 3v6 … – am Ende das Finale der Staffelsieger auf neutralem Platz
+function runChampionPlayoff(groups, perGroup, title) {
+    const lines = [];
+    const winners = [];
+    groups.forEach(g => {
+        let teams = g.table.slice(0, perGroup).map(r => r.clubId);
+        let size = 1;
+        while (size * 2 <= teams.length) size *= 2;
+        teams = teams.slice(0, size);
+        let order = [0];
+        while (order.length < teams.length) { const m = order.length * 2 - 1; order = order.flatMap(i => [i, m - i]); }
+        let cur = order.map(i => teams[i]);
+        while (cur.length > 1) {
+            const n = cur.length;
+            const next = [];
+            for (let i = 0; i < n; i += 2) {
+                const a = cur[i], b = cur[i + 1];
+                const home = teams.indexOf(a) <= teams.indexOf(b) ? a : b;
+                const away = home === a ? b : a;
+                const t = playoffTie(home, away, false);
+                lines.push(playoffLine(`${g.name}, ${n === 2 ? 'Finale' : (n === 4 ? 'Halbfinale' : 'Viertelfinale')}`, t));
+                next.push(t.winnerId);
+            }
+            cur = next;
+        }
+        winners.push(cur[0]);
+    });
+    let champion = winners[0] || null;
+    if (winners.length === 2) {
+        const t = playoffTie(winners[0], winners[1], true);
+        lines.push(playoffLine(`${title}-Finale`, t));
+        champion = t.winnerId;
+    } else if (winners.length > 2) {
+        // mehr als zwei Staffeln: Sieger nach Spielstärke (selten benötigt)
+        champion = [...winners].sort((a, b) => getClubTop11Strength(b) - getClubTop11Strength(a))[0];
+    }
+    return { champion, lines };
+}
+
+// ==========================================
+// AUF- UND ABSTIEG (v1.25/v1.26)
+// Zwischen ALLEN Spielklassen eines Landes (1.↔2., 2.↔3. …). Eine Spielklasse kann aus mehreren Staffeln bestehen
+// (z. B. Serie C Girone A/B/C, MLS Ost/West).
+// • Absteiger aus einer Liga mit Staffeln darunter: verteilt auf die Staffeln, die Aufsteiger abgegeben haben.
+// • Aufsteiger aus Staffeln: reihum die Besten jeder Staffel (1. Plätze zuerst). Mit Regel „playoff“: nur die
+//   Gruppensieger direkt, die übrigen Plätze über Aufstiegs-Play-offs (Platz 2–5).
+// • Zweite Mannschaften (club.reserve) steigen nicht auf.
+// • Ligen mit Regel „champPlayoff“ (MLS): kein Auf-/Abstieg, der Meister wird in Play-offs ermittelt.
+// v1.26: planPromotionRelegation() berechnet alles (inkl. Play-offs), commitPromotionRelegation() führt die Wechsel aus.
+// Alle Tabellen werden VOR den Wechseln festgehalten – sonst verfälscht ein Absteiger die Tabelle der Liga darunter.
+// ==========================================
+function planPromotionRelegation() {
+    const result = { promoted: [], relegated: [], lines: [], moves: [], playoffs: [], champions: [] };
     const byCountry = {};
     Object.values(GameState.leagues).forEach(l => {
         const c = l.country || 'DE';
-        (byCountry[c] = byCountry[c] || {})[l.tier || 1] = l;
+        const t = l.tier || 1;
+        ((byCountry[c] = byCountry[c] || {})[t] = byCountry[c][t] || []).push(l);
     });
+    const standings = {};
+    Object.values(GameState.leagues).forEach(l => { standings[l.id] = computeLeagueStandings(l.id); });
+    const isReserve = (r) => Boolean((GameState.clubs[r.clubId] || {}).reserve);
+    const ppg = (r) => r.points / Math.max(1, r.played);
     Object.keys(byCountry).forEach(c => {
-        const l1 = byCountry[c][1];
-        const l2 = byCountry[c][2];
-        if (!l1 || !l2) return;
-        const s1 = computeLeagueStandings(l1.id);
-        const s2 = computeLeagueStandings(l2.id);
-        const n = Math.min(getPromoCount(l1.id), getPromoCount(l2.id), Math.floor(s1.length / 3), s2.length);
-        if (n <= 0) return;
-        const down = s1.slice(-n).map(r => r.clubId);
-        const up = s2.slice(0, n).map(r => r.clubId);
-        down.forEach(cid => { if (GameState.clubs[cid]) GameState.clubs[cid].leagueId = l2.id; });
-        up.forEach(cid => { if (GameState.clubs[cid]) GameState.clubs[cid].leagueId = l1.id; });
-        result.relegated.push(...down);
-        result.promoted.push(...up);
-        result.lines.push(`${COUNTRY_FLAGS[c] || ''} ${l1.name}: ⬆️ ${up.map(getAnyClubName).join(', ')} • ⬇️ ${down.map(getAnyClubName).join(', ')}`);
+        const tiers = Object.keys(byCountry[c]).map(Number).sort((x, y) => x - y);
+        // Meister-Play-offs (MLS): Ligen einer Spielklasse mit der Regel champPlayoff
+        tiers.forEach(t => {
+            const grp = byCountry[c][t].filter(l => typeof getLeagueRule(l.id, 'champPlayoff') === 'number');
+            if (grp.length === 0) return;
+            const per = getLeagueRule(grp[0].id, 'champPlayoff');
+            const title = CHAMP_PLAYOFF_NAMES[c] || 'Meister-Play-offs';
+            const res = runChampionPlayoff(grp.map(l => ({ name: l.name.replace(/^MLS\s*/, ''), table: standings[l.id] })), per, title);
+            if (res.champion) {
+                result.champions.push({ name: title, country: c, clubId: res.champion, leagueIds: grp.map(l => l.id) });
+                result.playoffs.push({ title: `${COUNTRY_FLAGS[c] || ''} ${title}-Play-offs`, lines: [...res.lines, `🏆 ${title}-Sieger: ${getAnyClubName(res.champion)}`] });
+            }
+        });
+        tiers.forEach(t => {
+            const uppers = byCountry[c][t];
+            const lowers = byCountry[c][t + 1];
+            if (!lowers || !lowers.length) return;
+            // Liegen mehrere Staffeln übereinander (z. B. MLS Ost/West), gibt es keinen Auf-/Abstieg
+            if (uppers.length !== 1) return;
+            const upper = uppers[0];
+            const s1 = standings[upper.id] || [];
+            const sumUp = lowers.reduce((n, l) => n + getPromoCount(l.id), 0);
+            const n = Math.min(getRelegCount(upper.id), sumUp, Math.floor(s1.length / 3));
+            if (n <= 0) return;
+            const queues = lowers.map(l => ({ l, list: (standings[l.id] || []).filter(r => !isReserve(r)), max: getPromoCount(l.id), taken: 0 }));
+            const up = [];
+            const upIds = new Set();
+            const take = (q, row) => { up.push({ clubId: row.clubId, from: q.l.id }); upIds.add(row.clubId); q.taken++; };
+            // Reihum die Besten der Staffeln (ab Runde `fromRound`); sortiert nach Punkten je Spiel
+            const roundRobin = (limit, fromRound) => {
+                for (let round = fromRound; up.length < limit && round < 10; round++) {
+                    const cands = queues.filter(q => q.taken < q.max && q.list[round] && !upIds.has(q.list[round].clubId)).map(q => ({ q, row: q.list[round] }))
+                        .sort((x, y) => ppg(y.row) - ppg(x.row) || y.row.gd - x.row.gd);
+                    if (!cands.length) { if (round > 6) break; continue; }
+                    cands.forEach(cd => { if (up.length < limit) take(cd.q, cd.row); });
+                }
+            };
+            const playoffOn = lowers.some(l => getLeagueRule(l.id, 'playoff'));
+            const directN = playoffOn ? Math.min(n, queues.length) : n;
+            roundRobin(directN, 0);
+            // Restliche Plätze über Aufstiegs-Play-offs (Platz 2–5 der Staffeln, nach Punkten je Spiel gesetzt)
+            if (playoffOn && up.length < n) {
+                const slots = n - up.length;
+                const cands = [];
+                queues.forEach(q => q.list.slice(0, PLAYOFF_RANKS).forEach(row => { if (!upIds.has(row.clubId)) cands.push({ q, row }); }));
+                cands.sort((x, y) => ppg(y.row) - ppg(x.row) || y.row.gd - x.row.gd);
+                const res = runPromotionPlayoff(cands.map(x => x.row.clubId), slots);
+                res.winners.forEach(id => { const cd = cands.find(x => x.row.clubId === id); if (cd && !upIds.has(id)) take(cd.q, cd.row); });
+                if (res.lines.length) result.playoffs.push({ title: `${COUNTRY_FLAGS[c] || ''} Aufstiegs-Play-offs ${upper.name}`, lines: [...res.lines, `⬆️ Aufsteiger: ${res.winners.map(getAnyClubName).join(', ')}`] });
+            }
+            if (up.length < n) roundRobin(n, 0);    // nicht genug Kandidaten: mit den nächstbesten auffüllen
+            if (!up.length) return;
+            const down = s1.slice(-up.length).map(r => r.clubId);
+            // Absteiger auf die Staffeln verteilen, aus denen Aufsteiger kamen (Staffelgrößen bleiben gleich)
+            const targets = up.map(u => u.from);
+            down.forEach((cid, i) => result.moves.push({ cid, to: targets[i] || lowers[0].id }));
+            up.forEach(u => result.moves.push({ cid: u.clubId, to: upper.id }));
+            result.relegated.push(...down);
+            result.promoted.push(...up.map(u => u.clubId));
+            result.lines.push(`${COUNTRY_FLAGS[c] || ''} ${upper.name}: ⬆️ ${up.map(u => getAnyClubName(u.clubId)).join(', ')} • ⬇️ ${down.map(getAnyClubName).join(', ')}`);
+        });
     });
     return result;
 }
 
-// Tabellen-Markierungen je Liga (Europapokal-Plätze, Auf-/Abstieg)
+function commitPromotionRelegation(plan) {
+    plan.moves.forEach(m => { if (GameState.clubs[m.cid]) GameState.clubs[m.cid].leagueId = m.to; });
+    return plan;
+}
+
+function applyPromotionRelegation() {
+    return commitPromotionRelegation(planPromotionRelegation());
+}
+
+// Tabellen-Markierungen je Liga (Europapokal-Plätze, Auf-/Abstieg, Play-offs)
 function getRankZone(leagueId, rank, size) {
     const lg = GameState.leagues[leagueId];
     const tier = (lg && lg.tier) || 1;
     const country = (lg && lg.country) || 'DE';
     const promo = getPromoCount(leagueId);
+    const releg = getRelegCount(leagueId);
+    const champ = getLeagueRule(leagueId, 'champPlayoff');
+    if (typeof champ === 'number') return rank <= champ ? 'el' : '';
     if (tier === 1) {
         const hasLower = Object.values(GameState.leagues).some(l => (l.country || 'DE') === country && (l.tier || 1) === 2);
         if (!UEFA_EXCLUDED.includes(country)) {
@@ -784,12 +947,18 @@ function getRankZone(leagueId, rank, size) {
             if (rank <= cl + el) return 'el';
             if (rank <= cl + el + ecl) return 'ecl';
         }
-        if (hasLower && rank > size - promo) return 'down';
+        if (hasLower && rank > size - releg) return 'down';
         return '';
     }
-    if (rank <= promo) return 'cl';
+    const hasUpperTier = Object.values(GameState.leagues).some(l => (l.country || 'DE') === country && (l.tier || 1) === tier - 1);
+    if (hasUpperTier) {
+        if (getLeagueRule(leagueId, 'playoff')) {
+            if (rank === 1) return 'cl';
+            if (rank <= PLAYOFF_RANKS) return 'el';
+        } else if (rank <= promo) return 'cl';
+    }
     const hasLowerTier = Object.values(GameState.leagues).some(l => (l.country || 'DE') === country && (l.tier || 1) === tier + 1);
-    if (hasLowerTier && rank > size - promo) return 'down';
+    if (hasLowerTier && rank > size - releg) return 'down';
     return '';
 }
 
@@ -798,11 +967,17 @@ function getRankZoneLegend(leagueId) {
     const tier = (lg && lg.tier) || 1;
     const country = (lg && lg.country) || 'DE';
     const promo = getPromoCount(leagueId);
+    const releg = getRelegCount(leagueId);
+    const champ = getLeagueRule(leagueId, 'champPlayoff');
+    if (typeof champ === 'number') return `🟦 ${CHAMP_PLAYOFF_NAMES[country] || 'Meister'}-Play-offs (Platz 1–${champ}) • kein Abstieg`;
     if (tier === 1) {
-        if (UEFA_EXCLUDED.includes(country)) return `Kein Europapokal-Startrecht • 🟥 Abstieg (letzte ${promo}, falls 2. Liga geladen)`;
-        return `🟩 Champions League • 🟦 Europa League • 🟪 Conference League • 🟥 Abstieg (letzte ${promo}, falls 2. Liga geladen)`;
+        if (UEFA_EXCLUDED.includes(country)) return `Kein Europapokal-Startrecht • 🟥 Abstieg (letzte ${releg}, falls 2. Liga geladen)`;
+        return `🟩 Champions League • 🟦 Europa League • 🟪 Conference League • 🟥 Abstieg (letzte ${releg}, falls 2. Liga geladen)`;
     }
-    return `🟩 Aufstieg (Platz 1–${promo}) • 🟥 Abstieg`;
+    const hasLowerTier = Object.values(GameState.leagues).some(l => (l.country || 'DE') === country && (l.tier || 1) === tier + 1);
+    const down = hasLowerTier ? ` • 🟥 Abstieg (letzte ${releg})` : '';
+    if (getLeagueRule(leagueId, 'playoff')) return `🟩 Aufstieg (Gruppensieger) • 🟦 Aufstiegs-Play-offs (Platz 2–${PLAYOFF_RANKS})${down}`;
+    return `🟩 Aufstieg (Platz 1–${promo})${down}`;
 }
 
 // ==========================================
@@ -814,19 +989,19 @@ function renderLeagueView(viewport) {
 
     ensureAllSchedulesInitialized(false);
 
-    if (!selectedLeagueViewId || !GameState.leagues[selectedLeagueViewId]) {
-        selectedLeagueViewId = club.leagueId;
+    if (!UI.selectedLeagueViewId || !GameState.leagues[UI.selectedLeagueViewId]) {
+        UI.selectedLeagueViewId = club.leagueId;
     }
 
-    const totalMds = getLeagueTotalMatchdays(selectedLeagueViewId);
-    if (!selectedFixtureMatchday || selectedFixtureMatchday < 1 || selectedFixtureMatchday > totalMds) {
-        selectedFixtureMatchday = Math.min(totalMds, GameState.meta.matchday);
+    const totalMds = getLeagueTotalMatchdays(UI.selectedLeagueViewId);
+    if (!UI.selectedFixtureMatchday || UI.selectedFixtureMatchday < 1 || UI.selectedFixtureMatchday > totalMds) {
+        UI.selectedFixtureMatchday = Math.min(totalMds, GameState.meta.matchday);
     }
 
     const myCountry = GameState.leagues[club.leagueId]?.country || 'DE';
     const sortedLeagues = Object.values(GameState.leagues)
         .sort((a, b) => ((a.country || 'DE') === myCountry ? -1 : 0) - ((b.country || 'DE') === myCountry ? -1 : 0) || (a.country || '').localeCompare(b.country || '') || (a.tier || 1) - (b.tier || 1));
-    const optHtml = (l) => `<option value="${l.id}" ${l.id === selectedLeagueViewId ? 'selected' : ''}>${COUNTRY_FLAGS[l.country || 'DE'] || ''} ${l.name}</option>`;
+    const optHtml = (l) => `<option value="${l.id}" ${l.id === UI.selectedLeagueViewId ? 'selected' : ''}>${COUNTRY_FLAGS[l.country || 'DE'] || ''} ${l.name}</option>`;
     const playableL = sortedLeagues.filter(l => isPlayableCountry(l.country || 'DE'));
     const backgroundL = sortedLeagues.filter(l => !isPlayableCountry(l.country || 'DE'));
     const leagueOptions = backgroundL.length === 0
@@ -838,15 +1013,15 @@ function renderLeagueView(viewport) {
     const nextMatchBanner = buildNextEventBannerHtml(true);
 
     let contentHtml = "";
-    if (leagueSubTab === 'club' && viewedClubId && GameState.clubs[viewedClubId]) {
-        contentHtml = buildTransferNegotiationPanelHtml() + buildTransferWindowBannerHtml(true) + buildClubSquadHtml(viewedClubId);
-    } else if (leagueSubTab === 'table' || leagueSubTab === 'club') {
-        leagueSubTab = 'table';
-        contentHtml = buildStandingsTableHtml(selectedLeagueViewId);
-    } else if (leagueSubTab === 'fixtures') {
-        contentHtml = buildFixturesTabHtml(selectedLeagueViewId, selectedFixtureMatchday, totalMds);
+    if (UI.leagueSubTab === 'club' && UI.viewedClubId && GameState.clubs[UI.viewedClubId]) {
+        contentHtml = buildTransferNegotiationPanelHtml() + buildTransferWindowBannerHtml(true) + buildClubSquadHtml(UI.viewedClubId);
+    } else if (UI.leagueSubTab === 'table' || UI.leagueSubTab === 'club') {
+        UI.leagueSubTab = 'table';
+        contentHtml = buildStandingsTableHtml(UI.selectedLeagueViewId);
+    } else if (UI.leagueSubTab === 'fixtures') {
+        contentHtml = buildFixturesTabHtml(UI.selectedLeagueViewId, UI.selectedFixtureMatchday, totalMds);
     } else {
-        contentHtml = buildTopScorersTabHtml(selectedLeagueViewId);
+        contentHtml = buildTopScorersTabHtml(UI.selectedLeagueViewId);
     }
 
     viewport.innerHTML = `
@@ -862,31 +1037,29 @@ function renderLeagueView(viewport) {
         </div>
 
         <div class="sub-tab-bar">
-            <button class="sub-tab-btn ${leagueSubTab === 'table' ? 'active' : ''}" data-lsub="table">📊 TABELLE</button>
-            <button class="sub-tab-btn ${leagueSubTab === 'fixtures' ? 'active' : ''}" data-lsub="fixtures">⚽ SPIELTAG</button>
-            <button class="sub-tab-btn ${leagueSubTab === 'scorers' ? 'active' : ''}" data-lsub="scorers">🥅 TORJÄGER</button>
+            <button class="sub-tab-btn ${UI.leagueSubTab === 'table' ? 'active' : ''}" data-lsub="table">📊 TABELLE</button>
+            <button class="sub-tab-btn ${UI.leagueSubTab === 'fixtures' ? 'active' : ''}" data-lsub="fixtures">⚽ SPIELTAG</button>
+            <button class="sub-tab-btn ${UI.leagueSubTab === 'scorers' ? 'active' : ''}" data-lsub="scorers">🥅 TORJÄGER</button>
         </div>
 
         ${contentHtml}
     `;
 
-
-
     bindNextEventBanner();
     document.getElementById('league-view-select').addEventListener('change', (e) => {
-        selectedLeagueViewId = e.currentTarget.value;
-        openMatchKey = null;
-        viewedClubId = null;
-        viewedPlayerId = null;
-        if (leagueSubTab === 'club') leagueSubTab = 'table';
+        UI.selectedLeagueViewId = e.currentTarget.value;
+        UI.openMatchKey = null;
+        UI.viewedClubId = null;
+        UI.viewedPlayerId = null;
+        if (UI.leagueSubTab === 'club') UI.leagueSubTab = 'table';
         activeNegotiation = null;
         renderLeagueView(viewport);
     });
     document.querySelectorAll('[data-lsub]').forEach(btn => {
         btn.addEventListener('click', (e) => {
-            leagueSubTab = e.currentTarget.dataset.lsub;
-            openMatchKey = null;
-            viewedClubId = null;
+            UI.leagueSubTab = e.currentTarget.dataset.lsub;
+            UI.openMatchKey = null;
+            UI.viewedClubId = null;
             activeNegotiation = null;
             renderLeagueView(viewport);
         });
@@ -894,41 +1067,41 @@ function renderLeagueView(viewport) {
     // Kader eines Vereins aus der Tabelle öffnen
     viewport.querySelectorAll('.club-row[data-clubid]').forEach(row => {
         row.addEventListener('click', () => {
-            viewedClubId = row.dataset.clubid;
-            viewedPlayerId = null;
-            leagueSubTab = 'club';
+            UI.viewedClubId = row.dataset.clubid;
+            UI.viewedPlayerId = null;
+            UI.leagueSubTab = 'club';
             activeNegotiation = null;
             renderLeagueView(viewport);
             document.getElementById('main-viewport').scrollTop = 0;
         });
     });
-    if (leagueSubTab === 'club' && viewedClubId) {
+    if (UI.leagueSubTab === 'club' && UI.viewedClubId) {
         bindClubSquadView(viewport, () => renderLeagueView(viewport));
         bindTransferNegotiationPanel(() => renderLeagueView(viewport));
     }
 
     viewport.querySelectorAll('.mrow[data-mkey]').forEach(row => {
         const toggle = () => {
-            openMatchKey = openMatchKey === row.dataset.mkey ? null : row.dataset.mkey;
+            UI.openMatchKey = UI.openMatchKey === row.dataset.mkey ? null : row.dataset.mkey;
             renderLeagueView(viewport);
         };
         row.addEventListener('click', toggle);
         row.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); } });
     });
-    if (leagueSubTab === 'fixtures') {
+    if (UI.leagueSubTab === 'fixtures') {
         const prevBtn = document.getElementById('btn-md-prev');
         const nextBtn = document.getElementById('btn-md-next');
         if (prevBtn) {
             prevBtn.addEventListener('click', () => {
-            selectedFixtureMatchday = Math.max(1, selectedFixtureMatchday - 1);
-                openMatchKey = null;
+            UI.selectedFixtureMatchday = Math.max(1, UI.selectedFixtureMatchday - 1);
+                UI.openMatchKey = null;
                 renderLeagueView(viewport);
             });
         }
         if (nextBtn) {
             nextBtn.addEventListener('click', () => {
-                selectedFixtureMatchday = Math.min(totalMds, selectedFixtureMatchday + 1);
-                openMatchKey = null;
+                UI.selectedFixtureMatchday = Math.min(totalMds, UI.selectedFixtureMatchday + 1);
+                UI.openMatchKey = null;
                 renderLeagueView(viewport);
             });
         }
@@ -996,8 +1169,8 @@ function buildFixturesTabHtml(leagueId, mdNum, totalMds) {
         reportHtml = `
             <div class="match-report-card">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <span style="color:#e5b822; font-weight:bold;">📺 SPIELBERICHT • ST ${report.matchday}</span>
-                    ${m.isHome ? `<span style="font-size:0.66rem; color:#99b8a1;">👥 ${report.visitors.toLocaleString('de-DE')} Zuschauer</span>` : `<span style="font-size:0.66rem; color:#99b8a1;">Auswärtsspiel</span>`}
+                    <span style="color:var(--ic-gold); font-weight:bold;">📺 SPIELBERICHT • ST ${report.matchday}</span>
+                    ${m.isHome ? `<span style="font-size:0.66rem; color:var(--ic-sage);">👥 ${report.visitors.toLocaleString('de-DE')} Zuschauer</span>` : `<span style="font-size:0.66rem; color:var(--ic-sage);">Auswärtsspiel</span>`}
                 </div>
 
                 <div class="match-report-score">
@@ -1010,11 +1183,11 @@ function buildFixturesTabHtml(leagueId, mdNum, totalMds) {
 
                 <div class="finance-recap">
                     <strong>💰 SPIELTAGS-BILANZ:</strong><br>
-                    ${report.ticketIncome > 0 ? `• Zuschauereinnahmen: <span style="color:#6ee787;">+${formatMoneyShort(report.ticketIncome)}</span><br>` : ''}
-                    ${report.sponsorIncome > 0 ? `• Sponsoren & Prämien: <span style="color:#6ee787;">+${formatMoneyShort(report.sponsorIncome)}</span><br>` : ''}
+                    ${report.ticketIncome > 0 ? `• Zuschauereinnahmen: <span style="color:var(--ic-lime);">+${formatMoneyShort(report.ticketIncome)}</span><br>` : ''}
+                    ${report.sponsorIncome > 0 ? `• Sponsoren & Prämien: <span style="color:var(--ic-lime);">+${formatMoneyShort(report.sponsorIncome)}</span><br>` : ''}
                     • Spielergehälter: <span style="color:#ff8787;">-${formatMoneyShort(report.salaryCost)}</span><br>
-                    • <strong>Netto-Saldo: <span style="color:${report.netBalance >= 0 ? '#6ee787' : '#ff8787'};">${report.netBalance >= 0 ? '+' : ''}${formatMoneyShort(report.netBalance)}</span></strong>
-                    ${report.buildStatusMsg ? `<br><span style="color:#e5b822;">${report.buildStatusMsg}</span>` : ''}
+                    • <strong>Netto-Saldo: <span style="color:${report.netBalance >= 0 ? 'var(--ic-lime)' : '#ff8787'};">${report.netBalance >= 0 ? '+' : ''}${formatMoneyShort(report.netBalance)}</span></strong>
+                    
                 </div>
             </div>
         `;
@@ -1031,7 +1204,7 @@ function buildFixturesTabHtml(leagueId, mdNum, totalMds) {
         const wIcon = (m.weather && !m.postponed) ? `<span style="font-size:0.62rem;" title="${getWeather(m.weather).label}">${getWeather(m.weather).icon}</span>` : '';
         const mkey = `L:${leagueId}:${mdNum}:${midx}`;
         const played = m.homeGoals !== null && m.awayGoals !== null && !m.postponed;
-        const open = played && openMatchKey === mkey;
+        const open = played && UI.openMatchKey === mkey;
         return `
             <div class="fixture-row ${isUserMatch ? 'user-match' : ''} ${played ? 'mrow' : ''}" ${played ? `data-mkey="${mkey}" role="button" tabindex="0" title="Torschützen, Karten & Wechsel anzeigen"` : ''}>
                 <span class="fixture-team" title="${homeName}">${homeName}</span>
@@ -1050,7 +1223,7 @@ function buildFixturesTabHtml(leagueId, mdNum, totalMds) {
         <div class="bmh-box" style="padding:8px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
                 <button id="btn-md-prev" class="bmh-btn small-btn" ${mdNum <= 1 ? 'disabled' : ''}>◀ VOR</button>
-                <strong style="font-size:0.80rem; color:#184d25; text-align:center;">SPIELTAG ${mdNum} / ${totalMds}<br><span style="font-size:0.64rem; font-weight:normal;">${mdObj && mdObj.date ? formatGameDate(mdObj.date, true) : ''}</span></strong>
+                <strong style="font-size:0.80rem; color:var(--ic-green); text-align:center;">SPIELTAG ${mdNum} / ${totalMds}<br><span style="font-size:0.64rem; font-weight:normal;">${mdObj && mdObj.date ? formatGameDate(mdObj.date, true) : ''}</span></strong>
                 <button id="btn-md-next" class="bmh-btn small-btn" ${mdNum >= totalMds ? 'disabled' : ''}>ZUR ▶</button>
             </div>
             ${matchesHtml}
@@ -1088,7 +1261,7 @@ function buildTopScorersTabHtml(leagueId) {
                             <td><strong>${idx + 1}.</strong></td>
                             <td title="${p.name}"><strong>${p.name}</strong> (${p.pos})</td>
                             <td title="${cName}">${cName}</td>
-                            <td><strong style="color:#184d25;">⚽ ${p.seasonGoals}</strong></td>
+                            <td><strong style="color:var(--ic-green);">⚽ ${p.seasonGoals}</strong></td>
                         </tr>
                     `}).join('')}
                 </tbody>

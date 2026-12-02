@@ -7,7 +7,8 @@
 const NATIONAL_CUP_NAMES = {
     DE: "DFB-Pokal", EN: "FA Cup", ES: "Copa del Rey", IT: "Coppa Italia", FR: "Coupe de France",
     AT: "ÖFB-Cup", CH: "Schweizer Cup", NL: "KNVB-Beker", PT: "Taça de Portugal", BE: "Croky Cup",
-    TR: "Türkiye Kupası", GR: "Griechischer Pokal", NO: "NM Cup", CZ: "MOL Cup", SK: "Slovnaft Cup", UA: "Ukrainischer Pokal", RU: "Russischer Pokal"
+    TR: "Türkiye Kupası", GR: "Griechischer Pokal", NO: "NM Cup", CZ: "MOL Cup", SK: "Slovnaft Cup", UA: "Ukrainischer Pokal", RU: "Russischer Pokal",
+    BR: "Copa do Brasil", SA: "King's Cup", US: "U.S. Open Cup"
 };
 
 const COMP_META = {
@@ -239,8 +240,9 @@ function setupSeasonCompetitions() {
     const userCountry = getLeagueCountry(userClub.leagueId);
 
     // ---------- 1. Nationaler Pokal (Land des eigenen Vereins) ----------
+    // v1.26: Zweite Mannschaften (club.reserve) dürfen nicht im Landespokal antreten
     const natClubs = Object.values(GameState.clubs)
-        .filter(c => getLeagueCountry(c.leagueId) === userCountry)
+        .filter(c => getLeagueCountry(c.leagueId) === userCountry && !c.reserve)
         .sort((a, b) => getClubTier(a.id) - getClubTier(b.id) || getClubTop11Strength(b.id) - getClubTop11Strength(a.id))
         .slice(0, 64)
         .map(c => c.id);
@@ -672,21 +674,12 @@ function notifyUserDraw(comp, roundIdx) {
 // ==========================================
 function computeEuroTable(comp, liveMatches = null) {
     const rows = {};
-    comp.teams.forEach(id => { rows[id] = { clubId: id, name: getAnyClubName(id), played: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, gd: 0, points: 0 }; });
-    const addRes = (h, a, hg, ag) => {
-        if (!rows[h] || !rows[a]) return;
-        rows[h].played++; rows[a].played++;
-        rows[h].gf += hg; rows[h].ga += ag; rows[a].gf += ag; rows[a].ga += hg;
-        if (hg > ag) { rows[h].w++; rows[a].l++; rows[h].points += 3; }
-        else if (hg < ag) { rows[a].w++; rows[h].l++; rows[a].points += 3; }
-        else { rows[h].d++; rows[a].d++; rows[h].points++; rows[a].points++; }
-    };
+    comp.teams.forEach(id => { rows[id] = newTableRow(id, getAnyClubName(id)); });
     comp.rounds.filter(r => r.stage === 'league').forEach(r => r.matches.forEach(m => {
-        if (m.played) addRes(m.homeId, m.awayId, m.homeGoals, m.awayGoals);
+        if (m.played) tableAddResult(rows, m.homeId, m.awayId, m.homeGoals, m.awayGoals);
     }));
-    if (liveMatches) liveMatches.forEach(m => addRes(m.homeId, m.awayId, m.homeGoals, m.awayGoals));
-    return Object.values(rows).map(r => ({ ...r, gd: r.gf - r.ga }))
-        .sort((a, b) => b.points - a.points || b.gd - a.gd || b.gf - a.gf || b.w - a.w || a.name.localeCompare(b.name));
+    if (liveMatches) liveMatches.forEach(m => tableAddResult(rows, m.homeId, m.awayId, m.homeGoals, m.awayGoals));
+    return finishTable(rows, (a, b) => b.won - a.won || a.name.localeCompare(b.name));
 }
 
 // ==========================================
@@ -714,13 +707,6 @@ function getMatchStrength(id, isHome, neutral) {
     let s = isExtClub(id) ? getExtClub(id).strength + (Math.random() * 0.4 - 0.2) : calculateClubMatchStrength(id, false);
     if (isHome && !neutral) s += 0.35;
     return s;
-}
-
-function samplePoisson(lambda) {
-    const L = Math.exp(-Math.max(0.05, Math.min(5, lambda)));
-    let k = 0, p = 1;
-    do { k++; p *= Math.random(); } while (p > L && k < 9);
-    return k - 1;
 }
 
 function simulatePenalties(homeStr, awayStr, hb = { shoot: 0, keep: 0 }, ab = { shoot: 0, keep: 0 }) {
@@ -755,8 +741,8 @@ function decideKoMatch(comp, roundIdx, m, scorerFn = null) {
         const hs = getMatchStrength(m.homeId, true, m.neutral);
         const as = getMatchStrength(m.awayId, false, m.neutral);
           const rt = getGoalRates(hs - as);
-          const gh = samplePoisson(Math.max(0.1, rt.lh * 0.28));
-          const ga = samplePoisson(Math.max(0.1, rt.la * 0.28));
+          const gh = poissonSample(Math.max(0.1, rt.lh * 0.28));
+          const ga = poissonSample(Math.max(0.1, rt.la * 0.28));
         const addGoal = (side) => {
             const id = side === 'home' ? m.homeId : m.awayId;
             const sc = scorerFn ? scorerFn(id) : null;
@@ -785,8 +771,8 @@ function simulateCupMatchSilently(comp, roundIdx, m) {
     const hs = getMatchStrength(m.homeId, true, m.neutral);
     const as = getMatchStrength(m.awayId, false, m.neutral);
     const rt = getGoalRates(hs - as + gaussRandom() * 0.38);
-    m.homeGoals = samplePoisson(rt.lh);
-    m.awayGoals = samplePoisson(rt.la);
+    m.homeGoals = poissonSample(rt.lh);
+    m.awayGoals = poissonSample(rt.la);
     m.events = [];
     const addScorers = (id, n, side) => {
         for (let i = 0; i < n; i++) {
@@ -899,151 +885,6 @@ function completeCupRoundIfDone(comp, roundIdx) {
         for (let i = 0; i + 1 < w.length; i += 2) pairs.push([w[i], w[i + 1]]);
     }
     setKoPairs(comp, nextIdx, pairs);
-}
-
-// ==========================================
-// EREIGNIS-WARTESCHLANGE (Pokal, Europapokal, Nachholspiele)
-// ==========================================
-function roundInvolvesUser(round) {
-    const uid = GameState.activeClubId;
-    return round.matches.some(m => !m.played && (m.homeId === uid || m.awayId === uid));
-}
-
-function getPendingEvents() {
-    const evs = [];
-    (GameState.catchUps || []).forEach(cu => {
-        evs.push({ type: 'catchup', slot: cu.slot, date: cu.date, ref: cu, user: isUserCatchUp(cu) });
-    });
-    if (GameState.cups && GameState.cups.season === GameState.meta.season) {
-        Object.values(GameState.cups.comps).forEach(comp => {
-            comp.rounds.forEach((r, idx) => {
-                if (r.drawn && !r.played && r.matches.some(m => !m.played)) {
-                    evs.push({ type: 'cup', compId: comp.id, roundIdx: idx, slot: r.slot, date: r.date, user: roundInvolvesUser(r) });
-                }
-            });
-        });
-    }
-    return evs.sort((a, b) => a.slot - b.slot || a.date.localeCompare(b.date));
-}
-
-function isEventDue(ev) {
-    const total = getLeagueTotalMatchdays(getUserLeagueId());
-    return GameState.meta.matchday > total || ev.slot <= GameState.meta.matchday;
-}
-
-// Nächstes eigenes Ereignis: fälliges Pokal-/Nachholspiel – sonst nächster Liga-Spieltag
-function getNextUserEvent() {
-    if (GameState.meta.phase !== 'season') return null;
-    const due = getPendingEvents().filter(isEventDue);
-    const firstUser = due.find(e => e.user);
-    if (firstUser) return firstUser;
-    const lid = getUserLeagueId();
-    const total = getLeagueTotalMatchdays(lid);
-    if (GameState.meta.matchday <= total) return { type: 'league', slot: GameState.meta.matchday, date: getMatchdayDate(lid, GameState.meta.matchday), user: true };
-    return null;
-}
-
-// Alle fälligen Ereignisse ohne eigene Beteiligung im Hintergrund abwickeln
-function processDueAiEvents() {
-    return withClubIndex(() => processDueAiEventsInner());
-}
-
-function processDueAiEventsInner() {
-    const userLeague = getUserLeagueId();
-    const catchUpLines = [];
-    let guard = 0;
-    while (guard++ < 500) {
-        const due = getPendingEvents().filter(isEventDue);
-        if (due.length === 0 || due[0].user) break;
-        const ev = due[0];
-        if (ev.type === 'catchup') {
-            const m = resolveCatchUpSilently(ev.ref);
-            if (m && ev.ref.leagueId === userLeague) {
-                catchUpLines.push(`${getAnyClubName(m.homeId)} ${m.homeGoals}:${m.awayGoals} ${getAnyClubName(m.awayId)} (ST ${ev.ref.md})`);
-            }
-        } else {
-            const comp = GameState.cups.comps[ev.compId];
-            comp.rounds[ev.roundIdx].matches.forEach(m => {
-                if (!m.played) simulateCupMatchSilently(comp, ev.roundIdx, m);
-            });
-            completeCupRoundIfDone(comp, ev.roundIdx);
-        }
-    }
-    if (catchUpLines.length > 0) {
-        addInbox('📅', 'Nachholspiele ausgetragen', `Folgende abgesagte Partien wurden unter der Woche nachgeholt:\n${catchUpLines.join('\n')}`, 'league');
-    }
-}
-
-// Sicherheitsnetz am Saisonende: alles Offene still abwickeln
-function flushAllPendingEvents() {
-    let guard = 0;
-    while (guard++ < 500) {
-        const evs = getPendingEvents();
-        if (evs.length === 0) break;
-        const ev = evs[0];
-        if (ev.type === 'catchup') resolveCatchUpSilently(ev.ref);
-        else {
-            const comp = GameState.cups.comps[ev.compId];
-            comp.rounds[ev.roundIdx].matches.forEach(m => { if (!m.played) simulateCupMatchSilently(comp, ev.roundIdx, m); });
-            completeCupRoundIfDone(comp, ev.roundIdx);
-        }
-    }
-}
-
-// Ist ein Verein in einem Slot (Woche) durch Pokal/Europapokal belegt?
-function isClubInCupSlot(clubId, slot) {
-    if (!GameState.cups || GameState.cups.season !== GameState.meta.season) return false;
-    return Object.values(GameState.cups.comps).some(comp => {
-        if (!comp.alive[clubId]) return false;
-        return comp.rounds.some(r => !r.played && r.slot === slot && (!r.drawn || r.matches.some(m => m.homeId === clubId || m.awayId === clubId)));
-    });
-}
-
-// Beschreibung eines eigenen Ereignisses (für Banner, Header, Kalender)
-function describeUserEvent(ev) {
-    const uid = GameState.activeClubId;
-    if (!ev) return null;
-    if (ev.type === 'league') {
-        const lid = getUserLeagueId();
-        const md = GameState.schedule[lid]?.matchdays.find(x => x.matchday === ev.slot);
-        const m = md?.matches.find(x => x.homeId === uid || x.awayId === uid);
-        if (!m) return { short: `ST ${ev.slot}`, title: `${ev.slot}. Spieltag (spielfrei)`, date: ev.date, opp: null, isHome: null };
-        return { short: `ST ${ev.slot}`, title: `${ev.slot}. Spieltag`, date: ev.date, opp: getAnyClubName(m.homeId === uid ? m.awayId : m.homeId), isHome: m.homeId === uid };
-    }
-    if (ev.type === 'catchup') {
-        const cu = ev.ref;
-        return { short: 'NACHHOL.', title: `Nachholspiel (ST ${cu.md})`, date: cu.date, opp: getAnyClubName(cu.homeId === uid ? cu.awayId : cu.homeId), isHome: cu.homeId === uid };
-    }
-    const comp = GameState.cups.comps[ev.compId];
-    const r = comp.rounds[ev.roundIdx];
-    const m = r.matches.find(x => x.homeId === uid || x.awayId === uid);
-    return {
-        short: comp.short,
-        title: `${comp.name} – ${r.name}`,
-        date: r.date,
-        opp: m ? getAnyClubName(m.homeId === uid ? m.awayId : m.homeId) : null,
-        isHome: m ? (m.neutral ? null : m.homeId === uid) : null,
-        icon: comp.icon
-    };
-}
-
-// Status des eigenen Vereins in einem Wettbewerb
-function getUserCompStatus(comp) {
-    const uid = GameState.activeClubId;
-    if (!comp.teams.includes(uid)) return { inComp: false, text: 'Nicht qualifiziert' };
-    if (comp.winner === uid) return { inComp: true, text: '🏆 SIEGER!' };
-    if (!comp.alive[uid]) {
-        let lastRound = null;
-        comp.rounds.forEach(r => { if (r.matches.some(m => m.homeId === uid || m.awayId === uid)) lastRound = r; });
-        return { inComp: true, text: `Ausgeschieden (${lastRound ? lastRound.name.replace(/ \((Hin|Rück)spiel\)/, '') : '-'})` };
-    }
-    const nextR = comp.rounds.find(r => !r.played && r.matches.some(m => !m.played && (m.homeId === uid || m.awayId === uid)));
-    if (comp.type === 'euro' && comp.rounds[0] && !comp.rounds[comp.lpRounds - 1].played) {
-        const t = computeEuroTable(comp);
-        const rank = t.findIndex(r => r.clubId === uid) + 1;
-        return { inComp: true, text: `Ligaphase: Platz ${rank}`, next: nextR };
-    }
-    return { inComp: true, text: nextR ? `Dabei: ${nextR.name.replace(/ \((Hin|Rück)spiel\)/, '')}` : 'Dabei', next: nextR };
 }
 
 // ==========================================
@@ -1215,7 +1056,7 @@ function buildBracketHtml(comp) {
     const champion = comp.winner ? `<div class="br-champion">🏆 ${getAnyClubName(comp.winner)}</div>` : '';
     return `
         <div class="bmh-box" style="padding:6px;">
-            <h3 style="font-size:0.80rem; color:#184d25; margin-bottom:4px;">🌳 TURNIERBAUM ${comp.name.toUpperCase()}</h3>
+            <h3 style="font-size:0.80rem; color:var(--ic-green); margin-bottom:4px;">🌳 TURNIERBAUM ${comp.name.toUpperCase()}</h3>
             ${champion}
             <div class="bracket-scroll"><div class="bracket">${columns}</div></div>
             <p style="font-size:0.58rem; color:#555; margin-top:4px;">Wird nach jeder Runde neu ausgelost. ➡️ Seitlich wischen für weitere Runden.</p>
@@ -1231,27 +1072,27 @@ function renderCupsView(viewport) {
     }
     const uid = GameState.activeClubId;
     const order = ['national', 'cl', 'el', 'ecl'].filter(k => cups.comps[k]);
-    if (!selectedCupViewId || !cups.comps[selectedCupViewId]) {
-        selectedCupViewId = order.find(k => cups.comps[k].teams.includes(uid) && k !== 'national') || 'national';
+    if (!UI.selectedCupViewId || !cups.comps[UI.selectedCupViewId]) {
+        UI.selectedCupViewId = order.find(k => cups.comps[k].teams.includes(uid) && k !== 'national') || 'national';
     }
-    const comp = cups.comps[selectedCupViewId];
-    if (comp.type !== 'euro' && cupsSubTab === 'table') cupsSubTab = 'rounds';
+    const comp = cups.comps[UI.selectedCupViewId];
+    if (comp.type !== 'euro' && UI.cupsSubTab === 'table') UI.cupsSubTab = 'rounds';
     const status = getUserCompStatus(comp);
 
     const tabsHtml = order.map(k => {
         const c = cups.comps[k];
         const mine = c.teams.includes(uid);
-        return `<button type="button" class="sub-tab-btn ${k === selectedCupViewId ? 'active' : ''}" data-cup="${k}">${c.icon} ${c.short}${mine ? ' •' : ''}</button>`;
+        return `<button type="button" class="sub-tab-btn ${k === UI.selectedCupViewId ? 'active' : ''}" data-cup="${k}">${c.icon} ${c.short}${mine ? ' •' : ''}</button>`;
     }).join('');
 
     let bodyHtml = '';
-    if (cupsSubTab === 'bracket') {
+    if (UI.cupsSubTab === 'bracket') {
         bodyHtml = buildBracketHtml(comp);
-    } else if (cupsSubTab === 'table' && comp.type === 'euro') {
+    } else if (UI.cupsSubTab === 'table' && comp.type === 'euro') {
         const table = computeEuroTable(comp);
         bodyHtml = `
             <div class="bmh-box" style="padding:6px;">
-                <h3 style="font-size:0.80rem; color:#184d25; margin-bottom:4px;">📊 TABELLE LIGAPHASE</h3>
+                <h3 style="font-size:0.80rem; color:var(--ic-green); margin-bottom:4px;">📊 TABELLE LIGAPHASE</h3>
                 <p style="font-size:0.60rem; color:#444; margin-bottom:4px;">🟩 1–8 Achtelfinale • 🟦 9–24 Play-offs • 🟥 25–36 ausgeschieden</p>
                 <table class="bmh-table">
                     <thead><tr><th style="width:12%;">PL</th><th style="width:52%;">VEREIN</th><th style="width:10%;">SP</th><th style="width:13%;">DIFF</th><th style="width:13%;">PKT</th></tr></thead>
@@ -1265,18 +1106,18 @@ function renderCupsView(viewport) {
             </div>`;
     } else {
         const drawnIdx = comp.rounds.map((r, i) => (r.drawn ? i : -1)).filter(i => i >= 0);
-        if (selectedCupRoundIdx === null || !comp.rounds[selectedCupRoundIdx] || !comp.rounds[selectedCupRoundIdx].drawn) {
+        if (UI.selectedCupRoundIdx === null || !comp.rounds[UI.selectedCupRoundIdx] || !comp.rounds[UI.selectedCupRoundIdx].drawn) {
             const nextOpen = comp.rounds.findIndex(r => r.drawn && !r.played);
-            selectedCupRoundIdx = nextOpen >= 0 ? nextOpen : (drawnIdx.length ? drawnIdx[drawnIdx.length - 1] : 0);
+            UI.selectedCupRoundIdx = nextOpen >= 0 ? nextOpen : (drawnIdx.length ? drawnIdx[drawnIdx.length - 1] : 0);
         }
-        const round = comp.rounds[selectedCupRoundIdx];
-        const posInDrawn = drawnIdx.indexOf(selectedCupRoundIdx);
+        const round = comp.rounds[UI.selectedCupRoundIdx];
+        const posInDrawn = drawnIdx.indexOf(UI.selectedCupRoundIdx);
         const matchesHtml = round.matches.map((m, midx) => {
             const isUser = m.homeId === uid || m.awayId === uid;
-            const leg1 = round.stage === 'leg2' ? comp.rounds[selectedCupRoundIdx - 1].matches[m.tie] : null;
+            const leg1 = round.stage === 'leg2' ? comp.rounds[UI.selectedCupRoundIdx - 1].matches[m.tie] : null;
             const winMark = (id) => (m.winnerId === id ? ' ✅' : '');
-            const mkey = `C:${comp.id}:${selectedCupRoundIdx}:${midx}`;
-            const open = m.played && openMatchKey === mkey;
+            const mkey = `C:${comp.id}:${UI.selectedCupRoundIdx}:${midx}`;
+            const open = m.played && UI.openMatchKey === mkey;
             return `
                 <div class="fixture-row ${isUser ? 'user-match' : ''} ${m.played ? 'mrow' : ''}" style="flex-wrap:wrap;" ${m.played ? `data-mkey="${mkey}" role="button" tabindex="0" title="Torschützen, Karten & Wechsel anzeigen"` : ''}>
                     <span class="fixture-team" title="${getAnyClubName(m.homeId)}">${getAnyClubName(m.homeId)}${winMark(m.homeId)}</span>
@@ -1285,7 +1126,7 @@ function renderCupsView(viewport) {
                     ${m.played ? `<span style="font-size:0.62rem; color:#777;">${open ? '▴' : '▾'}</span>` : ''}
                     ${leg1 && leg1.played ? `<div style="width:100%; font-size:0.58rem; color:#555; text-align:center;">Hinspiel ${leg1.homeGoals}:${leg1.awayGoals}</div>` : ''}
                 </div>
-                ${open ? `<div class="match-detail-wrap">${buildFinishedMatchDetailHtml(m, `${m.homeId}|${m.awayId}|${comp.id}|${selectedCupRoundIdx}|${midx}`, mkey)}</div>` : ''}`;
+                ${open ? `<div class="match-detail-wrap">${buildFinishedMatchDetailHtml(m, `${m.homeId}|${m.awayId}|${comp.id}|${UI.selectedCupRoundIdx}|${midx}`, mkey)}</div>` : ''}`;
         }).join('');
         bodyHtml = `
             <div class="bmh-box" style="padding:6px;">
@@ -1314,42 +1155,42 @@ function renderCupsView(viewport) {
             <p style="font-size:0.60rem; color:#555; margin-top:4px;">${prizeInfo} (Richtwerte)</p>
         </div>
         <div class="sub-tab-bar" style="grid-template-columns: repeat(${comp.type === 'euro' ? 3 : 2}, 1fr);">
-            <button type="button" class="sub-tab-btn ${cupsSubTab === 'rounds' ? 'active' : ''}" data-cupsub="rounds">📋 SPIELE</button>
-            <button type="button" class="sub-tab-btn ${cupsSubTab === 'bracket' ? 'active' : ''}" data-cupsub="bracket">🌳 TURNIERBAUM</button>
-            ${comp.type === 'euro' ? `<button type="button" class="sub-tab-btn ${cupsSubTab === 'table' ? 'active' : ''}" data-cupsub="table">📊 LIGAPHASE</button>` : ''}
+            <button type="button" class="sub-tab-btn ${UI.cupsSubTab === 'rounds' ? 'active' : ''}" data-cupsub="rounds">📋 SPIELE</button>
+            <button type="button" class="sub-tab-btn ${UI.cupsSubTab === 'bracket' ? 'active' : ''}" data-cupsub="bracket">🌳 TURNIERBAUM</button>
+            ${comp.type === 'euro' ? `<button type="button" class="sub-tab-btn ${UI.cupsSubTab === 'table' ? 'active' : ''}" data-cupsub="table">📊 LIGAPHASE</button>` : ''}
         </div>
         ${bodyHtml}
     `;
 
     viewport.querySelectorAll('[data-cup]').forEach(btn => {
         btn.addEventListener('click', (e) => {
-            selectedCupViewId = e.currentTarget.dataset.cup;
-            selectedCupRoundIdx = null;
+            UI.selectedCupViewId = e.currentTarget.dataset.cup;
+            UI.selectedCupRoundIdx = null;
             renderCupsView(viewport);
         });
     });
     viewport.querySelectorAll('[data-cupsub]').forEach(btn => {
         btn.addEventListener('click', (e) => {
-            cupsSubTab = e.currentTarget.dataset.cupsub;
-            openMatchKey = null;
+            UI.cupsSubTab = e.currentTarget.dataset.cupsub;
+            UI.openMatchKey = null;
             renderCupsView(viewport);
         });
     });
     viewport.querySelectorAll('.mrow[data-mkey]').forEach(row => {
         const toggle = () => {
-            openMatchKey = openMatchKey === row.dataset.mkey ? null : row.dataset.mkey;
+            UI.openMatchKey = UI.openMatchKey === row.dataset.mkey ? null : row.dataset.mkey;
             renderCupsView(viewport);
         };
         row.addEventListener('click', toggle);
         row.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); } });
     });
-    if (cupsSubTab === 'rounds') {
+    if (UI.cupsSubTab === 'rounds') {
         const drawnIdx = comp.rounds.map((r, i) => (r.drawn ? i : -1)).filter(i => i >= 0);
-        const posInDrawn = drawnIdx.indexOf(selectedCupRoundIdx);
+        const posInDrawn = drawnIdx.indexOf(UI.selectedCupRoundIdx);
         const prev = document.getElementById('btn-cup-prev');
-        if (prev) prev.addEventListener('click', () => { if (posInDrawn > 0) { selectedCupRoundIdx = drawnIdx[posInDrawn - 1]; openMatchKey = null; renderCupsView(viewport); } });
+        if (prev) prev.addEventListener('click', () => { if (posInDrawn > 0) { UI.selectedCupRoundIdx = drawnIdx[posInDrawn - 1]; UI.openMatchKey = null; renderCupsView(viewport); } });
         const next = document.getElementById('btn-cup-next');
-        if (next) next.addEventListener('click', () => { if (posInDrawn < drawnIdx.length - 1) { selectedCupRoundIdx = drawnIdx[posInDrawn + 1]; openMatchKey = null; renderCupsView(viewport); } });
+        if (next) next.addEventListener('click', () => { if (posInDrawn < drawnIdx.length - 1) { UI.selectedCupRoundIdx = drawnIdx[posInDrawn + 1]; UI.openMatchKey = null; renderCupsView(viewport); } });
     }
 }
 
@@ -1373,109 +1214,3 @@ function getUserCupCalendarEntries() {
     return out;
 }
 
-// ==========================================
-// BANNER "NÄCHSTES SPIEL" (Liga-Ansicht & Büro)
-// ==========================================
-function isSeasonComplete() {
-    const total = getLeagueTotalMatchdays(getUserLeagueId());
-    return GameState.meta.phase === 'season' && GameState.meta.matchday > total && getPendingEvents().length === 0;
-}
-
-// Nächste eigene Termine (Liga + Pokal + Nachholspiele), chronologisch
-function getUpcomingUserFixtures(limit = 3) {
-    const uid = GameState.activeClubId;
-    const lid = getUserLeagueId();
-    const list = [];
-    const sched = GameState.schedule[lid];
-    if (sched) {
-        sched.matchdays.filter(md => md.matchday >= GameState.meta.matchday).forEach(md => {
-            const m = md.matches.find(x => (x.homeId === uid || x.awayId === uid) && x.homeGoals === null && !x.postponed);
-            if (m) list.push({ date: md.date, label: `ST ${md.matchday}`, opp: getAnyClubName(m.homeId === uid ? m.awayId : m.homeId), isHome: m.homeId === uid, icon: '⚽' });
-        });
-    }
-    (GameState.catchUps || []).filter(isUserCatchUp).forEach(cu => {
-        list.push({ date: cu.date, label: `Nachholspiel ST ${cu.md}`, opp: getAnyClubName(cu.homeId === uid ? cu.awayId : cu.homeId), isHome: cu.homeId === uid, icon: '📅' });
-    });
-    getUserCupCalendarEntries().forEach(e => {
-        if (e.match && e.match.played) return;
-        if (!e.match && !e.comp.alive[uid]) return;
-        list.push({ date: e.date, label: `${e.comp.short} ${e.round.name.replace(/ \((Hin|Rück)spiel\)/, (x) => x.includes('Hin') ? ' (H)' : ' (R)')}`, opp: e.opp || 'Gegner offen', isHome: e.isHome, icon: e.comp.icon });
-    });
-    return list.sort((a, b) => a.date.localeCompare(b.date)).slice(0, limit);
-}
-
-function buildNextEventBannerHtml(showUpcoming = true) {
-    const phase = GameState.meta.phase;
-    if (phase === 'preseason') {
-        return `
-            <div class="open-window-banner">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                    <div>
-                        <strong>🗓️ SAISONVORBEREITUNG (WOCHE ${GameState.meta.preseasonWeek}/4)</strong><br>
-                        <span style="font-size:0.68rem;">Der 1. Spieltag beginnt nach den 4 Vorbereitungswochen.</span>
-                    </div>
-                    <button id="btn-banner-calendar" type="button" class="bmh-btn primary small-btn">📅 KALENDER</button>
-                </div>
-            </div>
-        `;
-    }
-    if (phase === 'winter') {
-        const wb = GameState.winterBreak;
-        return `
-            <div class="open-window-banner">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                    <div>
-                        <strong>❄️ WINTERPAUSE (WOCHE ${wb ? wb.currentWeek : 1}/${wb ? wb.totalWeeks : 1})</strong><br>
-                        <span style="font-size:0.68rem;">Rückrundenstart: ${formatGameDate(getMatchdayDate(getUserLeagueId(), GameState.meta.matchday), true)}</span>
-                    </div>
-                    <button id="btn-banner-calendar" type="button" class="bmh-btn primary small-btn">📅 KALENDER</button>
-                </div>
-            </div>
-        `;
-    }
-    if (isSeasonComplete()) {
-        return `
-            <div class="bmh-box" style="padding:10px; background:#184d25; color:#fff; border-color:#e5b822; text-align:center;">
-                <p style="font-size:0.82rem; color:#e5b822; font-weight:bold;">🏆 SAISON ${GameState.meta.season} BEENDET!</p>
-                <p style="font-size:0.72rem; margin:4px 0 8px 0;">Alle Liga- und Pokalspiele sind absolviert. Jetzt Stärkeentwicklung & Saisonübergang starten!</p>
-                ${typeof buildIntlSeasonEndHintHtml === 'function' ? buildIntlSeasonEndHintHtml() : ''}
-                <button id="btn-finish-season" type="button" class="bmh-btn" style="width:100%; background:#e5b822; color:#111;">🏆 SAISON ABSCHLIESSEN</button>
-            </div>
-        `;
-    }
-    const ev = getNextUserEvent();
-    const d = describeUserEvent(ev);
-    const upcoming = showUpcoming ? getUpcomingUserFixtures(4).filter(u => !d || u.date !== d.date).slice(0, 3) : [];
-    const englishWeek = upcoming.length > 0 && d && (fromISODate(upcoming[0].date) - fromISODate(d.date)) / 86400000 <= 4;
-    const mainHtml = d ? `
-        <div style="font-size:0.75rem;">
-            <span style="font-size:0.64rem; font-weight:bold; color:#184d25;">NÄCHSTES SPIEL • ${formatGameDate(d.date)}${englishWeek ? ' • 🔁 ENGLISCHE WOCHE' : ''}</span><br>
-            <strong>${d.icon ? d.icon + ' ' : ''}${d.title}</strong><br>
-            ${d.opp ? `${d.isHome === null ? '🏟️ NEUTRAL' : (d.isHome ? '🏟️ HEIM' : '🚌 AUSWÄRTS')} vs. <strong>${d.opp}</strong>` : 'spielfrei'}
-        </div>
-    ` : `<div style="font-size:0.75rem;"><strong>📅 Restliche Pokal-/Nachholspiele anderer Vereine</strong><br>Erst danach ist die Saison abgeschlossen.</div>`;
-    return `
-        <div class="bmh-box" style="padding:8px; background:#d7eadc; border-color:#246b35;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                ${mainHtml}
-                <button id="btn-banner-play" type="button" class="bmh-btn primary small-btn">⚽ ${d ? 'SPIELEN' : 'WEITER'}</button>
-            </div>
-            ${upcoming.length > 0 ? `
-                <div style="margin-top:6px; border-top:1px dashed #246b35; padding-top:4px; font-size:0.64rem; color:#184d25;">
-                    ${upcoming.map(u => `${u.icon} ${formatGameDate(u.date)} • ${u.label}: ${u.isHome === null ? '' : (u.isHome ? 'H ' : 'A ')}${u.opp}`).join('<br>')}
-                </div>
-            ` : ''}
-        </div>
-    `;
-}
-
-function bindNextEventBanner() {
-    const cal = document.getElementById('btn-banner-calendar');
-    if (cal) cal.addEventListener('click', () => switchToView('calendar'));
-    const play = document.getElementById('btn-banner-play');
-    if (play) play.addEventListener('click', () => startLiveMatchday());
-    const fin = document.getElementById('btn-finish-season');
-    if (fin) fin.addEventListener('click', () => finishSeasonAndAdvance());
-    const tourBtn = document.getElementById('btn-goto-tour');
-    if (tourBtn) tourBtn.addEventListener('click', () => { intlSubTab = 'tour'; switchToView('intl'); });
-}

@@ -159,7 +159,7 @@ function negoStart(cfg) {
         persona: cfg.persona || null,
         usedQuotes: []
     };
-    if (!activeNegotiation.persona && activeNegotiation.voice === 'player' && typeof getPlayerTrait === 'function') {
+    if (!activeNegotiation.persona && activeNegotiation.voice === 'player') {
         const tp = GameState.players.find(p => p.id === cfg.targetId);
         const tr = tp ? getPlayerTrait(tp) : null;
         if (tr && tr !== 'normal' && NEGO_QUOTES.persona[tr]) activeNegotiation.persona = tr;
@@ -249,7 +249,7 @@ function negoSubmit(score, offerLabel, hintBuilder) {
     n.loggedConcessions = n.concessions || 0;
     n.log.push({ round: n.round, mood, offer: offerLabel, quote: pickQuote(n.voice, quoteKey, n), hint, conceded: concededNow });
     n.lastMood = mood;
-    if (typeof SoundFX !== 'undefined') SoundFX.playNegotiation(accepted ? 'happy' : mood);
+    SoundFX.playNegotiation(accepted ? 'happy' : mood);
     n.status = accepted ? 'accepted' : (mood === 'quit' ? 'aborted' : 'open');
     if (n.status === 'aborted' && n.key) blockNego(n.key, 3);
     return n;
@@ -262,10 +262,8 @@ function negoConcedeChance(n, base) {
     if (per) c *= per;
     if (n.round >= n.maxRounds) c *= 1.35;                  // letzte Chance: lieber einigen als scheitern
     if (n.voice === 'sponsor' || n.voice === 'staff') c *= 1.1;
-    if (typeof getDifficulty === 'function') {
-        const d = getDifficulty();
-        if (d.nego <= 0) c *= 1.25; else if (d.nego >= 0.05) c *= 0.75;
-    }
+    const d = getDifficulty();
+    if (d.nego <= 0) c *= 1.25; else if (d.nego >= 0.05) c *= 0.75;
     return Math.min(0.6, c);
 }
 
@@ -319,7 +317,7 @@ function buildNegotiationPanelHtml(opts) {
                     <span class="nego-mood" style="background:${m.color};">${m.icon} ${m.label}</span>
                 </div>
                 <div class="nego-quote">„${e.quote}“</div>
-                ${e.conceded ? `<div class="nego-hint" style="background:#d3f9d8; color:#184d25;">🤝 ${e.mood === 'happy' ? 'Die Gegenseite gibt nach und akzeptiert dein Angebot!' : 'Die Gegenseite kommt dir ein gutes Stück entgegen.'}</div>` : ''}
+                ${e.conceded ? `<div class="nego-hint" style="background:var(--ib-mint); color:var(--ic-green);">🤝 ${e.mood === 'happy' ? 'Die Gegenseite gibt nach und akzeptiert dein Angebot!' : 'Die Gegenseite kommt dir ein gutes Stück entgegen.'}</div>` : ''}
                 ${e.hint ? `<div class="nego-hint">💡 ${e.hint}</div>` : ''}
             </div>
         `;
@@ -330,7 +328,7 @@ function buildNegotiationPanelHtml(opts) {
         const left = n.maxRounds - n.round;
         footerHtml = `
             ${opts.optionsHtml}
-            <p style="font-size:0.64rem; color:#d3f9d8; margin-top:6px;">Noch ${left} ${left === 1 ? 'Versuch' : 'Versuche'} – zu schwache Angebote können zum Abbruch führen!</p>
+            <p style="font-size:0.64rem; color:var(--ic-mint); margin-top:6px;">Noch ${left} ${left === 1 ? 'Versuch' : 'Versuche'} – zu schwache Angebote können zum Abbruch führen!</p>
             <div style="display:flex; gap:6px; margin-top:6px;">
                 <button id="btn-nego-submit" type="button" class="bmh-btn primary" style="flex:2;">📨 ${opts.submitLabel || 'ANGEBOT VORLEGEN'}</button>
                 <button id="btn-nego-cancel" type="button" class="bmh-btn danger" style="flex:1;">ABBRUCH</button>

@@ -121,9 +121,9 @@ function renderSetup() {
     // SCHRITT 0: RETRO TITELBILDSCHIRM
     if (setupStep === 0) {
         viewport.innerHTML = `
-            <div class="bmh-box" style="text-align:center; padding: 12px 10px; background: #26292c; color: #f4f4f4; border-color: #e5b822;">
+            <div class="bmh-box" style="text-align:center; padding: 12px 10px; background: var(--ib-gray); color: #f4f4f4; border-color: var(--ibd-gold);">
                 <img src="logo.png?v=${ASSET_VERSION}" alt="FC Manager 27 Logo" style="width: 100%; max-width: 260px; height: auto; display: block; margin: 0 auto 6px auto; border-radius: 4px;">
-                <p style="font-size: 0.76rem; color: #e5b822; letter-spacing: 0.5px;">KLASSISCHE MANAGEMENT-SIMULATION</p>
+                <p style="font-size: 0.76rem; color: var(--ic-gold); letter-spacing: 0.5px;">KLASSISCHE MANAGEMENT-SIMULATION</p>
             </div>
 
             <div class="bmh-box">
@@ -147,7 +147,7 @@ function renderSetup() {
                 <button id="btn-goto-import" class="bmh-btn" style="width:100%; padding: 10px;">
                     📦 DATENBANK: ${countDbCountries()} Länder • ${countDbClubs()} Vereine
                 </button>
-                ${packSync.running ? `<p style="font-size:0.66rem; color:#184d25; margin-top:6px;">${packSync.text}</p>` : ''}
+                ${packSync.running ? `<p style="font-size:0.66rem; color:var(--ic-green); margin-top:6px;">${packSync.text}</p>` : ''}
             </div>
 
             <div class="bmh-box" style="font-size: 0.78rem;">
@@ -270,7 +270,7 @@ function renderSetup() {
                     return `
                         <button class="bmh-btn country-select-btn" data-country="${code}" style="width:100%; text-align:left; margin-bottom:8px; padding: 12px; display:flex; justify-content:space-between; align-items:center;">
                             <span style="font-size:0.9rem;">${COUNTRY_NAMES[code] || code}</span>
-                            <span style="font-size:0.75rem; color:#246b35;">${leagueCount} Ligen • ${clubCount} Vereine ▶</span>
+                            <span style="font-size:0.75rem; color:var(--ic-green2);">${leagueCount} Ligen • ${clubCount} Vereine ▶</span>
                         </button>
                     `;
                 }).join('')}
@@ -306,7 +306,7 @@ function renderSetup() {
             const clubsInLeague = Object.values(GameState.clubs).filter(c => c.leagueId === league.id);
             return `
                 <div class="bmh-box">
-                    <h3 style="margin-bottom:8px; color:#184d25;">🏆 ${league.name}</h3>
+                    <h3 style="margin-bottom:8px; color:var(--ic-green);">🏆 ${league.name}</h3>
                     ${clubsInLeague.map(c => {
                         const squadPlayers = GameState.players.filter(p => p.clubId === c.id);
                         const avgRating = squadPlayers.length > 0
@@ -315,7 +315,7 @@ function renderSetup() {
                         return `
                             <button class="bmh-btn club-pick-btn" data-club="${c.id}" style="width:100%; text-align:left; margin-bottom:6px; padding: 9px; display:flex; justify-content:space-between; align-items:center;">
                                 <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:62%;">${c.name}</span>
-                                <span style="font-size:0.72rem; color:#184d25;">Ø ${avgRating} | ${formatMoneyShort(c.budget)} ▶</span>
+                                <span style="font-size:0.72rem; color:var(--ic-green);">Ø ${avgRating} | ${formatMoneyShort(c.budget)} ▶</span>
                             </button>
                         `;
                     }).join('')}
@@ -456,14 +456,21 @@ function applyUpdateOnStart(updateData) {
         return false;
     }
     applyPackageToDatabaseSnapshot(updateData);
+    // v1.23: Ein laufender Spielstand wird NICHT verändert – das Paket gilt für die Datenbank und damit für neue Spiele
+    const careerLoaded = Boolean(GameState.activeClubId) && !setupNewGame;
+    if (careerLoaded) {
+        setSetupStatus(`Paket "${updateData.name}" in die Datenbank übernommen – gilt für neue Spiele, dein Spielstand bleibt unverändert.`);
+        return true;
+    }
     if (updateData.leagues) Object.assign(GameState.leagues, updateData.leagues);
     if (updateData.clubs) Object.assign(GameState.clubs, updateData.clubs);
     if (Array.isArray(updateData.players)) {
+        const idxById = new Map(GameState.players.map((p, i) => [p.id, i]));
         updateData.players.forEach(newPlayer => {
             newPlayer.rating = Math.max(0.0, Math.min(10.0, parseFloat(newPlayer.rating.toFixed(1))));
-            const idx = GameState.players.findIndex(p => p.id === newPlayer.id);
+            const idx = idxById.has(newPlayer.id) ? idxById.get(newPlayer.id) : -1;
             if (idx > -1) GameState.players[idx] = { ...GameState.players[idx], ...newPlayer };
-            else GameState.players.push(newPlayer);
+            else { idxById.set(newPlayer.id, GameState.players.length); GameState.players.push(newPlayer); }
         });
     }
     if (!Array.isArray(GameState.meta.installedUpdates)) GameState.meta.installedUpdates = [];

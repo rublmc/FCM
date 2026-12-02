@@ -1,5 +1,5 @@
 // ==========================================
-// FC MANAGER 27 - MODUL: FINANZEN (zusätzliche Kosten, KI-Vereinsfinanzen, Saisonbilanz)
+// FC MANAGER 27 - MODUL: FINANZEN (Buchung, TV-Geld, Kosten, KI-Vereinsfinanzen, Saisonbilanz)
 // Ziel: Nicht jeder Verein schließt automatisch mit Plus ab – Gehälter, Prämien,
 // Spieltags-, Reise- und Beraterkosten, Zinsen und Stadionunterhalt fressen Einnahmen auf.
 // ==========================================
@@ -136,11 +136,9 @@ function postSeasonFinanceReport() {
     const verdict = s.net >= 3000000 ? '📈 Ein solides Plus!' : (s.net >= 0 ? '🙂 Knapp im Plus.' : (s.net > -5000000 ? '⚠️ Ein Minus – achte auf die Kosten.' : '🚨 Hohes Defizit! Das Präsidium ist besorgt.'));
     addInbox(s.net >= 0 ? '📈' : '📉', `Finanzbericht Saison ${s.season}: ${s.net >= 0 ? '+' : ''}${formatMoneyShort(s.net)}`,
         `${verdict}\nEinnahmen gesamt: +${formatMoneyShort(s.income)}\nAusgaben gesamt: ${formatMoneyShort(s.expense)}\nErgebnis: ${s.net >= 0 ? '+' : ''}${formatMoneyShort(s.net)} • Kontostand jetzt ${formatMoneyShort(club.budget)}\n\nGrößte Einnahmen:\n${txt(s.topIn)}\n\nGrößte Ausgaben:\n${txt(s.topOut)}`, 'board');
-    if (typeof changeBoardMood === 'function') {
-        if (s.net >= 3000000) changeBoardMood(4, 'Saison mit Gewinn abgeschlossen');
-        else if (s.net < -5000000) changeBoardMood(-6, 'Hohes Defizit in der Saison');
-        else if (s.net < 0) changeBoardMood(-2, 'Saison mit Verlust abgeschlossen');
-    }
+    if (s.net >= 3000000) changeBoardMood(4, 'Saison mit Gewinn abgeschlossen');
+    else if (s.net < -5000000) changeBoardMood(-6, 'Hohes Defizit in der Saison');
+    else if (s.net < 0) changeBoardMood(-2, 'Saison mit Verlust abgeschlossen');
     return s;
 }
 
@@ -198,3 +196,104 @@ function estimateUserSeasonMatchCosts(playerPayroll, visitors) {
     const travel = (mds - home) * (tier === 1 ? 80000 : (tier === 2 ? 40000 : 15000));
     return Math.round(bonuses + ops + travel);
 }
+
+// ==========================================
+// FINANZEN: ZENTRALE BUCHUNG (Budget + Saison-Buchhaltung)
+// ==========================================
+function ensureFinanceLedger() {
+    const club = GameState.clubs[GameState.activeClubId];
+    if (!GameState.finance || GameState.finance.season !== GameState.meta.season) {
+        const prev = GameState.finance && GameState.finance.season ? GameState.finance : null;
+        GameState.finance = {
+            season: GameState.meta.season,
+            items: {},
+            openingBalance: club ? club.budget : 0,
+            lastSeason: prev ? { season: prev.season, items: prev.items, openingBalance: prev.openingBalance } : (GameState.finance?.lastSeason || null)
+        };
+    }
+    // Ältere Spielstände: Anfangsbestand aus aktuellem Kontostand zurückrechnen
+    if (typeof GameState.finance.openingBalance !== 'number' && club) {
+        const sum = Object.values(GameState.finance.items || {}).reduce((s, v) => s + v, 0);
+        GameState.finance.openingBalance = club.budget - sum;
+    }
+    return GameState.finance;
+}
+
+// Vereinswechsel: Statistiken "für den Verein" zurücksetzen
+function movePlayerToClub(p, clubId) {
+    // Trainingsstand gilt nur im eigenen Verein – beim Abgang löschen (hält den Spielstand klein)
+    if (p.clubId === GameState.activeClubId && clubId !== GameState.activeClubId) delete p.tr;
+    if (p.clubId !== clubId) {
+        p.clubApps = 0;
+        p.clubGoals = 0;
+        p.clubSince = GameState.meta.season;
+    }
+    clubIndexMove(p, p.clubId, clubId);
+    p.clubId = clubId;
+    p.transferListed = false;
+    p.askingMult = 1;
+    p.aiListed = false;
+    p.aiUntil = undefined;
+    p.pendingMove = false;
+    // Motivation 2.0: Neustart beim neuen Verein (kurze Eingewöhnung ohne Einsatzzeit-Strafe)
+    p.playEma = undefined;
+    p.unhappyWeeks = 0;
+    p.wantsOut = false;
+    p.joinedTick = GameState.meta.tick || 0;
+}
+
+function bookMoney(cat, amount, clubId = GameState.activeClubId) {
+    const club = GameState.clubs[clubId];
+    if (!club || !amount) return;
+    // Finanzbuch VOR der Budgetänderung anlegen, sonst enthält der Eröffnungssaldo die erste Buchung schon
+    const f = clubId === GameState.activeClubId ? ensureFinanceLedger() : null;
+    club.budget = Math.round((club.budget || 0) + amount);
+    if (!f) return;
+    const key = FINANCE_CATEGORIES[cat] ? cat : 'other';
+    f.items[key] = (f.items[key] || 0) + Math.round(amount);
+}
+
+// ==========================================
+// TV-GELD & VERMARKTUNG (Raten je Liga-Spieltag)
+// ==========================================
+function getAnnualTvMoney(leagueId, rank, clubId) {
+    return getRawTvMoney(leagueId, rank) * getRevCalib(clubId);
+}
+
+function getRawTvMoney(leagueId, rank) {
+    const tier = GameState.leagues[leagueId]?.tier || 1;
+    const n = Math.max(2, Object.values(GameState.clubs).filter(c => c.leagueId === leagueId).length);
+    const pos = Math.max(0, Math.min(1, (n - rank) / (n - 1)));
+    if (tier === 1) return 20000000 + 46000000 * pos;
+    if (tier === 2) return 9000000 + 12000000 * pos;
+    return 2500000 + 3000000 * pos;
+}
+
+function getAnnualMerchMoney(clubId) {
+    const club = GameState.clubs[clubId];
+    const tier = GameState.leagues[club?.leagueId]?.tier || 1;
+    const avg = getClubAverageRating(clubId);
+    const base = tier === 1 ? 12000000 : (tier === 2 ? 2500000 : 800000);
+    let v = base * Math.pow(avg / 7.0, 6);
+    if (clubId === GameState.activeClubId) {
+        v *= getFanMerchMult() * getPressMerchMult();
+        const kit = GameState.sponsors && GameState.sponsors.kit;
+        if (kit && typeof kit.share === 'number') v *= (1 + kit.share * 2);   // Fanartikel-Beteiligung des Ausrüsters
+    }
+    return v * getRevCalib(clubId);
+}
+
+// Wird nach jedem eigenen Liga-Spieltag gebucht
+function bookLeagueMatchdayIncome(leagueId, totalMds) {
+    const uid = GameState.activeClubId;
+    const st = computeLeagueStandings(leagueId);
+    const rank = Math.max(1, st.findIndex(r => r.clubId === uid) + 1);
+    const tv = Math.round(getAnnualTvMoney(leagueId, rank, uid) / Math.max(1, totalMds));
+    const merch = Math.round(getAnnualMerchMoney(uid) / Math.max(1, totalMds));
+    const ops = Math.round(getAnnualOperatingCosts(uid) / Math.max(1, totalMds));
+    bookMoney('tv', tv);
+    bookMoney('merch', merch);
+    bookMoney('operations', -ops);
+    return { tv, merch, ops };
+}
+

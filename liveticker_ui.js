@@ -17,19 +17,16 @@ function getTickerClubLabel(item, st) {
     return { name: getAnyClubName(clubId), own: clubId === uid };
 }
 
-function renderLiveTickerView(viewport) {
-    SoundFX.syncAmbience();
-    if (!liveMatchState) {
-        switchToView('league');
-        return;
-    }
+// ==========================================
+// v1.23: SPARSAME AKTUALISIERUNG WÄHREND DES SPIELS
+// Nicht jede Spielminute baut die ganze Ansicht neu: In TAKTIK und TABELLE wird nur bei wichtigen
+// Ereignissen neu gezeichnet – sonst laufen nur Uhr und Spielstand weiter (Auswahllisten bleiben offen).
+// ==========================================
+const LIVE_MAJOR_TYPES = new Set(['goal', 'opp-goal', 'card-red', 'card-yellow', 'injury', 'sub', 'halftime']);
+const LIVE_TICKER_MAX_ROWS = 60;
+let liveLastRenderedAlert = null;
 
-    const st = liveMatchState;
-    const um = st.userMatch;
-    const leagueName = GameState.leagues[st.userLeagueId]?.name || "Liga";
-    const isCup = st.mode === 'cup';
-
-    // Spieluhr-Anzeige
+function getLiveClockInfo(st) {
     let clockDisplay = `${st.minute}'`;
     let pillClass = "";
     if (st.phase === 'PREMATCH') {
@@ -56,11 +53,58 @@ function renderLiveTickerView(viewport) {
         pillClass = "paused";
     }
 
+    return { clockDisplay, pillClass };
+}
+
+function updateLiveClockOnly() {
+    const st = liveMatchState;
+    const vp = document.getElementById('main-viewport');
+    const pill = vp ? vp.querySelector('.live-minute-pill') : null;
+    if (!st || !pill) { renderHeader(); renderView('liveticker'); return; }
+    const c = getLiveClockInfo(st);
+    pill.textContent = c.clockDisplay;
+    pill.className = 'live-minute-pill ' + c.pillClass;
+    const sc = vp.querySelector('.live-score-digits');
+    if (sc && st.userMatch) sc.textContent = `${st.userMatch.homeGoals} : ${st.userMatch.awayGoals}`;
+}
+
+function renderLiveAfterTick(logBefore) {
+    const st = liveMatchState;
+    if (!st) return;
+    const fresh = st.tickerLog.slice(0, Math.max(0, st.tickerLog.length - logBefore));
+    const major = fresh.some(e => LIVE_MAJOR_TYPES.has(e.type)) || st.isPaused || (st.inAppAlert && st.inAppAlert !== liveLastRenderedAlert);
+    let full = true;
+    if (st.activeSubTab === 'livetactics') full = major;
+    else if (st.activeSubTab === 'livetable') full = major || st.minute % 5 === 0;
+    if (full) {
+        renderHeader();
+        renderView('liveticker');
+    } else {
+        updateLiveClockOnly();
+    }
+}
+
+function renderLiveTickerView(viewport) {
+    SoundFX.syncAmbience();
+    if (!liveMatchState) {
+        switchToView('league');
+        return;
+    }
+
+    const st = liveMatchState;
+    const um = st.userMatch;
+    const leagueName = GameState.leagues[st.userLeagueId]?.name || "Liga";
+    const isCup = st.mode === 'cup';
+
+    // Spieluhr-Anzeige
+    const { clockDisplay, pillClass } = getLiveClockInfo(st);
+    liveLastRenderedAlert = st.inAppAlert || null;
+
     // 1. Kompaktes Scoreboard + Tempo-Steuerung (aufgeräumt)
     const scoreboardHtml = `
         <div class="live-scoreboard-card" style="padding:7px 9px; margin-bottom:6px;">
             <div class="live-clock-bar" style="margin-bottom:4px;">
-                <span style="color:#99b8a1; font-weight:bold; font-size:0.68rem;">${(st.label || leagueName).toUpperCase()}</span>
+                <span style="color:var(--ic-sage); font-weight:bold; font-size:0.68rem;">${(st.label || leagueName).toUpperCase()}</span>
                 <span class="live-minute-pill ${pillClass}">${clockDisplay}</span>
             </div>
 
@@ -70,8 +114,8 @@ function renderLiveTickerView(viewport) {
                     <span class="live-score-digits">${um.homeGoals} : ${um.awayGoals}</span>
                     <span class="live-team-name away" title="${um.awayName}">${um.awayName}</span>
                 </div>
-                ${um.pens || um.et ? `<div style="text-align:center; font-size:0.66rem; color:#ffe066;">${um.pens ? 'i.E. ' + um.pens : 'n.V.'}</div>` : ''}
-                <div style="display:flex; justify-content:space-between; font-size:0.62rem; color:#c3dec9; margin-top:3px;">
+                ${um.pens || um.et ? `<div style="text-align:center; font-size:0.66rem; color:var(--ic-yellow);">${um.pens ? 'i.E. ' + um.pens : 'n.V.'}</div>` : ''}
+                <div style="display:flex; justify-content:space-between; font-size:0.62rem; color:var(--ic-sage2); margin-top:3px;">
                     <span>📅 ${formatGameDate(st.dateISO, true)}</span>
                     <span>${getWeather(um.weather).icon} ${getWeather(um.weather).label}</span>
                 </div>
@@ -94,7 +138,7 @@ function renderLiveTickerView(viewport) {
                     <button id="btn-live-skip" class="speed-btn">⏭ SKIP</button>
                 </div>
 
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:5px; font-size:0.62rem; color:#c3dec9;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:5px; font-size:0.62rem; color:var(--ic-sage2);">
                     <button id="btn-toggle-autopause" class="sort-btn" style="padding:2px 6px; font-size:0.60rem;">
                         ${st.autoPause ? '⏸ Auto-Stopp (Verl./Rot): AN' : '▶️ Auto-Stopp: AUS'}
                     </button>
@@ -122,7 +166,7 @@ function renderLiveTickerView(viewport) {
                     <span style="${badgeStyle} font-weight:bold; font-size:0.68rem; padding:2px 6px;">${al.minute} • ${al.title}</span>
                     <button id="btn-dismiss-inapp-alert" class="bmh-btn small-btn" style="padding:1px 6px; font-size:0.66rem; background:rgba(255,255,255,0.18); color:#fff; border-color:rgba(255,255,255,0.4);">✕</button>
                 </div>
-                <div style="font-weight:bold; font-size:0.80rem; color:#ffe066; margin-bottom:2px;">${al.headline}</div>
+                <div style="font-weight:bold; font-size:0.80rem; color:var(--ic-yellow); margin-bottom:2px;">${al.headline}</div>
                 <div style="font-size:0.69rem; color:#f8f9fa; line-height:1.25; margin-bottom:6px;">${al.detail}</div>
                 <div style="display:flex; gap:6px;">
                     ${al.slotIdx !== null && al.slotIdx !== undefined ? `
@@ -164,16 +208,16 @@ function renderLiveTickerView(viewport) {
             <div class="nego-result ${pt.result === 'good' ? 'success' : (pt.result === 'meh' ? 'neutral' : 'fail')}">
                 ${pt.icon} ${pt.short}: ${pt.text}
             </div>
-            <p style="font-size:0.64rem; color:#d3f9d8; margin:5px 0 3px 0;">
+            <p style="font-size:0.64rem; color:var(--ic-mint); margin:5px 0 3px 0;">
                 Wirkung: Motivation Kader <strong>${sg(pt.mot)}%</strong> • Spielstärke <strong>${sg(pt.str, 2)}</strong> • Kartenrisiko <strong>${pt.card > 1.02 ? 'erhöht' : (pt.card < 0.98 ? 'gesenkt' : 'normal')}</strong>
             </p>
             ${pt.reactions.map(r => `<p style="font-size:0.64rem; color:#fff; margin:2px 0;">${r.text}</p>`).join('')}` : `
-            <p style="font-size:0.65rem; color:#d3f9d8; margin:4px 0 6px 0;">Wähle eine Ansprache – oder pfeife direkt an. Eine Ansprache kann wirken, verpuffen oder nach hinten losgehen.</p>
+            <p style="font-size:0.65rem; color:var(--ic-mint); margin:4px 0 6px 0;">Wähle eine Ansprache – oder pfeife direkt an. Eine Ansprache kann wirken, verpuffen oder nach hinten losgehen.</p>
             <div class="teamtalk-grid" style="gap:4px; margin-bottom:8px;">
                 ${PRE_TALK_OPTIONS.map(t => `
                     <button type="button" class="teamtalk-btn btn-select-pretalk" data-talk="${t.id}" style="padding:5px 7px;">
                         <strong style="font-size:0.71rem;">${t.icon} ${t.title}</strong>${fitHint(t.id)}
-                        <span style="display:block; font-size:0.60rem; color:#d3f9d8;">${t.desc}</span>
+                        <span style="display:block; font-size:0.60rem; color:var(--ic-mint);">${t.desc}</span>
                     </button>`).join('')}
             </div>`;
         prematchHtml = `
@@ -194,13 +238,13 @@ function renderLiveTickerView(viewport) {
             <div class="negotiation-box" style="padding:8px; margin-bottom:6px;">
                 <h3 style="font-size:0.78rem; margin-bottom:2px;">🗣️ HALBZEIT-ANSPRACHE</h3>
                 ${um ? buildHalftimeGradesHtml() : ''}
-                <p style="font-size:0.65rem; color:#d3f9d8; margin-bottom:6px;">Wähle eine Option (oder „Keine Ansprache“), um die 2. Halbzeit freizuschalten:</p>
+                <p style="font-size:0.65rem; color:var(--ic-mint); margin-bottom:6px;">Wähle eine Option (oder „Keine Ansprache“), um die 2. Halbzeit freizuschalten:</p>
 
                 <div class="teamtalk-grid" style="gap:4px; margin-bottom:8px;">
                     ${TEAM_TALK_OPTIONS.map(t => `
                         <button class="teamtalk-btn btn-select-teamtalk ${st.teamTalkId === t.id ? 'selected' : ''}" data-talk="${t.id}" style="padding:5px 7px;">
                             <strong style="font-size:0.71rem;">${t.icon} ${t.title}</strong>
-                            <span style="display:block; font-size:0.60rem; color:#d3f9d8;">${t.desc}</span>
+                            <span style="display:block; font-size:0.60rem; color:var(--ic-mint);">${t.desc}</span>
                         </button>
                     `).join('')}
                 </div>
@@ -217,8 +261,8 @@ function renderLiveTickerView(viewport) {
     let fulltimeHtml = "";
     if (st.phase === 'FULLTIME') {
         fulltimeHtml = `
-            <div class="bmh-box" style="background:#184d25; color:#fff; border-color:#e5b822; text-align:center; padding:9px; margin-bottom:6px;">
-                <p style="font-size:0.82rem; color:#e5b822; font-weight:bold;">🏁 SCHLUSSPFIFF • ${st.mode === 'league' ? st.matchday + '. SPIELTAG' : 'SPIEL'} BEENDET</p>
+            <div class="bmh-box" style="background:var(--ib-green); color:#fff; border-color:var(--ibd-gold); text-align:center; padding:9px; margin-bottom:6px;">
+                <p style="font-size:0.82rem; color:var(--ic-gold); font-weight:bold;">🏁 SCHLUSSPFIFF • ${st.mode === 'league' ? st.matchday + '. SPIELTAG' : 'SPIEL'} BEENDET</p>
                 <p style="font-size:0.68rem; margin:3px 0 7px 0;">
                     Wechsel: ${st.subsUsed}/${st.maxSubs} • Verletzungen: ${st.injuredIds.length} • Platzverweise: ${st.sentOffIds.length}
                 </p>
@@ -235,14 +279,14 @@ function renderLiveTickerView(viewport) {
         const possH = st.stats.homePossession;
         const possA = 100 - possH;
         subContentHtml = `
-            <div style="display:flex; justify-content:space-around; background:#e9ecea; border:1px solid var(--panel-shadow); padding:4px; margin-bottom:6px; font-size:0.65rem;">
+            <div style="display:flex; justify-content:space-around; background:var(--ib-light); border:1px solid var(--panel-shadow); padding:4px; margin-bottom:6px; font-size:0.65rem;">
                 <span>Ballbesitz <strong>${possH}:${possA}%</strong></span>
                 <span>Schüsse <strong>${st.stats.homeShots}:${st.stats.awayShots}</strong></span>
                 <span>Ecken <strong>${st.stats.homeCorners}:${st.stats.awayCorners}</strong></span>
             </div>
 
             <div class="ticker-feed-box">
-                ${st.tickerLog.map(item => {
+                ${st.tickerLog.slice(0, LIVE_TICKER_MAX_ROWS).map(item => {
                     const clubLabel = getTickerClubLabel(item, st);
                     return `
                     <div class="ticker-item ${item.type}">
@@ -250,6 +294,7 @@ function renderLiveTickerView(viewport) {
                         <span style="flex:1;">${clubLabel ? `<span class="ticker-club ${clubLabel.own ? 'own' : 'opp'}">${clubLabel.name}</span> ` : ''}${item.text}</span>
                     </div>`;
                 }).join('')}
+                ${st.tickerLog.length > LIVE_TICKER_MAX_ROWS ? `<div class="ticker-item info"><span class="ticker-min">…</span><span style="flex:1;">${st.tickerLog.length - LIVE_TICKER_MAX_ROWS} ältere Einträge ausgeblendet.</span></div>` : ''}
             </div>
         `;
     } else if (st.activeSubTab === 'conference') {
@@ -261,7 +306,7 @@ function renderLiveTickerView(viewport) {
             const t = computeEuroTable(comp, st.leaguesMatches[comp.id]);
             subContentHtml = `
                 <div class="bmh-box" style="padding:6px;">
-                    <h3 style="font-size:0.80rem; color:#184d25; margin-bottom:6px;">📊 LIVE-TABELLE LIGAPHASE (${comp.short})</h3>
+                    <h3 style="font-size:0.80rem; color:var(--ic-green); margin-bottom:6px;">📊 LIVE-TABELLE LIGAPHASE (${comp.short})</h3>
                     <table class="bmh-table"><thead><tr><th style="width:14%;">PL</th><th style="width:56%;">VEREIN</th><th style="width:15%;">DIFF</th><th style="width:15%;">PKT</th></tr></thead><tbody>
                     ${t.map((r, i) => `<tr class="${r.clubId === GameState.activeClubId ? 'table-row-user' : ''}"><td><span class="rank-badge ${i < 8 ? 'cl' : (i < 24 ? 'el' : 'down')}">${i + 1}</span></td><td>${r.name}</td><td>${r.gd > 0 ? '+' + r.gd : r.gd}</td><td><strong>${r.points}</strong></td></tr>`).join('')}
                     </tbody></table>
@@ -276,7 +321,7 @@ function renderLiveTickerView(viewport) {
 
         subContentHtml = `
             <div class="bmh-box" style="padding:6px;">
-                <h3 style="font-size:0.80rem; color:#184d25; margin-bottom:6px;">📊 LIVE-BLITZTABELLE (${leagueName})</h3>
+                <h3 style="font-size:0.80rem; color:var(--ic-green); margin-bottom:6px;">📊 LIVE-BLITZTABELLE (${leagueName})</h3>
                 <table class="bmh-table">
                     <thead>
                         <tr>
@@ -333,17 +378,17 @@ function renderLiveTickerView(viewport) {
 
         const currentOnPitch = GameState.tactics.lineup.filter(Boolean).length;
         const maxAllowedOnPitch = Math.max(0, 11 - st.sentOffIds.length);
-        const selHasPlayer = liveSelectedPitchSlot !== null && Boolean(GameState.tactics.lineup[liveSelectedPitchSlot]);
-        const selIsRedLocked = liveSelectedPitchSlot !== null && st.lockedRedSlots.includes(liveSelectedPitchSlot);
-        const canSubOntoSelected = liveSelectedPitchSlot !== null && st.subsUsed < st.maxSubs && !selIsRedLocked && (selHasPlayer || currentOnPitch < maxAllowedOnPitch);
+        const selHasPlayer = UI.liveSelectedPitchSlot !== null && Boolean(GameState.tactics.lineup[UI.liveSelectedPitchSlot]);
+        const selIsRedLocked = UI.liveSelectedPitchSlot !== null && st.lockedRedSlots.includes(UI.liveSelectedPitchSlot);
+        const canSubOntoSelected = UI.liveSelectedPitchSlot !== null && st.subsUsed < st.maxSubs && !selIsRedLocked && (selHasPlayer || currentOnPitch < maxAllowedOnPitch);
 
-        const selectedSlotPos = liveSelectedPitchSlot !== null ? slots[liveSelectedPitchSlot] : null;
-        const selectedSlotPlayer = liveSelectedPitchSlot !== null
-            ? squad.find(pl => pl.id === GameState.tactics.lineup[liveSelectedPitchSlot])
+        const selectedSlotPos = UI.liveSelectedPitchSlot !== null ? slots[UI.liveSelectedPitchSlot] : null;
+        const selectedSlotPlayer = UI.liveSelectedPitchSlot !== null
+            ? squad.find(pl => pl.id === GameState.tactics.lineup[UI.liveSelectedPitchSlot])
             : null;
 
         let selectionBarHtml = "";
-        if (liveSelectedPitchSlot !== null) {
+        if (UI.liveSelectedPitchSlot !== null) {
             const selLabel = selectedSlotPlayer
                 ? `${selectedSlotPos} • ${selectedSlotPlayer.name}`
                 : (selIsRedLocked ? `${selectedSlotPos} • 🟥 Unterzahl` : `${selectedSlotPos} • Freier Platz`);
@@ -362,8 +407,8 @@ function renderLiveTickerView(viewport) {
         ` : '';
 
         let pitchOrListHtml = "";
-        if (liveTacticsDisplayMode === 'pitch') {
-            const formEdit = liveFormationEditMode && st.phase !== 'FULLTIME';
+        if (UI.liveTacticsDisplayMode === 'pitch') {
+            const formEdit = UI.liveFormationEditMode && st.phase !== 'FULLTIME';
             const liveGrades = getLiveGrades();
             const livePitchNodesHtml = slots.map((slotPos, idx) => {
                 const isRedLocked = st.lockedRedSlots.includes(idx);
@@ -372,7 +417,7 @@ function renderLiveTickerView(viewport) {
                 const posCoord = coords[idx] || { x: 50, y: 50 };
                 const effRating = player ? calculateSlotEffectiveRating(player, slotPos) : 0;
                 const isMismatch = player && !playsPosition(player, slotPos);
-                const isSelected = liveSelectedPitchSlot === idx;
+                const isSelected = UI.liveSelectedPitchSlot === idx;
                 const hasYellow = player && st.yellowCardIds.includes(player.id);
                 const labelText = player
                     ? `${getShortName(player.name)}${hasYellow ? ' 🟨' : ''}`
@@ -406,9 +451,9 @@ function renderLiveTickerView(viewport) {
                 </div>
                 ${redHintHtml}
             `;
-        } else if (liveTacticsDisplayMode === 'opp') {
+        } else if (UI.liveTacticsDisplayMode === 'opp') {
             pitchOrListHtml = buildOpponentPitchHtml();
-        } else if (liveTacticsDisplayMode === 'grades') {
+        } else if (UI.liveTacticsDisplayMode === 'grades') {
             const gr = getGradeRows(getLiveGrades());
             pitchOrListHtml = `
                 <div class="bmh-box" style="padding:6px; margin:0 0 6px 0;">
@@ -425,12 +470,12 @@ function renderLiveTickerView(viewport) {
                 const isRedLocked = st.lockedRedSlots.includes(idx);
                 const pid = GameState.tactics.lineup[idx];
                 const p = squad.find(pl => pl.id === pid);
-                const isSel = liveSelectedPitchSlot === idx;
+                const isSel = UI.liveSelectedPitchSlot === idx;
                 const hasYellow = p && st.yellowCardIds.includes(p.id);
 
                 return `
-                    <div class="live-sub-row ${(!p && isRedLocked) ? 'sent-off' : ''}" style="${isSel ? 'border:2px solid #e5b822; background:#fff3bf;' : ''}">
-                        <span style="width:14%; font-weight:bold; color:#184d25;">${slotPos}</span>
+                    <div class="live-sub-row ${(!p && isRedLocked) ? 'sent-off' : ''}" style="${isSel ? 'border:2px solid var(--ibd-gold); background:#fff3bf;' : ''}">
+                        <span style="width:14%; font-weight:bold; color:var(--ic-green);">${slotPos}</span>
                         <span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
                           ${p ? `${natFlagHtml(p, 9)} <strong title="${escAttr(p.name)}">${getAbbrevName(p.name)}</strong> ${hasYellow ? '🟨' : ''} (${calculateSlotEffectiveRating(p, slotPos).toFixed(1)}) ${typeof liveGradesList[p.id] === 'number' ? gradeBadgeHtml(liveGradesList[p.id]) : ''}` : (isRedLocked ? '🟥 UNTERZAHL (Position frei)' : '— Freier Platz —')}
                         </span>
@@ -461,12 +506,12 @@ function renderLiveTickerView(viewport) {
         subContentHtml = `
             <div class="bmh-box" style="padding:8px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
-                    <h3 style="font-size:0.82rem; color:#184d25; margin:0;">📋 LIVE-TAKTIK & WECHSEL (${st.subsUsed}/${st.maxSubs})</h3>
+                    <h3 style="font-size:0.82rem; color:var(--ic-green); margin:0;">📋 LIVE-TAKTIK & WECHSEL (${st.subsUsed}/${st.maxSubs})</h3>
                     <div style="display:flex; gap:4px;">
-                        <button type="button" class="sort-btn btn-live-tac-mode ${liveTacticsDisplayMode === 'pitch' ? 'active' : ''}" data-mode="pitch" style="padding:2px 7px; font-size:0.64rem;">⚽ SPIELFELD</button>
-                        <button type="button" class="sort-btn btn-live-tac-mode ${liveTacticsDisplayMode === 'list' ? 'active' : ''}" data-mode="list" style="padding:2px 7px; font-size:0.64rem;">☰ LISTE</button>
-                        <button type="button" class="sort-btn btn-live-tac-mode ${liveTacticsDisplayMode === 'grades' ? 'active' : ''}" data-mode="grades" style="padding:2px 7px; font-size:0.64rem;">📝 NOTEN</button>
-                        <button type="button" class="sort-btn btn-live-tac-mode ${liveTacticsDisplayMode === 'opp' ? 'active' : ''}" data-mode="opp" style="padding:2px 7px; font-size:0.64rem;">👀 GEGNER</button>
+                        <button type="button" class="sort-btn btn-live-tac-mode ${UI.liveTacticsDisplayMode === 'pitch' ? 'active' : ''}" data-mode="pitch" style="padding:2px 7px; font-size:0.64rem;">⚽ SPIELFELD</button>
+                        <button type="button" class="sort-btn btn-live-tac-mode ${UI.liveTacticsDisplayMode === 'list' ? 'active' : ''}" data-mode="list" style="padding:2px 7px; font-size:0.64rem;">☰ LISTE</button>
+                        <button type="button" class="sort-btn btn-live-tac-mode ${UI.liveTacticsDisplayMode === 'grades' ? 'active' : ''}" data-mode="grades" style="padding:2px 7px; font-size:0.64rem;">📝 NOTEN</button>
+                        <button type="button" class="sort-btn btn-live-tac-mode ${UI.liveTacticsDisplayMode === 'opp' ? 'active' : ''}" data-mode="opp" style="padding:2px 7px; font-size:0.64rem;">👀 GEGNER</button>
                     </div>
                 </div>
 
@@ -490,15 +535,15 @@ function renderLiveTickerView(viewport) {
 
                 ${st.phase !== 'FULLTIME' ? `
                     <div style="display:flex; gap:6px; margin-bottom:6px;">
-                        <button id="btn-live-edit-formation" type="button" class="bmh-btn ${liveFormationEditMode ? 'gold-btn' : ''} small-btn" style="flex:1;">${liveFormationEditMode ? '✅ FORMATION FERTIG' : '✏️ EIGENE FORMATION'}</button>
+                        <button id="btn-live-edit-formation" type="button" class="bmh-btn ${UI.liveFormationEditMode ? 'gold-btn' : ''} small-btn" style="flex:1;">${UI.liveFormationEditMode ? '✅ FORMATION FERTIG' : '✏️ EIGENE FORMATION'}</button>
                         ${GameState.tactics.formation === 'custom' ? `<button id="btn-live-reset-formation" type="button" class="bmh-btn small-btn" style="flex:1;">↩ ZURÜCK ZU ${GameState.tactics.lastStandardFormation || '4-4-2'}</button>` : ''}
                     </div>
-${!liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH' ? '<p style="font-size:0.58rem; color:#555; margin:-3px 0 4px 0;">Beim Anpassen pausiert das Spiel automatisch.</p>' : ''}
+${!UI.liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH' ? '<p style="font-size:0.58rem; color:#555; margin:-3px 0 4px 0;">Beim Anpassen pausiert das Spiel automatisch.</p>' : ''}
                 ` : ''}
                 ${selectionBarHtml}
                 ${pitchOrListHtml}
 
-                <h4 style="font-size:0.78rem; color:#184d25; margin:8px 0 4px 0;">🪑 ERSATZBANK (${availBench.length} verfügbar)</h4>
+                <h4 style="font-size:0.78rem; color:var(--ic-green); margin:8px 0 4px 0;">🪑 ERSATZBANK (${availBench.length} verfügbar)</h4>
                 ${benchHtml}
             </div>
         `;
@@ -558,7 +603,7 @@ ${!liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH' ?
         alertSubNowBtn.addEventListener('click', (e) => {
             const targetSlot = parseInt(e.currentTarget.dataset.slot, 10);
             if (!Number.isNaN(targetSlot)) {
-                liveSelectedPitchSlot = targetSlot;
+                UI.liveSelectedPitchSlot = targetSlot;
             }
             dismissLiveInAppAlert();
             st.activeSubTab = 'livetactics';
@@ -597,7 +642,7 @@ ${!liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH' ?
     const startMatchBtn = document.getElementById('btn-start-match');
     if (startMatchBtn) startMatchBtn.addEventListener('click', () => startMatchFromPrematch());
     const preTacBtn = document.getElementById('btn-prematch-tactics');
-    if (preTacBtn) preTacBtn.addEventListener('click', () => { st.activeSubTab = 'livetactics'; liveTacticsDisplayMode = 'pitch'; renderLiveTickerView(viewport); });
+    if (preTacBtn) preTacBtn.addEventListener('click', () => { st.activeSubTab = 'livetactics'; UI.liveTacticsDisplayMode = 'pitch'; renderLiveTickerView(viewport); });
     // Halbzeit Kabinen-Ansprache & Taktik
     document.querySelectorAll('.btn-select-teamtalk').forEach(btn => {
         btn.addEventListener('click', (e) => {
@@ -628,17 +673,17 @@ ${!liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH' ?
         btn.addEventListener('click', (e) => {
             const m = e.currentTarget.dataset.mode;
             if (m === 'pitch' || m === 'list' || m === 'grades' || m === 'opp') {
-                liveTacticsDisplayMode = m;
+                UI.liveTacticsDisplayMode = m;
                 renderLiveTickerView(viewport);
             }
         });
     });
 
     const confSel = document.getElementById('live-conf-league');
-    if (confSel) confSel.addEventListener('change', (ev) => { liveConfLeagueId = ev.currentTarget.value; liveConfOpenKey = null; renderLiveTickerView(viewport); });
+    if (confSel) confSel.addEventListener('change', (ev) => { UI.liveConfLeagueId = ev.currentTarget.value; UI.liveConfOpenKey = null; renderLiveTickerView(viewport); });
     viewport.querySelectorAll('.conf-row[data-ckey]').forEach(row => {
         row.addEventListener('click', () => {
-            liveConfOpenKey = liveConfOpenKey === row.dataset.ckey ? null : row.dataset.ckey;
+            UI.liveConfOpenKey = UI.liveConfOpenKey === row.dataset.ckey ? null : row.dataset.ckey;
             renderLiveTickerView(viewport);
         });
     });
@@ -646,7 +691,7 @@ ${!liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH' ?
     const clearLiveSlotBtn = document.getElementById('btn-clear-live-slot');
     if (clearLiveSlotBtn) {
         clearLiveSlotBtn.addEventListener('click', () => {
-            liveSelectedPitchSlot = null;
+            UI.liveSelectedPitchSlot = null;
             renderLiveTickerView(viewport);
         });
     }
@@ -656,16 +701,16 @@ ${!liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH' ?
         liveForm.addEventListener('change', (e) => {
             GameState.tactics.formation = e.currentTarget.value;
             if (e.currentTarget.value !== 'custom') GameState.tactics.lastStandardFormation = e.currentTarget.value;
-            liveFormationEditMode = false;
+            UI.liveFormationEditMode = false;
             renderLiveTickerView(viewport);
         });
     }
     const htTacBtn = document.getElementById('btn-ht-open-tactics');
-    if (htTacBtn) htTacBtn.addEventListener('click', () => { st.activeSubTab = 'livetactics'; liveTacticsDisplayMode = 'pitch'; renderLiveTickerView(viewport); });
+    if (htTacBtn) htTacBtn.addEventListener('click', () => { st.activeSubTab = 'livetactics'; UI.liveTacticsDisplayMode = 'pitch'; renderLiveTickerView(viewport); });
     const liveEditBtn = document.getElementById('btn-live-edit-formation');
     if (liveEditBtn) {
         liveEditBtn.addEventListener('click', () => {
-            if (!liveFormationEditMode) {
+            if (!UI.liveFormationEditMode) {
                 beginLiveFormationEdit();
             } else {
                 endLiveFormationEdit(true);
@@ -682,7 +727,7 @@ ${!liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH' ?
             renderLiveTickerView(viewport);
         });
     }
-    if (liveFormationEditMode && st.phase !== 'FULLTIME' && st.activeSubTab === 'livetactics') {
+    if (UI.liveFormationEditMode && st.phase !== 'FULLTIME' && st.activeSubTab === 'livetactics') {
         bindFormationDrag(viewport.querySelector('.live-pitch-board'), viewport.querySelectorAll('.live-pitch-board .pitch-node.edit-node'), () => renderLiveTickerView(viewport));
     }
     const liveMent = document.getElementById('live-mentality');
@@ -703,25 +748,25 @@ ${!liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH' ?
     document.querySelectorAll('.btn-pick-live-pitch').forEach(btn => {
         btn.addEventListener('click', (e) => {
             const clickedSlot = parseInt(e.currentTarget.dataset.slot, 10);
-            if (liveSelectedPitchSlot === null) {
-                liveSelectedPitchSlot = clickedSlot;
-            } else if (liveSelectedPitchSlot === clickedSlot) {
-                liveSelectedPitchSlot = null;
+            if (UI.liveSelectedPitchSlot === null) {
+                UI.liveSelectedPitchSlot = clickedSlot;
+            } else if (UI.liveSelectedPitchSlot === clickedSlot) {
+                UI.liveSelectedPitchSlot = null;
             } else {
                 // Zwei Feldspieler intern auf dem Platz tauschen (kostet keinen Wechsel!)
-                const tmp = GameState.tactics.lineup[liveSelectedPitchSlot];
-                GameState.tactics.lineup[liveSelectedPitchSlot] = GameState.tactics.lineup[clickedSlot];
+                const tmp = GameState.tactics.lineup[UI.liveSelectedPitchSlot];
+                GameState.tactics.lineup[UI.liveSelectedPitchSlot] = GameState.tactics.lineup[clickedSlot];
                 GameState.tactics.lineup[clickedSlot] = tmp;
 
                 // Unterzahl-Markierung mitverschieben, falls ein leerer Platzverweis-Slot getauscht wurde
-                const srcWasRed = st.lockedRedSlots.includes(liveSelectedPitchSlot);
+                const srcWasRed = st.lockedRedSlots.includes(UI.liveSelectedPitchSlot);
                 const tgtWasRed = st.lockedRedSlots.includes(clickedSlot);
                 if (srcWasRed !== tgtWasRed) {
-                    st.lockedRedSlots = st.lockedRedSlots.filter(i => i !== liveSelectedPitchSlot && i !== clickedSlot);
-                    st.lockedRedSlots.push(srcWasRed ? clickedSlot : liveSelectedPitchSlot);
+                    st.lockedRedSlots = st.lockedRedSlots.filter(i => i !== UI.liveSelectedPitchSlot && i !== clickedSlot);
+                    st.lockedRedSlots.push(srcWasRed ? clickedSlot : UI.liveSelectedPitchSlot);
                 }
 
-                liveSelectedPitchSlot = null;
+                UI.liveSelectedPitchSlot = null;
                 setStatus("Positionswechsel auf dem Platz durchgeführt.");
             }
             renderLiveTickerView(viewport);
@@ -730,14 +775,12 @@ ${!liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH' ?
 
     document.querySelectorAll('.btn-exec-live-sub').forEach(btn => {
         btn.addEventListener('click', (e) => {
-            if (liveSelectedPitchSlot === null) return;
+            if (UI.liveSelectedPitchSlot === null) return;
             const bIdx = parseInt(e.currentTarget.dataset.bidx, 10);
-            performManualLiveSub(liveSelectedPitchSlot, bIdx);
+            performManualLiveSub(UI.liveSelectedPitchSlot, bIdx);
         });
     });
 }
-
-
 
 // ==========================================
 // KONFERENZ: alle Spiele mit Torschützen, Karten, Wechseln & Aufstellungen
@@ -759,25 +802,9 @@ function getConfScore(m, cur) {
 
 const CONF_FALLBACK_POS = ['TW', 'LV', 'IV', 'IV', 'RV', 'LM', 'ZM', 'ZM', 'RM', 'ST', 'ST'];
 
-// Zufall mit festem Startwert: Aufstellung, Wechsel und Karten sehen bei jedem Öffnen gleich aus
-function seededRandomFn(seedStr) {
-    let h = 1779033703 ^ seedStr.length;
-    for (let i = 0; i < seedStr.length; i++) {
-        h = Math.imul(h ^ seedStr.charCodeAt(i), 3432918353);
-        h = (h << 13) | (h >>> 19);
-    }
-    let a = (h ^ (h >>> 16)) >>> 0;
-    return function () {
-        a = (a + 0x6D2B79F5) | 0;
-        let t = Math.imul(a ^ (a >>> 15), 1 | a);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-}
-
 // Aufstellung, Bank, Wechsel & Karten eines fremden Spiels (Live-Konferenz und nach dem Spiel)
 function buildMatchDetail(homeId, awayId, seedKey, events) {
-    const rng = seededRandomFn(seedKey);
+    const rng = seededRng(hashSeed32(seedKey));
     const rint = (n) => Math.floor(rng() * n);
     const scorersOf = (side) => (events || []).filter(ev => ev.type === 'goal' && ev.side === side).map(ev => ev.playerName);
     const buildSide = (cid, side) => {
@@ -852,7 +879,7 @@ function buildMatchDetailHtml(m, cur, opts = {}) {
     if (!m.isUserMatch) {
         const d = ensureMatchDetail(m);
         ['home', 'away'].forEach(side => {
-            d[side].subs.filter(x => x.minute <= cur).forEach(x => lines.push({ min: x.minute, text: `🔄 <strong>${x.minute}'</strong> ${side === 'home' ? m.homeName : m.awayName}: <span style="color:#184d25;">${x.inn}</span> für <span style="color:#a82424;">${x.out}</span>` }));
+            d[side].subs.filter(x => x.minute <= cur).forEach(x => lines.push({ min: x.minute, text: `🔄 <strong>${x.minute}'</strong> ${side === 'home' ? m.homeName : m.awayName}: <span style="color:var(--ic-green);">${x.inn}</span> für <span style="color:#a82424;">${x.out}</span>` }));
             d[side].cards.filter(x => x.minute <= cur).forEach(x => lines.push({ min: x.minute, text: `${x.red ? '🟥' : '🟨'} <strong>${x.minute}'</strong> ${x.name} <span style="color:#555;">(${side === 'home' ? m.homeName : m.awayName})</span>` }));
         });
         const col = (side, name) => `
@@ -897,15 +924,15 @@ function buildFinishedMatchDetailHtml(m, seedKey, reportKey) {
 
 function buildConferenceHtml(st, leagueName) {
     const keys = Object.keys(st.leaguesMatches).filter(k => (st.leaguesMatches[k] || []).length > 0);
-    if (!liveConfLeagueId || !st.leaguesMatches[liveConfLeagueId]) liveConfLeagueId = st.confKey || st.userLeagueId;
+    if (!UI.liveConfLeagueId || !st.leaguesMatches[UI.liveConfLeagueId]) UI.liveConfLeagueId = st.confKey || st.userLeagueId;
     const nameOf = (k) => (GameState.leagues[k] ? `${COUNTRY_FLAGS[GameState.leagues[k].country || 'DE'] || ''} ${GameState.leagues[k].name}` : (GameState.cups && GameState.cups.comps[k] ? `${GameState.cups.comps[k].icon} ${GameState.cups.comps[k].name}` : k));
     const cur = getConfCurrentMinute(st);
-    const matches = st.leaguesMatches[liveConfLeagueId] || [];
+    const matches = st.leaguesMatches[UI.liveConfLeagueId] || [];
     const goalsTotal = matches.reduce((s, m) => { const sc = getConfScore(m, cur); return s + sc.h + sc.a; }, 0);
     const rows = matches.map((m, idx) => {
-        const key = `${liveConfLeagueId}:${idx}`;
+        const key = `${UI.liveConfLeagueId}:${idx}`;
         const sc = getConfScore(m, cur);
-        const open = liveConfOpenKey === key;
+        const open = UI.liveConfOpenKey === key;
         const detailHtml = open ? buildMatchDetailHtml(m, cur) : '';
         return `
             <div class="fixture-row conf-row ${m.isUserMatch ? 'user-match' : ''}" data-ckey="${key}" style="flex-direction:column; align-items:stretch; gap:2px; cursor:pointer;">
@@ -920,8 +947,8 @@ function buildConferenceHtml(st, leagueName) {
     }).join('');
     return `
         <div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.82rem; color:#184d25; margin-bottom:4px;">📻 KONFERENZ • ${goalsTotal} Tore</h3>
-            ${keys.length > 1 ? `<select id="live-conf-league" class="bmh-select" style="margin-bottom:6px;">${keys.map(k => `<option value="${k}" ${k === liveConfLeagueId ? 'selected' : ''}>${nameOf(k)} (${st.leaguesMatches[k].length})</option>`).join('')}</select>` : ''}
+            <h3 style="font-size:0.82rem; color:var(--ic-green); margin-bottom:4px;">📻 KONFERENZ • ${goalsTotal} Tore</h3>
+            ${keys.length > 1 ? `<select id="live-conf-league" class="bmh-select" style="margin-bottom:6px;">${keys.map(k => `<option value="${k}" ${k === UI.liveConfLeagueId ? 'selected' : ''}>${nameOf(k)} (${st.leaguesMatches[k].length})</option>`).join('')}</select>` : ''}
             <p style="font-size:0.60rem; color:#444; margin-bottom:4px;">👆 Tippe auf ein Spiel: Torschützen, Karten, Wechsel und Aufstellungen.</p>
             ${rows || '<p style="font-size:0.72rem;">Keine Spiele.</p>'}
         </div>`;

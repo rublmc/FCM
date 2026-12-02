@@ -4,24 +4,44 @@
 // ==========================================
 // TAKTIK, STARTELF, BANK & TRIBÜNE LOGIK
 // ==========================================
-// Optionaler Index Verein -> Spieler für rechenintensive Abläufe (viele Ligen)
-let CLUB_PLAYER_INDEX = null;
+// Optionaler Index Verein -> Spieler für rechenintensive Abläufe (viele Ligen, Live-Ticker)
+// v1.23: Der Index bleibt bei Vereinswechseln aktuell (clubIndexMove) und baut sich selbst neu auf,
+// wenn Spieler hinzukommen oder entfernt werden (Länge/Referenz von GameState.players ändert sich).
+let CLUB_PLAYER_INDEX = null;   // { map, src, len }
 
-function getClubPlayers(clubId = GameState.activeClubId) {
-    if (CLUB_PLAYER_INDEX) return CLUB_PLAYER_INDEX.get(clubId) || [];
-    return GameState.players.filter(p => p.clubId === clubId);
-}
-
-// Führt fn mit Spieler-Index aus (nur für Abläufe ohne Vereinswechsel!)
-function withClubIndex(fn) {
-    if (CLUB_PLAYER_INDEX) return fn();
+function buildClubIndex() {
     const m = new Map();
     for (const p of GameState.players) {
         let arr = m.get(p.clubId);
         if (!arr) { arr = []; m.set(p.clubId, arr); }
         arr.push(p);
     }
-    CLUB_PLAYER_INDEX = m;
+    return { map: m, src: GameState.players, len: GameState.players.length };
+}
+
+function getClubPlayers(clubId = GameState.activeClubId) {
+    const ix = CLUB_PLAYER_INDEX;
+    if (ix) {
+        if (ix.src !== GameState.players || ix.len !== GameState.players.length) CLUB_PLAYER_INDEX = buildClubIndex();
+        return CLUB_PLAYER_INDEX.map.get(clubId) || [];
+    }
+    return GameState.players.filter(p => p.clubId === clubId);
+}
+
+// Vereinswechsel im Index nachziehen (Kopie statt Änderung: laufende Schleifen über alte Listen bleiben stabil)
+function clubIndexMove(p, fromId, toId) {
+    const ix = CLUB_PLAYER_INDEX;
+    if (!ix || !p || fromId === toId) return;
+    const from = ix.map.get(fromId);
+    if (from) ix.map.set(fromId, from.filter(x => x !== p));
+    const to = ix.map.get(toId) || [];
+    if (!to.includes(p)) ix.map.set(toId, [...to, p]);
+}
+
+// Führt fn mit Spieler-Index aus. Vereinswechsel über movePlayerToClub halten den Index aktuell.
+function withClubIndex(fn) {
+    if (CLUB_PLAYER_INDEX) return fn();
+    CLUB_PLAYER_INDEX = buildClubIndex();
     try {
         return fn();
     } finally {
@@ -306,7 +326,7 @@ function autoPickBestLineup(notify = true) {
 
     GameState.tactics.lineup = newLineup;
     GameState.tactics.bench = newBench;
-    selectedSwapSource = null;
+    UI.selectedSwapSource = null;
     saveGame();
     if (notify) setStatus("Beste 11 & 7er-Bank aufgestellt!");
 }
@@ -315,12 +335,12 @@ function performPlayerSwap(src, tgt) {
     if (!src || !tgt) return;
 
     if (src.zone === tgt.zone && src.index === tgt.index && src.playerId === tgt.playerId) {
-        selectedSwapSource = null;
+        UI.selectedSwapSource = null;
         return;
     }
 
     if (src.zone === 'stands' && tgt.zone === 'stands') {
-        selectedSwapSource = tgt;
+        UI.selectedSwapSource = tgt;
         return;
     }
 
@@ -330,7 +350,7 @@ function performPlayerSwap(src, tgt) {
     if ((srcPlayerObj && isPlayerUnavailable(srcPlayerObj) && tgt.zone !== 'stands') ||
         (tgtPlayerObj && isPlayerUnavailable(tgtPlayerObj) && src.zone !== 'stands')) {
         const banP = isPlayerUnavailable(srcPlayerObj) ? srcPlayerObj : tgtPlayerObj;
-        selectedSwapSource = null;
+        UI.selectedSwapSource = null;
         alert(`${banP.name} ist ${getUnavailableLabel(banP)} und darf nicht in den Spieltagskader!`);
         return;
     }
@@ -338,17 +358,17 @@ function performPlayerSwap(src, tgt) {
     // Während eines laufenden Spiels gelten Live-Wechsel- und Unterzahlregeln
     if (liveMatchState) {
         if (src.zone === 'stands' || tgt.zone === 'stands') {
-            selectedSwapSource = null;
+            UI.selectedSwapSource = null;
             alert("Während eines laufenden Spiels sind keine Wechsel von der Tribüne erlaubt!");
             return;
         }
         if (src.zone === 'pitch' && tgt.zone === 'bench') {
-            selectedSwapSource = null;
+            UI.selectedSwapSource = null;
             performManualLiveSub(src.index, tgt.index);
             return;
         }
         if (src.zone === 'bench' && tgt.zone === 'pitch') {
-            selectedSwapSource = null;
+            UI.selectedSwapSource = null;
             performManualLiveSub(tgt.index, src.index);
             return;
         }
@@ -393,7 +413,7 @@ function performPlayerSwap(src, tgt) {
     }
 
     ensureValidSquadAssignment();
-    selectedSwapSource = null;
+    UI.selectedSwapSource = null;
     saveGame();
     setStatus("Spielerwechsel durchgeführt!");
 }
@@ -455,8 +475,8 @@ function renderTacticsView(viewport) {
     const formationOptions = buildFormationOptionsHtml(formation);
 
     let swapBannerHtml = "";
-    if (selectedSwapSource) {
-        const selPlayer = squad.find(p => p.id === selectedSwapSource.playerId);
+    if (UI.selectedSwapSource) {
+        const selPlayer = squad.find(p => p.id === UI.selectedSwapSource.playerId);
         const selLabel = selPlayer ? `${selPlayer.name} (${selPlayer.pos})` : "Freier Platz";
         swapBannerHtml = `
             <div class="swap-banner">
@@ -472,12 +492,12 @@ function renderTacticsView(viewport) {
         const posCoord = coords[idx] || { x: 50, y: 50 };
         const effRating = player ? calculateSlotEffectiveRating(player, slotPos) : 0;
         const isMismatch = player && !playsPosition(player, slotPos);
-        const isSelected = selectedSwapSource && selectedSwapSource.zone === 'pitch' && selectedSwapSource.index === idx;
+        const isSelected = UI.selectedSwapSource && UI.selectedSwapSource.zone === 'pitch' && UI.selectedSwapSource.index === idx;
 
         return `
-            <div class="pitch-node ${tacticsEditMode ? 'edit-node' + (idx === 0 ? ' locked' : '') : 'swap-slot'} ${!player ? 'empty-slot' : ''} ${isMismatch ? 'mismatch' : ''} ${isSelected ? 'selected-swap' : ''}"
+            <div class="pitch-node ${UI.tacticsEditMode ? 'edit-node' + (idx === 0 ? ' locked' : '') : 'swap-slot'} ${!player ? 'empty-slot' : ''} ${isMismatch ? 'mismatch' : ''} ${isSelected ? 'selected-swap' : ''}"
                  style="left:${posCoord.x}%; top:${posCoord.y}%;"
-                 draggable="${Boolean(player) && !tacticsEditMode}"
+                 draggable="${Boolean(player) && !UI.tacticsEditMode}"
                  data-zone="pitch"
                  data-index="${idx}"
                  data-playerid="${player ? player.id : ''}">
@@ -494,7 +514,7 @@ function renderTacticsView(viewport) {
 
     const benchSlotsHtml = GameState.tactics.bench.map((pid, idx) => {
         const player = squad.find(p => p.id === pid);
-        const isSelected = selectedSwapSource && selectedSwapSource.zone === 'bench' && selectedSwapSource.index === idx;
+        const isSelected = UI.selectedSwapSource && UI.selectedSwapSource.zone === 'bench' && UI.selectedSwapSource.index === idx;
 
         if (!player) {
             return `
@@ -525,7 +545,7 @@ function renderTacticsView(viewport) {
         ? `<p style="font-size:0.74rem; color:#444;">Alle Spieler sind in der Startelf oder auf der Bank.</p>`
         : `<div class="bench-grid">
             ${standsPlayers.map(player => {
-                const isSelected = selectedSwapSource && selectedSwapSource.zone === 'stands' && selectedSwapSource.playerId === player.id;
+                const isSelected = UI.selectedSwapSource && UI.selectedSwapSource.zone === 'stands' && UI.selectedSwapSource.playerId === player.id;
                 const suspCount = player.suspendedMatches || 0;
                 const injCount = player.injuredMatches || 0;
                 const unavailable = suspCount > 0 || injCount > 0;
@@ -575,7 +595,7 @@ function renderTacticsView(viewport) {
                 <button id="btn-auto-lineup" class="bmh-btn primary small-btn">⚡ BESTE 11</button>
             </div>
             <div style="display:flex; gap:6px; margin-bottom:6px;">
-                <button id="btn-edit-formation" type="button" class="bmh-btn ${tacticsEditMode ? 'gold-btn' : ''} small-btn" style="flex:1;">${tacticsEditMode ? '✅ FORMATION FERTIG' : '✏️ EIGENE FORMATION'}</button>
+                <button id="btn-edit-formation" type="button" class="bmh-btn ${UI.tacticsEditMode ? 'gold-btn' : ''} small-btn" style="flex:1;">${UI.tacticsEditMode ? '✅ FORMATION FERTIG' : '✏️ EIGENE FORMATION'}</button>
                 ${GameState.tactics.formation === 'custom' ? `<button id="btn-reset-formation" type="button" class="bmh-btn small-btn" style="flex:1;">↩ ZURÜCK ZU ${GameState.tactics.lastStandardFormation || '4-4-2'}</button>` : ''}
             </div>
 
@@ -603,18 +623,18 @@ function renderTacticsView(viewport) {
 
         ${swapBannerHtml}
         ${unavailableHtml}
-        ${tacticsEditMode ? `
+        ${UI.tacticsEditMode ? `
             <div class="swap-banner">
                 <span>✏️ <strong>FORMATIONS-EDITOR:</strong> Ziehe die Positionen auf dem Feld an die gewünschte Stelle. Die Rolle (z. B. IV, DM, ST) passt sich automatisch an. Der Torwart bleibt fix.</span>
             </div>
         ` : ''}
         <div class="squad-zone-header">
             <span><span class="zone-badge xi">STARTELF</span> (${lineupSet.size}/11) ${GameState.tactics.formation === 'custom' ? '• ✏️ ' + describeCustomFormation() : ''}</span>
-            <span style="font-size:0.68rem; color:#333;">${tacticsEditMode ? 'Positionen verschieben' : 'Tippen oder Ziehen zum Wechseln'}</span>
+            <span style="font-size:0.68rem; color:#333;">${UI.tacticsEditMode ? 'Positionen verschieben' : 'Tippen oder Ziehen zum Wechseln'}</span>
         </div>
         <p class="form-legend"><span class="form-up">▲</span> in Form &nbsp; <span class="form-flat">►</span> normal &nbsp; <span class="form-down">▼</span> Formtief – die Form ändert sich nach jedem Spiel</p>
 
-        <div class="pitch-board ${tacticsEditMode ? 'edit-mode' : ''}">
+        <div class="pitch-board ${UI.tacticsEditMode ? 'edit-mode' : ''}">
             <div class="pitch-halfline"></div>
             <div class="pitch-circle"></div>
             <div class="pitch-box-top"></div>
@@ -646,19 +666,19 @@ function renderTacticsView(viewport) {
     document.getElementById('tactic-formation').addEventListener('change', (e) => {
         GameState.tactics.formation = e.target.value;
         if (e.target.value !== 'custom') GameState.tactics.lastStandardFormation = e.target.value;
-        selectedSwapSource = null;
+        UI.selectedSwapSource = null;
         saveGame();
         renderTacticsView(viewport);
     });
 
     document.getElementById('btn-edit-formation').addEventListener('click', () => {
-        if (!tacticsEditMode) {
+        if (!UI.tacticsEditMode) {
             // Editor starten: aktuelle Formation als Ausgangspunkt übernehmen
             beginCustomFormation();
-            tacticsEditMode = true;
-            selectedSwapSource = null;
+            UI.tacticsEditMode = true;
+            UI.selectedSwapSource = null;
         } else {
-            tacticsEditMode = false;
+            UI.tacticsEditMode = false;
             setStatus(`Eigene Formation ${describeCustomFormation()} gespeichert.`);
         }
         saveGame();
@@ -669,14 +689,14 @@ function renderTacticsView(viewport) {
     if (resetFormBtn) {
         resetFormBtn.addEventListener('click', () => {
             resetToStandardFormation();
-            tacticsEditMode = false;
+            UI.tacticsEditMode = false;
             saveGame();
             setStatus(`Zurück zur Formation ${GameState.tactics.formation}.`);
             renderTacticsView(viewport);
         });
     }
 
-    if (tacticsEditMode) {
+    if (UI.tacticsEditMode) {
         bindFormationDrag(viewport.querySelector('.pitch-board'), viewport.querySelectorAll('.pitch-node.edit-node'), () => {
             saveGame();
             renderTacticsView(viewport);
@@ -705,7 +725,7 @@ function renderTacticsView(viewport) {
     const cancelBtn = document.getElementById('btn-cancel-swap');
     if (cancelBtn) {
         cancelBtn.addEventListener('click', () => {
-            selectedSwapSource = null;
+            UI.selectedSwapSource = null;
             renderTacticsView(viewport);
         });
     }
@@ -721,18 +741,18 @@ function renderTacticsView(viewport) {
         });
 
         el.addEventListener('click', () => {
-            if (Date.now() < suppressSwapClickUntil) return;     // synthetischer Klick nach Touch-Drop (iOS)
+            if (Date.now() < UI.suppressSwapClickUntil) return;     // synthetischer Klick nach Touch-Drop (iOS)
             const clickedSlot = getSlotObj(el);
 
-            if (!selectedSwapSource) {
+            if (!UI.selectedSwapSource) {
                 if (!clickedSlot.playerId) {
                     setStatus("Leerer Platz – wähle zuerst einen Spieler aus!");
                     return;
                 }
-                selectedSwapSource = clickedSlot;
+                UI.selectedSwapSource = clickedSlot;
                 renderTacticsView(viewport);
             } else {
-                performPlayerSwap(selectedSwapSource, clickedSlot);
+                performPlayerSwap(UI.selectedSwapSource, clickedSlot);
                 renderTacticsView(viewport);
             }
         });
@@ -743,7 +763,7 @@ function renderTacticsView(viewport) {
                 e.preventDefault();
                 return;
             }
-            draggedSwapSource = src;
+            UI.draggedSwapSource = src;
             e.dataTransfer.effectAllowed = 'move';
         });
 
@@ -759,16 +779,16 @@ function renderTacticsView(viewport) {
         el.addEventListener('drop', (e) => {
             e.preventDefault();
             el.classList.remove('drag-over');
-            if (draggedSwapSource) {
+            if (UI.draggedSwapSource) {
                 const targetSlot = getSlotObj(el);
-                performPlayerSwap(draggedSwapSource, targetSlot);
-                draggedSwapSource = null;
+                performPlayerSwap(UI.draggedSwapSource, targetSlot);
+                UI.draggedSwapSource = null;
                 renderTacticsView(viewport);
             }
         });
 
         el.addEventListener('dragend', () => {
-            draggedSwapSource = null;
+            UI.draggedSwapSource = null;
             document.querySelectorAll('.drag-over').forEach(n => n.classList.remove('drag-over'));
         });
 
@@ -813,7 +833,7 @@ function renderTacticsView(viewport) {
                     const srcSlot = getSlotObj(touchDragEl);
                     const tgtSlot = getSlotObj(targetSlotEl);
                     performPlayerSwap(srcSlot, tgtSlot);
-                    suppressSwapClickUntil = Date.now() + 350;
+                    UI.suppressSwapClickUntil = Date.now() + 350;
                     touchStartPos = null;
                     touchDragEl = null;
                     renderTacticsView(viewport);

@@ -21,17 +21,11 @@ const PLAYER_TRAITS = {
 // Verteilung (von 100): 45 / 8 / 10 / 8 / 8 / 6 / 7 / 5 / 3
 const TRAIT_DISTRIBUTION = [['normal', 45], ['leader', 8], ['pro', 10], ['lazy', 8], ['hothead', 8], ['diva', 6], ['loyal', 7], ['fragile', 5], ['clutch', 3]];
 
-function traitHash(id) {
-    let h = 7;
-    for (const ch of String(id)) h = (h * 131 + ch.charCodeAt(0)) >>> 0;
-    return h;
-}
-
 // Eigenschaft wird aus der Spieler-ID abgeleitet (kein zusätzlicher Speicher nötig)
 function getPlayerTrait(p) {
     if (!p) return 'normal';
     if (p.trait && PLAYER_TRAITS[p.trait]) return p.trait;
-    let r = traitHash(p.id) % 100;
+    let r = hashString(p.id) % 100;
     for (const [key, w] of TRAIT_DISTRIBUTION) {
         if (r < w) return key;
         r -= w;
@@ -362,14 +356,14 @@ function buildSeasonFanEventsHtml() {
                 <div style="flex:1; min-width:0;">
                     <strong>${ev.icon} ${ev.title}</strong> <span style="font-size:0.62rem;">(${formatMoneyShort(ev.cost)})</span><br>
                     <span style="font-size:0.62rem; color:#444;">${ev.desc}</span><br>
-                    <span style="font-size:0.60rem; color:${booked ? '#184d25' : '#a82424'}; font-weight:bold;">${booked ? '✅ Gebucht' : (chk.ok ? '' : chk.reason)}${done ? ` • diese Saison ${done}× durchgeführt` : ''}</span>
+                    <span style="font-size:0.60rem; color:${booked ? 'var(--ic-green)' : '#a82424'}; font-weight:bold;">${booked ? '✅ Gebucht' : (chk.ok ? '' : chk.reason)}${done ? ` • diese Saison ${done}× durchgeführt` : ''}</span>
                 </div>
                 ${action}
             </div>`;
     }).join('');
     return `
         <div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.82rem; color:#184d25; margin-bottom:4px;">🎉 FAN-TERMINE WÄHREND DER SAISON</h3>
+            <h3 style="font-size:0.82rem; color:var(--ic-green); margin-bottom:4px;">🎉 FAN-TERMINE WÄHREND DER SAISON</h3>
             <p style="font-size:0.62rem; color:#444; margin-bottom:6px;">Fan-Stimmung: <strong>${getFanMoodInfo().icon} ${Math.round(getFanMood())}% (${getFanMoodInfo().label})</strong>. Regelmäßige Aktionen halten die Fans bei Laune.</p>
             ${rows}
         </div>`;

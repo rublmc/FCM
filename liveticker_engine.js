@@ -24,7 +24,6 @@ function registerLiveInjury(player, reasonObj) {
     return matches;
 }
 
-
 const TEAM_TALK_OPTIONS = [
     {
         id: "none",
@@ -252,12 +251,12 @@ function applyPreMatchTalk(talkId) {
 function startMatchFromPrematch() {
     const st = liveMatchState;
     if (!st || st.phase !== 'PREMATCH') return;
-    if (liveFormationEditMode) endLiveFormationEdit(false);
+    if (UI.liveFormationEditMode) endLiveFormationEdit(false);
     st.phase = 'FIRST_HALF';
     st.isPaused = false;
     st.pauseReason = "";
     st.activeSubTab = 'ticker';
-    liveSelectedPitchSlot = null;
+    UI.liveSelectedPitchSlot = null;
     // Erwartung von Präsidium & Fans: Stärke der Startelf ohne den Ansprache-Bonus
     const keep = st.preTalkStrBonus || 0;
     st.preTalkStrBonus = 0;
@@ -295,8 +294,9 @@ function startLiveTickerTimer() {
         return;
     }
     const ms = getLiveSpeedIntervalMs(liveMatchState.speed || 1);
+    // v1.23: Während der Partie wechselt niemand den Verein -> Spieler-Index spart das Durchsuchen aller Ligen
     liveTickerTimer = setInterval(() => {
-        tickLiveMatchday();
+        withClubIndex(() => tickLiveMatchday());
     }, ms);
 }
 
@@ -306,7 +306,7 @@ function setLiveSpeed(newSpeed) {
     if (liveMatchState.phase === 'FIRST_HALF' || liveMatchState.phase === 'SECOND_HALF') {
         if (liveMatchState.isPaused) {              // aus der Pause weiter: zurück in den Ticker
             liveMatchState.activeSubTab = 'ticker';
-            liveSelectedPitchSlot = null;
+            UI.liveSelectedPitchSlot = null;
         }
         liveMatchState.isPaused = false;
         liveMatchState.pauseReason = "";
@@ -321,9 +321,9 @@ function beginLiveFormationEdit() {
     const st = liveMatchState;
     if (!st || st.phase === 'FULLTIME') return;
     beginCustomFormation();
-    liveFormationEditMode = true;
-    liveTacticsDisplayMode = 'pitch';
-    liveSelectedPitchSlot = null;
+    UI.liveFormationEditMode = true;
+    UI.liveTacticsDisplayMode = 'pitch';
+    UI.liveSelectedPitchSlot = null;
     st.activeSubTab = 'livetactics';
     if (st.phase !== 'HALFTIME' && !st.isPaused) {
         st.editResume = true;
@@ -334,8 +334,8 @@ function beginLiveFormationEdit() {
 }
 function endLiveFormationEdit(announce = true) {
     const st = liveMatchState;
-    const wasEditing = liveFormationEditMode;
-    liveFormationEditMode = false;
+    const wasEditing = UI.liveFormationEditMode;
+    UI.liveFormationEditMode = false;
     if (!st) return;
     if (announce && wasEditing && GameState.tactics.formation === 'custom') {
         setStatus(`Formation ${describeCustomFormation()} übernommen.`);
@@ -348,7 +348,7 @@ function endLiveFormationEdit(announce = true) {
         st.isPaused = false;
         st.pauseReason = "";
         st.activeSubTab = 'ticker';                  // nach dem Umstellen sofort zurück in den Ticker
-        liveSelectedPitchSlot = null;
+        UI.liveSelectedPitchSlot = null;
         startLiveTickerTimer();
         renderHeader();
     }
@@ -357,7 +357,7 @@ function endLiveFormationEdit(announce = true) {
 
 function toggleLivePause() {
     if (!liveMatchState) return;
-    if (liveFormationEditMode && liveMatchState.isPaused && liveMatchState.phase !== 'HALFTIME') {
+    if (UI.liveFormationEditMode && liveMatchState.isPaused && liveMatchState.phase !== 'HALFTIME') {
         endLiveFormationEdit(true);
         renderView('liveticker');
         return;
@@ -383,7 +383,7 @@ function toggleLivePause() {
     if (!liveMatchState.isPaused) {
         liveMatchState.inAppAlert = null;
         liveMatchState.activeSubTab = 'ticker';      // nach Pause & Umstellen: sofort zurück in den Ticker
-        liveSelectedPitchSlot = null;
+        UI.liveSelectedPitchSlot = null;
         startLiveTickerTimer();
     } else {
         stopLiveTickerTimer();
@@ -404,15 +404,17 @@ function skipLiveToNextBreak() {
         return;
     }
     stopLiveTickerTimer();
-    if (liveFormationEditMode) { liveFormationEditMode = false; liveMatchState.editResume = false; }
+    if (UI.liveFormationEditMode) { UI.liveFormationEditMode = false; liveMatchState.editResume = false; }
     liveMatchState.isPaused = false;
     liveMatchState.pauseReason = "";
     let safety = 0;
     SoundFX.eventsMuted = true; // beim Vorspulen keine Geräusch-Flut
-    while (liveMatchState && !liveMatchState.isPaused && liveMatchState.phase !== 'HALFTIME' && liveMatchState.phase !== 'FULLTIME' && safety < 170) {
-        tickLiveMatchday(true);
-        safety++;
-    }
+    withClubIndex(() => {
+        while (liveMatchState && !liveMatchState.isPaused && liveMatchState.phase !== 'HALFTIME' && liveMatchState.phase !== 'FULLTIME' && safety < 170) {
+            tickLiveMatchday(true);
+            safety++;
+        }
+    });
     SoundFX.eventsMuted = false;
     renderHeader();
     renderView('liveticker');
@@ -425,9 +427,9 @@ function startSecondHalf() {
         return;
     }
     liveMatchState.phase = 'SECOND_HALF';
-    liveFormationEditMode = false;
+    UI.liveFormationEditMode = false;
     liveMatchState.activeSubTab = 'ticker';     // nach dem Anpfiff sofort zurück zum Live-Ticker
-    liveSelectedPitchSlot = null;
+    UI.liveSelectedPitchSlot = null;
     if (GameState.tactics.formation === 'custom') {
         addLiveTickerEntry("46'", "system", "halftime", `✏️ Neue Formation zur 2. Halbzeit: ${describeCustomFormation()}`);
     }
@@ -436,7 +438,7 @@ function startSecondHalf() {
     liveMatchState.isPaused = false;
     liveMatchState.pauseReason = "";
     liveMatchState.inAppAlert = null;
-    liveSelectedPitchSlot = null;
+    UI.liveSelectedPitchSlot = null;
 
     if (liveMatchState.teamTalkTitle) {
         addLiveTickerEntry("46'", "system", "halftime", `🗣️ KABINEN-ANSPRACHE: ${liveMatchState.teamTalkTitle}`);
@@ -551,8 +553,8 @@ function quickSimLiveMatch(lm) {
     const as = calculateClubMatchStrength(lm.awayId, false);
     const diff = (hs - as + gaussRandom() * 0.38) * w.diffMult;
     const rates = getGoalRates(diff);
-    lm.homeGoals = samplePoisson(rates.lh * w.goalMult);
-    lm.awayGoals = samplePoisson(rates.la * w.goalMult);
+    lm.homeGoals = poissonSample(rates.lh * w.goalMult);
+    lm.awayGoals = poissonSample(rates.la * w.goalMult);
     const add = (id, n, side) => {
         for (let i = 0; i < n; i++) {
             const sc = pickScorerForClub(id);
@@ -692,7 +694,7 @@ function startLiveSessionInner(opts) {
     const homeStrInit = userMatchRef ? calculateLiveClubStrength(userMatchRef.homeId, true) : 6.5;
     const awayStrInit = userMatchRef ? calculateLiveClubStrength(userMatchRef.awayId, false) : 6.5;
     const initPoss = Math.max(32, Math.min(68, Math.round(50 + (homeStrInit - awayStrInit) * 6)));
-    liveSelectedPitchSlot = null;
+    UI.liveSelectedPitchSlot = null;
 
     liveMatchState = {
         mode,
@@ -906,29 +908,12 @@ function calculateLiveClubStrength(clubId, isHome) {
         let str = total / 11;
         if (GameState.tactics.aggression === "hard") str *= 1.03;
         if (GameState.tactics.aggression === "soft") str *= 0.97;
-        str += getDifficulty().str;
-
-        const ment = GameState.tactics.mentality || "normal";
-        if (ment === "all_out") str += 0.25;
-        else if (ment === "offensive") str += 0.12;
-        else if (ment === "defensive") str -= 0.08;
-        else if (ment === "ultra_def") str -= 0.15;
-
-        const lineupIds = new Set(GameState.tactics.lineup.filter(Boolean));
-        const starters = squad.filter(p => lineupIds.has(p.id));
-        if (starters.length > 0) {
-            const avgMot = starters.reduce((s, p) => s + (p.motivation || 78), 0) / starters.length;
-            str += (avgMot - 75) * 0.008;
-        }
+        str += getUserTeamStrengthMods(squad);
 
         if (liveMatchState && liveMatchState.phase === 'SECOND_HALF') {
             str += (liveMatchState.teamTalkStrengthBonus || 0);
         }
         if (liveMatchState) str += (liveMatchState.preTalkStrBonus || 0);      // Ansprache vor dem Spiel (ganzes Spiel)
-                str += getStaffQuality('co') * 0.04;
-        str += getLeaderStrengthBonus();
-        str += getTrainingTeamBonus();                                          // Taktik & Pressing aus dem Training
-        str += getSkillTeamBonus();                                             // Spielmacher in der Startelf
         if (isHome && !(liveMatchState && liveMatchState.userMatch && liveMatchState.userMatch.neutral)) str += 0.35 + getFanHomeBonus();
         return Math.max(1.0, str);
     }
@@ -943,8 +928,6 @@ function performAutomaticInjurySub(slotIdx, injuredPlayer) {
     const squad = getClubPlayers();
     const slots = getFormationSlots();
     const slotPos = slots[slotIdx] || injuredPlayer.pos;
-
-
 
     // Kann noch gewechselt werden?
     if (liveMatchState.subsUsed >= liveMatchState.maxSubs) {
@@ -1081,9 +1064,6 @@ function getLiveSideXI(clubId) {
     }
     return { all, outfield: all.filter(p => p.pos !== 'TW'), gk: all.find(p => p.pos === 'TW') || null };
 }
-function getLiveOpponentXI(oppId) {
-    return getLiveSideXI(oppId);
-}
 
 // Torschütze im eigenen Live-Spiel: nur wer gerade auf dem Platz steht (kein Platzverweis, nicht ausgewechselt).
 // Für den Gegner wird dieselbe Elf wie im Ticker verwendet – vom Platz gestellte Spieler können nicht mehr treffen.
@@ -1207,6 +1187,7 @@ function tickLiveMatchday(silentRender = false) {
     if (liveMatchState.isPaused || liveMatchState.phase === 'HALFTIME' || liveMatchState.phase === 'FULLTIME') {
         return;
     }
+    const logBefore = liveMatchState.tickerLog.length;     // v1.23: für die sparsame Aktualisierung der Ansicht
 
     // 1. Spieluhr voranschreiten lassen
     let minLabel = "";
@@ -1355,12 +1336,7 @@ function tickLiveMatchday(silentRender = false) {
         const targetPoss = Math.max(30, Math.min(70, Math.round(50 + diff * 6 + (Math.random() * 4 - 2))));
         liveMatchState.stats.homePossession = Math.round((liveMatchState.stats.homePossession * 4 + targetPoss) / 5);
 
-        let goalFactor = wx.goalMult;
-        const ment = GameState.tactics.mentality || "normal";
-        if (ment === "all_out") goalFactor *= 1.32;
-        else if (ment === "offensive") goalFactor *= 1.15;
-        else if (ment === "defensive") goalFactor *= 0.85;
-        else if (ment === "ultra_def") goalFactor *= 0.72;
+        const goalFactor = wx.goalMult * getMentalityGoalMult();
 
         const rates = getGoalRates(diff);
         // Rote Karte gegen den Gegner: er wird schwächer, du stärker
@@ -1471,7 +1447,7 @@ function tickLiveMatchday(silentRender = false) {
                     minLabel,
                     "user",
                     "injury",
-                    `${typeof INJURY_TICKER_TEXTS !== 'undefined' ? pickOne(INJURY_TICKER_TEXTS)(victimObj.player.name, reason) : `🚑 VERLETZUNG! ${victimObj.player.name} (${reason}) muss verletzt vom Platz!`} ${subHint}`
+                    `${pickOne(INJURY_TICKER_TEXTS)(victimObj.player.name, reason)} ${subHint}`
                 );
                 showLiveInAppAlert({
                     type: "injury",
@@ -1558,7 +1534,7 @@ function tickLiveMatchday(silentRender = false) {
             const oppRedHit = Math.random() < 0.00055 * strict * wx.cardMult;
             const oppYellowHit = Math.random() < 0.014 * wx.cardMult * strict;
             if (oppRedHit || oppYellowHit) {
-                const xi = getLiveOpponentXI(oppId);
+                const xi = getLiveSideXI(oppId);
                 const cand = xi.outfield.length ? xi.outfield : [{ name: 'ein Gegenspieler', pos: '' }];
                 const culprit = pickFrom(cand);
                 liveMatchState.oppYellowIds = liveMatchState.oppYellowIds || [];
@@ -1595,7 +1571,7 @@ function tickLiveMatchday(silentRender = false) {
                         if (Math.random() < 0.115) {
                 // Spielszenen immer mit Mannschaft und Spielernamen; ohne Mannschaftsbezug nur noch Wetter-Hinweise
                 const wxComments = WEATHER_COMMENTS[um.weather];
-                if (typeof TICKER_QUIPS !== 'undefined' && Math.random() < 0.07) {
+                if (Math.random() < 0.07) {
                     addLiveTickerEntry(minLabel, "neutral", "info", `💬 ${pickOne(TICKER_QUIPS)}`);
                 } else if (wxComments && Math.random() < 0.12) {
                     addLiveTickerEntry(minLabel, "neutral", "info", `${wx.icon} ${wxComments[Math.floor(Math.random() * wxComments.length)]}`);
@@ -1606,10 +1582,7 @@ function tickLiveMatchday(silentRender = false) {
         }
     }
 
-    if (!silentRender) {
-        renderHeader();
-        renderView('liveticker');
-    }
+    if (!silentRender) renderLiveAfterTick(logBefore);
 }
 
 function performManualLiveSub(pitchSlotIdx, benchIdx) {
@@ -1625,7 +1598,7 @@ function performManualLiveSub(pitchSlotIdx, benchIdx) {
         if (typeof liveMatchState.minutesPlayedMap[inId0] !== 'number') liveMatchState.minutesPlayedMap[inId0] = 0;
         liveMatchState.initialLineup = [...lineup];
         liveMatchState.initialBench = [...bench];
-        liveSelectedPitchSlot = null;
+        UI.liveSelectedPitchSlot = null;
         renderView('liveticker');
         return;
     }
@@ -1656,7 +1629,7 @@ function performManualLiveSub(pitchSlotIdx, benchIdx) {
     GameState.tactics.lineup[pitchSlotIdx] = inPlayer.id;
     GameState.tactics.bench[benchIdx] = null;
     liveMatchState.subsUsed++;
-    liveSelectedPitchSlot = null;
+    UI.liveSelectedPitchSlot = null;
 
     if (typeof liveMatchState.minutesPlayedMap[inPlayer.id] !== 'number') {
         liveMatchState.minutesPlayedMap[inPlayer.id] = 0;
@@ -1674,56 +1647,8 @@ function performManualLiveSub(pitchSlotIdx, benchIdx) {
 }
 
 function computeLiveBlitzStandings(leagueId) {
-    // Basis-Tabelle aus den bereits abgeschlossenen Spieltagen holen
-    const baseTable = computeLeagueStandings(leagueId);
-    const map = {};
-    baseTable.forEach(r => {
-        map[r.clubId] = { ...r };
-    });
-
-    if (liveMatchState && liveMatchState.leaguesMatches && liveMatchState.leaguesMatches[leagueId]) {
-        liveMatchState.leaguesMatches[leagueId].forEach(m => {
-            const h = map[m.homeId];
-            const a = map[m.awayId];
-            if (!h || !a) return;
-
-            h.played++;
-            a.played++;
-            h.gf += m.homeGoals;
-            h.ga += m.awayGoals;
-            a.gf += m.awayGoals;
-            a.ga += m.homeGoals;
-
-            if (m.homeGoals > m.awayGoals) {
-                h.won++;
-                h.points += 3;
-                a.lost++;
-            } else if (m.homeGoals < m.awayGoals) {
-                a.won++;
-                a.points += 3;
-                h.lost++;
-            } else {
-                h.drawn++;
-                a.drawn++;
-                h.points += 1;
-                a.points += 1;
-            }
-        });
-    }
-
-    const list = Object.values(map).map(r => ({
-        ...r,
-        gd: r.gf - r.ga
-    }));
-
-    list.sort((a, b) => {
-        if (b.points !== a.points) return b.points - a.points;
-        if (b.gd !== a.gd) return b.gd - a.gd;
-        if (b.gf !== a.gf) return b.gf - a.gf;
-        return a.name.localeCompare(b.name);
-    });
-
-    return list;
+    const live = liveMatchState && liveMatchState.leaguesMatches ? liveMatchState.leaguesMatches[leagueId] : null;
+    return computeLeagueStandings(leagueId, live || null);
 }
 
 function finalizeLiveMatchday() {
@@ -1929,9 +1854,6 @@ function finalizeLiveMatchdayInner() {
     const matchCostSum = matchCosts.bonuses + matchCosts.matchops + matchCosts.travel + matchCosts.interest;
     const netBalance = ticketIncome + sponsorIncome + prizeIncome + tvMerch.tv + tvMerch.merch - tvMerch.ops - salaryCost - staffCost - matchCostSum;
 
-    // 3. Stadion-Bauprojekt: läuft nach Kalendertagen (siehe stadium.js)
-    const buildStatusMsg = "";
-
     // 4. Verletzungen heilen, Sperren abbauen & neue eintragen (nur wenn wir gespielt haben)
     const newBans = Array.isArray(st.pendingSuspensions) ? st.pendingSuspensions : [];
     const newlyBannedIds = new Set(newBans.map(b => b.playerId));
@@ -1986,7 +1908,7 @@ function finalizeLiveMatchdayInner() {
     if (st.initialMentality) GameState.tactics.mentality = st.initialMentality;
     if (st.initialAggression) GameState.tactics.aggression = st.initialAggression;
     if (st.initialFormation && isValidFormation(st.initialFormation)) GameState.tactics.formation = st.initialFormation;
-    liveFormationEditMode = false;
+    UI.liveFormationEditMode = false;
     const baseLineup = Array.isArray(st.initialLineup) && st.initialLineup.length === 11 ? [...st.initialLineup] : [...GameState.tactics.lineup];
     const baseBench = Array.isArray(st.initialBench) && st.initialBench.length === MAX_BENCH_SIZE ? [...st.initialBench] : [...GameState.tactics.bench];
     const squadById = new Map(squad.map(p => [p.id, p]));
@@ -2051,8 +1973,7 @@ function finalizeLiveMatchdayInner() {
         travelCost: matchCosts.travel,
         interestCost: matchCosts.interest,
         grades: gradeReport,
-        netBalance,
-        buildStatusMsg
+        netBalance
     };
 
     // Spielbericht archivieren (für den Kalender)
@@ -2064,13 +1985,12 @@ function finalizeLiveMatchdayInner() {
     // 7. Zeit voranschreiten lassen
     if (mode === 'league') {
         GameState.meta.matchday = currentMd + 1;
-        selectedFixtureMatchday = currentMd;
+        UI.selectedFixtureMatchday = currentMd;
     }
     GameState.meta.tick = (GameState.meta.tick || 0) + 1;
-    if (um) recoverFitnessForNextGame(st.dateISO);                  // Erholung bis zum nächsten Termin
-    selectedLeagueViewId = club.leagueId;
+    UI.selectedLeagueViewId = club.leagueId;
     liveMatchState = null;
-    liveSelectedPitchSlot = null;
+    UI.liveSelectedPitchSlot = null;
 
     if (um) updateFansAfterMatch(st, um, mode);
     if (mode === 'league') runSeasonFanEvents('md');
@@ -2108,7 +2028,6 @@ function finalizeLiveMatchdayUi(st, um, currentMd) {
         if (shouldTriggerInterview('post', ictx)) startInterview(ictx, () => switchToView('office'));
     }
 }
-
 
 // ==========================================
 // v1.21: VERLÄNGERUNG & ELFMETERSCHIESSEN LIVE IM TICKER

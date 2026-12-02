@@ -16,7 +16,7 @@ window.addEventListener('pagehide', flushPendingSaveOnHide);
 
 function startGameAfterStorage() {
     applyWakeLock();
-    if (typeof applyTheme === 'function') applyTheme();
+    applyTheme();
     if (!getActiveSlotId()) {
         window.location.href = 'start.html';
         return;
@@ -31,7 +31,7 @@ function startGameAfterStorage() {
     renderHeader();
     if (GameState.meta.phase === 'preseason' || GameState.meta.phase === 'winter') {
         switchToView('calendar');
-        } else {
+    } else {
         switchToView('menu');
     }
 }
@@ -54,8 +54,9 @@ function initGameWorld() {
     ensurePreseasonInitialized();
     ensureStaffOffersInitialized();
     ensureCompetitionsInitialized();
-      ensureLifeInitialized();
-    ensureTransferWindowInitialized();
+    ensureLifeInitialized();
+    ensureTransferState();
+    ensureAiListingsSeeded();
     ensureInterviewInitialized();
     ensureCoachInitialized();
     ensureTrainingInitialized();
@@ -147,10 +148,6 @@ function saveGameNow() {
         }
         return ok;
     });
-}
-
-function getStorageUsageKB() {
-    return storeUsageKB();
 }
 
 // ==========================================
@@ -278,14 +275,14 @@ function switchToView(viewName) {
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
     const targetBtn = document.querySelector(`.nav-btn[data-view="${navView}"]`);
     if (targetBtn) targetBtn.classList.add('active');
-    selectedSwapSource = null;
+    UI.selectedSwapSource = null;
     activeNegotiation = null;
-    playerCardId = null;
-    if (typeof youthCardId !== 'undefined') youthCardId = null;
-    viewedPlayerId = null;
-    openMatchKey = null;
-    calendarOpenReportKey = null;
-    tacticsEditMode = false;
+    UI.playerCardId = null;
+    UI.youthCardId = null;
+    UI.viewedPlayerId = null;
+    UI.openMatchKey = null;
+    UI.calendarOpenReportKey = null;
+    UI.tacticsEditMode = false;
     document.getElementById('main-viewport').scrollTop = 0;
     renderView(viewName);
 }
@@ -343,7 +340,6 @@ function getMotivationIcon(mot) {
     if (m >= 60) return "😐";
     return "😞";
 }
-
 
 // ==========================================
 // NAVIGATION & ZEIT-FORTSCHRITT
@@ -488,8 +484,8 @@ function renderView(viewName) {
         default: renderMenuView(viewport);
     }
     // Titel gewonnen? Feier mit Pokalbild zeigen – liegt über einer anschließenden Pressekonferenz (erst feiern, dann Interview)
-    if (!liveMatchState && typeof showPendingCelebration === 'function') showPendingCelebration();
-    if (!liveMatchState && typeof showDayRunOverlay === 'function' && viewName !== 'interview') showDayRunOverlay();
+    if (!liveMatchState) showPendingCelebration();
+    if (!liveMatchState && viewName !== 'interview') showDayRunOverlay();
 }
 
 function setStatus(msg) {

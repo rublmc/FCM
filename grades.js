@@ -5,17 +5,6 @@
 // - Der große Stärkesprung kommt erst in der Winterpause (halb) bzw. zum Saisonende (voll)
 // ==========================================
 
-function clampNum(v, lo, hi) {
-    return Math.max(lo, Math.min(hi, v));
-}
-
-function gaussRandom() {
-    let u = 0, v = 0;
-    while (u === 0) u = Math.random();
-    while (v === 0) v = Math.random();
-    return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
-}
-
 // ---------- Anzeige ----------
 function gradeLabel(g) {
     if (typeof g !== 'number') return '–';
@@ -56,7 +45,7 @@ function getPotential(p) {
     else if (age <= 23) head = 0.14 + t * 0.09;
     else if (age <= 26) head = 0.05 + t * 0.045;
     else head = 0.02 + t * 0.02;
-    const jitter = ((traitHash(p.id) % 100) / 100 - 0.4) * 0.5;       // -0,2 … +0,3 (je Spieler fest)
+    const jitter = ((hashString(p.id) % 100) / 100 - 0.4) * 0.5;       // -0,2 … +0,3 (je Spieler fest)
     p.pot = parseFloat(clampNum(base + head + jitter, base, 9.8).toFixed(1));
     return p.pot;
 }
@@ -64,7 +53,7 @@ function getPotential(p) {
 // Unsichere Einschätzung (für fremde Spieler): ±0,3 je nach Spieler fest
 function getPotentialEstimate(p) {
     const pot = getPotential(p);
-    const off = (((traitHash(p.id + 'pot') % 7) - 3) / 3) * 0.3;
+    const off = (((hashString(p.id + 'pot') % 7) - 3) / 3) * 0.3;
     const mid = clampNum(pot + off, 1, 9.9);
     return { lo: Math.max(getBaseRating(p), mid - 0.3), hi: mid + 0.3 };
 }
@@ -113,24 +102,6 @@ function fitnessPenalty(p) {
 function fitnessLabel(p) {
     const f = Math.round(getFitness(p));
     return f >= 85 ? 'frisch' : (f >= 70 ? 'leicht müde' : (f >= 50 ? 'müde' : 'ausgelaugt'));
-}
-// Nach dem Spiel: Erholung bis zum nächsten Termin (je nach Abstand in Tagen) – die angezeigte Kondition
-// ist damit der Wert, mit dem das Team ins nächste Spiel geht.
-function recoverFitnessForNextGame(dateISO) {
-    // Seit v1.18 übernimmt das Trainingsmodul die tägliche Erholung (Regeneration, Belastung, Kondition)
-    if (typeof processTrainingDays === 'function') return;
-    let gap = 7;
-    try {
-        const ev = getNextUserEvent();
-        if (ev && ev.date && dateISO) gap = Math.max(1, Math.round((fromISODate(ev.date) - fromISODate(dateISO)) / 86400000));
-    } catch (e) { gap = 7; }
-    const rec = gap >= 6 ? 0.36 : (gap >= 3 ? 0.24 : 0.15);
-    const fq = getStaffQuality('fitness');
-    getClubPlayers().forEach(p => {
-        const f = getFitness(p);
-        if (f >= 100) return;
-        p.fit = Math.min(100, parseFloat((f + (100 - f) * (rec + fq * 0.02) + fq * 0.6).toFixed(1)));
-    });
 }
 // Nach dem Spiel: Spielzeit kostet Kondition
 function applyFatigueAfterMatch(minMap, dateISO) {
@@ -288,10 +259,10 @@ function buildHalftimeGradesHtml() {
         <div class="ht-grades">
             <strong style="font-size:0.70rem;">📝 NOTEN ZUR HALBZEIT</strong>
             <div style="display:flex; gap:8px; margin-top:3px; flex-wrap:wrap;">
-                <div style="flex:1; min-width:120px;"><span style="font-size:0.60rem; color:#6ee787;">STARK</span><br>${best.map(line).join('<br>')}</div>
+                <div style="flex:1; min-width:120px;"><span style="font-size:0.60rem; color:var(--ic-lime);">STARK</span><br>${best.map(line).join('<br>')}</div>
                 <div style="flex:1; min-width:120px;"><span style="font-size:0.60rem; color:#ff8787;">SCHWACH</span><br>${worst.length ? worst.map(line).join('<br>') : '<span style="font-size:0.64rem;">–</span>'}</div>
             </div>
-            <p style="font-size:0.58rem; color:#c3dec9; margin-top:3px;">Alle Noten findest du unter 📋 TAKTIK → NOTEN. Wer schwächelt, kann ausgewechselt werden.</p>
+            <p style="font-size:0.58rem; color:var(--ic-sage2); margin-top:3px;">Alle Noten findest du unter 📋 TAKTIK → NOTEN. Wer schwächelt, kann ausgewechselt werden.</p>
         </div>`;
 }
 
@@ -321,7 +292,7 @@ function buildGradesReportHtml(grades) {
     const motm = grades.find(r => r.mins >= 45) || grades[0];
     return `
         <div class="match-events-list" style="margin-top:4px;">
-            <strong style="color:#e5b822;">📝 NOTEN</strong> <span style="font-size:0.60rem;">(1,0 = Weltklasse • 6,0 = ungenügend)</span><br>
+            <strong style="color:var(--ic-gold);">📝 NOTEN</strong> <span style="font-size:0.60rem;">(1,0 = Weltklasse • 6,0 = ungenügend)</span><br>
             ${grades.map(r => `<span class="grade-chip ${gradeClass(r.grade)}">${gradeLabel(r.grade)} ${getShortName(r.name)}</span>`).join(' ')}
             ${motm ? `<br>⭐ <strong>Spieler des Spiels:</strong> ${motm.name} (${gradeLabel(motm.grade)})` : ''}
         </div>`;

@@ -219,7 +219,7 @@ function buildMotivationCardHtml(p) {
     const t = getMotivationTarget(p);
     const cur = p.motivation || 78;
     const arrow = t.target - cur >= 1.5 ? '↗' : (t.target - cur <= -1.5 ? '↘' : '→');
-    const rows = t.factors.map(f => `<tr><td style="white-space:normal;">${f.label}</td><td style="text-align:right; font-weight:bold; color:${f.d > 0 ? '#184d25' : (f.d < 0 ? '#a82424' : '#555')};">${f.d > 0 ? '+' : ''}${f.d}</td></tr>`).join('');
+    const rows = t.factors.map(f => `<tr><td style="white-space:normal;">${f.label}</td><td style="text-align:right; font-weight:bold; color:${f.d > 0 ? 'var(--ic-green)' : (f.d < 0 ? '#a82424' : '#555')};">${f.d > 0 ? '+' : ''}${f.d}</td></tr>`).join('');
     return `
         <div class="pc-trait">
             <strong>${getMotivationIcon(cur)} Motivation ${cur}% ${arrow} Ziel ${Math.round(t.target)}%</strong>

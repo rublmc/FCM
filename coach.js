@@ -100,7 +100,7 @@ function buildCoachNegotiationHtml() {
         title: '🎓 VERTRAGSGESPRÄCH MIT DEM PRÄSIDIUM',
         infoHtml: `<p>Aktueller Vertrag: <strong>${formatMoneyShort(c.salary)}/J.</strong> bis <strong>${c.untilYear}</strong> • marktüblich: <strong>${formatMoneyShort(market)}/J.</strong></p>
                    <p>Stimmung im Präsidium: <strong>${getBoardMoodInfo().icon} ${Math.round(GameState.board.mood)}% (${getBoardMoodInfo().label})</strong></p>
-                   <p style="font-size:0.64rem; color:#d3f9d8;">Eine ehrgeizige Zielvorgabe stimmt das Präsidium milder – verfehlst du sie, kostet das am Saisonende Vertrauen. Zufriedene Vorstände binden dich gern länger, unzufriedene wollen kurze Laufzeiten.</p>`,
+                   <p style="font-size:0.64rem; color:var(--ic-mint);">Eine ehrgeizige Zielvorgabe stimmt das Präsidium milder – verfehlst du sie, kostet das am Saisonende Vertrauen. Zufriedene Vorstände binden dich gern länger, unzufriedene wollen kurze Laufzeiten.</p>`,
         optionsHtml: `
             <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;">
                 ${negoSelectHtml('nego-coach-salary', 'GEHALT / JAHR', salOpts, n.sel.salary ?? 1.0)}
@@ -179,7 +179,7 @@ function buildCoachTabHtml() {
     return `
         ${negoHtml}
         <div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.84rem; color:#184d25; margin-bottom:6px;">🎓 DEIN TRAINERVERTRAG • ${club ? club.name : ''}</h3>
+            <h3 style="font-size:0.84rem; color:var(--ic-green); margin-bottom:6px;">🎓 DEIN TRAINERVERTRAG • ${club ? club.name : ''}</h3>
             <div class="kpi-grid">
                 <div class="kpi-card"><span class="kpi-label">GEHALT / JAHR</span><span class="kpi-value">${formatMoneyShort(c.salary)}</span></div>
                 <div class="kpi-card"><span class="kpi-label">VERTRAG BIS</span><span class="kpi-value">${c.untilYear} <span class="contract-pill ${pill}">${yrsLeft <= 0 ? 'läuft aus!' : (yrsLeft === 1 ? 'noch 2 Saisons' : 'noch ' + (yrsLeft + 1) + ' Saisons')}</span></span></div>
@@ -192,9 +192,9 @@ function buildCoachTabHtml() {
             <button id="btn-coach-nego" type="button" class="bmh-btn primary" style="width:100%; margin-top:8px;" ${isNegoBlocked('coach') ? 'disabled' : ''}>${isNegoBlocked('coach') ? '🔒 PRÄSIDIUM NICHT GESPRÄCHSBEREIT' : '✍️ VERTRAG VERHANDELN / VERLÄNGERN'}</button>
         </div>
         <div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.78rem; color:#184d25; margin-bottom:4px;">🏛️ ZULETZT IM PRÄSIDIUM</h3>
+            <h3 style="font-size:0.78rem; color:var(--ic-green); margin-bottom:4px;">🏛️ ZULETZT IM PRÄSIDIUM</h3>
             <table class="bmh-table finance-table"><tbody>
-                ${hist.length ? hist.map(l => `<tr><td style="white-space:normal;">${l.reason}</td><td style="text-align:right; font-weight:bold; color:${l.d >= 0 ? '#184d25' : '#a82424'};">${l.d >= 0 ? '+' : ''}${l.d}</td></tr>`).join('') : '<tr><td>Noch keine Veränderungen.</td></tr>'}
+                ${hist.length ? hist.map(l => `<tr><td style="white-space:normal;">${l.reason}</td><td style="text-align:right; font-weight:bold; color:${l.d >= 0 ? 'var(--ic-green)' : '#a82424'};">${l.d >= 0 ? '+' : ''}${l.d}</td></tr>`).join('') : '<tr><td>Noch keine Veränderungen.</td></tr>'}
             </tbody></table>
         </div>`;
 }

@@ -1,0 +1,257 @@
+// ==========================================
+// FC MANAGER 27 - MODUL: SPIELABLAUF (v1.24)
+// Nächster Termin, Ereignis-Warteschlange (Pokal, Europapokal, Nachholspiele) und Banner „Nächstes Spiel“. Vorher in cups.js.
+// ==========================================
+
+// ==========================================
+// EREIGNIS-WARTESCHLANGE (Pokal, Europapokal, Nachholspiele)
+// ==========================================
+function roundInvolvesUser(round) {
+    const uid = GameState.activeClubId;
+    return round.matches.some(m => !m.played && (m.homeId === uid || m.awayId === uid));
+}
+
+function getPendingEvents() {
+    const evs = [];
+    (GameState.catchUps || []).forEach(cu => {
+        evs.push({ type: 'catchup', slot: cu.slot, date: cu.date, ref: cu, user: isUserCatchUp(cu) });
+    });
+    if (GameState.cups && GameState.cups.season === GameState.meta.season) {
+        Object.values(GameState.cups.comps).forEach(comp => {
+            comp.rounds.forEach((r, idx) => {
+                if (r.drawn && !r.played && r.matches.some(m => !m.played)) {
+                    evs.push({ type: 'cup', compId: comp.id, roundIdx: idx, slot: r.slot, date: r.date, user: roundInvolvesUser(r) });
+                }
+            });
+        });
+    }
+    return evs.sort((a, b) => a.slot - b.slot || a.date.localeCompare(b.date));
+}
+
+function isEventDue(ev) {
+    const total = getLeagueTotalMatchdays(getUserLeagueId());
+    return GameState.meta.matchday > total || ev.slot <= GameState.meta.matchday;
+}
+
+// Nächstes eigenes Ereignis: fälliges Pokal-/Nachholspiel – sonst nächster Liga-Spieltag
+function getNextUserEvent() {
+    if (GameState.meta.phase !== 'season') return null;
+    const due = getPendingEvents().filter(isEventDue);
+    const firstUser = due.find(e => e.user);
+    if (firstUser) return firstUser;
+    const lid = getUserLeagueId();
+    const total = getLeagueTotalMatchdays(lid);
+    if (GameState.meta.matchday <= total) return { type: 'league', slot: GameState.meta.matchday, date: getMatchdayDate(lid, GameState.meta.matchday), user: true };
+    return null;
+}
+
+// Alle fälligen Ereignisse ohne eigene Beteiligung im Hintergrund abwickeln
+function processDueAiEvents() {
+    return withClubIndex(() => processDueAiEventsInner());
+}
+
+function processDueAiEventsInner() {
+    const userLeague = getUserLeagueId();
+    const catchUpLines = [];
+    let guard = 0;
+    while (guard++ < 500) {
+        const due = getPendingEvents().filter(isEventDue);
+        if (due.length === 0 || due[0].user) break;
+        const ev = due[0];
+        if (ev.type === 'catchup') {
+            const m = resolveCatchUpSilently(ev.ref);
+            if (m && ev.ref.leagueId === userLeague) {
+                catchUpLines.push(`${getAnyClubName(m.homeId)} ${m.homeGoals}:${m.awayGoals} ${getAnyClubName(m.awayId)} (ST ${ev.ref.md})`);
+            }
+        } else {
+            const comp = GameState.cups.comps[ev.compId];
+            comp.rounds[ev.roundIdx].matches.forEach(m => {
+                if (!m.played) simulateCupMatchSilently(comp, ev.roundIdx, m);
+            });
+            completeCupRoundIfDone(comp, ev.roundIdx);
+        }
+    }
+    if (catchUpLines.length > 0) {
+        addInbox('📅', 'Nachholspiele ausgetragen', `Folgende abgesagte Partien wurden unter der Woche nachgeholt:\n${catchUpLines.join('\n')}`, 'league');
+    }
+}
+
+// Sicherheitsnetz am Saisonende: alles Offene still abwickeln
+function flushAllPendingEvents() {
+    let guard = 0;
+    while (guard++ < 500) {
+        const evs = getPendingEvents();
+        if (evs.length === 0) break;
+        const ev = evs[0];
+        if (ev.type === 'catchup') resolveCatchUpSilently(ev.ref);
+        else {
+            const comp = GameState.cups.comps[ev.compId];
+            comp.rounds[ev.roundIdx].matches.forEach(m => { if (!m.played) simulateCupMatchSilently(comp, ev.roundIdx, m); });
+            completeCupRoundIfDone(comp, ev.roundIdx);
+        }
+    }
+}
+
+// Ist ein Verein in einem Slot (Woche) durch Pokal/Europapokal belegt?
+function isClubInCupSlot(clubId, slot) {
+    if (!GameState.cups || GameState.cups.season !== GameState.meta.season) return false;
+    return Object.values(GameState.cups.comps).some(comp => {
+        if (!comp.alive[clubId]) return false;
+        return comp.rounds.some(r => !r.played && r.slot === slot && (!r.drawn || r.matches.some(m => m.homeId === clubId || m.awayId === clubId)));
+    });
+}
+
+// Beschreibung eines eigenen Ereignisses (für Banner, Header, Kalender)
+function describeUserEvent(ev) {
+    const uid = GameState.activeClubId;
+    if (!ev) return null;
+    if (ev.type === 'league') {
+        const lid = getUserLeagueId();
+        const md = GameState.schedule[lid]?.matchdays.find(x => x.matchday === ev.slot);
+        const m = md?.matches.find(x => x.homeId === uid || x.awayId === uid);
+        if (!m) return { short: `ST ${ev.slot}`, title: `${ev.slot}. Spieltag (spielfrei)`, date: ev.date, opp: null, isHome: null };
+        return { short: `ST ${ev.slot}`, title: `${ev.slot}. Spieltag`, date: ev.date, opp: getAnyClubName(m.homeId === uid ? m.awayId : m.homeId), isHome: m.homeId === uid };
+    }
+    if (ev.type === 'catchup') {
+        const cu = ev.ref;
+        return { short: 'NACHHOL.', title: `Nachholspiel (ST ${cu.md})`, date: cu.date, opp: getAnyClubName(cu.homeId === uid ? cu.awayId : cu.homeId), isHome: cu.homeId === uid };
+    }
+    const comp = GameState.cups.comps[ev.compId];
+    const r = comp.rounds[ev.roundIdx];
+    const m = r.matches.find(x => x.homeId === uid || x.awayId === uid);
+    return {
+        short: comp.short,
+        title: `${comp.name} – ${r.name}`,
+        date: r.date,
+        opp: m ? getAnyClubName(m.homeId === uid ? m.awayId : m.homeId) : null,
+        isHome: m ? (m.neutral ? null : m.homeId === uid) : null,
+        icon: comp.icon
+    };
+}
+
+// Status des eigenen Vereins in einem Wettbewerb
+function getUserCompStatus(comp) {
+    const uid = GameState.activeClubId;
+    if (!comp.teams.includes(uid)) return { inComp: false, text: 'Nicht qualifiziert' };
+    if (comp.winner === uid) return { inComp: true, text: '🏆 SIEGER!' };
+    if (!comp.alive[uid]) {
+        let lastRound = null;
+        comp.rounds.forEach(r => { if (r.matches.some(m => m.homeId === uid || m.awayId === uid)) lastRound = r; });
+        return { inComp: true, text: `Ausgeschieden (${lastRound ? lastRound.name.replace(/ \((Hin|Rück)spiel\)/, '') : '-'})` };
+    }
+    const nextR = comp.rounds.find(r => !r.played && r.matches.some(m => !m.played && (m.homeId === uid || m.awayId === uid)));
+    if (comp.type === 'euro' && comp.rounds[0] && !comp.rounds[comp.lpRounds - 1].played) {
+        const t = computeEuroTable(comp);
+        const rank = t.findIndex(r => r.clubId === uid) + 1;
+        return { inComp: true, text: `Ligaphase: Platz ${rank}`, next: nextR };
+    }
+    return { inComp: true, text: nextR ? `Dabei: ${nextR.name.replace(/ \((Hin|Rück)spiel\)/, '')}` : 'Dabei', next: nextR };
+}
+
+// ==========================================
+// BANNER "NÄCHSTES SPIEL" (Liga-Ansicht & Büro)
+// ==========================================
+function isSeasonComplete() {
+    const total = getLeagueTotalMatchdays(getUserLeagueId());
+    return GameState.meta.phase === 'season' && GameState.meta.matchday > total && getPendingEvents().length === 0;
+}
+
+// Nächste eigene Termine (Liga + Pokal + Nachholspiele), chronologisch
+function getUpcomingUserFixtures(limit = 3) {
+    const uid = GameState.activeClubId;
+    const lid = getUserLeagueId();
+    const list = [];
+    const sched = GameState.schedule[lid];
+    if (sched) {
+        sched.matchdays.filter(md => md.matchday >= GameState.meta.matchday).forEach(md => {
+            const m = md.matches.find(x => (x.homeId === uid || x.awayId === uid) && x.homeGoals === null && !x.postponed);
+            if (m) list.push({ date: md.date, label: `ST ${md.matchday}`, opp: getAnyClubName(m.homeId === uid ? m.awayId : m.homeId), isHome: m.homeId === uid, icon: '⚽' });
+        });
+    }
+    (GameState.catchUps || []).filter(isUserCatchUp).forEach(cu => {
+        list.push({ date: cu.date, label: `Nachholspiel ST ${cu.md}`, opp: getAnyClubName(cu.homeId === uid ? cu.awayId : cu.homeId), isHome: cu.homeId === uid, icon: '📅' });
+    });
+    getUserCupCalendarEntries().forEach(e => {
+        if (e.match && e.match.played) return;
+        if (!e.match && !e.comp.alive[uid]) return;
+        list.push({ date: e.date, label: `${e.comp.short} ${e.round.name.replace(/ \((Hin|Rück)spiel\)/, (x) => x.includes('Hin') ? ' (H)' : ' (R)')}`, opp: e.opp || 'Gegner offen', isHome: e.isHome, icon: e.comp.icon });
+    });
+    return list.sort((a, b) => a.date.localeCompare(b.date)).slice(0, limit);
+}
+
+function buildNextEventBannerHtml(showUpcoming = true) {
+    const phase = GameState.meta.phase;
+    if (phase === 'preseason') {
+        return `
+            <div class="open-window-banner">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                    <div>
+                        <strong>🗓️ SAISONVORBEREITUNG (WOCHE ${GameState.meta.preseasonWeek}/4)</strong><br>
+                        <span style="font-size:0.68rem;">Der 1. Spieltag beginnt nach den 4 Vorbereitungswochen.</span>
+                    </div>
+                    <button id="btn-banner-calendar" type="button" class="bmh-btn primary small-btn">📅 KALENDER</button>
+                </div>
+            </div>
+        `;
+    }
+    if (phase === 'winter') {
+        const wb = GameState.winterBreak;
+        return `
+            <div class="open-window-banner">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                    <div>
+                        <strong>❄️ WINTERPAUSE (WOCHE ${wb ? wb.currentWeek : 1}/${wb ? wb.totalWeeks : 1})</strong><br>
+                        <span style="font-size:0.68rem;">Rückrundenstart: ${formatGameDate(getMatchdayDate(getUserLeagueId(), GameState.meta.matchday), true)}</span>
+                    </div>
+                    <button id="btn-banner-calendar" type="button" class="bmh-btn primary small-btn">📅 KALENDER</button>
+                </div>
+            </div>
+        `;
+    }
+    if (isSeasonComplete()) {
+        return `
+            <div class="bmh-box" style="padding:10px; background:var(--ib-green); color:#fff; border-color:var(--ibd-gold); text-align:center;">
+                <p style="font-size:0.82rem; color:var(--ic-gold); font-weight:bold;">🏆 SAISON ${GameState.meta.season} BEENDET!</p>
+                <p style="font-size:0.72rem; margin:4px 0 8px 0;">Alle Liga- und Pokalspiele sind absolviert. Jetzt Stärkeentwicklung & Saisonübergang starten!</p>
+                ${buildIntlSeasonEndHintHtml()}
+                <button id="btn-finish-season" type="button" class="bmh-btn" style="width:100%; background:var(--ib-gold); color:#111;">🏆 SAISON ABSCHLIESSEN</button>
+            </div>
+        `;
+    }
+    const ev = getNextUserEvent();
+    const d = describeUserEvent(ev);
+    const upcoming = showUpcoming ? getUpcomingUserFixtures(4).filter(u => !d || u.date !== d.date).slice(0, 3) : [];
+    const englishWeek = upcoming.length > 0 && d && (fromISODate(upcoming[0].date) - fromISODate(d.date)) / 86400000 <= 4;
+    const mainHtml = d ? `
+        <div style="font-size:0.75rem;">
+            <span style="font-size:0.64rem; font-weight:bold; color:var(--ic-green);">NÄCHSTES SPIEL • ${formatGameDate(d.date)}${englishWeek ? ' • 🔁 ENGLISCHE WOCHE' : ''}</span><br>
+            <strong>${d.icon ? d.icon + ' ' : ''}${d.title}</strong><br>
+            ${d.opp ? `${d.isHome === null ? '🏟️ NEUTRAL' : (d.isHome ? '🏟️ HEIM' : '🚌 AUSWÄRTS')} vs. <strong>${d.opp}</strong>` : 'spielfrei'}
+        </div>
+    ` : `<div style="font-size:0.75rem;"><strong>📅 Restliche Pokal-/Nachholspiele anderer Vereine</strong><br>Erst danach ist die Saison abgeschlossen.</div>`;
+    return `
+        <div class="bmh-box" style="padding:8px; background:var(--ib-pale); border-color:var(--ibd-green2);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                ${mainHtml}
+                <button id="btn-banner-play" type="button" class="bmh-btn primary small-btn">⚽ ${d ? 'SPIELEN' : 'WEITER'}</button>
+            </div>
+            ${upcoming.length > 0 ? `
+                <div style="margin-top:6px; border-top:1px dashed var(--ibd-green2); padding-top:4px; font-size:0.64rem; color:var(--ic-green);">
+                    ${upcoming.map(u => `${u.icon} ${formatGameDate(u.date)} • ${u.label}: ${u.isHome === null ? '' : (u.isHome ? 'H ' : 'A ')}${u.opp}`).join('<br>')}
+                </div>
+            ` : ''}
+        </div>
+    `;
+}
+
+function bindNextEventBanner() {
+    const cal = document.getElementById('btn-banner-calendar');
+    if (cal) cal.addEventListener('click', () => switchToView('calendar'));
+    const play = document.getElementById('btn-banner-play');
+    if (play) play.addEventListener('click', () => startLiveMatchday());
+    const fin = document.getElementById('btn-finish-season');
+    if (fin) fin.addEventListener('click', () => finishSeasonAndAdvance());
+    const tourBtn = document.getElementById('btn-goto-tour');
+    if (tourBtn) tourBtn.addEventListener('click', () => { UI.intlSubTab = 'tour'; switchToView('intl'); });
+}
+

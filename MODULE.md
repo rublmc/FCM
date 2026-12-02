@@ -1,0 +1,62 @@
+## FC Manager 27 – Modulübersicht (v1.26.0)
+
+Ladereihenfolge wie in `index.html`. `start.html` lädt nur `utils.js`, `storage.js`, `data.js`, `setup.js`.
+
+| Datei | Inhalt | Zeilen |
+|---|---|---:|
+| utils.js | GEMEINSAME HILFSFUNKTIONEN (v1.24) | 78 |
+| storage.js | SPEICHER (IndexedDB mit localStorage-Fallback) | 362 |
+| settings.js | EINSTELLUNGEN, BILDSCHIRMSPERRE & ADMIN-ANSICHT | 302 |
+| crowd.js | PUBLIKUMS-KLÄNGE (Synthese) | 508 |
+| sound.js | SOUND (Web Audio, alle Klänge werden live erzeugt) | 661 |
+| data.js | DATA & KONSTANTEN | 877 |
+| engine.js | CORE ENGINE & NAVIGATION | 495 |
+| world.js | WELT | 618 |
+| negotiation.js | VERHANDLUNGEN (Spieler, Trainerstab, Sponsoren) | 387 |
+| cups.js | POKAL & EUROPAPOKAL | 1217 |
+| gameflow.js | SPIELABLAUF (v1.24) | 258 |
+| life.js | VEREINSLEBEN | 466 |
+| transfers.js | TRANSFERS (Fenster, Vorverträge, Verhandlung, Verkauf, KI-Transfermarkt) | 1424 |
+| loans.js | AUSLEIHE (Leihe von anderen Vereinen & Verleihen eigener Spieler) | 795 |
+| stadium.js | STADIONAUSBAU | 316 |
+| stadium3d.js | STADIONANSICHT 3D (v1.21) | 433 |
+| finance.js | FINANZEN (Buchung, TV-Geld, Kosten, KI-Vereinsfinanzen, Saisonbilanz) | 300 |
+| staff.js | TRAINERSTAB (v1.24) | 197 |
+| sponsors.js | SPONSOREN & STADIONNAME (v1.24) | 463 |
+| grades.js | NOTEN, FORM & ZWISCHENZEUGNIS | 356 |
+| interview.js | TRAINER-INTERVIEWS, PRÄSIDIUM & ÖFFENTLICHKEIT | 743 |
+| coach.js | TRAINERVERTRAG | 261 |
+| motivation.js | MOTIVATION 2.0 | 231 |
+| skills.js | POSITIONEN & FÄHIGKEITEN (v1.20) | 308 |
+| setpieces.js | STANDARDS, ELFMETERSCHÜTZEN & GEGNER-AUFSTELLUNG | 305 |
+| training.js | TRAINING | 622 |
+| trainer.js | TRAINER (Karriere, Stationen, Erfolge) & TITEL-FEIER | 380 |
+| intl_data.js |  | 280 |
+| intl.js | NATIONALMANNSCHAFTEN, EM & WM | 1432 |
+| calendar.js | KALENDER, SAISONVORBEREITUNG & WINTERPAUSE | 785 |
+| league.js | LIGA, TABELLE & SAISONÜBERGANG | 1273 |
+| liveticker_engine.js | LIVE-TICKER & MATCHDAY ENGINE | 2201 |
+| liveticker_ui.js | LIVE-TICKER & KONFERENZ UI | 956 |
+| texts.js | MEHR TEXTE & ABWECHSLUNG (v1.22) | 328 |
+| agenda.js | TAGESKALENDER & TERMINE (v1.22) | 356 |
+| squad.js | KADER, JUGEND, VERTRÄGE & SPIELERKARTE | 1145 |
+| tactics.js | TAKTIK, SPIELFELD & WECHSEL | 849 |
+| menu.js | HAUPTMENÜ (große Kacheln) | 62 |
+| club.js | MANAGER-BÜRO (Übersicht, Postfach, Spielbericht, Finanzen) | 434 |
+
+## Regeln für neuen Code
+- Gemeinsame Hilfsfunktionen (Zufall mit Startwert, Hash, Poisson, Tabellen) stehen in `utils.js` – nicht neu schreiben.
+- Reine Ansichts-Zustände (Reiter, Sortierung, aufgeklappte Karten) gehören ins Objekt `UI` in `data.js`, nicht in neue globale `let`-Variablen.
+- Spieler wechseln den Verein nur über `movePlayerToClub()` (bzw. mit `clubIndexMove()`), damit der Spieler-Index aktuell bleibt.
+- Farben in Inline-Styles über CSS-Variablen (`var(--ic-green)` usw., siehe Ende von `style.css`), damit das Windows-3.1-Design greift.
+- Alle Module werden immer geladen: keine `typeof … === 'function'`-Abfragen für eigene Funktionen.
+
+## Liga-Regeln (v1.26, `league.js`)
+Die Tabelle `LEAGUE_RULES` legt je Liga-ID fest (Datenpakete können dieselben Felder in `leagues` setzen, die Tabelle hat Vorrang):
+- `promo` – Aufsteiger je Staffel (Obergrenze)
+- `releg` – Absteiger aus dieser Liga (sonst gleich `promo`)
+- `playoff` – Gruppensieger steigen direkt auf, die übrigen Plätze werden in Aufstiegs-Play-offs (Platz 2–5) ausgespielt
+- `champPlayoff` – Meister wird in Play-offs ermittelt (Anzahl Teilnehmer je Staffel), kein Auf-/Abstieg (MLS)
+
+Zweite Mannschaften (`club.reserve`) steigen nicht auf und spielen nicht im Landespokal.
+Play-offs werden am Saisonende still berechnet; das Ergebnis steht im Postfach.

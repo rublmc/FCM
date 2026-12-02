@@ -9,17 +9,6 @@
 const CrowdSynth = {
     RATE: 22050,
 
-    // ---------- Zufall (mit festem Startwert -> immer gleicher Klang) ----------
-    rngFor(seed) {
-        let a = seed >>> 0;
-        return function () {
-            a = (a + 0x6D2B79F5) | 0;
-            let t = Math.imul(a ^ (a >>> 15), 1 | a);
-            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
-    },
-
     randn(rng) {
         let u = 0;
         while (u === 0) u = rng();
@@ -233,7 +222,7 @@ const CrowdSynth = {
 
     // Tiefpass-Rauschen (Luft & Grundrauschen im Stadion)
     lowNoise(n, fc, seed) {
-        const rng = this.rngFor(seed);
+        const rng = seededRng(seed);
         const a = 1 - Math.exp(-2 * Math.PI * fc / this.RATE);
         const out = new Float32Array(n);
         let y1 = 0, y2 = 0;
@@ -267,7 +256,7 @@ const CrowdSynth = {
         const excited = kind === 'excited';
         const R = this.RATE, seconds = excited ? 14 : 16;
         const len = Math.round(seconds * R);
-        const rng = this.rngFor(excited ? 4242 : 1717);
+        const rng = seededRng(excited ? 4242 : 1717);
         const buf = new Float32Array(len);
         const nSpeakers = excited ? 62 : 48;
         // Das Publikum atmet als Ganzes: langsame Wellen (Perioden teilen die Schleifenlänge -> nahtlos)
@@ -321,7 +310,7 @@ const CrowdSynth = {
     // Jubel nach einem Tor: viele Stimmen schreien, dann Applaus
     *roarJob() {
         const R = this.RATE, seconds = 7.5;
-        const rng = this.rngFor(9001);
+        const rng = seededRng(9001);
         const buf = new Float32Array(Math.round(seconds * R));
         for (let s = 0; s < 92; s++) {
             const sp = this.makeSpeaker(rng, true);
@@ -346,7 +335,7 @@ const CrowdSynth = {
     // Enttäuschtes Raunen und Buhrufe (Gegentor, Rote Karte)
     *groanJob() {
         const R = this.RATE, seconds = 3.2;
-        const rng = this.rngFor(5150);
+        const rng = seededRng(5150);
         const buf = new Float32Array(Math.round(seconds * R));
         for (let s = 0; s < 64; s++) {
             const sp = this.makeSpeaker(rng, false);
@@ -364,7 +353,7 @@ const CrowdSynth = {
     // "Ooooh!" bei einer Großchance
     *oohJob() {
         const R = this.RATE, seconds = 2.8;
-        const rng = this.rngFor(777);
+        const rng = seededRng(777);
         const buf = new Float32Array(Math.round(seconds * R));
         for (let s = 0; s < 62; s++) {
             const sp = this.makeSpeaker(rng, true);
@@ -381,7 +370,7 @@ const CrowdSynth = {
     // Applaus (viele Hände)
     *applauseJob() {
         const R = this.RATE, seconds = 5;
-        const rng = this.rngFor(31337);
+        const rng = seededRng(31337);
         const buf = new Float32Array(Math.round(seconds * R));
         for (let c = 0; c < 1700; c++) {
             const u = rng();
@@ -398,7 +387,7 @@ const CrowdSynth = {
     // Fangesang 1: Klatsch-Rhythmus mit Trommel
     *chantClapJob() {
         const R = this.RATE, bpm = 104, beat = 60 / bpm, seconds = beat * 8.6;
-        const rng = this.rngFor(2024);
+        const rng = seededRng(2024);
         const buf = new Float32Array(Math.round(seconds * R));
         const pat = [0, 1, 2, 2.5, 3];
         [0, 4].forEach(off => pat.forEach((p, i) => {
@@ -415,7 +404,7 @@ const CrowdSynth = {
     // Fangesang 2/3: Gesang vieler Stimmen
     *chantSongJob(kind) {
         const R = this.RATE, beat = 0.5;
-        const rng = this.rngFor(kind === 'ole' ? 6060 : 7070);
+        const rng = seededRng(kind === 'ole' ? 6060 : 7070);
         const notes = kind === 'ole'
             ? [[0, 1, 'o'], [4, 1, 'e'], [4, 1, 'o'], [2, 1, 'e'], [2, 1, 'o'], [0, 2, 'e']]       // O-lé, o-lé, o-lé …
             : [[7, 1, 'o'], [4, 1, 'o'], [7, 1, 'o'], [4, 1, 'o'], [0, 2, 'o']];                    // Oh-oh, oh-oh, ohhh
@@ -444,7 +433,7 @@ const CrowdSynth = {
     // Einzelne Zurufe aus dem Publikum ("Hey!", "Schiri!") – 8 Stück im Abstand von 1,25 s
     *shoutsJob() {
         const R = this.RATE, slot = 1.25, count = 8;
-        const rng = this.rngFor(1234);
+        const rng = seededRng(1234);
         const buf = new Float32Array(Math.round(slot * count * R));
         for (let i = 0; i < count; i++) {
             const t0 = i * slot + 0.1;

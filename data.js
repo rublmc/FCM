@@ -2,10 +2,9 @@
 // FC MANAGER 27 - MODUL: DATA & KONSTANTEN
 // ==========================================
 window.FCM_APP_STARTED = true;
-const GAME_VERSION = "1.22.0";
-const ASSET_VERSION = "32.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
+const GAME_VERSION = "1.26.0";
+const ASSET_VERSION = "36.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
 const GAME_BUILD_DATE = "29.11.2026";
-
 
 const FORMATIONS = {
     "4-4-2":   ["TW", "LV", "IV", "IV", "RV", "LM", "ZM", "ZM", "RM", "ST", "ST"],
@@ -405,11 +404,6 @@ function resetCareerFields(clubId) {
     GameState.stadiumProject = null;
 }
 
-// Temporärer UI-State für Klick- & Drag-Wechsel
-let selectedSwapSource = null;
-let draggedSwapSource = null;
-let suppressSwapClickUntil = 0;   // iPhone: nach einem Touch-Drop kurz keine Klicks auswerten
-
 // Text sicher in HTML-Attribute (title="…") einsetzen – Namen mit " & < > brechen sonst das Attribut
 function escAttr(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -420,54 +414,69 @@ function escHtml(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-// Temporärer UI-State für Kader, Sortierung & Transfermarkt
-let squadSubTab = 'roster';
-let rosterSortBy = 'rating';
-let rosterSortDir = 'desc';
-let marketPosFilter = 'ALL';
-let marketSortBy = 'rating';
+// ==========================================
+// ANSICHTS-ZUSTAND (v1.24): offene Reiter, Sortierung, Auswahl – wird NICHT gespeichert.
+// Vorher ~45 einzelne globale Variablen in vielen Dateien.
+// ==========================================
+const UI = {
+    selectedSwapSource: null,
+    draggedSwapSource: null,
+    suppressSwapClickUntil: 0,   // iPhone: nach einem Touch-Drop kurz keine Klicks auswerten
+    squadSubTab: 'roster',
+    rosterSortBy: 'rating',
+    rosterSortDir: 'desc',
+    marketPosFilter: 'ALL',
+    marketSortBy: 'rating',
+    contractFilter: 'ALL',
+    leagueSubTab: 'table',   // 'table' | 'fixtures' | 'scorers'
+    selectedLeagueViewId: null,
+    selectedFixtureMatchday: null,
+    calendarSubTab: 'preseason',   // 'preseason' | 'season_cal'
+    preseasonCollapsedInSeason: true,
+    bookingDialogState: null,   // { week: 1..4, category: 'friendly'|'camp'|'event' }
+    liveSelectedPitchSlot: null,
+    liveTacticsDisplayMode: 'pitch',   // 'pitch' | 'list'
+    contractsSubTab: 'players',   // 'players' | 'staff'
+    openInboxMsgId: null,
+    inboxShowAll: false,
+    officeFinanceOpen: false,
+    selectedCupViewId: null,
+    selectedCupRoundIdx: null,
+    cupsSubTab: 'rounds',   // 'rounds' | 'bracket' | 'table'
+    calendarOpenReportKey: null,   // aufgeklappter Spielbericht im Kalender
+    playerCardId: null,   // geöffnete Spielerkarte im Kader
+    tacticsEditMode: false,   // Formations-Editor aktiv
+    liveFormationEditMode: false,   // Formations-Editor in der Halbzeitpause
+    viewedClubId: null,   // Kader eines anderen Vereins (aus der Tabelle)
+    liveConfLeagueId: null,   // Liga-Auswahl in der Live-Konferenz
+    liveConfOpenKey: null,   // aufgeklapptes Konferenz-Spiel
+    viewedPlayerId: null,   // geöffnete Spielerkarte eines fremden Spielers
+    openMatchKey: null,   // aufgeklapptes (beendetes) Spiel in Tabelle / Pokal
+    officeFansOpen: false,
+    officeReportOpen: false,   // letzter Spielbericht im Büro: standardmäßig eingeklappt
+    intlSubTab: 'overview',
+    intlViewNat: null,
+    intlViewGroup: null,
+    intlSquadFilter: 'ALL',
+    trainerSubTab: 'career',   // 'career' | 'titles' | 'contract'
+    trainingSubTab: 'plan',   // 'plan' | 'players' | 'units'
+    trainingSortKey: 'pos',
+    youthCardId: null,
+    agendaSelectedDay: null,   // ISO-Datum der aufgeklappten Tageskarte
+    agendaDialog: null,   // { iso }
+    st3dAngle: 0,
+};
 
-// Temporärer UI-State für Verträge & Sponsoren
-let contractFilter = 'ALL';
-
-// Temporärer UI-State für Tabelle & Spieltag
-let leagueSubTab = 'table'; // 'table' | 'fixtures' | 'scorers'
-let selectedLeagueViewId = null;
-let selectedFixtureMatchday = null;
-
-// Temporärer UI-State für Kalender & Saisonvorbereitung (v0.9)
-let calendarSubTab = 'preseason'; // 'preseason' | 'season_cal'
-let preseasonCollapsedInSeason = true;
-let bookingDialogState = null;    // { week: 1..4, category: 'friendly'|'camp'|'event' }
-
-// Temporärer Live-Ticker & Spieltags-State (v1.0)
+// Laufender Live-Spieltag
 let liveMatchState = null;
 let liveTickerTimer = null;
-let liveSelectedPitchSlot = null;
-let liveTacticsDisplayMode = 'pitch'; // 'pitch' | 'list'
 
-// Temporärer UI-State für Verhandlungen, Postfach, Trainerstab & Wettbewerbe (v1.4)
+// Laufende Verhandlung & laufendes Interview (Spiel-Zustand, nicht gespeichert)
 let activeNegotiation = null;
-let contractsSubTab = 'players'; // 'players' | 'staff'
-let openInboxMsgId = null;
-let inboxShowAll = false;
-let officeFinanceOpen = false;
-let selectedCupViewId = null;
-let selectedCupRoundIdx = null;
-let cupsSubTab = 'rounds';          // 'rounds' | 'bracket' | 'table'
-let calendarOpenReportKey = null;   // aufgeklappter Spielbericht im Kalender
-let playerCardId = null;            // geöffnete Spielerkarte im Kader
-let tacticsEditMode = false;        // Formations-Editor aktiv
-let liveFormationEditMode = false;  // Formations-Editor in der Halbzeitpause
-let viewedClubId = null;            // Kader eines anderen Vereins (aus der Tabelle)
-let liveConfLeagueId = null;        // Liga-Auswahl in der Live-Konferenz
-let liveConfOpenKey = null;         // aufgeklapptes Konferenz-Spiel
 let interviewState = null;          // laufendes Trainer-Interview
-let viewedPlayerId = null;          // geöffnete Spielerkarte eines fremden Spielers
-let openMatchKey = null;            // aufgeklapptes (beendetes) Spiel in Tabelle / Pokal
 
 // Maximale Kadergröße (Profikader)
-const MAX_SQUAD_SIZE = 25;          // Computervereine
+const MAX_SQUAD_SIZE = 30;          // Computervereine (v1.25: wie beim eigenen Kader)
 const MAX_SQUAD_USER = 30;          // eigener Kader
 const MIN_SQUAD_SIZE = 13;
 
@@ -651,12 +660,13 @@ function restoreDatabaseFromSnapshot() {
 const WINTER_BREAK_WEEKS = {
     DE: 3, AT: 4, CH: 4, FR: 2, NL: 2, IT: 1, ES: 1, PT: 1, BE: 1, TR: 2, GR: 1,
     NO: 4, CZ: 4, SK: 4, UA: 4, RU: 4,
-    EN: 0   // England: keine Winterpause (Boxing Day!)
+    EN: 0,  // England: keine Winterpause (Boxing Day!)
+    BR: 4, SA: 3, US: 4   // v1.25: Brasilien & USA spielen im Kalenderjahr – Pause rund um den Jahreswechsel
 };
-const COUNTRY_LABELS = { DE: "Deutschland", AT: "Österreich", CH: "Schweiz", FR: "Frankreich", NL: "Niederlande", IT: "Italien", ES: "Spanien", EN: "England", PT: "Portugal", BE: "Belgien", TR: "Türkei", SC: "Schottland", GR: "Griechenland", NO: "Norwegen", CZ: "Tschechien", SK: "Slowakei", UA: "Ukraine", RU: "Russland" };
-const COUNTRY_FLAGS = { DE: "🇩🇪", AT: "🇦🇹", CH: "🇨🇭", FR: "🇫🇷", NL: "🇳🇱", IT: "🇮🇹", ES: "🇪🇸", EN: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", PT: "🇵🇹", BE: "🇧🇪", TR: "🇹🇷", GR: "🇬🇷", NO: "🇳🇴", CZ: "🇨🇿", SK: "🇸🇰", UA: "🇺🇦", RU: "🇷🇺" };
-// Länder ohne Startrecht im Europapokal
-const UEFA_EXCLUDED = ['RU'];
+const COUNTRY_LABELS = { DE: "Deutschland", AT: "Österreich", CH: "Schweiz", FR: "Frankreich", NL: "Niederlande", IT: "Italien", ES: "Spanien", EN: "England", PT: "Portugal", BE: "Belgien", TR: "Türkei", SC: "Schottland", GR: "Griechenland", NO: "Norwegen", CZ: "Tschechien", SK: "Slowakei", UA: "Ukraine", RU: "Russland", BR: "Brasilien", SA: "Saudi-Arabien", US: "USA" };
+const COUNTRY_FLAGS = { DE: "🇩🇪", AT: "🇦🇹", CH: "🇨🇭", FR: "🇫🇷", NL: "🇳🇱", IT: "🇮🇹", ES: "🇪🇸", EN: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", PT: "🇵🇹", BE: "🇧🇪", TR: "🇹🇷", GR: "🇬🇷", NO: "🇳🇴", CZ: "🇨🇿", SK: "🇸🇰", UA: "🇺🇦", RU: "🇷🇺" , BR: "🇧🇷", SA: "🇸🇦", US: "🇺🇸" };
+// Länder ohne Startrecht im Europapokal (v1.25: auch alle Ligen außerhalb Europas)
+const UEFA_EXCLUDED = ['RU', 'BR', 'SA', 'US'];
 
 const WINTER_CAMPS = [
     {
@@ -841,6 +851,9 @@ const PLAYER_NAME_POOLS = {
     CZ: [["Jan", "Jakub", "Tomáš", "Lukáš", "Ondřej", "Matěj", "Adam", "Filip", "Vojtěch", "Patrik"], ["Novák", "Svoboda", "Novotný", "Dvořák", "Černý", "Procházka", "Kučera", "Veselý", "Horák", "Král"]],
     SK: [["Martin", "Peter", "Tomáš", "Marek", "Lukáš", "Michal", "Matúš", "Dávid", "Juraj", "Erik"], ["Horváth", "Kováč", "Varga", "Tóth", "Nagy", "Baláž", "Szabó", "Molnár", "Polák", "Kollár"]],
     UA: [["Oleksandr", "Andriy", "Dmytro", "Bohdan", "Artem", "Maksym", "Taras", "Vladyslav", "Illia", "Danylo"], ["Kovalenko", "Bondarenko", "Tkachenko", "Kravchenko", "Oliynyk", "Melnyk", "Savchenko", "Rudenko", "Moroz", "Boyko"]],
+    BR: [["Gabriel", "Lucas", "Matheus", "Pedro", "Guilherme", "Rafael", "Vitor", "Gustavo", "Felipe", "Bruno", "Thiago", "João", "Igor", "Kauã"], ["Silva", "Santos", "Oliveira", "Souza", "Rodrigues", "Ferreira", "Alves", "Pereira", "Lima", "Gomes", "Ribeiro", "Carvalho"]],
+    SA: [["Mohammed", "Abdullah", "Fahad", "Salem", "Saud", "Faisal", "Nasser", "Sultan", "Turki", "Abdulrahman", "Hassan", "Nawaf"], ["Al-Dawsari", "Al-Shehri", "Al-Ghamdi", "Al-Harbi", "Al-Qahtani", "Al-Otaibi", "Al-Zahrani", "Al-Mutairi", "Al-Anazi", "Al-Shammari"]],
+    US: [["Tyler", "Brandon", "Christian", "Jordan", "Kyle", "Cole", "Jack", "Bryce", "Aidan", "Caden", "Diego", "Owen"], ["Johnson", "Williams", "Miller", "Davis", "Anderson", "Thomas", "Jackson", "White", "Harris", "Martin", "Ramirez", "Flores"]],
     RU: [["Aleksandr", "Dmitri", "Andrei", "Maksim", "Ivan", "Nikita", "Artyom", "Daniil", "Kirill", "Matvei"], ["Ivanov", "Smirnov", "Kuznetsov", "Popov", "Petrov", "Sokolov", "Volkov", "Lebedev", "Kozlov", "Orlov"]]
 };
 

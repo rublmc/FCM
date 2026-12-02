@@ -1,5 +1,5 @@
 // ==========================================
-// FC MANAGER 27 - MODUL: KADER, TRANSFERS, JUGEND & VERTRÄGE
+// FC MANAGER 27 - MODUL: KADER, JUGEND, VERTRÄGE & SPIELERKARTE
 // ==========================================
 // ==========================================
 // MARKTWERT, TRANSFER & JUGEND LOGIK
@@ -162,20 +162,15 @@ function addYouthTalentsToAcademy(count) {
 // MODUL: VERTRÄGE (SPIELER & TRAINERSTAB) – VERHANDLUNG PER KLICK
 // ==========================================
 
-// Referenzgehalt = marktübliches Gehalt (Basis der Gehaltsstufen)
-function getPlayerReferenceSalary(player) {
-    return calculateExpectedSalary(player);
-}
-
 function salaryForStep(player, step) {
-    const v = getPlayerReferenceSalary(player) * step;
+    const v = calculateExpectedSalary(player) * step;
     return v >= 1000000 ? Math.round(v / 50000) * 50000 : Math.round(v / 10000) * 10000;
 }
 
 function computePlayerReservation(player, kind) {
     let r = negoRandomReservation(0.95, 1.08) - getPressNegoBonus() + getDifficulty().nego;
     const mot = player.motivation || 78;
-    const ref = getPlayerReferenceSalary(player);
+    const ref = calculateExpectedSalary(player);
     if (kind === 'contract') {
         if (mot >= 85) r -= 0.05;
         else if (mot < 55) r += 0.08;
@@ -195,7 +190,7 @@ function computePlayerReservation(player, kind) {
 
 // Score eines Angebots (1.0 = marktüblich). Ohne Zufall -> Tipps sind exakt reproduzierbar.
 function playerOfferScore(player, salaryStep, years, bonus) {
-    const ref = getPlayerReferenceSalary(player);
+    const ref = calculateExpectedSalary(player);
     let score = salaryStep + (bonus / Math.max(1, ref * years)) * 0.9;
     const age = player.age || 25;
     if (age >= 30) score += 0.03 * (years - 2);   // Ältere wollen Sicherheit
@@ -265,13 +260,13 @@ function renderContractsView(viewport) {
     const expiringPlayers = squad.filter(p => (p.contractUntil || seasonEnd) <= seasonEnd);
 
     let bodyHtml = "";
-        if (contractsSubTab === 'coach') contractsSubTab = 'players';      // Trainervertrag liegt jetzt im Modul 🎓 TRAINER
-    if (contractsSubTab === 'staff') {
+        if (UI.contractsSubTab === 'coach') UI.contractsSubTab = 'players';      // Trainervertrag liegt jetzt im Modul 🎓 TRAINER
+    if (UI.contractsSubTab === 'staff') {
         bodyHtml = buildStaffTabHtml();
     } else {
         let filtered = [...squad];
-        if (contractFilter === 'EXPIRING') filtered = filtered.filter(p => (p.contractUntil || seasonEnd) <= seasonEnd);
-        if (contractFilter === 'TOP') filtered.sort((a, b) => (b.salary || 0) - (a.salary || 0));
+        if (UI.contractFilter === 'EXPIRING') filtered = filtered.filter(p => (p.contractUntil || seasonEnd) <= seasonEnd);
+        if (UI.contractFilter === 'TOP') filtered.sort((a, b) => (b.salary || 0) - (a.salary || 0));
         else filtered.sort((a, b) => (a.contractUntil - b.contractUntil) || (b.rating - a.rating));
 
         let negotiationHtml = "";
@@ -281,7 +276,7 @@ function renderContractsView(viewport) {
                 negotiationHtml = buildNegotiationPanelHtml({
                     title: `✍️ VERLÄNGERUNG: ${player.name}`,
                     infoHtml: `<p>Pos: <strong>${player.pos}</strong> | Alter: <strong>${player.age}</strong> | Stärke: <strong>${player.rating.toFixed(1)}</strong> | ${getMotivationIcon(player.motivation)} <strong>${player.motivation || 78}%</strong></p>
-                               <p>Aktuell: <strong>${formatMoneyShort(player.salary)}/J.</strong> bis <strong>${player.contractUntil}</strong> • Marktüblich: <strong>${formatMoneyShort(getPlayerReferenceSalary(player))}/J.</strong></p>`,
+                               <p>Aktuell: <strong>${formatMoneyShort(player.salary)}/J.</strong> bis <strong>${player.contractUntil}</strong> • Marktüblich: <strong>${formatMoneyShort(calculateExpectedSalary(player))}/J.</strong></p>`,
                     optionsHtml: buildPlayerNegoOptions(player, 'contract'),
                     successText: `${player.name} hat verlängert – bis ${player.contractUntil} für ${formatMoneyShort(player.salary)}/J.`,
                     abortText: `${player.name} hat die Gespräche abgebrochen. Ein neuer Anlauf ist frühestens in 3 Wochen/Spielen möglich.`
@@ -298,9 +293,9 @@ function renderContractsView(viewport) {
             ${negotiationHtml}
             <div class="bmh-box" style="padding:6px;">
                 <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:4px; margin-bottom:6px;">
-                    <button type="button" class="sort-btn ${contractFilter === 'ALL' ? 'active' : ''}" data-cfilter="ALL">ALLE (${squad.length})</button>
-                    <button type="button" class="sort-btn ${contractFilter === 'EXPIRING' ? 'active' : ''}" data-cfilter="EXPIRING">AUSLAUFEND (${expiringPlayers.length})</button>
-                    <button type="button" class="sort-btn ${contractFilter === 'TOP' ? 'active' : ''}" data-cfilter="TOP">TOP-GEHALT</button>
+                    <button type="button" class="sort-btn ${UI.contractFilter === 'ALL' ? 'active' : ''}" data-cfilter="ALL">ALLE (${squad.length})</button>
+                    <button type="button" class="sort-btn ${UI.contractFilter === 'EXPIRING' ? 'active' : ''}" data-cfilter="EXPIRING">AUSLAUFEND (${expiringPlayers.length})</button>
+                    <button type="button" class="sort-btn ${UI.contractFilter === 'TOP' ? 'active' : ''}" data-cfilter="TOP">TOP-GEHALT</button>
                 </div>
                 ${filtered.length === 0 ? '<p style="font-size:0.76rem;">Keine Spieler in dieser Filteransicht.</p>' : `
                 <table class="bmh-table">
@@ -336,8 +331,8 @@ function renderContractsView(viewport) {
             <div class="kpi-card"><span class="kpi-label">KOSTEN PRO LIGA-SPIELTAG</span><span class="kpi-value">${formatMoneyShort(perMatchSalary)}</span></div>
         </div>
                 <div class="sub-tab-bar two-tabs">
-            <button type="button" class="sub-tab-btn ${contractsSubTab === 'players' ? 'active' : ''}" data-ctab="players">👥 SPIELER</button>
-            <button type="button" class="sub-tab-btn ${contractsSubTab === 'staff' ? 'active' : ''}" data-ctab="staff">🧑‍🏫 STAB</button>
+            <button type="button" class="sub-tab-btn ${UI.contractsSubTab === 'players' ? 'active' : ''}" data-ctab="players">👥 SPIELER</button>
+            <button type="button" class="sub-tab-btn ${UI.contractsSubTab === 'staff' ? 'active' : ''}" data-ctab="staff">🧑‍🏫 STAB</button>
         </div>
         <p style="font-size:0.60rem; color:#444; margin:-4px 0 8px 0;">Dein eigener Trainervertrag: 🎓 TRAINER → ✍️ VERTRAG</p>
         ${bodyHtml}
@@ -345,19 +340,19 @@ function renderContractsView(viewport) {
 
     viewport.querySelectorAll('[data-ctab]').forEach(btn => {
         btn.addEventListener('click', (e) => {
-            contractsSubTab = e.currentTarget.dataset.ctab;
+            UI.contractsSubTab = e.currentTarget.dataset.ctab;
             activeNegotiation = null;
             renderContractsView(viewport);
         });
     });
 
-        if (contractsSubTab === 'staff') {
+        if (UI.contractsSubTab === 'staff') {
         bindStaffTabEvents(viewport);
         return;
     }
 
     viewport.querySelectorAll('[data-cfilter]').forEach(btn => {
-        btn.addEventListener('click', (e) => { contractFilter = e.currentTarget.dataset.cfilter; renderContractsView(viewport); });
+        btn.addEventListener('click', (e) => { UI.contractFilter = e.currentTarget.dataset.cfilter; renderContractsView(viewport); });
     });
     viewport.querySelectorAll('.btn-open-contract').forEach(btn => {
         btn.addEventListener('click', (e) => {
@@ -419,134 +414,6 @@ function renderContractsView(viewport) {
 }
 
 // ==========================================
-// TRAINERSTAB
-// ==========================================
-const STAFF_SALARY_STEPS = [0.85, 0.90, 0.95, 1.00, 1.05, 1.10, 1.15, 1.20, 1.30].map(v => ({ value: v, label: v === 1 ? 'Forderung' : `${v > 1 ? '+' : '-'}${Math.round(Math.abs(v - 1) * 100)}%` }));
-const staffScore = (step, years) => step + 0.02 * (years - 1);
-
-function buildStaffTabHtml() {
-    ensureStaffOffersInitialized(false);
-    const seasonEnd = getCurrentSeasonEndYear();
-    let negotiationHtml = "";
-    if (activeNegotiation && activeNegotiation.kind === 'staff') {
-        const cand = GameState.staffOffers.find(o => o.id === activeNegotiation.targetId);
-        if (cand) {
-            const role = STAFF_ROLES[cand.role];
-            const n = activeNegotiation;
-            const salOpts = STAFF_SALARY_STEPS.map(s => ({ value: s.value, label: `${formatMoneyShort(Math.round(cand.salary * s.value / 10000) * 10000)} (${s.label})` }));
-            const yearOpts = [1, 2, 3].map(y => ({ value: y, label: `${y} ${y === 1 ? 'Jahr' : 'Jahre'} (bis ${seasonEnd + y - 1})` }));
-            negotiationHtml = buildNegotiationPanelHtml({
-                title: `${role.icon} ${role.title.toUpperCase()}: ${cand.name}`,
-                infoHtml: `<p>Qualität: <strong>${'★'.repeat(cand.quality)}${'☆'.repeat(5 - cand.quality)}</strong> • Alter: ${cand.age} • Gehaltsforderung: <strong>${formatMoneyShort(cand.salary)}/J.</strong></p><p style="font-size:0.66rem; color:#d3f9d8;">${role.desc}</p>`,
-                optionsHtml: `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;">
-                        ${negoSelectHtml('nego-staff-salary', 'GEHALT / JAHR', salOpts, n.sel.salary ?? 1.0)}
-                        ${negoSelectHtml('nego-staff-years', 'LAUFZEIT', yearOpts, n.sel.years ?? 2)}
-                    </div>`,
-                successText: `${cand.name} ist ab sofort dein neuer ${role.title}!`,
-                abortText: `${cand.name} hat abgesagt und steht nicht mehr zur Verfügung.`
-            });
-        }
-    }
-
-    const roleCard = (roleKey) => {
-        const role = STAFF_ROLES[roleKey];
-        const cur = GameState.staff[roleKey];
-        const offers = GameState.staffOffers.filter(o => o.role === roleKey);
-        return `
-            <div class="sponsor-card ${cur ? 'active-deal' : ''}">
-                <div class="sponsor-card-header"><strong>${role.icon} ${role.title}</strong><span class="sponsor-tag">${cur ? 'BESETZT' : 'VAKANT'}</span></div>
-                <p style="font-size:0.66rem; color:#444;">${role.desc}</p>
-                ${cur ? `
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:4px; font-size:0.72rem;">
-                        <span><strong>${cur.name}</strong> ${'★'.repeat(cur.quality)} • ${formatMoneyShort(cur.salary)}/J. • bis ${cur.untilYear}</span>
-                        <button type="button" class="mini-action-btn sell btn-fire-staff" data-role="${roleKey}" style="width:auto; padding:3px 6px;">ENTLASSEN</button>
-                    </div>
-                ` : (offers.length ? offers.map(o => {
-                    const blocked = isNegoBlocked('staff:' + o.id);
-                    return `
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:4px; font-size:0.70rem; background:#fff; border:1px solid #b5bab7; padding:4px 6px;">
-                        <span><strong>${o.name}</strong> (${o.age}) ${'★'.repeat(o.quality)}${'☆'.repeat(5 - o.quality)} • ${formatMoneyShort(o.salary)}/J.</span>
-                        <button type="button" class="mini-action-btn btn-open-staff" data-sid="${o.id}" style="width:auto; padding:3px 6px;" ${blocked ? 'disabled' : ''}>${blocked ? '🔒' : 'VERHANDELN'}</button>
-                    </div>`;
-                }).join('') : `<p style="font-size:0.66rem; color:#555; margin-top:4px;">Aktuell keine Bewerber – neue Kandidaten melden sich in Kürze.</p>`)}
-            </div>
-        `;
-    };
-    const coachKeys = Object.keys(STAFF_ROLES).filter(k => STAFF_ROLES[k].group !== 'emp');
-    const empKeys = Object.keys(STAFF_ROLES).filter(k => STAFF_ROLES[k].group === 'emp');
-    const roleCards = `
-        <h3 style="font-size:0.80rem; color:#184d25; margin-bottom:6px;">🧑‍🏫 TRAINERSTAB</h3>
-        ${coachKeys.map(roleCard).join('')}
-        <h3 style="font-size:0.80rem; color:#184d25; margin:10px 0 6px 0;">🏢 MITARBEITER</h3>
-        <p style="font-size:0.64rem; color:#444; margin-bottom:6px;">Gute Mitarbeiter (viele ★) sorgen öfter für positive Ereignisse, schlechte auch mal für Ärger.</p>
-        ${empKeys.map(roleCard).join('')}`;
-
-    return `
-        <p style="font-size:0.64rem; color:#444; margin-bottom:6px;">Trainerstab und Mitarbeiter kannst du jederzeit einstellen und entlassen – auch während der Saison. Das Gehalt wird pro Liga-Spieltag abgerechnet.</p>
-        ${negotiationHtml}
-        <div class="bmh-box" style="padding:8px;">${roleCards}</div>
-    `;
-}
-
-function bindStaffTabEvents(viewport) {
-    const club = GameState.clubs[GameState.activeClubId];
-    viewport.querySelectorAll('.btn-open-staff').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            const sid = e.currentTarget.dataset.sid;
-            const cand = GameState.staffOffers.find(o => o.id === sid);
-            if (!cand) return;
-            negoStart({ kind: 'staff', voice: 'staff', key: 'staff:' + sid, targetId: sid, name: cand.name, reservation: negoRandomReservation(0.90, 1.08) + 0.02 * (cand.quality - 3) });
-            renderContractsView(viewport);
-            document.getElementById('main-viewport').scrollTop = 0;
-        });
-    });
-    viewport.querySelectorAll('.btn-fire-staff').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            const roleKey = e.currentTarget.dataset.role;
-            const cur = GameState.staff[roleKey];
-            if (!cur || !club) return;
-            const severance = Math.round(cur.salary * 0.5 / 10000) * 10000;
-            if (!confirm(`${cur.name} wirklich entlassen? Abfindung: ${formatMoneyShort(severance)}`)) return;
-            bookMoney('staff', -severance);
-            GameState.staff[roleKey] = null;
-            addInbox(STAFF_ROLES[roleKey].icon, `${STAFF_ROLES[roleKey].title} entlassen`, `${cur.name} wurde freigestellt. Abfindung: ${formatMoneyShort(severance)}.`, 'staff');
-            saveGame();
-            renderHeader();
-            renderContractsView(viewport);
-        });
-    });
-    if (activeNegotiation && activeNegotiation.kind === 'staff') {
-        bindNegotiationPanel({
-            onClose: () => renderContractsView(viewport),
-            onSubmit: () => {
-                const cand = GameState.staffOffers.find(o => o.id === activeNegotiation.targetId);
-                if (!cand || !club) return;
-                const salMult = parseFloat(document.getElementById('nego-staff-salary').value) || 1.0;
-                const years = parseInt(document.getElementById('nego-staff-years').value, 10) || 2;
-                activeNegotiation.sel = { salary: salMult, years };
-                const salary = Math.round(cand.salary * salMult / 10000) * 10000;
-                const n = negoSubmit(staffScore(salMult, years), `${formatMoneyShort(salary)}/J., ${years} J.`, (res, mood) => {
-                    if (mood === 'angry') return '';
-                    const step = findSufficientStep(STAFF_SALARY_STEPS, v => staffScore(v, years), res);
-                    return step ? `Bei ${years} J. Laufzeit wäre er mit ${formatMoneyShort(Math.round(cand.salary * step.value / 10000) * 10000)}/J. dabei.` : 'Er erwartet mehr, als du maximal bieten kannst – versuche eine längere Laufzeit.';
-                });
-                if (n.status === 'accepted') {
-                    GameState.staff[cand.role] = { ...cand, salary, untilYear: getCurrentSeasonEndYear() + years - 1 };
-                    GameState.staffOffers = GameState.staffOffers.filter(o => o.id !== cand.id);
-                    addInbox(STAFF_ROLES[cand.role].icon, `Neuer ${STAFF_ROLES[cand.role].title}`, `${cand.name} (${'★'.repeat(cand.quality)}) hat unterschrieben: ${formatMoneyShort(salary)}/J. bis ${getCurrentSeasonEndYear() + years - 1}.`, 'staff');
-                    setStatus(`🤝 ${cand.name} eingestellt!`);
-                } else if (n.status === 'aborted') {
-                    GameState.staffOffers = GameState.staffOffers.filter(o => o.id !== cand.id);
-                }
-                saveGame();
-                renderHeader();
-                renderContractsView(viewport);
-            }
-        });
-    }
-}
-
-// ==========================================
 // MODUL: KADER, SORTIERUNG, TRANSFERMARKT & JUGEND
 // ==========================================
 function renderSquadAndMarketView(viewport) {
@@ -558,9 +425,9 @@ function renderSquadAndMarketView(viewport) {
     const mySquad = getClubPlayers();
 
     let tabContentHtml = "";
-    if (squadSubTab === 'roster') {
+    if (UI.squadSubTab === 'roster') {
         tabContentHtml = buildRosterTabHtml(mySquad);
-    } else if (squadSubTab === 'market') {
+    } else if (UI.squadSubTab === 'market') {
         tabContentHtml = buildTransferMarketTabHtml();
     } else {
         tabContentHtml = buildYouthCampTabHtml();
@@ -570,13 +437,13 @@ function renderSquadAndMarketView(viewport) {
         <h2 class="section-title">👥 KADER & TRANSFERMARKT</h2>
 
         <div class="sub-tab-bar">
-            <button class="sub-tab-btn ${squadSubTab === 'roster' ? 'active' : ''}" data-subtab="roster">
+            <button class="sub-tab-btn ${UI.squadSubTab === 'roster' ? 'active' : ''}" data-subtab="roster">
                 👥KADER (${mySquad.length}/${MAX_SQUAD_USER})
             </button>
-            <button class="sub-tab-btn ${squadSubTab === 'market' ? 'active' : ''}" data-subtab="market">
+            <button class="sub-tab-btn ${UI.squadSubTab === 'market' ? 'active' : ''}" data-subtab="market">
                 💰 TRANSFERMARKT
             </button>
-            <button class="sub-tab-btn ${squadSubTab === 'youth' ? 'active' : ''}" data-subtab="youth">
+            <button class="sub-tab-btn ${UI.squadSubTab === 'youth' ? 'active' : ''}" data-subtab="youth">
                 🌱 JUGEND (${GameState.youthAcademy.players.length})
             </button>
         </div>
@@ -586,17 +453,17 @@ function renderSquadAndMarketView(viewport) {
 
     document.querySelectorAll('.sub-tab-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
-            squadSubTab = e.currentTarget.dataset.subtab;
+            UI.squadSubTab = e.currentTarget.dataset.subtab;
             activeNegotiation = null;
-            playerCardId = null;
-            viewedPlayerId = null;
+            UI.playerCardId = null;
+            UI.viewedPlayerId = null;
             renderSquadAndMarketView(viewport);
         });
     });
 
-    if (squadSubTab === 'roster') {
+    if (UI.squadSubTab === 'roster') {
         bindRosterTabEvents(viewport);
-    } else if (squadSubTab === 'market') {
+    } else if (UI.squadSubTab === 'market') {
         bindTransferMarketEvents(viewport);
     } else {
         bindYouthCampEvents(viewport);
@@ -609,29 +476,29 @@ function buildRosterTabHtml(mySquad) {
 
     const sortedSquad = [...mySquad].sort((a, b) => {
         let cmp = 0;
-        if (rosterSortBy === 'pos') {
+        if (UI.rosterSortBy === 'pos') {
             cmp = (POS_ORDER[a.pos] || 99) - (POS_ORDER[b.pos] || 99);
             if (cmp === 0) cmp = b.rating - a.rating;
-        } else if (rosterSortBy === 'rating') {
+        } else if (UI.rosterSortBy === 'rating') {
             cmp = a.rating - b.rating;
-        } else if (rosterSortBy === 'salary') {
+        } else if (UI.rosterSortBy === 'salary') {
             cmp = a.salary - b.salary;
-        } else if (rosterSortBy === 'contract') {
+        } else if (UI.rosterSortBy === 'contract') {
             cmp = a.contractUntil - b.contractUntil;
-        } else if (rosterSortBy === 'nat') {
+        } else if (UI.rosterSortBy === 'nat') {
             // nach Ländername (A–Z), innerhalb eines Landes nach Stärke
             cmp = natName(getPlayerNat(a)).localeCompare(natName(getPlayerNat(b)), 'de');
             if (cmp === 0) return b.rating - a.rating;
         }
-        return rosterSortDir === 'asc' ? cmp : -cmp;
+        return UI.rosterSortDir === 'asc' ? cmp : -cmp;
     });
 
     const arrow = (key) => {
-        if (rosterSortBy !== key) return "";
-        return rosterSortDir === 'asc' ? " ↑" : " ↓";
+        if (UI.rosterSortBy !== key) return "";
+        return UI.rosterSortDir === 'asc' ? " ↑" : " ↓";
     };
 
-    const cardPlayer = playerCardId ? mySquad.find(p => p.id === playerCardId) : null;
+    const cardPlayer = UI.playerCardId ? mySquad.find(p => p.id === UI.playerCardId) : null;
     const sellDialogHtml = cardPlayer ? buildPlayerCardHtml(cardPlayer) : (activeNegotiation && activeNegotiation.kind === 'sale' ? buildSaleNegotiationHtml() : '');
 
     return `
@@ -640,11 +507,11 @@ function buildRosterTabHtml(mySquad) {
         <div class="bmh-box" style="padding: 6px;">
             <div style="font-size:0.66rem; font-weight:bold; margin-bottom:4px; color:#333;">SORTIEREN NACH:</div>
             <div class="sort-bar">
-                <button class="sort-btn ${rosterSortBy === 'pos' ? 'active' : ''}" data-sort="pos">POS${arrow('pos')}</button>
-                <button class="sort-btn ${rosterSortBy === 'rating' ? 'active' : ''}" data-sort="rating">STÄRKE${arrow('rating')}</button>
-                <button class="sort-btn ${rosterSortBy === 'salary' ? 'active' : ''}" data-sort="salary">GEHALT${arrow('salary')}</button>
-                <button class="sort-btn ${rosterSortBy === 'contract' ? 'active' : ''}" data-sort="contract">VERTRAG${arrow('contract')}</button>
-                <button class="sort-btn ${rosterSortBy === 'nat' ? 'active' : ''}" data-sort="nat">LAND${arrow('nat')}</button>
+                <button class="sort-btn ${UI.rosterSortBy === 'pos' ? 'active' : ''}" data-sort="pos">POS${arrow('pos')}</button>
+                <button class="sort-btn ${UI.rosterSortBy === 'rating' ? 'active' : ''}" data-sort="rating">STÄRKE${arrow('rating')}</button>
+                <button class="sort-btn ${UI.rosterSortBy === 'salary' ? 'active' : ''}" data-sort="salary">GEHALT${arrow('salary')}</button>
+                <button class="sort-btn ${UI.rosterSortBy === 'contract' ? 'active' : ''}" data-sort="contract">VERTRAG${arrow('contract')}</button>
+                <button class="sort-btn ${UI.rosterSortBy === 'nat' ? 'active' : ''}" data-sort="nat">LAND${arrow('nat')}</button>
             </div>
 
             <div style="display:flex; gap:6px; margin-bottom:6px; font-size:0.64rem; flex-wrap:wrap;">
@@ -680,7 +547,7 @@ function buildRosterTabHtml(mySquad) {
                             rowStyle = "background:#fff0e0;";
                         } else if (activeIds.has(p.id)) {
                             statusBadge = `<span class="zone-badge xi">11</span>`;
-                            rowStyle = "background:#d7eadc;";
+                            rowStyle = "background:var(--ib-pale);";
                         } else if (benchIds.has(p.id)) {
                             statusBadge = `<span class="zone-badge bench">BK</span>`;
                             rowStyle = "background:#f5efd6;";
@@ -715,11 +582,11 @@ function bindRosterTabEvents(viewport) {
     document.querySelectorAll('.sort-btn[data-sort]').forEach(btn => {
         btn.addEventListener('click', (e) => {
             const key = e.currentTarget.dataset.sort;
-            if (rosterSortBy === key) {
-                rosterSortDir = rosterSortDir === 'asc' ? 'desc' : 'asc';
+            if (UI.rosterSortBy === key) {
+                UI.rosterSortDir = UI.rosterSortDir === 'asc' ? 'desc' : 'asc';
             } else {
-                rosterSortBy = key;
-                rosterSortDir = (key === 'pos' || key === 'contract' || key === 'nat') ? 'asc' : 'desc';
+                UI.rosterSortBy = key;
+                UI.rosterSortDir = (key === 'pos' || key === 'contract' || key === 'nat') ? 'asc' : 'desc';
             }
             renderSquadAndMarketView(viewport);
         });
@@ -727,13 +594,13 @@ function bindRosterTabEvents(viewport) {
 
     viewport.querySelectorAll('.roster-row').forEach(row => {
         row.addEventListener('click', () => {
-            playerCardId = row.dataset.pid;
+            UI.playerCardId = row.dataset.pid;
             activeNegotiation = null;
             renderSquadAndMarketView(viewport);
             document.getElementById('main-viewport').scrollTop = 0;
         });
     });
-    const cardPlayer = playerCardId ? getClubPlayers().find(p => p.id === playerCardId) : null;
+    const cardPlayer = UI.playerCardId ? getClubPlayers().find(p => p.id === UI.playerCardId) : null;
     if (cardPlayer) bindPlayerCard(viewport, cardPlayer, () => renderSquadAndMarketView(viewport));
     if (!cardPlayer && activeNegotiation && activeNegotiation.kind === 'sale') bindSaleNegotiation(() => renderSquadAndMarketView(viewport));
 }
@@ -751,15 +618,15 @@ function buildTransferMarketTabHtml() {
     const allMarketPlayers = GameState.players.filter(p => p.clubId !== GameState.activeClubId && isOnTransferMarket(p));
 
     const filtered = allMarketPlayers
-        .filter(p => matchesPosGroup(p.pos, marketPosFilter))
+        .filter(p => matchesPosGroup(p.pos, UI.marketPosFilter))
         .map(p => ({
             ...p,
             fee: calculateTransferFee(p),
             clubLabel: p.clubId === 'free' ? 'Ablösefrei' : (GameState.clubs[p.clubId]?.name || 'Ausland')
         }))
         .sort((a, b) => {
-            if (marketSortBy === 'fee') return a.fee - b.fee;
-            if (marketSortBy === 'age') return a.age - b.age;
+            if (UI.marketSortBy === 'fee') return a.fee - b.fee;
+            if (UI.marketSortBy === 'age') return a.age - b.age;
             return b.rating - a.rating;
         })
         .slice(0, 35);
@@ -770,7 +637,7 @@ function buildTransferMarketTabHtml() {
     const news = (GameState.transferNews || []).slice(0, 15);
     const newsHtml = `
         <details class="bmh-box transfer-news" style="padding:6px;">
-            <summary style="font-size:0.78rem; font-weight:bold; color:#184d25; cursor:pointer;">📰 LETZTE TRANSFERS (${(GameState.transferNews || []).length}) ${isInTransferWindow() ? '• 🟢 Transferfenster offen' : ''}</summary>
+            <summary style="font-size:0.78rem; font-weight:bold; color:var(--ic-green); cursor:pointer;">📰 LETZTE TRANSFERS (${(GameState.transferNews || []).length}) ${isTransferWindowOpen() ? '• 🟢 Transferfenster offen' : ''}</summary>
             ${news.length === 0 ? '<p style="font-size:0.68rem; margin-top:4px;">Noch keine Wechsel. KI-Vereine kaufen in der Vorbereitung und in der Winterpause ein.</p>' : news.map(t => `
                 <div class="fixture-row" style="flex-wrap:wrap; font-size:0.66rem;">
                     <span style="flex:1; min-width:0;"><strong>${t.pos}</strong> ${t.name} (${Number(t.rating).toFixed(1)})<br><span style="color:#444;">${t.from} → <strong>${t.to}</strong></span></span>
@@ -787,21 +654,21 @@ function buildTransferMarketTabHtml() {
         ${newsHtml}
         <div class="bmh-box" style="padding: 6px;">
             <div class="filter-bar">
-                <button class="filter-btn ${marketPosFilter === 'ALL' ? 'active' : ''}" data-posf="ALL">ALLE</button>
-                <button class="filter-btn ${marketPosFilter === 'TW' ? 'active' : ''}" data-posf="TW">TW</button>
-                <button class="filter-btn ${marketPosFilter === 'DEF' ? 'active' : ''}" data-posf="DEF">ABW</button>
-                <button class="filter-btn ${marketPosFilter === 'MID' ? 'active' : ''}" data-posf="MID">MIT</button>
-                <button class="filter-btn ${marketPosFilter === 'FWD' ? 'active' : ''}" data-posf="FWD">STU</button>
+                <button class="filter-btn ${UI.marketPosFilter === 'ALL' ? 'active' : ''}" data-posf="ALL">ALLE</button>
+                <button class="filter-btn ${UI.marketPosFilter === 'TW' ? 'active' : ''}" data-posf="TW">TW</button>
+                <button class="filter-btn ${UI.marketPosFilter === 'DEF' ? 'active' : ''}" data-posf="DEF">ABW</button>
+                <button class="filter-btn ${UI.marketPosFilter === 'MID' ? 'active' : ''}" data-posf="MID">MIT</button>
+                <button class="filter-btn ${UI.marketPosFilter === 'FWD' ? 'active' : ''}" data-posf="FWD">STU</button>
             </div>
 
             <div style="display:flex; gap:4px; margin-bottom:6px;">
-                <button class="sort-btn ${marketSortBy === 'rating' ? 'active' : ''}" data-msort="rating" style="flex:1;">TOP-STÄRKE</button>
-                <button class="sort-btn ${marketSortBy === 'fee' ? 'active' : ''}" data-msort="fee" style="flex:1;">GÜNSTIGSTE</button>
-                <button class="sort-btn ${marketSortBy === 'age' ? 'active' : ''}" data-msort="age" style="flex:1;">JÜNGSTE</button>
+                <button class="sort-btn ${UI.marketSortBy === 'rating' ? 'active' : ''}" data-msort="rating" style="flex:1;">TOP-STÄRKE</button>
+                <button class="sort-btn ${UI.marketSortBy === 'fee' ? 'active' : ''}" data-msort="fee" style="flex:1;">GÜNSTIGSTE</button>
+                <button class="sort-btn ${UI.marketSortBy === 'age' ? 'active' : ''}" data-msort="age" style="flex:1;">JÜNGSTE</button>
             </div>
 
 <p style="font-size:0.64rem; color:#444; margin-bottom:4px;">Auf dem Transfermarkt stehen <strong>vereinslose</strong> Spieler und Spieler, die ihre Vereine <strong>zum Verkauf anbieten</strong> (📋) – das ändert sich laufend. Ist das Fenster zu, gibt es bei Einigung einen Vorvertrag. Alle anderen Spieler kannst du über 📊 TABELLE → Verein → Kader abwerben. 👆 Tippe auf einen Spieler für die Spielerkarte.</p>
-            ${viewedPlayerId && GameState.players.some(p => p.id === viewedPlayerId) ? buildOtherPlayerCardHtml(GameState.players.find(p => p.id === viewedPlayerId)) : ''}
+            ${UI.viewedPlayerId && GameState.players.some(p => p.id === UI.viewedPlayerId) ? buildOtherPlayerCardHtml(GameState.players.find(p => p.id === UI.viewedPlayerId)) : ''}
             ${filtered.length === 0 ? '<p style="font-size:0.76rem;">Keine Spieler auf dem Markt gefunden.</p>' : `
             <table class="bmh-table">
                 <thead>
@@ -824,7 +691,7 @@ function buildTransferMarketTabHtml() {
                             </td>
                             <td>${p.age}</td>
                             <td><strong>${p.rating.toFixed(1)}</strong></td>
-                            <td style="color:${p.fee === 0 ? '#184d25' : '#111'};"><strong>${p.fee === 0 ? 'FREI' : formatMoneyShort(p.fee)}</strong></td>
+                            <td style="color:${p.fee === 0 ? 'var(--ic-green)' : '#111'};"><strong>${p.fee === 0 ? 'FREI' : formatMoneyShort(p.fee)}</strong></td>
 <td><button type="button" class="mini-action-btn btn-open-transfer" data-pid="${p.id}" ${isTransferBlocked(p.id) ? 'disabled title="Gesprächssperre"' : ''}>${isTransferBlocked(p.id) ? '🔒' : 'KAUF'}</button>${p.clubId !== 'free' && !isTransferBlocked(p.id) ? `<button type="button" class="mini-action-btn btn-open-loan" data-pid="${p.id}" style="margin-top:2px;">LEIHE</button>` : ''}</td>
                         </tr>
                     `).join('')}
@@ -839,14 +706,14 @@ function bindTransferMarketEvents(viewport) {
     if (activeNegotiation && activeNegotiation.kind === 'sale') bindSaleNegotiation(() => renderSquadAndMarketView(viewport));
     document.querySelectorAll('.filter-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
-            marketPosFilter = e.currentTarget.dataset.posf;
+            UI.marketPosFilter = e.currentTarget.dataset.posf;
             renderSquadAndMarketView(viewport);
         });
     });
 
     document.querySelectorAll('[data-msort]').forEach(btn => {
         btn.addEventListener('click', (e) => {
-            marketSortBy = e.currentTarget.dataset.msort;
+            UI.marketSortBy = e.currentTarget.dataset.msort;
             renderSquadAndMarketView(viewport);
         });
     });
@@ -859,7 +726,7 @@ function bindTransferMarketEvents(viewport) {
     });
     viewport.querySelectorAll('.mkt-row').forEach(row => {
         row.addEventListener('click', () => {
-            viewedPlayerId = viewedPlayerId === row.dataset.pid ? null : row.dataset.pid;
+            UI.viewedPlayerId = UI.viewedPlayerId === row.dataset.pid ? null : row.dataset.pid;
             renderSquadAndMarketView(viewport);
             document.getElementById('main-viewport').scrollTop = 0;
         });
@@ -876,15 +743,15 @@ function buildYouthCampTabHtml() {
         <div class="bmh-box" style="padding: 8px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px;">
                 <div>
-                    <h3 style="font-size:0.84rem; color:#184d25;">🌱 NACHWUCHS-CAMP</h3>
+                    <h3 style="font-size:0.84rem; color:var(--ic-green);">🌱 NACHWUCHS-CAMP</h3>
                     <span style="font-size:0.68rem; color:#444;">Talente direkt in den Profikader holen</span>
                 </div>
-                <button id="btn-scout-youth" class="bmh-btn small-btn" style="background:#e5b822;">
+                <button id="btn-scout-youth" class="bmh-btn small-btn" style="background:var(--ib-gold);">
                     🔍 SCOUTEN (250k)
                 </button>
             </div>
 
-            ${activeNegotiation && activeNegotiation.kind === 'youth' ? buildYouthNegotiationHtml() : (youthCardId ? buildYouthCardHtml(youths.find(y => y.id === youthCardId)) : '')}
+            ${activeNegotiation && activeNegotiation.kind === 'youth' ? buildYouthNegotiationHtml() : (UI.youthCardId ? buildYouthCardHtml(youths.find(y => y.id === UI.youthCardId)) : '')}
             ${youths.length === 0 ? '<p style="font-size:0.76rem;">Aktuell sind alle Jugendspieler hochgezogen. Starte eine neue Scouting-Runde!</p>' : `
             <table class="bmh-table">
                 <thead>
@@ -899,7 +766,7 @@ function buildYouthCampTabHtml() {
                 </thead>
                 <tbody>
                     ${youths.map(y => `
-                        <tr class="youth-row ${youthCardId === y.id ? 'intl-sel' : ''}" data-yid="${y.id}" style="cursor:pointer;" title="Spielerprofil öffnen">
+                        <tr class="youth-row ${UI.youthCardId === y.id ? 'intl-sel' : ''}" data-yid="${y.id}" style="cursor:pointer;" title="Spielerprofil öffnen">
                             <td><strong>${y.pos}</strong></td>
                             <td title="${escAttr(y.name)}">
                                 ${natFlagHtml(youthAsPlayer(y), 10)} <strong>${getAbbrevName(y.name)}</strong> ${skillIconsHtml(youthAsPlayer(y))}<br>
@@ -937,7 +804,7 @@ function bindYouthCampEvents(viewport) {
     }
 
     const openCard = (yid) => {
-        youthCardId = youthCardId === yid ? null : yid;
+        UI.youthCardId = UI.youthCardId === yid ? null : yid;
         activeNegotiation = null;
         renderSquadAndMarketView(viewport);
         document.getElementById('main-viewport').scrollTop = 0;
@@ -945,10 +812,10 @@ function bindYouthCampEvents(viewport) {
     viewport.querySelectorAll('.youth-row').forEach(row => row.addEventListener('click', () => openCard(row.dataset.yid)));
     viewport.querySelectorAll('.btn-promote-youth').forEach(btn => btn.addEventListener('click', (e) => { e.stopPropagation(); openCard(e.currentTarget.dataset.yid); }));
     const closeBtn = document.getElementById('btn-youth-card-close');
-    if (closeBtn) closeBtn.addEventListener('click', () => { youthCardId = null; renderSquadAndMarketView(viewport); });
+    if (closeBtn) closeBtn.addEventListener('click', () => { UI.youthCardId = null; renderSquadAndMarketView(viewport); });
     const offerBtn = document.getElementById('btn-youth-offer');
     if (offerBtn) offerBtn.addEventListener('click', () => {
-        const y = (GameState.youthAcademy.players || []).find(x => x.id === youthCardId);
+        const y = (GameState.youthAcademy.players || []).find(x => x.id === UI.youthCardId);
         if (!y) return;
         if (getClubPlayers().length >= MAX_SQUAD_USER) { alert(`Dein Kader ist voll (${MAX_SQUAD_USER} Spieler). Verkaufe zuerst einen Spieler!`); return; }
         if (isNegoBlocked('youth:' + y.id)) { alert(`${y.name} ist nach den gescheiterten Gesprächen vorerst nicht gesprächsbereit.`); return; }
@@ -961,7 +828,6 @@ function bindYouthCampEvents(viewport) {
 // ==========================================
 // v1.21: NACHWUCHS – SPIELERPROFIL & PROFIVERTRAG
 // ==========================================
-let youthCardId = null;
 
 // Das Talent als "künftiger Profi" (gleiche ID wie nach der Unterschrift -> gleiche Positionen/Fähigkeiten/Nationalität)
 function youthAsPlayer(y) {
@@ -1056,7 +922,7 @@ function bindYouthNegotiation(rerender) {
             if (res.status === 'accepted') {
                 const p = promoteYouthTalent(y.id, years, sal);
                 res.extra.resultTxt = p ? `${y.name} unterschreibt bis ${p.contractUntil} für ${formatMoneyShort(sal)}/J.!` : 'Einigung erzielt.';
-                youthCardId = null;
+                UI.youthCardId = null;
             }
             saveGame();
             renderHeader();
@@ -1094,144 +960,6 @@ function promoteYouthTalent(yid, years = 3, salary = null) {
     return p;
 }
 
-
-// ==========================================
-// MODUL: TRANSFERLISTE, ANGEBOTE & VERKAUFSVERHANDLUNG
-// ==========================================
-const SALE_SCORE = (demand) => 1 / demand;
-
-function startSaleNegotiation(offerId) {
-    const off = (GameState.transferOffers || []).find(o => o.id === offerId && o.status === 'open');
-    if (!off) {
-        alert("Dieses Angebot ist nicht mehr aktiv.");
-        return false;
-    }
-    const p = GameState.players.find(x => x.id === off.playerId);
-    if (!p || p.clubId !== GameState.activeClubId) return false;
-    // Gegenseite akzeptiert maximal off.maxFee -> Anforderung = fee / maxFee (<= 1: Basisangebot ist immer annehmbar)
-    negoStart({
-        kind: 'sale', voice: 'club', key: 'sale:' + off.id, targetId: off.id, name: getAnyClubName(off.clubId),
-        reservation: off.fee / off.maxFee, maxReservation: 1.0, extra: { offerId: off.id },
-        // v1.22: Mehr als sein Budget kann der Käufer auch beim Nachgeben nicht zahlen
-        minReservation: off.fee / Math.max(off.fee, Math.min(off.maxFee * 1.1, (GameState.clubs[off.clubId] || {}).budget || off.maxFee))
-    });
-    return true;
-}
-
-function buildSaleNegotiationHtml() {
-    const n = activeNegotiation;
-    if (!n || n.kind !== 'sale') return '';
-    const off = (GameState.transferOffers || []).find(o => o.id === n.extra.offerId);
-    const p = off ? GameState.players.find(x => x.id === off.playerId) : null;
-    if (!off || !p) return '';
-    return buildNegotiationPanelHtml({
-        title: `💰 VERKAUF: ${p.name} → ${getAnyClubName(off.clubId)}`,
-        infoHtml: `<p>${p.pos} • ${p.age} J. • Stärke ${p.rating.toFixed(1)} • Marktwert <strong>${formatMoneyShort(calculateMarketValue(p))}</strong></p>
-                   <p>Angebot von ${getAnyClubName(off.clubId)}: <strong style="color:#6ee787;">${formatMoneyShort(off.fee)}</strong> • Notverkauf wäre nur ${formatMoneyShort(getQuickSalePrice(p))}</p>
-                   <p style="font-size:0.64rem; color:#d3f9d8;">Das aktuelle Angebot (100%) nimmt der Verein immer an. Höhere Forderungen können ihn verärgern.</p>`,
-        optionsHtml: negoSelectHtml('nego-sale-demand', 'DEINE FORDERUNG', SALE_DEMAND_STEPS.map(s => ({ value: s.value, label: `${formatMoneyShort(Math.round(off.fee * s.value / 50000) * 50000)} (${s.label})` })), n.sel.demand ?? 1.0),
-        submitLabel: 'FORDERUNG STELLEN',
-        successText: n.extra.resultTxt || `${p.name} ist verkauft!`,
-        abortText: `${getAnyClubName(off.clubId)} hat das Angebot zurückgezogen.`
-    });
-}
-
-function bindSaleNegotiation(rerender) {
-    bindNegotiationPanel({
-        onClose: rerender,
-        onSubmit: () => {
-            const n = activeNegotiation;
-            const off = (GameState.transferOffers || []).find(o => o.id === n.extra.offerId);
-            const p = off ? GameState.players.find(x => x.id === off.playerId) : null;
-            if (!off || !p || off.status !== 'open') { activeNegotiation = null; rerender(); return; }
-            const demand = parseFloat(document.getElementById('nego-sale-demand').value) || 1.0;
-            n.sel = { demand };
-            const fee = Math.round(off.fee * demand / 50000) * 50000;
-            const res = negoSubmit(SALE_SCORE(demand), `${formatMoneyShort(fee)}`, (r, mood) => {
-                if (mood === 'angry') return '';
-                const step = findMaxAcceptableStep(SALE_DEMAND_STEPS, v => SALE_SCORE(v), r);
-                return step ? `Der Sportdirektor deutet an: Bis ${formatMoneyShort(Math.round(off.fee * step.value / 50000) * 50000)} würden wir mitgehen.` : '';
-            });
-            const buyerClub = GameState.clubs[off.clubId];
-            if (res.status === 'accepted' && buyerClub && (buyerClub.budget || 0) < fee) {
-                // Käufer kann die Summe nicht (mehr) aufbringen
-                res.status = 'aborted';
-                res.log[res.log.length - 1].hint = `${buyerClub.name} kann maximal ${formatMoneyShort(Math.floor((buyerClub.budget || 0) / 50000) * 50000)} aufbringen – das Angebot ist vom Tisch.`;
-            }
-            if (res.status === 'accepted') {
-                const buyerName = getAnyClubName(off.clubId);
-                const state = finalizePlayerSale(p, off.clubId, fee);
-                off.status = 'accepted';
-                res.extra.resultTxt = state === 'done' ? `${p.name} ist verkauft!` : `${p.name} wechselt zum Fensterstart (${formatGameDate(getTransferWindow().nextOpenISO)}).`;
-                setStatus(state === 'done' ? `💰 ${p.name} für ${formatMoneyShort(fee)} an ${buyerName} verkauft!` : `📝 Verkauf von ${p.name} vereinbart – Wechsel zum Fensterstart.`);
-            } else if (res.status === 'aborted') {
-                off.status = 'withdrawn';
-            }
-            saveGame();
-            renderHeader();
-            rerender();
-        }
-    });
-}
-
-function rejectTransferOffer(offerId) {
-    const off = (GameState.transferOffers || []).find(o => o.id === offerId);
-    if (!off) return;
-    off.status = 'rejected';
-    const p = GameState.players.find(x => x.id === off.playerId);
-    setStatus(`Angebot von ${getAnyClubName(off.clubId)} für ${p ? p.name : 'Spieler'} abgelehnt.`);
-    saveGame();
-}
-
-function bindTransferOfferButtons(viewport, rerender) {
-    viewport.querySelectorAll('.btn-offer-negotiate').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (startSaleNegotiation(e.currentTarget.dataset.oid)) {
-                rerender();
-                document.getElementById('main-viewport').scrollTop = 0;
-            }
-        });
-    });
-    viewport.querySelectorAll('.btn-offer-reject').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            rejectTransferOffer(e.currentTarget.dataset.oid);
-            rerender();
-        });
-    });
-}
-
-function setTransferListed(p, listed, askingMult = 1) {
-    p.transferListed = listed;
-    p.askingMult = askingMult;
-    if (listed) {
-        adjustPlayerMotivation(p, -4);
-        addInbox('📋', `${p.name} auf der Transferliste`, `${p.name} steht ab sofort zum Verkauf (Preisvorstellung ${formatMoneyShort(Math.round(calculateMarketValue(p) * askingMult / 50000) * 50000)}). Angebote anderer Vereine landen hier im Postfach. Der Spieler ist darüber nicht begeistert (-4% Motivation).`, 'transfer');
-    } else {
-        GameState.transferOffers.forEach(o => { if (o.playerId === p.id && o.status === 'open') o.status = 'rejected'; });
-    }
-}
-
-function quickSellPlayer(p) {
-    const price = getQuickSalePrice(p);
-    const w = getTransferWindow();
-    const avgOk = Object.values(GameState.clubs).filter(c => c.id !== GameState.activeClubId && getClubPlayers(c.id).length < MAX_SQUAD_SIZE && (c.budget || 0) >= price);
-    const fitting = avgOk.filter(c => Math.abs(getClubAverageRating(c.id) - p.rating) < 1.0);
-    const pool = fitting.length ? fitting : avgOk;
-    if (pool.length > 0) {
-        const buyer = pool[Math.floor(Math.random() * pool.length)];
-        const state = finalizePlayerSale(p, buyer.id, price);
-        return { name: buyer.name, state };
-    }
-    if (!w.open) return null;
-    bookMoney('transfersIn', price);
-    GameState.tactics.lineup = GameState.tactics.lineup.map(id => (id === p.id ? null : id));
-    GameState.tactics.bench = GameState.tactics.bench.map(id => (id === p.id ? null : id));
-    movePlayerToClub(p, 'free');
-    return { name: 'einen ausländischen Verein', state: 'done' };
-}
-
 // ==========================================
 // SPIELERKARTE
 // ==========================================
@@ -1267,7 +995,7 @@ function buildPlayerCardHtml(p) {
             ${buildPositionsHtml(p, true)}
             ${buildSkillsHtml(p, true)}
             ${buildMotivationCardHtml(p)}
-            ${p.lifeEvent ? `<div class="pc-trait" style="background:${p.lifeEvent.mot >= 0 ? '#d3f9d8' : '#ffe3e3'};"><strong>${p.lifeEvent.icon} Privat:</strong> ${p.name} ${p.lifeEvent.title}${p.lifeEvent.date ? ` (${formatGameDate(p.lifeEvent.date)})` : ''} • Motivation ${p.lifeEvent.mot > 0 ? '+' : ''}${p.lifeEvent.mot}%</div>` : ''}
+            ${p.lifeEvent ? `<div class="pc-trait" style="background:${p.lifeEvent.mot >= 0 ? 'var(--ib-mint)' : '#ffe3e3'};"><strong>${p.lifeEvent.icon} Privat:</strong> ${p.name} ${p.lifeEvent.title}${p.lifeEvent.date ? ` (${formatGameDate(p.lifeEvent.date)})` : ''} • Motivation ${p.lifeEvent.mot > 0 ? '+' : ''}${p.lifeEvent.mot}%</div>` : ''}
             <div class="pc-grid">
                 <div class="pc-cell"><span>LÄNDERSPIELE</span><strong>${natFlagHtml(p, 10)} ${p.caps || 0}</strong><em>${p.intlGoals || 0} Tore${isPlayerCalledUp(p) ? ' • 🌍 nominiert' : ''}</em></div>
                 <div class="pc-cell"><span>SPIELE SAISON</span><strong>${p.seasonApps || 0}</strong><em>${p.seasonMinutes || 0} Min.</em></div>
@@ -1328,14 +1056,14 @@ function bindPlayerCard(viewport, p, rerender) {
         const share = parseFloat(document.getElementById('card-loan-share').value) || 0.75;
         const res = loanOutPlayer(p, share);
         if (!res.ok) { alert(res.msg); return; }
-        playerCardId = null;
+        UI.playerCardId = null;
         saveGame();
         renderHeader();
         setStatus(`🔁 ${p.name} an ${res.buyer} verliehen (+${formatMoneyShort(res.fee)}).`);
         rerender();
     });
     const close = document.getElementById('btn-close-card');
-    if (close) close.addEventListener('click', () => { playerCardId = null; rerender(); });
+    if (close) close.addEventListener('click', () => { UI.playerCardId = null; rerender(); });
     bindTransferOfferButtons(viewport, rerender);
     const contractBtn = document.getElementById('btn-card-contract');
     if (contractBtn) contractBtn.addEventListener('click', () => openContractNegotiationFor(p.id));
@@ -1367,7 +1095,7 @@ function bindPlayerCard(viewport, p, rerender) {
             alert('Aktuell findet sich kein Käufer für diesen Spieler.');
             return;
         }
-        playerCardId = null;
+        UI.playerCardId = null;
         saveGame();
         renderHeader();
         setStatus(res.state === 'done' ? `⚡ ${p.name} für ${formatMoneyShort(price)} verkauft.` : `📝 Verkauf von ${p.name} vereinbart – Wechsel zum Fensterstart.`);
@@ -1380,8 +1108,8 @@ function openContractNegotiationFor(pid) {
     if (!player) return;
     const why = contractExtensionBlockReason(player);
     if (why) { alert(why); return; }
-    contractsSubTab = 'players';
-    contractFilter = 'ALL';
+    UI.contractsSubTab = 'players';
+    UI.contractFilter = 'ALL';
     switchToView('contracts');
     negoStart({ kind: 'contract', voice: 'player', key: 'player:' + pid, targetId: pid, name: player.name, reservation: computePlayerReservation(player, 'contract') });
     renderContractsView(document.getElementById('main-viewport'));
@@ -1394,7 +1122,7 @@ function buildMyTransferListHtml() {
     return `
         ${negoHtml}
         <div class="bmh-box" style="padding:6px;">
-            <h3 style="font-size:0.80rem; color:#184d25; margin-bottom:4px;">📋 MEINE TRANSFERLISTE (${listed.length})</h3>
+            <h3 style="font-size:0.80rem; color:var(--ic-green); margin-bottom:4px;">📋 MEINE TRANSFERLISTE (${listed.length})</h3>
             ${listed.length === 0 ? '<p style="font-size:0.70rem; color:#444;">Keine Spieler gelistet. Tippe im Kader auf einen Spieler → Spielerkarte → „Auf Transferliste“.</p>' : listed.map(p => {
                 const offers = getOpenOffersForPlayer(p.id);
                 return `
@@ -1414,303 +1142,3 @@ function buildMyTransferListHtml() {
         </div>`;
 }
 
-
-// ==========================================
-// TRANSFER SCHRITT 1: ABLÖSE-VERHANDLUNG MIT DEM ABGEBENDEN VEREIN
-// ==========================================
-// Angebotsstufen relativ zur Ablöseforderung (= Marktwert-basierte Ablöse)
-const FEE_STEPS = [0.60, 0.70, 0.80, 0.90, 1.00, 1.10, 1.20, 1.35, 1.50, 1.75, 2.00].map(v => ({
-    value: v,
-    label: v === 1 ? 'Forderung' : `${v > 1 ? '+' : '-'}${Math.round(Math.abs(v - 1) * 100)}%`
-}));
-
-function feeForStep(askingFee, step) {
-    const v = askingFee * step;
-    return v >= 1000000 ? Math.round(v / 100000) * 100000 : Math.round(v / 25000) * 25000;
-}
-
-function isTransferBlocked(pid) {
-    return isNegoBlocked('player:' + pid) || isNegoBlocked('club:' + pid);
-}
-
-// Wie viel (als Vielfaches der Ablöseforderung) will der Verein mindestens?
-function computeSellerReservation(target) {
-    // Steht auf der Transferliste: Der Verein will seinen Preis – kaum Spielraum
-    if (target.aiListed) return negoRandomReservation(0.97, 1.04);
-    const seller = GameState.clubs[target.clubId];
-    let r = negoRandomReservation(0.92, 1.12) + getDifficulty().nego;
-    const sq = [...getClubPlayers(target.clubId)].sort((a, b) => b.rating - a.rating);
-    const rank = sq.findIndex(p => p.id === target.id) + 1;
-    if (rank > 0 && rank <= 3) r += 0.25;          // Leistungsträger
-    else if (rank > 0 && rank <= 6) r += 0.12;
-    if (sq.length <= 18) r += 0.15;                 // dünner Kader
-    const fee = calculateTransferFee(target);
-    if (seller && (seller.budget || 0) < 0) r -= 0.15;              // Verein braucht Geld
-    else if (seller && (seller.budget || 0) > fee * 4) r += 0.05;   // reicher Verein muss nicht verkaufen
-    const seasonEnd = getCurrentSeasonEndYear();
-    if (target.contractUntil === seasonEnd + 1) r -= 0.05;         // Vertrag läuft bald aus
-    const userLeague = GameState.clubs[GameState.activeClubId]?.leagueId;
-    if (seller && seller.leagueId === userLeague) r += 0.05;       // ungern an direkte Konkurrenz
-    r += 0.10;                                                     // steht nicht zum Verkauf -> Aufschlag
-    return Math.max(0.6, r);
-}
-
-// ==========================================
-// SPIELER-ZUSAGE: Reihenfolge wie im echten Fußball – zuerst der Spieler (Gehalt), dann der Verein (Ablöse).
-// Lehnt der Verein ab, bleibt die Zusage des Spielers ca. 2 Spieltage/Wochen bestehen.
-// ==========================================
-const PLAYER_COMMIT_TICKS = 2;
-
-function getPlayerCommit(pid, kind) {
-    const all = GameState.playerCommits;
-    const c = all && all[pid];
-    if (!c) return null;
-    if ((GameState.meta.tick || 0) >= c.untilTick) { delete all[pid]; return null; }
-    if (kind && c.kind !== kind) return null;
-    // Spieler inzwischen bei einem anderen Verein? Dann ist die Zusage hinfällig
-    const pl = GameState.players.find(x => x.id === pid);
-    if (!pl || (c.sellerId && pl.clubId !== c.sellerId)) { delete all[pid]; return null; }
-    return c;
-}
-function setPlayerCommit(pid, kind, terms) {
-    if (!GameState.playerCommits || typeof GameState.playerCommits !== 'object') GameState.playerCommits = {};
-    const pl = GameState.players.find(x => x.id === pid);
-    GameState.playerCommits[pid] = { kind, ...terms, sellerId: pl ? pl.clubId : null, untilTick: (GameState.meta.tick || 0) + PLAYER_COMMIT_TICKS };
-}
-function clearPlayerCommit(pid) {
-    if (GameState.playerCommits) delete GameState.playerCommits[pid];
-}
-function playerCommitLeftText(c) {
-    const left = Math.max(1, (c.untilTick || 0) - (GameState.meta.tick || 0));
-    return left === 1 ? 'noch 1 Spieltag/Woche' : `noch ${left} Spieltage/Wochen`;
-}
-
-function startTransferNegotiation(target) {
-    const asking = calculateTransferFee(target);
-    const commit = asking > 0 ? getPlayerCommit(target.id, 'transfer') : null;
-    // Liegt schon eine Spielerzusage vor, bleibt die Konkurrenz von damals bestehen
-    const rivals = commit ? (commit.rivals || []) : rollTransferRivals(target, asking);
-    if (!commit && rivals.length > 0) {
-        addInbox('⚔️', `Konkurrenz um ${target.name}`, `Bei den Gesprächen um ${target.name} haben auch ${rivals.map(r => r.name).join(' und ')} Interesse angemeldet. Am Ende entscheiden der Spieler und sein Verein.`, 'transfer');
-    }
-    if (asking <= 0) {
-        // Vereinslos / Vertrag ausgelaufen: direkt mit dem Spieler verhandeln
-        negoStart({ kind: 'transfer', voice: 'player', key: 'player:' + target.id, targetId: target.id, name: target.name, reservation: computePlayerReservation(target, 'transfer'), extra: { agreedFee: 0, rivals, asking: 0 } });
-        return;
-    }
-    if (commit) {
-        // Spieler hat bereits zugesagt -> direkt zur Ablöse-Verhandlung mit dem Verein
-        startTransferFeeStep(target, asking, rivals, { salary: commit.salary, years: commit.years, bonus: commit.bonus });
-        return;
-    }
-    // Schritt 1/2: Verhandlung mit dem Spieler
-    negoStart({
-        kind: 'transfer', voice: 'player', key: 'player:' + target.id, targetId: target.id, name: target.name,
-        reservation: computePlayerReservation(target, 'transfer'),
-        extra: { agreedFee: null, playerFirst: true, rivals, asking, sellerId: target.clubId }
-    });
-}
-
-// Schritt 2/2: Verhandlung mit dem Verein über die Ablöse (Spielerbedingungen stehen fest)
-function startTransferFeeStep(target, asking, rivals, playerTerms) {
-    negoStart({
-        kind: 'transferFee', voice: 'seller', key: 'club:' + target.id, targetId: target.id,
-        name: GameState.clubs[target.clubId]?.name || 'Verein',
-        reservation: computeSellerReservation(target),
-        sel: { fee: 1.0 },
-        extra: { askingFee: asking, sellerId: target.clubId, rivals, playerTerms }
-    });
-}
-
-function buildTransferFeeNegotiationHtml() {
-    const n = activeNegotiation;
-    const target = GameState.players.find(p => p.id === n.targetId);
-    const club = GameState.clubs[GameState.activeClubId];
-    if (!target || !club) return '';
-    const asking = n.extra.askingFee;
-    const seller = GameState.clubs[n.extra.sellerId];
-    const opts = FEE_STEPS.map(s => ({ value: s.value, label: `${formatMoneyShort(feeForStep(asking, s.value))} (${s.label})` }));
-    return buildNegotiationPanelHtml({
-        title: `💼 ABLÖSE: ${target.name} (${seller ? seller.name : ''})`,
-        infoHtml: `<p>Pos: <strong>${target.pos}</strong> | Stärke: <strong>${target.rating.toFixed(1)}</strong> | Alter: <strong>${target.age}</strong> | Vertrag bis <strong>${target.contractUntil}</strong></p>
-                   <p>Marktwert: <strong>${formatMoneyShort(calculateMarketValue(target))}</strong> • Ablöseforderung: <strong>${formatMoneyShort(asking)}</strong> • Dein Budget: <strong>${formatMoneyShort(club.budget)}</strong></p>
-                     ${n.extra.playerTerms ? `<p>✅ ${target.name} hat zugesagt: <strong>${formatMoneyShort(n.extra.playerTerms.salary)}/J.</strong>, ${n.extra.playerTerms.years} J.${n.extra.playerTerms.bonus ? `, ${formatMoneyShort(n.extra.playerTerms.bonus)} Handgeld` : ''}</p>` : ''}
-                     <p style="font-size:0.64rem; color:#d3f9d8;">Schritt 2/2: Einigung mit ${seller ? seller.name : 'dem Verein'} über die Ablöse. Dazu kommen 8 % Beraterhonorar auf die Ablöse. Scheitert die Verhandlung, gilt die Zusage des Spielers ${(() => { const c = getPlayerCommit(target.id, 'transfer'); return c ? playerCommitLeftText(c) : 'noch ca. 2 Spieltage'; })()} – in dieser Zeit kannst du es erneut beim Verein versuchen.</p>
-                     ${buildRivalsInfoHtml(n.extra.rivals)}`,
-        optionsHtml: negoSelectHtml('nego-fee', 'DEIN ABLÖSE-ANGEBOT', opts, n.sel.fee ?? 1.0),
-        submitLabel: 'ABLÖSE ANBIETEN',
-        successText: n.extra.resultTxt || 'Ablöse vereinbart!',
-        abortText: n.extra.commitKept
-            ? `${seller ? seller.name : 'Der Verein'} hat die Gespräche abgebrochen. Die Zusage von ${target.name} gilt ${n.extra.commitKept} – ab dem nächsten Spieltag/der nächsten Woche kannst du erneut mit dem Verein verhandeln.`
-            : `${seller ? seller.name : 'Der Verein'} hat die Gespräche abgebrochen. Ein neuer Versuch ist frühestens in 3 Wochen/Spielen möglich.`
-    });
-}
-
-function bindTransferFeeNegotiation(rerender) {
-    // Eigener Weiter-Button nach Einigung: in Schritt 2 wechseln
-    bindNegotiationPanel({
-        onClose: () => {
-            rerender();
-        },
-        onSubmit: () => {
-            const n = activeNegotiation;
-            const target = GameState.players.find(p => p.id === n.targetId);
-            const club = GameState.clubs[GameState.activeClubId];
-            if (!target || !club) return;
-            const step = parseFloat(document.getElementById('nego-fee').value) || 1.0;
-            n.sel = { fee: step };
-            const fee = feeForStep(n.extra.askingFee, step);
-            const terms = n.extra.playerTerms || { salary: 0, years: 3, bonus: 0 };
-            const need = getSigningTotalCost(fee, terms.bonus);
-            if (club.budget < need) {
-                alert(`Nicht genügend Budget! Benötigt: ${formatMoneyShort(need)} (Ablöse ${formatMoneyShort(fee)} + Beraterhonorar ${formatMoneyShort(getAgentFee(fee))}${terms.bonus ? ' + Handgeld ' + formatMoneyShort(terms.bonus) : ''}). (kein Versuch verbraucht)`);
-                return;
-            }
-            const res = negoSubmit(step, formatMoneyShort(fee), (r, mood) => {
-                const ok = FEE_STEPS.find(s => s.value >= r - 1e-9);
-                if (mood === 'angry') return ok ? '' : 'Der Verein betrachtet den Spieler als praktisch unverkäuflich.';
-                if (!ok) return 'Sportdirektor: „Für keine Summe, die Sie bieten können – er ist unverkäuflich.“';
-                return `Sportdirektor: „Für ${formatMoneyShort(feeForStep(n.extra.askingFee, ok.value))} wären wir dabei.“`;
-            });
-            if (res.status !== 'accepted') escalateRivals(n.extra.rivals, n.extra.askingFee, 0.45);
-            if (res.status === 'accepted') {
-                clearPlayerCommit(target.id);
-                const rivals = n.extra.rivals || [];
-                if (!n.extra.playerTerms) {
-                    // Sicherheitsnetz (alter Verhandlungsstand): Spielerverhandlung nachholen
-                    negoStart({
-                        kind: 'transfer', voice: 'player', key: 'player:' + target.id, targetId: target.id, name: target.name,
-                        reservation: computePlayerReservation(target, 'transfer'),
-                        extra: { agreedFee: fee, rivals, asking: n.extra.askingFee }
-                    });
-                } else if (rivals.length > 0) {
-                    startTransferBid(target, { asking: n.extra.askingFee, fee, salary: terms.salary, years: terms.years, bonus: terms.bonus, rivals });
-                } else {
-                    const state = finalizeUserSigning(target, fee, terms.salary, terms.years, terms.bonus);
-                    res.extra.resultTxt = state === 'done'
-                        ? `Transfer perfekt! ${target.name} wechselt zu ${club.name}.`
-                        : `Vorvertrag unterschrieben! ${target.name} wechselt am ${formatGameDate(getTransferWindow().nextOpenISO, true)}.`;
-                }
-                setStatus(`💼 Ablöse ${formatMoneyShort(fee)} mit ${getAnyClubName(n.extra.sellerId)} vereinbart.`);
-            } else if (res.status === 'aborted') {
-                const c = getPlayerCommit(target.id, 'transfer');
-                if (c) {
-                    blockNego('club:' + target.id, 1);      // Zusage des Spielers läuft noch: erneuter Versuch ab nächster Woche
-                    res.extra.commitKept = playerCommitLeftText(c);
-                }
-            }
-            saveGame();
-            rerender();
-        }
-    });
-}
-
-
-// ==========================================
-// GEMEINSAMES VERHANDLUNGS-PANEL FÜR TRANSFERS (Transfermarkt & Kaderansicht)
-// ==========================================
-function buildTransferNegotiationPanelHtml() {
-    const n = activeNegotiation;
-    if (!n) return '';
-    if (n.kind === 'transferFee') return buildTransferFeeNegotiationHtml();
-    if (n.kind === 'transferBid') return buildTransferBidHtml();
-    if (n.kind === 'loan') return buildLoanNegotiationHtml();
-    if (n.kind === 'loanPlayer') return buildLoanPlayerNegotiationHtml();
-    if (n.kind === 'loanBid') return buildLoanBidHtml();
-    if (n.kind !== 'transfer') return '';
-    const club = GameState.clubs[GameState.activeClubId];
-    const target = GameState.players.find(p => p.id === n.targetId);
-    if (!target || !club) return '';
-    const fee = n.extra.agreedFee || 0;
-    const playerFirst = Boolean(n.extra.playerFirst);
-    const sellerName = target.clubId === 'free' ? 'Vereinslos (Ablösefrei)' : (GameState.clubs[target.clubId]?.name || 'Unbekannt');
-    const canAfford = club.budget >= getSigningTotalCost(fee, 0);
-    const w = getTransferWindow();
-    const delayed = target.clubId !== 'free' && !w.open;
-    return buildNegotiationPanelHtml({
-        title: `✍️ TRANSFER: ${target.name}`,
-        infoHtml: `<p>Pos: <strong>${target.pos}</strong> | Stärke: <strong>${target.rating.toFixed(1)}</strong> | Alter: <strong>${target.age}</strong> | Verein: <strong>${sellerName}</strong></p>
-                   ${playerFirst
-                       ? `<p>Ablöseforderung von ${sellerName}: <strong>${formatMoneyShort(n.extra.asking || 0)}</strong> (+8 % Beraterhonorar) • Budget: ${formatMoneyShort(club.budget)}</p>
-                   <p style="font-size:0.64rem; color:#d3f9d8;">Schritt 1/2: Zuerst verhandelst du mit dem Spieler über seinen Vertrag. Sagt er zu, verhandelst du danach mit ${sellerName} über die Ablöse. Seine Zusage gilt ca. 2 Spieltage/Wochen.</p>`
-                       : `<p>${fee === 0 ? '✅ Ablösefrei' : `✅ Ablöse mit ${sellerName} vereinbart: <strong style="color:${canAfford ? '#6ee787' : '#ff8787'};">${formatMoneyShort(fee)}</strong>`} • Budget: ${formatMoneyShort(club.budget)}</p>
-                   <p style="font-size:0.64rem; color:#d3f9d8;">${fee === 0 ? 'Schritt 1/1' : 'Schritt 2/2'}: Jetzt verhandelst du mit dem Spieler über seinen Vertrag.${fee > 0 ? ' Dazu kommen 8% Beraterhonorar auf die Ablöse.' : ''}</p>`}
-                   ${delayed ? `<p style="font-size:0.66rem; color:#ffe066;">⚠️ Transferfenster geschlossen – der Wechsel erfolgt erst am ${formatGameDate(w.nextOpenISO, true)} (Vorvertrag).</p>` : ''}
-                   ${buildRivalsInfoHtml(n.extra.rivals)}
-                   <p>Aktuelles Gehalt: ${formatMoneyShort(target.salary || 0)}/J. • Marktüblich: <strong>${formatMoneyShort(getPlayerReferenceSalary(target))}/J.</strong> •Kader: ${getClubPlayers().length}/${MAX_SQUAD_USER}</p>`,
-        optionsHtml: buildPlayerNegoOptions(target, 'transfer'),
-        successText: n.extra.resultTxt || (playerFirst ? `${target.name} sagt zu – jetzt mit ${sellerName} über die Ablöse verhandeln!` : `Transfer perfekt! ${target.name} wechselt zu ${club.name}.`),
-        abortText: `${target.name} hat abgesagt – der Transfer ist geplatzt (keine Ablöse gezahlt). Ein neuer Versuch ist frühestens in 3 Wochen/Spielen möglich.`
-    });
-}
-
-function bindTransferNegotiationPanel(rerender) {
-    const n = activeNegotiation;
-    if (!n) return;
-    if (n.kind === 'transferFee') {
-        bindTransferFeeNegotiation(rerender);
-        return;
-    }
-    if (n.kind === 'transferBid') {
-        bindTransferBid(rerender);
-        return;
-    }
-    if (n.kind === 'loan') {
-        bindLoanNegotiation(rerender);
-        return;
-    }
-    if (n.kind === 'loanPlayer') {
-        bindLoanPlayerNegotiation(rerender);
-        return;
-    }
-    if (n.kind === 'loanBid') {
-        bindLoanBid(rerender);
-        return;
-    }
-    if (n.kind !== 'transfer') return;
-    bindNegotiationPanel({
-        onClose: rerender,
-        onSubmit: () => {
-            const club = GameState.clubs[GameState.activeClubId];
-            const target = GameState.players.find(p => p.id === activeNegotiation.targetId);
-            if (!club || !target) return;
-if (getClubPlayers().length >= MAX_SQUAD_USER) {
-                alert(`Dein Kader ist voll (${MAX_SQUAD_USER} Spieler).`);
-                return;
-            }
-            const sel = readPlayerNegoSelection();
-            activeNegotiation.sel = sel;
-            const fee = activeNegotiation.extra.agreedFee || 0;
-            const need = getSigningTotalCost(fee, sel.bonus);
-            if (club.budget < need) {
-                alert(`Nicht genügend Budget! Benötigt: ${formatMoneyShort(need)} (Ablöse${fee > 0 ? ' + Beraterhonorar' : ''} + Handgeld). (kein Versuch verbraucht)`);
-                return;
-            }
-            const salary = salaryForStep(target, sel.salary);
-            const offerLabel = `${formatMoneyShort(salary)}/J., ${sel.years} J.${sel.bonus > 0 ? ', ' + formatMoneyShort(sel.bonus) + ' HG' : ''}`;
-            const rivals = activeNegotiation.extra.rivals || [];
-            const res = negoSubmit(playerOfferScore(target, sel.salary, sel.years, sel.bonus), offerLabel, playerHintBuilder(target, sel));
-            if (res.status !== 'accepted') escalateRivals(rivals, activeNegotiation.extra.asking || fee, 0.40);
-            if (res.status === 'accepted' && activeNegotiation.extra.playerFirst) {
-                // Spieler sagt zu -> Zusage merken, weiter zur Ablöse-Verhandlung mit dem Verein
-                const terms = { salary, years: sel.years, bonus: sel.bonus };
-                setPlayerCommit(target.id, 'transfer', { ...terms, rivals });
-                startTransferFeeStep(target, activeNegotiation.extra.asking || calculateTransferFee(target), rivals, terms);
-                setStatus(`✍️ ${target.name} sagt zu – jetzt mit ${getAnyClubName(target.clubId)} über die Ablöse verhandeln.`);
-            } else if (res.status === 'accepted') {
-                if (rivals.length > 0) {
-                    // Konkurrenz im Spiel: Bieterkampf – Spieler und Verein entscheiden
-                    startTransferBid(target, { asking: activeNegotiation.extra.asking || fee, fee, salary, years: sel.years, bonus: sel.bonus, rivals });
-                } else {
-                    const state = finalizeUserSigning(target, fee, salary, sel.years, sel.bonus);
-                    res.extra.resultTxt = state === 'done'
-                        ? `Transfer perfekt! ${target.name} wechselt zu ${club.name}.`
-                        : `Vorvertrag unterschrieben! ${target.name} wechselt am ${formatGameDate(getTransferWindow().nextOpenISO, true)}.`;
-                }
-            }
-            saveGame();
-            renderHeader();
-            rerender();
-        }
-    });
-}

@@ -119,7 +119,7 @@ function processStadiumProject() {
     else if (proj.type === 'heating') st.heating = true;
     const delays = (proj.log || []).reduce((s, l) => s + l.days, 0);
     addInbox('🏗️', 'Stadionausbau abgeschlossen', `Die Bauarbeiten sind beendet: „${proj.title}“ ist ab sofort in Betrieb – Eröffnung am ${formatGameDate(proj.etaISO, true)}. Kapazität: ${(st.capacity || 0).toLocaleString('de-DE')} Plätze.${delays !== 0 ? ` Durch Vorkommnisse auf der Baustelle hat sich die Bauzeit insgesamt um ${delays > 0 ? '+' : ''}${delays} Tage verändert.` : ''}`, 'stadium', proj.etaISO);
-    if (typeof changeFanMood === 'function') changeFanMood(2, 'Stadionausbau eröffnet');
+    changeFanMood(2, 'Stadionausbau eröffnet');
     GameState.stadiumProject = null;
 }
 
@@ -171,3 +171,145 @@ function rollStadiumConstructionEvent() {
     if (ev.cost) bookMoney('stadium', -ev.cost);
     addInbox(ev.icon, `Baustellen-Ticker: ${ev.title}`, `${ev.text}\n${days > 0 ? `⏳ Verzögerung: +${days} Tage` : `⚡ Beschleunigung: ${days} Tage`}${ev.cost ? ` • Zusatzkosten: ${formatMoneyShort(ev.cost)}` : ''}.\nNeues voraussichtliches Fertigstellungsdatum (${proj.title}): ${formatGameDate(proj.etaISO, true)} (vorher ${formatGameDate(oldEta)}).`, 'stadium');
 }
+
+// ==========================================
+// MODUL: STADION & AUSBAU
+// ==========================================
+function renderStadiumView(viewport) {
+    const club = GameState.clubs[GameState.activeClubId];
+    if (!club) return;
+    ensureClubStadiumInitialized();
+    const st = club.stadium;
+    const forecast = calculateStadiumForecast(club);
+    const proj = GameState.stadiumProject && GameState.stadiumProject.clubId === club.id ? GameState.stadiumProject : null;
+    const maxCap = getStadiumMaxCapacity(club);
+
+    let projectHtml = "";
+    if (proj) {
+        const info = getStadiumProjectInfo(proj);
+        projectHtml = `
+            <div class="bmh-box" style="background:var(--ib-pale); border-color:var(--ibd-green2);">
+                <h3 style="font-size:0.84rem; color:var(--ic-green);">🏗️ AKTIVES BAUPROJEKT</h3>
+                <p style="font-size:0.78rem; margin-top:4px;"><strong>${proj.title}</strong></p>
+                <div class="progress-bar-wrap">
+                    <div class="progress-bar-fill" style="width:${info.pct}%;"></div>
+                </div>
+                <p style="font-size:0.72rem;">Baubeginn: <strong>${formatGameDate(proj.startISO, true)}</strong><br>
+                   Voraussichtliche Fertigstellung: <strong>ca. ${formatGameDate(info.etaISO, true)}</strong> (noch <strong>${info.remainingDays} Tage</strong>)</p>
+                ${(proj.log && proj.log.length) ? `<p style="font-size:0.64rem; color:#333; margin-top:4px;">${proj.log.map(l => `${l.days > 0 ? '⏳' : '⚡'} ${l.title}: ${l.days > 0 ? '+' : ''}${l.days} Tage`).join('<br>')}</p>` : '<p style="font-size:0.62rem; color:#555; margin-top:4px;">Auf Baustellen kann immer etwas passieren – Verzögerungen und Beschleunigungen landen im Postfach.</p>'}
+            </div>
+        `;
+    }
+    const upgrades = STADIUM_UPGRADES.map(up => ({ up, offer: getUpgradeOffer(club, up) }));
+    viewport.innerHTML = `
+        <h2 class="section-title">🏟️ ${escHtml(getStadiumDisplayName(club).toUpperCase())}</h2>${GameState.sponsors.naming ? `<p style="font-size:0.62rem; color:#444; margin:-4px 0 6px 0;">Traditionsname: ${escHtml(st.name)} • Namenssponsor ${escHtml(GameState.sponsors.naming.name)} bis ${GameState.sponsors.naming.untilYear}</p>` : ''}
+        <button id="btn-view-stadium" type="button" class="bmh-btn primary" style="width:100%; margin-bottom:8px; padding:10px;">🏟️ STADION ANSEHEN</button>
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <span class="kpi-label">GESAMTKAPAZITÄT</span>
+                <span class="kpi-value">${(st.capacity || 0).toLocaleString('de-DE')} <span style="font-size:0.62rem;">/ max. ${maxCap.toLocaleString('de-DE')}</span></span>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-label">STEH / SITZ</span>
+                <span class="kpi-value">${(st.standing || 0).toLocaleString('de-DE')} / ${(st.seated || 0).toLocaleString('de-DE')}</span>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-label">ÜBERDACHUNG</span>
+                <span class="kpi-value">${st.roof ? '✅ Ja' : '❌ Nein'}</span>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-label">VIP-LOGEN</span>
+                <span class="kpi-value">Stufe ${st.vipLevel || 0} / 3</span>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-label">RASENHEIZUNG</span>
+                <span class="kpi-value">${st.heating ? '✅ Ja' : (clubHasTopPitch(club) ? '✅ Großstadion' : '❌ Nein')}</span>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-label">STADION-UNTERHALT / JAHR</span>
+                <span class="kpi-value">${formatMoneyShort(getStadiumUpkeep(club))}</span>
+            </div>
+        </div>
+        <div class="bmh-box">
+            <h3 style="font-size:0.84rem; margin-bottom:4px;">🎟️ EINTRITTSPREIS & ZUSCHAUER-PROGNOSE</h3>
+            <div class="price-control-row">
+                <button id="btn-price-down" class="bmh-btn small-btn">- 2 €</button>
+                <div style="text-align:center;">
+                    <span style="font-size:0.66rem; color:#444; display:block;">BASIS-TICKETPREIS</span>
+                    <strong style="font-size:1.05rem; color:var(--ic-green);">${st.ticketPrice} €</strong>
+                </div>
+                <button id="btn-price-up" class="bmh-btn small-btn">+ 2 €</button>
+            </div>
+            <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:4px; margin-bottom:8px;">
+                <button class="sort-btn btn-quick-price" data-price="18">18 €</button>
+                <button class="sort-btn btn-quick-price" data-price="25">25 €</button>
+                <button class="sort-btn btn-quick-price" data-price="32">32 €</button>
+                <button class="sort-btn btn-quick-price" data-price="40">40 €</button>
+            </div>
+            <div style="background:var(--ib-light); border:1px solid #767a77; padding:6px 8px; font-size:0.75rem;">
+                <p>Erwartete Auslastung: <strong>${forecast.occupancyPct}%</strong> (${forecast.totalVisitors.toLocaleString('de-DE')} Zuschauer)</p>
+                <p style="margin-top:2px;">Geschätzte Einnahme / Heimspiel: <strong style="color:var(--ic-green);">+${formatMoneyShort(forecast.totalMatchRevenue)}</strong></p>
+                <p style="margin-top:2px;">Fan-Stimmung: <strong>${getFanMoodInfo().icon} ${Math.round(getFanMood())}%</strong> • Fairer Preis ca. ${getIdealTicketPrice(club)} € ${st.ticketPrice > getIdealTicketPrice(club) + 1 ? '<span style="color:#a82424;">(zu teuer – Fans werden nach jedem Heimspiel unzufriedener)</span>' : (st.ticketPrice < getIdealTicketPrice(club) - 1 ? '<span style="color:var(--ic-green);">(günstig – Fans freuen sich)</span>' : '')}</p>
+            </div>
+        </div>
+        ${projectHtml}
+        <div class="bmh-box">
+            <h3 style="font-size:0.84rem; margin-bottom:2px;">🏗️ STADION-AUSBAU</h3>
+            <p style="font-size:0.62rem; color:#444; margin-bottom:6px;">Bauzeit in Tagen – Einweihung nach dem genannten Datum. Pro Verein ist eine Obergrenze von ${maxCap.toLocaleString('de-DE')} Plätzen genehmigt.</p>
+            ${upgrades.map(({ up, offer }) => {
+                const canAfford = club.budget >= offer.cost;
+                const disabled = Boolean(proj) || Boolean(offer.blocked) || !canAfford;
+                const eta = toISODate(addDaysDate(fromISODate(GameState.meta.currentDate || getCurrentGameDate()), offer.days));
+                return `
+                <div class="sponsor-card">
+                    <div class="sponsor-card-header">
+                        <strong style="font-size:0.78rem;">${offer.title}</strong>
+                        <span class="sponsor-tag">${offer.blocked ? '—' : offer.days + ' TAGE'}</span>
+                    </div>
+                    <p style="font-size:0.7rem; color:#444;">${up.desc}</p>
+                    ${offer.blocked ? '' : `<p style="font-size:0.64rem; color:var(--ic-green); margin-top:2px;">Fertigstellung bei Baustart heute: ca. ${formatGameDate(eta, true)}</p>`}
+                    <button class="bmh-btn primary small-btn btn-build-stadium" data-id="${up.id}" style="width:100%; margin-top:6px;" ${disabled ? 'disabled' : ''}>
+                        ${offer.blocked ? `🚫 ${offer.blocked}` : (proj ? '⏳ BAUSTELLE LÄUFT' : (canAfford ? `🔨 BAUEN (${formatMoneyShort(offer.cost)})` : `❌ ZU TEUER (${formatMoneyShort(offer.cost)})`))}
+                    </button>
+                </div>
+            `}).join('')}
+        </div>
+    `;
+    const setTicketPrice = (newPrice) => {
+        st.ticketPrice = Math.max(10, Math.min(70, newPrice));
+        saveGame();
+        renderStadiumView(viewport);
+    };
+    document.getElementById('btn-view-stadium').addEventListener('click', () => showStadiumView(club));
+    document.getElementById('btn-price-down').addEventListener('click', () => setTicketPrice((st.ticketPrice || 24) - 2));
+    document.getElementById('btn-price-up').addEventListener('click', () => setTicketPrice((st.ticketPrice || 24) + 2));
+    document.querySelectorAll('.btn-quick-price').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            setTicketPrice(parseInt(e.currentTarget.dataset.price, 10));
+        });
+    });
+    document.querySelectorAll('.btn-build-stadium').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            if (GameState.stadiumProject) {
+                alert("Es läuft bereits ein Stadion-Bauprojekt!");
+                return;
+            }
+            const up = STADIUM_UPGRADES.find(u => u.id === e.currentTarget.dataset.id);
+            if (!up) return;
+            const offer = getUpgradeOffer(club, up);
+            if (offer.blocked) return;
+            if (club.budget < offer.cost) {
+                alert("Nicht genügend Budget für diesen Ausbau!");
+                return;
+            }
+            const p = startStadiumProject(club, up);
+            if (!p) return;
+            addInbox('🏗️', `Bauauftrag erteilt: ${offer.title}`, `Baubeginn ist heute (${formatGameDate(p.startISO, true)}). Die Bauzeit beträgt ${offer.days} Tage – voraussichtliche Fertigstellung ca. ${formatGameDate(p.etaISO, true)}. Kosten: ${formatMoneyShort(offer.cost)}. Unterwegs kann es zu Verzögerungen (oder mit etwas Glück Beschleunigungen) kommen.`, 'stadium');
+            saveGame();
+            renderHeader();
+            setStatus(`🏗️ Bauauftrag erteilt: ${offer.title} – ca. ${formatGameDate(p.etaISO)} fertig`);
+            renderStadiumView(viewport);
+        });
+    });
+}
+

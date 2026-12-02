@@ -232,10 +232,6 @@ function buildSlotIndexWithMeta(id, gs) {
     return list;
 }
 
-function updateSlotMeta(id, gs) {
-    return setSlotIndex(buildSlotIndexWithMeta(id, gs));
-}
-
 // Spielstand + Slot-Index (+ optional aktiver Slot / Datenbank) gemeinsam speichern.
 // Rückgabe: Promise<boolean>
 function saveSlotAtomic(id, saveText, gs, opts = {}) {

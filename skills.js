@@ -32,10 +32,10 @@ let starPosCache = null;
 function getStarSecondPositions(p) {
     if (!starPosCache) {
         starPosCache = new Map();
-        const norm = typeof natNormName === 'function' ? natNormName : (s) => String(s || '').toLowerCase();
+        const norm = natNormName;
         Object.keys(STAR_SECOND_POS).forEach(n => starPosCache.set(norm(n), STAR_SECOND_POS[n]));
     }
-    const norm = typeof natNormName === 'function' ? natNormName : (s) => String(s || '').toLowerCase();
+    const norm = natNormName;
     return starPosCache.get(norm(p.name)) || null;
 }
 
@@ -50,7 +50,7 @@ function getNaturalSecondPositions(p) {
     if (star) return star.filter(x => x !== p.pos && x !== 'TW').slice(0, MAX_PLAYER_POSITIONS - 1);
     const cands = (POS_GROUPS[p.pos] || []).filter(x => x !== p.pos && x !== 'TW');
     if (!cands.length) return [];
-    const h = traitHash(String(p.id) + ':pos');
+    const h = hashString(String(p.id) + ':pos');
     const r = h % 100;
     const n = r < 45 ? 1 : (r < 60 ? 2 : 0);
     const out = [];
@@ -167,7 +167,7 @@ function skillEligible(p, key) {
 // Angeborene Fähigkeiten: fest aus der Spieler-ID (kein Speicher nötig). Etwa jeder Vierte hat eine, wenige zwei.
 function getInnateSkills(p) {
     if (!p) return [];
-    const h = traitHash(String(p.id) + ':skill');
+    const h = hashString(String(p.id) + ':skill');
     const r = h % 100;
     const n = r < 22 ? 1 : (r < 27 ? 2 : 0);
     if (!n) return [];
@@ -222,14 +222,6 @@ function getSkillTeamBonus() {
     const n = getLineupPlayers().filter(p => hasSkill(p, 'stratege')).length;
     return Math.min(0.06, n * 0.03);
 }
-function getSkillGoalMult() {
-    let m = 0;
-    getLineupPlayers().forEach(p => {
-        if (hasSkill(p, 'freistoss')) m += 0.02;
-        if (hasSkill(p, 'elfmeter')) m += 0.015;
-    });
-    return 1 + Math.min(0.06, m);
-}
 // Elfmeterschießen: { shoot: Treffer-Bonus der eigenen Schützen, keep: Abzug für die gegnerischen Schützen }
 function getPenaltySkillBonus(clubId) {
     if (clubId !== GameState.activeClubId) return { shoot: 0, keep: 0 };
@@ -245,7 +237,7 @@ function getSkillFatigueFactor(p) {
 
 // ---------- Lernen im Training ----------
 function skillAttrFactor(p, attr) {
-    const v = typeof getPlayerAttr === 'function' ? getPlayerAttr(p, attr) : getBaseRating(p);
+    const v = getPlayerAttr(p, attr);
     if (v === null || v === undefined) return 0;
     if (v >= 7) return 1.3;
     if (v >= 6) return 1;

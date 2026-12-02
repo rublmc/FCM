@@ -131,7 +131,6 @@ const INTERVIEW_REACTIONS = {
     angry: ['Der Reporter weicht zurück: „Das schreibe ich so auf.“', 'Der Pressesprecher schaut betreten auf den Boden.', 'Es herrscht betretenes Schweigen im Saal.']
 };
 
-
 // ==========================================
 // ERWEITERUNG: neue Antwort-Typen, zusätzliche Antworten, 30 neue Fragen
 // ==========================================
@@ -450,7 +449,7 @@ function buildPreInterviewCtx(ev) {
 }
 
 function shouldTriggerInterview(kind, ctx) {
-    if (typeof getSetting === 'function' && !getSetting('interviews')) return false;
+    if (!getSetting('interviews')) return false;
     ensureBoardPress();
     const iv = GameState.interviews;
     const tick = GameState.meta.tick || 0;
@@ -533,7 +532,7 @@ function startInterview(ctx, afterFn) {
     GameState.interviews.lastTick = GameState.meta.tick || 0;
     GameState.interviews.count = (GameState.interviews.count || 0) + 1;
     const userCountry = getLeagueCountry(GameState.clubs[GameState.activeClubId]?.leagueId);
-    const paper = (typeof NEWSPAPER_NAMES !== 'undefined' && NEWSPAPER_NAMES[userCountry]) || 'SPORT-KURIER';
+    const paper = NEWSPAPER_NAMES[userCountry] || 'SPORT-KURIER';
     interviewState = {
         ctx,
         questions: pickQuestions(ctx),
@@ -549,7 +548,7 @@ function startInterview(ctx, afterFn) {
     interviewState.answers = interviewState.questions.map(pickAnswerSubset);
     renderHeader();
     switchToView('interview');
-    if (typeof SoundFX !== 'undefined') SoundFX.playUi('on');
+    SoundFX.playUi('on');
 }
 
 function chooseInterviewAnswer(ansIdx) {
@@ -566,7 +565,7 @@ function chooseInterviewAnswer(ansIdx) {
     if (m) getClubPlayers().forEach(pl => adjustPlayerMotivation(pl, Math.round(m / 2)));
     st.reaction = INTERVIEW_REACTIONS[style][Math.floor(Math.random() * INTERVIEW_REACTIONS[style].length)];
     st.lastEff = { b, f, p, m };
-    if (typeof SoundFX !== 'undefined') SoundFX.playNegotiation(style === 'funny' ? 'happy' : (style === 'angry' ? 'angry' : (style === 'provocative' ? 'skeptical' : 'positive')));
+    SoundFX.playNegotiation(style === 'funny' ? 'happy' : (style === 'angry' ? 'angry' : (style === 'provocative' ? 'skeptical' : 'positive')));
 }
 
 function nextInterviewStep() {
@@ -600,16 +599,6 @@ function finishInterview() {
     saveGame();
     if (typeof after === 'function') after();
     else switchToView('office');
-}
-
-// Für automatische Tests
-function autoAnswerInterview() {
-    let guard = 0;
-    while (interviewState && guard++ < 30) {
-        if (interviewState.done) { finishInterview(); break; }
-        chooseInterviewAnswer(Math.floor(Math.random() * interviewState.answers[interviewState.idx].length));
-        nextInterviewStep();
-    }
 }
 
 function renderInterviewView(viewport) {
@@ -668,7 +657,6 @@ function renderInterviewView(viewport) {
     const nextBtn = document.getElementById('btn-interview-next');
     if (nextBtn) nextBtn.addEventListener('click', () => { nextInterviewStep(); renderInterviewView(viewport); });
 }
-
 
 // ==========================================
 // ERGEBNISSE -> PRÄSIDIUM, FANS & ÖFFENTLICHKEIT
@@ -741,7 +729,6 @@ function applyResultReputation(um, mode, compType, st = null) {
     if (p) changePressMood(p, label);
     return { b, f, p, label, exp: Math.round(exp * 100) };
 }
-
 
 // Wöchentlich: Präsidium und Öffentlichkeit beruhigen sich langsam Richtung Normalwert
 // (ohne Dauer-Erfolge bzw. -Misserfolge verblasst die Stimmung)

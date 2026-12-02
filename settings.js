@@ -1,5 +1,5 @@
 // ==========================================
-// FC MANAGER 27 - MODUL: EINSTELLUNGEN & BILDSCHIRMSPERRE
+// FC MANAGER 27 - MODUL: EINSTELLUNGEN, BILDSCHIRMSPERRE & ADMIN-ANSICHT
 // Einstellungen gelten für alle Spielstände und liegen im Browser-Speicher.
 // ==========================================
 const SETTINGS_KEY = 'fcm_settings';
@@ -55,7 +55,7 @@ function setSetting(key, value) {
     storeSet(SETTINGS_KEY, JSON.stringify(s));
     if (key === 'wakeLock') applyWakeLock();
     if (key === 'theme') applyTheme();
-    if (key === 'sound' && typeof SoundFX !== 'undefined') SoundFX.onSettingChanged(value);
+    if (key === 'sound') SoundFX.onSettingChanged(value);
 }
 
 // ==========================================
@@ -202,7 +202,7 @@ function buildSettingsHtml() {
         </div>`;
     return `
         <div class="bmh-box settings-box">
-            <h3 style="font-size:0.84rem; color:#184d25; margin-bottom:4px;">⚙️ EINSTELLUNGEN</h3>
+            <h3 style="font-size:0.84rem; color:var(--ic-green); margin-bottom:4px;">⚙️ EINSTELLUNGEN</h3>
             ${section('sound', '🔊', 'Sound', s.sound ? 'an' : 'aus', soundBody)}
             ${section('screen', '📱', 'Bildschirm', s.wakeLock ? 'bleibt an' : 'normal', screenBody)}
             ${section('difficulty', '🎚️', 'Schwierigkeit', getDifficulty().label, diffBody)}
@@ -258,3 +258,44 @@ function bindSettings(rerender) {
         rerender();
     });
 }
+
+// ==========================================
+// EINSTELLUNGEN & ADMIN (Sound, Bildschirm, Schwierigkeit, Design, Backup, Datenbank)
+// ==========================================
+function renderAdminView(viewport) {
+    viewport.innerHTML = `
+        <h2 class="section-title">⚙️ EINSTELLUNGEN & ADMIN</h2>
+        <div class="bmh-box version-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                <span><strong>🎮 FC MANAGER 27</strong><br><span style="font-size:0.66rem; color:#444;">Spielversion</span></span>
+                <span class="version-pill">v${GAME_VERSION}</span>
+            </div>
+            <p style="font-size:0.64rem; color:#444; margin-top:4px;">Stand: ${GAME_BUILD_DATE} • Spielstand-Format: v${GameState.meta.coreVersion || '-'} • Saison ${GameState.meta.season}</p>
+        </div>
+        ${buildSettingsHtml()}
+        <div class="bmh-box">
+            <h3>💾 Speichern & Backup</h3>
+            <p style="font-size:0.72rem; margin:6px 0;">
+                ✅ <strong>Autosave aktiv:</strong> nach jedem Spieltag, jeder Pausenwoche und jeder Aktion.<br>
+                Letzter Autosave: <strong>${GameState.meta.lastAutosave ? new Date(GameState.meta.lastAutosave).toLocaleString('de-DE') + ' (' + (GameState.meta.lastAutosaveLabel || '') + ')' : '–'}</strong><br>
+                Letztes Datei-Backup: <strong>${GameState.meta.lastFileBackup ? new Date(GameState.meta.lastFileBackup).toLocaleString('de-DE') : 'noch nie'}</strong><br>
+                Dauerhafter Speicher vom Browser bestätigt: <strong>${FCMStore.persisted === true ? '✅ ja' : (FCMStore.persisted === false ? '❌ nein' : 'unbekannt')}</strong>
+            </p>
+            <p style="font-size:0.64rem; color:#a82424; margin-bottom:6px;">Löscht Safari die Website-Daten (Verlauf löschen, Speicher knapp oder 7 Tage nicht geöffnet), ist auch der Autosave weg. Sicher ist nur eine Backup-Datei in „Dateien“/iCloud.</p>
+            <button id="btn-admin-backup" type="button" class="bmh-btn gold-btn" style="width:100%;">💾 JETZT BACKUP-DATEI ERSTELLEN</button>
+        </div>
+        <div class="bmh-box">
+            <h3>🗄️ Datenbank</h3>
+            <p style="font-size:0.72rem; margin:6px 0;">Spielwelt: ${Array.isArray(GameState.meta.playableCountries) ? GameState.meta.playableCountries.map(c => COUNTRY_FLAGS[c] || c).join(' ') + ' spielbar, Rest im Hintergrund' : 'alle Länder spielbar'}<br>Datenbank: ${Object.keys(GameState.leagues).length} Ligen • ${Object.keys(GameState.clubs).length} Vereine • ${GameState.players.length} Spieler<br>Spielstand & Datenbank: <strong>${storeUsageKB()} KB</strong><br>Speicherort: ${storeModeLabel()}</p>
+            <button id="btn-reset-db" type="button" class="bmh-btn danger" style="width:100%;">🗑️ ALLES LÖSCHEN (alle Spielstände & Länderpakete)</button>
+        </div>
+        <div class="bmh-box">
+            <button id="btn-back-to-start" type="button" class="bmh-btn" style="width:100%;">🏠 ZUM STARTBILDSCHIRM / SPIELSTÄNDE / NEUES SPIEL</button>
+        </div>
+    `;
+    bindSettings(() => renderAdminView(viewport));
+    document.getElementById('btn-reset-db').addEventListener('click', resetGame);
+    document.getElementById('btn-admin-backup').addEventListener('click', () => { exportCurrentBackup().then(() => renderAdminView(viewport)); });
+    document.getElementById('btn-back-to-start').addEventListener('click', () => saveAndNavigate('start.html'));
+}
+
