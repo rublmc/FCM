@@ -101,23 +101,7 @@ function addLearnedPosition(p, pos) {
 
 // Nach jedem eigenen Pflichtspiel: posMinutes = { spielerId: { ST: 63, RA: 27 } }
 function learnPositionsAfterMatch(posMinutes) {
-    const squad = getClubPlayers();
-    squad.forEach(p => {
-        const pm = posMinutes && posMinutes[p.id];
-        if (!pm || p.pos === 'TW') return;
-        if (getPlayerPositions(p).length >= MAX_PLAYER_POSITIONS) { if (p.posProg) delete p.posProg; return; }
-        Object.keys(pm).forEach(pos => {
-            const mins = pm[pos];
-            if (pos === 'TW' || mins < 45 || playsPosition(p, pos)) return;
-            if (getPlayerPositions(p).length >= MAX_PLAYER_POSITIONS) return;
-            if (!p.posProg) p.posProg = {};
-            p.posProg[pos] = parseFloat(((p.posProg[pos] || 0) + (mins >= 75 ? 1 : 0.6)).toFixed(1));
-            const target = positionLearnTarget(p, pos);
-            if (p.posProg[pos] >= target && addLearnedPosition(p, pos)) {
-                addInbox('🔄', `${p.name} hat eine neue Position gelernt: ${pos}`, `${p.name} (${p.pos}) hat zuletzt regelmäßig als ${pos} gespielt und beherrscht die Position jetzt. Er spielt dort nur noch leicht schwächer (−${SECONDARY_POS_PENALTY.toFixed(1).replace('.', ',')}) statt mit dem vollen Abzug für fremde Positionen.\nSeine Positionen: ${getPlayerPositions(p).join(' • ')} (höchstens ${MAX_PLAYER_POSITIONS}).`, 'training');
-            }
-        });
-    });
+    learnPositionsFor(getClubPlayers(), posMinutes, '');
 }
 
 function buildPositionsHtml(p, own = true) {
@@ -304,4 +288,160 @@ function aiDevelopPlayers(scale = 1) {
 // Einheiten-Übersicht: welche Fähigkeiten eine Trainingseinheit fördert
 function skillsForUnit(unitKey) {
     return SKILL_ORDER.filter(k => PLAYER_SKILLS[k].units.includes(unitKey)).map(k => `${PLAYER_SKILLS[k].icon} ${PLAYER_SKILLS[k].label}`);
+}
+
+// ==========================================
+// v1.27: POSITIONS-ABZUG & AUFSTELLUNG NACH FORMATION (für alle Teams gleich)
+// Hauptposition = volle Stärke • Nebenposition = −0,3 • verwandte Position = ×0,90 • fremde Position = ×0,75
+// Ein Feldspieler im Tor ist praktisch chancenlos (×0,40), ein Torwart im Feld ebenso.
+// ==========================================
+function positionFitKind(p, slotPos) {
+    if (!p || !slotPos) return 'main';
+    if (p.pos === slotPos) return 'main';
+    if (slotPos === 'TW' || p.pos === 'TW') return 'keeper';
+    if (playsPosition(p, slotPos)) return 'second';
+    if ((POS_GROUPS[slotPos] || []).includes(p.pos)) return 'related';
+    return 'foreign';
+}
+const POSITION_FIT_LABEL = { main: 'Hauptposition', second: 'Nebenposition (−0,3)', related: 'verwandte Position (−10 %)', foreign: 'fremde Position (−25 %)', keeper: 'völlig fremd (−60 %)' };
+function applyPositionPenalty(r, p, slotPos) {
+    const k = positionFitKind(p, slotPos);
+    if (k === 'main') return r;
+    if (k === 'second') return Math.max(0, r - SECONDARY_POS_PENALTY);
+    if (k === 'related') return Math.max(0, r * 0.90);
+    if (k === 'keeper') return Math.max(0, r * 0.40);
+    return Math.max(0, r * 0.75);
+}
+
+// Kurze Positionsliste für Listen & Bank: "IV/RV/DM" (Hauptposition fett)
+function posListHtml(p, slotPos = null) {
+    const all = getPlayerPositions(p);
+    const k = slotPos ? positionFitKind(p, slotPos) : 'main';
+    const col = k === 'main' || k === 'second' ? '' : ' style="color:#a82424;"';
+    return `<span class="pos-list"${col} title="Positionen: ${all.join(', ')}"><b>${all[0] || p.pos}</b>${all.length > 1 ? '<small>/' + all.slice(1).join('/') + '</small>' : ''}</span>`;
+}
+
+// Kader für die Aufstellungs-Suche vorbereiten (Positionen & Fähigkeiten nur einmal je Spieler berechnen –
+// wichtig für die Geschwindigkeit, weil das für Hunderte KI-Vereine je Spieltag läuft).
+// baseFn(p) = Grundstärke ohne Positionsabzug (z. B. Stärke − Müdigkeit)
+function prepLineupSquad(squad, baseFn) {
+    return squad.map(p => {
+        const sk = {};
+        getPlayerSkills(p).forEach(k => { const t = SKILL_SLOT_BONUS[k]; if (t) Object.keys(t).forEach(s => { sk[s] = (sk[s] || 0) + t[s]; }); });
+        return { p, id: p.id, pos: p.pos, set: new Set(getPlayerPositions(p)), base: baseFn(p), sk };
+    });
+}
+function prepSlotRating(e, slotPos) {
+    const r = e.base + (e.sk[slotPos] || 0);
+    if (e.pos === slotPos) return r;
+    if (slotPos === 'TW' || e.pos === 'TW') return Math.max(0, r * 0.40);
+    if (e.set.has(slotPos)) return Math.max(0, r - SECONDARY_POS_PENALTY);
+    if ((POS_GROUPS[slotPos] || []).includes(e.pos)) return Math.max(0, r * 0.90);
+    return Math.max(0, r * 0.75);
+}
+
+// Elf für eine Formation zusammenstellen (prep = prepLineupSquad(...), slots = z. B. FORMATIONS['4-3-3']).
+// Knappe Positionen (Torwart, Außenverteidiger …) werden zuerst besetzt.
+// Rückgabe: Array je Slot { p, pos, eff } (p = null, wenn niemand mehr da ist)
+function assignFormationXI(prep, slots) {
+    const used = new Set();
+    const out = new Array(slots.length).fill(null);
+    const order = slots.map((pos, i) => ({ pos, i, n: prep.filter(e => e.set.has(pos)).length }))
+        .sort((a, b) => (b.pos === 'TW') - (a.pos === 'TW') || a.n - b.n);
+    order.forEach(({ pos, i }) => {
+        let best = null, bestR = -1;
+        for (const e of prep) {
+            if (used.has(e.id)) continue;
+            const r = prepSlotRating(e, pos);
+            if (r > bestR) { bestR = r; best = e; }
+        }
+        if (best) { used.add(best.id); out[i] = { p: best.p, pos, eff: bestR }; }
+        else out[i] = { p: null, pos, eff: 0 };
+    });
+    return out;
+}
+
+// Beste Standard-Formation für einen Kader (KI-Vereine & Nationalteams)
+// vsSlots = Positionen der gegnerischen Formation (z. B. deine): dann wird das System auch nach dem Duell gewählt
+function pickBestFormation(prep, prefer = null, vsSlots = null) {
+    let best = null;
+    Object.keys(FORMATIONS).forEach(f => {
+        const xi = assignFormationXI(prep, FORMATIONS[f]);
+        let total = xi.reduce((s, x) => s + x.eff, 0);
+        if (f === prefer) total += 0.15;        // Lieblingssystem des Trainers bei Gleichstand
+        if (vsSlots) total += 11 * (formationMatchup(FORMATIONS[f], vsSlots) - formationMatchup(vsSlots, FORMATIONS[f]));   // Netto-Vorteil im Duell
+        if (!best || total > best.total) best = { formation: f, xi, total };
+    });
+    return best;
+}
+
+// ==========================================
+// v1.28: SYSTEM GEGEN SYSTEM
+// Jede Formation hat Stärken und Schwächen gegen andere Formationen (kleiner Effekt, höchstens ±0,08 Stärke):
+// • Überzahl im Mittelfeld hilft • drei Angreifer gegen eine Viererkette sind gefährlich
+// • eine Fünferkette bremst zwei Stürmer • eine Dreierkette hat gegen drei Angreifer Probleme
+// ==========================================
+function formationShape(slots) {
+    const c = { def: 0, mid: 0, att: 0, wide: 0 };
+    (slots || []).forEach(pos => {
+        if (['IV', 'LV', 'RV'].includes(pos)) c.def++;
+        else if (['DM', 'ZM', 'LM', 'RM', 'OM'].includes(pos)) c.mid++;
+        else if (['ST', 'LA', 'RA'].includes(pos)) c.att++;
+        if (['LV', 'RV', 'LM', 'RM', 'LA', 'RA'].includes(pos)) c.wide++;
+    });
+    return c;
+}
+// Vorteil der Formation A gegen Formation B (Stärkepunkte, positiv = A profitiert)
+function formationMatchup(slotsA, slotsB) {
+    if (!slotsA || !slotsB) return 0;
+    const a = formationShape(slotsA), b = formationShape(slotsB);
+    let v = (a.mid - b.mid) * 0.025;                                  // Mittelfeld-Überzahl
+    if (a.att >= 3 && b.def <= 4) v += 0.025;                         // drei Spitzen gegen Viererkette
+    if (a.def >= 5 && b.att <= 2) v += 0.03;                          // Fünferkette gegen zwei Stürmer
+    if (a.def <= 3 && b.att >= 3) v -= 0.04;                          // Dreierkette gegen drei Angreifer
+    if (a.wide - b.wide >= 2) v += 0.015;                             // Breite über die Flügel
+    return clampNum(v, -0.08, 0.08);
+}
+// Kurze Begründung für die Anzeige (aus Sicht von A)
+function formationMatchupText(slotsA, slotsB) {
+    const a = formationShape(slotsA), b = formationShape(slotsB);
+    const t = [];
+    if (a.mid > b.mid) t.push('+ Überzahl im Mittelfeld'); else if (a.mid < b.mid) t.push('− Unterzahl im Mittelfeld');
+    if (a.att >= 3 && b.def <= 4) t.push('+ drei Spitzen gegen die Viererkette');
+    if (b.att >= 3 && a.def <= 4) t.push('− drei gegnerische Spitzen gegen deine Kette');
+    if (a.def >= 5 && b.att <= 2) t.push('+ Fünferkette bremst die Stürmer');
+    if (b.def >= 5 && a.att <= 2) t.push('− Fünferkette bremst deine Stürmer');
+    if (a.def <= 3 && b.att >= 3) t.push('− Dreierkette gegen drei Angreifer');
+    return t.join(', ');
+}
+function formationMatchupBadge(slotsMine, slotsOpp) {
+    const d = formationMatchup(slotsMine, slotsOpp) - formationMatchup(slotsOpp, slotsMine);
+    const txt = formationMatchupText(slotsMine, slotsOpp);
+    if (Math.abs(d) < 0.01) return `<span title="${escAttr(txt)}">⚖️ Systemduell ausgeglichen</span>`;
+    return `<span style="color:${d > 0 ? 'var(--ic-green)' : '#a82424'};" title="${escAttr(txt)}">${d > 0 ? '✅ Systemvorteil' : '⚠️ Systemnachteil'} ${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(2).replace('.', ',')}${txt ? ` (${txt})` : ''}</span>`;
+}
+
+// Positions-Lernen allgemein (Verein & Nationalmannschaft). where = Text für die Nachricht
+function learnPositionsFor(players, posMinutes, where = '') {
+    players.forEach(p => {
+        const pm = posMinutes && posMinutes[p.id];
+        if (!p || p.virtual || !pm || p.pos === 'TW') return;
+        if (getPlayerPositions(p).length >= MAX_PLAYER_POSITIONS) return;
+        Object.keys(pm).forEach(pos => {
+            const mins = pm[pos];
+            if (pos === 'TW' || mins < 45 || playsPosition(p, pos)) return;
+            if (getPlayerPositions(p).length >= MAX_PLAYER_POSITIONS) return;
+            if (!p.posProg) p.posProg = {};
+            p.posProg[pos] = parseFloat(((p.posProg[pos] || 0) + (mins >= 75 ? 1 : 0.6)).toFixed(1));
+            if (p.posProg[pos] >= positionLearnTarget(p, pos) && addLearnedPosition(p, pos)) {
+                addInbox('🔄', `${p.name} hat eine neue Position gelernt: ${pos}`, `${p.name} (${p.pos}) hat zuletzt${where} regelmäßig als ${pos} gespielt und beherrscht die Position jetzt. Er spielt dort nur noch leicht schwächer (−${SECONDARY_POS_PENALTY.toFixed(1).replace('.', ',')}).\nSeine Positionen: ${getPlayerPositions(p).join(' • ')} (höchstens ${MAX_PLAYER_POSITIONS}).`, 'training');
+            }
+        });
+    });
+}
+function formationMatchupPlain(slotsMine, slotsOpp) {
+    const d = formationMatchup(slotsMine, slotsOpp) - formationMatchup(slotsOpp, slotsMine);
+    const txt = formationMatchupText(slotsMine, slotsOpp);
+    if (Math.abs(d) < 0.01) return '⚖️ Systemduell ausgeglichen';
+    return `${d > 0 ? '✅ <b>Systemvorteil</b>' : '⚠️ <b>Systemnachteil</b>'} ${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(2).replace('.', ',')}${txt ? ` (${txt})` : ''}`;
 }

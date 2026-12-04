@@ -170,39 +170,103 @@ function calculateClubMatchStrength(clubId, isHome) {
 }
 
 // v1.22: KI-Teams werden wie dein Team formationsgerecht bewertet (Positionen, Nebenpositionen, Fähigkeiten).
-// Vorher zählten einfach die 11 stärksten Spieler – dadurch war die KI bei gleicher Spielerstärke ca. 0,2 stärker.
-const AI_FORMATION = ["TW", "LV", "IV", "IV", "RV", "LM", "ZM", "ZM", "RM", "ST", "ST"];
+// v1.27: Jeder KI-Verein wählt die Formation, die am besten zu seinem Kader passt (4-4-2, 4-3-3, 4-2-3-1, 3-5-2, 5-3-2).
+// Dieselbe Elf wird im Live-Ticker als Gegner-Aufstellung angezeigt. Spieler auf fremden Positionen sind schwächer.
 const aiStrCache = new Map();
+const aiFormationPick = new Map();     // clubId -> { formation, tick }
 let aiStrCacheTick = null;
-function getAiFormationStrength(clubId) {
+function getAiLineup(clubId) {
     const tick = (GameState.meta.tick || 0) + ':' + (GameState.meta.currentDate || '');
     if (aiStrCacheTick !== tick) { aiStrCache.clear(); aiStrCacheTick = tick; }
-    if (aiStrCache.has(clubId)) return aiStrCache.get(clubId);
-    const squad = getClubPlayers(clubId).filter(p => !isPlayerUnavailable(p)).sort((a, b) => b.rating - a.rating);
-    if (squad.length === 0) { aiStrCache.set(clubId, 6.5); return 6.5; }
-    const used = new Set();
-    let total = 0, n = 0;
-    // knappe Positionen zuerst besetzen (Torwart, Außenverteidiger, Flügel …)
-    const order = AI_FORMATION.map((pos, i) => ({ pos, i })).sort((a, b) => squad.filter(p => p.pos === a.pos).length - squad.filter(p => p.pos === b.pos).length);
-    order.forEach(({ pos }) => {
-        let best = null, bestR = -1;
-        for (const p of squad) {
-            if (used.has(p.id)) continue;
-            const r = calculateSlotEffectiveRating(p, pos);
-            if (r > bestR) { bestR = r; best = p; }
+    const vsKey = aiCounterTarget(clubId);
+    const cKey = vsKey ? clubId + '|' + vsKey.join(',') : clubId;
+    if (aiStrCache.has(cKey)) return aiStrCache.get(cKey);
+    const avail = getClubPlayers(clubId).filter(p => !isPlayerUnavailable(p));
+    if (avail.length === 0) { const empty = { str: 6.5, formation: '4-4-2', xi: [], bench: [] }; aiStrCache.set(cKey, empty); return empty; }
+    const prep = prepLineupSquad(avail, p => p.rating - fitnessPenalty(p));
+    // Formation nur alle paar Runden neu wählen (Rechenzeit bei vielen Ligen), dazwischen nur die Elf neu besetzen
+    const t0 = GameState.meta.tick || 0;
+    const pick = aiFormationPick.get(clubId);
+    // v1.28: Gegen DICH stellt der Computer sein System gezielt ein (einmal je Spiel, danach bleibt es)
+    const vs = vsKey;
+    let best;
+    if (vs) {
+        const lock = liveMatchState && liveMatchState.aiFormLock && liveMatchState.aiFormLock[clubId];
+        if (lock && FORMATIONS[lock]) best = { formation: lock, xi: assignFormationXI(prep, FORMATIONS[lock]) };
+        else {
+            const prefer = Object.keys(FORMATIONS)[hashString(String(clubId) + ':form') % Object.keys(FORMATIONS).length];
+            best = pickBestFormation(prep, prefer, vs);
+            if (liveMatchState) { liveMatchState.aiFormLock = liveMatchState.aiFormLock || {}; liveMatchState.aiFormLock[clubId] = best.formation; }
         }
-        if (best) { used.add(best.id); total += bestR; n++; }
+    } else if (pick && t0 - pick.tick < 4 && t0 >= pick.tick) {
+        const xi = assignFormationXI(prep, FORMATIONS[pick.formation]);
+        best = { formation: pick.formation, xi };
+    } else {
+        const prefer = Object.keys(FORMATIONS)[hashString(String(clubId) + ':form') % Object.keys(FORMATIONS).length];
+        best = pickBestFormation(prep, prefer);
+        aiFormationPick.set(clubId, { formation: best.formation, tick: t0 });
+    }
+    const xiPlayers = best.xi.filter(x => x.p).map(x => x.p);
+    let str = best.xi.reduce((s, x) => s + x.eff, 0) / 11;
+    str += Math.min(0.06, xiPlayers.filter(p => hasSkill(p, 'stratege')).length * 0.03);   // Spielmacher
+    // Systemduell mit deiner Formation (wirkt live: stellst du um, ändert sich der Effekt)
+    if (vs) str += formationMatchup(FORMATIONS[best.formation], vs);
+    const inXi = new Set(xiPlayers.map(p => p.id));
+    const bench = avail.filter(p => !inXi.has(p.id)).sort((a, b) => (b.pos === 'TW') - (a.pos === 'TW') || b.rating - a.rating);
+    // Bank: ein Ersatztorwart + die 6 Stärksten
+    const gk2 = bench.find(p => p.pos === 'TW');
+    const benchList = (gk2 ? [gk2] : []).concat(bench.filter(p => p !== gk2).sort((a, b) => b.rating - a.rating)).slice(0, MAX_BENCH_SIZE);
+    const res = { str, formation: best.formation, xi: best.xi, bench: benchList, counter: Boolean(vs) };
+    aiStrCache.set(cKey, res);
+    return res;
+}
+// Ist dieser Verein gerade (bzw. als Nächstes) dein Gegner? Dann: deine Formation als Positionsliste
+function aiCounterTarget(clubId) {
+    const um = liveMatchState && liveMatchState.userMatch;
+    if (!um || clubId === GameState.activeClubId) return null;
+    if (um.homeId !== clubId && um.awayId !== clubId) return null;
+    if (um.homeId !== GameState.activeClubId && um.awayId !== GameState.activeClubId) return null;
+    // Nicht jeder Trainer reagiert: rund 70 % der Vereine stellen sich auf dich ein (fest je Verein & Saison)
+    if (hashString(String(clubId) + ':cnt:' + (GameState.meta.season || '')) % 10 >= 7) return null;
+    return getFormationSlots();
+}
+// Dein Systemvorteil/-nachteil gegen den aktuellen Live-Gegner
+function userFormationMatchupBonus() {
+    const um = liveMatchState && liveMatchState.userMatch;
+    if (!um) return 0;
+    const oppId = um.homeId === GameState.activeClubId ? um.awayId : (um.awayId === GameState.activeClubId ? um.homeId : null);
+    if (!oppId || isExtClub(oppId)) return 0;
+    const lu = getAiLineup(oppId);
+    return lu.xi.length ? formationMatchup(getFormationSlots(), FORMATIONS[lu.formation]) : 0;
+}
+function getAiFormationStrength(clubId) {
+    return getAiLineup(clubId).str;
+}
+// v1.27: Einsätze, Zu-Null-Spiele & Form für KI-Vereine – nach der tatsächlichen Aufstellung (Formation),
+// nicht mehr einfach die 11 Stärksten (sonst bekamen verletzte Spieler oder der Ersatztorwart Einsätze).
+function creditAiAppearances(cid, goalsFor, conceded) {
+    const lu = getAiLineup(cid);
+    const xi = lu.xi.filter(x => x.p);
+    xi.forEach(x => {
+        const p = x.p;
+        p.seasonApps = (p.seasonApps || 0) + 1;
+        p.clubApps = (p.clubApps || 0) + 1;
+        p.seasonMinutes = (p.seasonMinutes || 0) + 90;
+        if (conceded === 0 && ['TW', 'IV', 'LV', 'RV', 'DM'].includes(x.pos)) p.seasonCleanSheets = (p.seasonCleanSheets || 0) + 1;
     });
-    let str = n ? total / 11 : 6.5;
-    const xi = squad.filter(p => used.has(p.id));
-    str += Math.min(0.06, xi.filter(p => hasSkill(p, 'stratege')).length * 0.03);   // Spielmacher
-    aiStrCache.set(clubId, str);
-    return str;
+    const subs = lu.bench.filter(p => p.pos !== 'TW').slice(0, 4);
+    shiftAiForm(xi.map(x => x.p).concat(subs.slice(0, 3)), goalsFor, conceded);
+    subs.forEach(p => {
+        p.seasonApps = (p.seasonApps || 0) + 1;
+        p.clubApps = (p.clubApps || 0) + 1;
+        p.seasonMinutes = (p.seasonMinutes || 0) + 22;
+    });
 }
 
 function pickScorerForClub(clubId) {
     if (isExtClub(clubId)) return { id: null, name: randomForeignScorerName() };
     let candidates = [];
+    let slotPosOf = null;
     if (clubId === GameState.activeClubId) {
         const benchSet = new Set(GameState.tactics.bench.filter(Boolean));
         const onPitchIds = new Set(
@@ -221,18 +285,22 @@ function pickScorerForClub(clubId) {
         });
         if (candidates.length === 0) return null;
     } else {
-        candidates = [...getClubPlayers(clubId)].sort((a, b) => b.rating - a.rating).slice(0, 11);
+        // v1.27: nur wer in der KI-Aufstellung steht (keine Verletzten), gewichtet nach der Position, auf der er spielt
+        slotPosOf = new Map();
+        getAiLineup(clubId).xi.forEach(x => { if (x.p) slotPosOf.set(x.p.id, x.pos); });
+        candidates = getClubPlayers(clubId).filter(p => slotPosOf.has(p.id));
     }
     if (candidates.length === 0) return null;
 
     const weighted = [];
     candidates.forEach(p => {
+        const pos = (slotPosOf && slotPosOf.get(p.id)) || p.pos;
         let w = 2;
-        if (p.pos === "ST") w = 14;
-        else if (["LA", "RA", "OM"].includes(p.pos)) w = 9;
-        else if (["ZM", "LM", "RM"].includes(p.pos)) w = 5;
-        else if (["DM", "IV", "LV", "RV"].includes(p.pos)) w = 2;
-        else if (p.pos === "TW") w = 0;
+        if (pos === "ST") w = 14;
+        else if (["LA", "RA", "OM"].includes(pos)) w = 9;
+        else if (["ZM", "LM", "RM"].includes(pos)) w = 5;
+        else if (["DM", "IV", "LV", "RV"].includes(pos)) w = 2;
+        else if (pos === "TW") w = 0;
         if (w > 0 && hasTrait(p, 'clutch')) w = Math.round(w * 1.7);
         for (let i = 0; i < w; i++) weighted.push(p);
     });
@@ -305,20 +373,7 @@ function simulateSingleMatch(match, isOfficialLeagueMatch = true) {
         [match.homeId, match.awayId].forEach(cid => {
             if (cid === GameState.activeClubId) return; // Eigener Kader wird detailliert in finalizeLiveMatchday verbucht
             const conceded = cid === match.homeId ? awayGoals : homeGoals;
-            const sq = [...getClubPlayers(cid)].sort((a, b) => b.rating - a.rating);
-            sq.slice(0, 11).forEach(p => {
-                p.seasonApps = (p.seasonApps || 0) + 1;
-                p.clubApps = (p.clubApps || 0) + 1;
-                p.seasonMinutes = (p.seasonMinutes || 0) + 90;
-                if (conceded === 0 && ["TW", "IV", "LV", "RV", "DM"].includes(p.pos)) {
-                    p.seasonCleanSheets = (p.seasonCleanSheets || 0) + 1;
-                }
-            });
-            shiftAiForm(sq.slice(0, 14), cid === match.homeId ? homeGoals : awayGoals, conceded);
-            sq.slice(11, 15).forEach(p => {
-                p.seasonApps = (p.seasonApps || 0) + 1;
-                p.seasonMinutes = (p.seasonMinutes || 0) + 22;
-            });
+            creditAiAppearances(cid, cid === match.homeId ? homeGoals : awayGoals, conceded);
         });
     }
 

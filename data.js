@@ -2,9 +2,9 @@
 // FC MANAGER 27 - MODUL: DATA & KONSTANTEN
 // ==========================================
 window.FCM_APP_STARTED = true;
-const GAME_VERSION = "1.26.0";
-const ASSET_VERSION = "36.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
-const GAME_BUILD_DATE = "29.11.2026";
+const GAME_VERSION = "1.28.0";
+const ASSET_VERSION = "38.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
+const GAME_BUILD_DATE = "04.12.2026";
 
 const FORMATIONS = {
     "4-4-2":   ["TW", "LV", "IV", "IV", "RV", "LM", "ZM", "ZM", "RM", "ST", "ST"],

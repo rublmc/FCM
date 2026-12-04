@@ -1,4 +1,4 @@
-## FC Manager 27 – Modulübersicht (v1.26.0)
+## FC Manager 27 – Modulübersicht (v1.28.0)
 
 Ladereihenfolge wie in `index.html`. `start.html` lädt nur `utils.js`, `storage.js`, `data.js`, `setup.js`.
 
@@ -32,7 +32,8 @@ Ladereihenfolge wie in `index.html`. `start.html` lädt nur `utils.js`, `storage
 | training.js | TRAINING | 622 |
 | trainer.js | TRAINER (Karriere, Stationen, Erfolge) & TITEL-FEIER | 380 |
 | intl_data.js |  | 280 |
-| intl.js | NATIONALMANNSCHAFTEN, EM & WM | 1432 |
+| intl.js | NATIONALMANNSCHAFTEN, EM & WM | 1503 |
+| natlive.js | LÄNDERSPIELE LIVE (Aufstellung, Ticker, Wechsel für den Nationaltrainer) | 731 |
 | calendar.js | KALENDER, SAISONVORBEREITUNG & WINTERPAUSE | 785 |
 | league.js | LIGA, TABELLE & SAISONÜBERGANG | 1273 |
 | liveticker_engine.js | LIVE-TICKER & MATCHDAY ENGINE | 2201 |
@@ -60,3 +61,23 @@ Die Tabelle `LEAGUE_RULES` legt je Liga-ID fest (Datenpakete können dieselben F
 
 Zweite Mannschaften (`club.reserve`) steigen nicht auf und spielen nicht im Landespokal.
 Play-offs werden am Saisonende still berechnet; das Ergebnis steht im Postfach.
+
+## Positionen & Aufstellung (v1.27, `skills.js`)
+- `applyPositionPenalty(r, p, slotPos)` – ein Abzug für ALLE Teams (eigener Verein, KI-Vereine, Nationalteams):
+  Hauptposition voll • Nebenposition −0,3 • verwandte Position ×0,90 • fremde Position ×0,75 • Feldspieler im Tor / Torwart im Feld ×0,40.
+- `prepLineupSquad()` + `assignFormationXI()` + `pickBestFormation()` – Elf nach Formation (knappe Positionen zuerst).
+- KI-Vereine: `getAiLineup(clubId)` in `league.js` (Formation, Elf, Bank, Stärke) – dieselbe Elf zählt für die Stärke,
+  die Torschützen, die Einsätze und wird im Live-Ticker unter 👀 GEGNER angezeigt.
+
+## Länderspiele live (v1.27, `natlive.js`)
+- Spiele der eigenen Nationalmannschaft aus Länderspielpausen landen in `GameState.intl.liveQueue` und werden vor dem
+  nächsten Vereinsspiel live gespielt (▶ WEITER). Turnierspiele (EM/WM) starten über 🌍 NATIONALTEAM → Turnier.
+- Ergebnisse verbucht `natFinishMatch()` (intl.js) – dieselbe Funktion wie bei simulierten Länderspielen.
+
+## v1.28
+- **System gegen System** (`skills.js`: `formationMatchup()`): kleiner Vorteil/Nachteil je Formationsduell (max. ±0,08).
+  Rund 70 % der Computer-Trainer (Verein & Nation, fest je Saison) wählen ihr System gezielt gegen deins (`aiCounterTarget()` in league.js).
+  Das gewählte System bleibt im Spiel fest (`liveMatchState.aiFormLock`); stellst du um, ändert sich der Effekt sofort.
+- **Länderspiel live**: Ansprache vor dem Spiel & Kabinenansprache, Noten mit Spieler des Spiels, eigener Länderspiel-Notenschnitt
+  (`p.intlGradeSum/intlGradeCount`), Form wird angepasst.
+- **Positionen lernen** auch in der Nationalmannschaft (`learnPositionsFor()`, gemeinsamer Fortschritt `p.posProg`).

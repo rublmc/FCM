@@ -180,6 +180,9 @@ function getUpcomingUserFixtures(limit = 3) {
 }
 
 function buildNextEventBannerHtml(showUpcoming = true) {
+    return buildNatLiveBannerHtml() + buildNextEventBannerHtmlInner(showUpcoming);
+}
+function buildNextEventBannerHtmlInner(showUpcoming = true) {
     const phase = GameState.meta.phase;
     if (phase === 'preseason') {
         return `
@@ -245,6 +248,7 @@ function buildNextEventBannerHtml(showUpcoming = true) {
 }
 
 function bindNextEventBanner() {
+    bindNatLiveBanner();
     const cal = document.getElementById('btn-banner-calendar');
     if (cal) cal.addEventListener('click', () => switchToView('calendar'));
     const play = document.getElementById('btn-banner-play');

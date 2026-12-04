@@ -234,21 +234,37 @@ function autoNatSquad(code, size = 23, noise = 0.15, keep = []) {
     return picked.slice(0, size);
 }
 
-// Beste Elf aus einem Kader (1 TW, 4 Abwehr, 3 Mittelfeld, 3 Angriff)
-function natBestXI(ids) {
+// v1.27: Beste Elf aus einem Kader NACH FORMATION – jeder Verband wählt das System, das am besten zu seinen
+// Spielern passt. Spieler auf fremden Positionen sind schwächer (gleiche Regeln wie im Verein, siehe skills.js).
+// prefer = Lieblingssystem (beim eigenen Team das zuletzt gewählte System)
+function natLineupBase(p) {
+    return natEffRating(p);
+}
+function natBestXI(ids, prefer = null, fixedFormation = null, vsSlots = null) {
     const pl = ids.map(natPlayerById).filter(p => p && !(p.virtual ? false : isPlayerInjured(p)));
-    const sorted = [...pl].sort((a, b) => natEffRating(b) - natEffRating(a));
-    const xi = [];
-    const need = { TW: 1, DEF: 4, MID: 3, FWD: 3 };
-    Object.keys(need).forEach(g => sorted.filter(p => natGroupOf(p.pos) === g).slice(0, need[g]).forEach(p => xi.push(p)));
-    sorted.forEach(p => { if (xi.length < 11 && !xi.includes(p)) xi.push(p); });
-    const bench = sorted.filter(p => !xi.includes(p));
-    return { xi, bench };
+    if (!pl.length) return { xi: [], bench: [], formation: '4-4-2', slots: [], str: 5 };
+    const prep = prepLineupSquad(pl, natLineupBase);
+    const best = fixedFormation && FORMATIONS[fixedFormation]
+        ? { formation: fixedFormation, xi: assignFormationXI(prep, FORMATIONS[fixedFormation]) }
+        : pickBestFormation(prep, prefer, vsSlots);
+    const slots = best.xi;
+    const xi = slots.filter(x => x.p).map(x => x.p);
+    const inXi = new Set(xi.map(p => p.id));
+    const bench = pl.filter(p => !inXi.has(p.id)).sort((a, b) => natEffRating(b) - natEffRating(a));
+    const str = slots.reduce((s2, x) => s2 + x.eff, 0) / 11;
+    return { xi, bench, formation: best.formation, slots, str };
 }
 
 function natTeamStrength(xi) {
-    if (!xi.length) return 5;
-    return xi.reduce((s, p) => s + natEffRating(p), 0) / Math.max(11, xi.length);
+    if (xi && !Array.isArray(xi) && typeof xi.str === 'number') return xi.str;
+    if (!xi || !xi.length) return 5;
+    return xi.reduce((s2, p) => s2 + natEffRating(p), 0) / Math.max(11, xi.length);
+}
+function natPreferredFormation(code) {
+    const t = GameState.intl;
+    if (t && t.user && t.user.nat === code && t.userFormation && FORMATIONS[t.userFormation]) return t.userFormation;
+    const keys = Object.keys(FORMATIONS);
+    return keys[hashString(String(code) + ':nf') % keys.length];
 }
 
 // ---------- Zustand ----------
@@ -264,7 +280,7 @@ function ensureIntlInitialized() {
         if (typeof t.elo[c] !== 'number') t.elo[c] = natEloStart(c);
         if (!t.coaches[c]) t.coaches[c] = natRandomCoachName(c);
     });
-    ['offers', 'vac', 'windows', 'results', 'history', 'userSquad'].forEach(k => { if (!Array.isArray(t[k])) t[k] = []; });
+    ['offers', 'vac', 'windows', 'results', 'history', 'userSquad', 'liveQueue'].forEach(k => { if (!Array.isArray(t[k])) t[k] = []; });
     ensureIntlSeason(true);
     // Verpasste Länderspiele (z. B. alter Spielstand) still nachholen
     const now = GameState.meta.currentDate || getCurrentGameDate();
@@ -299,6 +315,8 @@ function ensureIntlSeason(silent = false) {
     const season = GameState.meta.season;
     if (t.season === season && t.windows.length) return;
     const first = !t.season;
+    // v1.27: offene Live-Länderspiele der Vorsaison still abschließen
+    if (Array.isArray(t.liveQueue) && t.liveQueue.length) natLiveResolveQueue();
     // Offenes Turnier der Vorsaison abschließen
     if (t.tour && !t.tour.done) { natSimulateRestOfTournament(true); }
     if (t.tour && t.tour.done) t.tour = null;
@@ -379,23 +397,30 @@ function natGroupTable(teams, matches) {
 const natAttackW = (pos) => (ATTACK_WEIGHTS[pos] || ({ ST: 5, LA: 4, RA: 4, OM: 4, LM: 3, RM: 3, ZM: 3, DM: 1.5, LV: 1.2, RV: 1.2, IV: 1, TW: 0.02 })[pos] || 1);
 
 // ctx: { squads, knockout, homeAdv (true = Heimspiel für h), hosts, effects, comp, date, k }
-function natPlayMatch(h, a, ctx) {
+function natTacticMult(code) {
     const t = GameState.intl;
-    const sqH = (ctx.squads && ctx.squads[h]) || autoNatSquad(h, 23);
-    const sqA = (ctx.squads && ctx.squads[a]) || autoNatSquad(a, 23);
-    const H = natBestXI(sqH), A = natBestXI(sqA);
-    let sH = natTeamStrength(H.xi) + (Math.random() - 0.5) * 0.2;
-    let sA = natTeamStrength(A.xi) + (Math.random() - 0.5) * 0.2;
-    if (ctx.homeAdv) sH += 0.18;
-    if (ctx.hosts) { if (ctx.hosts.includes(h)) sH += 0.15; if (ctx.hosts.includes(a)) sA += 0.15; }
+    if (!t.user || t.user.nat !== code) return [1, 1];
+    return { off: [1.15, 1.12], bal: [1, 1], def: [0.82, 0.8] }[t.userTactic || 'bal'];
+}
+// Torerwartung beider Teams aus den Stärken (gleich im Hintergrund und im Live-Spiel)
+function natGoalRates(sH, sA, h, a) {
     const d = sH - sA;
     let lh = natClamp(1.3 * Math.exp(0.62 * d), 0.15, 4.2);
     let la = natClamp(1.3 * Math.exp(-0.62 * d), 0.15, 4.2);
-    if (t.user) {
-        const tac = { off: [1.15, 1.12], bal: [1, 1], def: [0.82, 0.8] }[t.userTactic || 'bal'];
-        if (t.user.nat === h) { lh *= tac[0]; la *= tac[1]; }
-        if (t.user.nat === a) { la *= tac[0]; lh *= tac[1]; }
-    }
+    const th = natTacticMult(h), ta = natTacticMult(a);
+    lh *= th[0]; la *= th[1];
+    la *= ta[0]; lh *= ta[1];
+    return { lh, la, d };
+}
+function natPlayMatch(h, a, ctx) {
+    const sqH = (ctx.squads && ctx.squads[h]) || autoNatSquad(h, 23);
+    const sqA = (ctx.squads && ctx.squads[a]) || autoNatSquad(a, 23);
+    const H = natBestXI(sqH, natPreferredFormation(h)), A = natBestXI(sqA, natPreferredFormation(a));
+    let sH = natTeamStrength(H) + (Math.random() - 0.5) * 0.2;
+    let sA = natTeamStrength(A) + (Math.random() - 0.5) * 0.2;
+    if (ctx.homeAdv) sH += 0.18;
+    if (ctx.hosts) { if (ctx.hosts.includes(h)) sH += 0.15; if (ctx.hosts.includes(a)) sA += 0.15; }
+    const { lh, la, d } = natGoalRates(sH, sA, h, a);
     let hg = poissonSample(lh, 11), ag = poissonSample(la, 11);
     let et = false, pens = null;
     if (ctx.knockout && hg === ag) {
@@ -403,32 +428,36 @@ function natPlayMatch(h, a, ctx) {
         hg += poissonSample(lh * 0.33, 11); ag += poissonSample(la * 0.33, 11);
         if (hg === ag) pens = Math.random() < 0.5 + natClamp(d * 0.08, -0.15, 0.15) ? 'h' : 'a';
     }
-    // Torschützen
+    // Torschützen (nur Spieler auf dem Platz, gewichtet nach der Position, auf der sie spielen)
     const scorers = [];
-    const pick = (xi) => pickWeighted(xi.filter(p => p.pos !== 'TW').length ? xi.filter(p => p.pos !== 'TW') : xi, p => natAttackW(p.pos) * Math.pow(natEffRating(p) / 7, 2));
+    const field = (X) => X.slots.filter(x => x.p && x.pos !== 'TW');
+    const pick = (X) => { const f = field(X); const x = f.length ? pickWeighted(f, s2 => natAttackW(s2.pos) * Math.pow(Math.max(1, s2.eff) / 7, 2)) : null; return x ? x.p : null; };
     const maxMin = et ? 120 : 90;
-    for (let i = 0; i < hg; i++) { const p = pick(H.xi); if (p) scorers.push(['h', p.name, 1 + Math.floor(Math.random() * maxMin), p.id]); }
-    for (let i = 0; i < ag; i++) { const p = pick(A.xi); if (p) scorers.push(['a', p.name, 1 + Math.floor(Math.random() * maxMin), p.id]); }
+    for (let i = 0; i < hg; i++) { const p = pick(H); if (p) scorers.push(['h', p.name, 1 + Math.floor(Math.random() * maxMin), p.id]); }
+    for (let i = 0; i < ag; i++) { const p = pick(A); if (p) scorers.push(['a', p.name, 1 + Math.floor(Math.random() * maxMin), p.id]); }
     scorers.sort((x, y) => x[2] - y[2]);
-    // Elo
+    const apps = (X) => X.xi.map(p => ({ p, mins: 90 })).concat(X.bench.slice(0, 3).map(p => ({ p, mins: 25 })));
+    return natFinishMatch(h, a, ctx, { hg, ag, et, pens, scorers, appsH: apps(H), appsA: apps(A) });
+}
+
+// Ergebnis verbuchen (Weltrangliste, Einsätze, Tore, Bilanz) – für simulierte UND live gespielte Länderspiele
+// res: { hg, ag, et, pens, scorers: [[side, name, minute, id]], appsH/appsA: [{ p, mins }] }
+function natFinishMatch(h, a, ctx, res) {
+    const t = GameState.intl;
+    const { hg, ag, et, pens, scorers } = res;
     const k = ctx.k || 25;
     const exp = 1 / (1 + Math.pow(10, (t.elo[a] - t.elo[h] - (ctx.homeAdv ? 60 : 0)) / 400));
-    const res = hg > ag ? 1 : (hg < ag ? 0 : (pens ? (pens === 'h' ? 0.6 : 0.4) : 0.5));
+    const rs = hg > ag ? 1 : (hg < ag ? 0 : (pens ? (pens === 'h' ? 0.6 : 0.4) : 0.5));
     const g = Math.abs(hg - ag) <= 1 ? 1 : (Math.abs(hg - ag) === 2 ? 1.5 : 1.75 + (Math.abs(hg - ag) - 3) / 8);
-    const delta = Math.round(k * g * (res - exp));
+    const delta = Math.round(k * g * (rs - exp));
     t.elo[h] += delta; t.elo[a] -= delta;
-    // Auswirkungen auf echte Spieler
     if (ctx.effects !== false) {
-        const apply = (side, X) => {
-            X.xi.forEach(p => natApplyAppearance(p, 90, ctx));
-            X.bench.slice(0, 3).forEach(p => natApplyAppearance(p, 25, ctx));
-        };
-        apply('h', H); apply('a', A);
-        scorers.forEach(s => { const p = natPlayerById(s[3]); if (p && !p.virtual) { p.intlGoals = (p.intlGoals || 0) + 1; if (ctx.report && p.clubId === GameState.activeClubId) ctx.report.goals.push(`${p.name} (${natName(getPlayerNat(p))})`); } });
+        (res.appsH || []).concat(res.appsA || []).forEach(x => { if (x.mins > 0) natApplyAppearance(x.p, x.mins, ctx); });
+        scorers.forEach(s2 => { const p = natPlayerById(s2[3]); if (p && !p.virtual) { p.intlGoals = (p.intlGoals || 0) + 1; if (ctx.report && p.clubId === GameState.activeClubId) ctx.report.goals.push(`${p.name} (${natName(getPlayerNat(p))})`); } });
     }
-    if (ctx.scorerTable) scorers.forEach(s => { const nat = s[0] === 'h' ? h : a; const key = s[1] + '|' + nat; ctx.scorerTable[key] = (ctx.scorerTable[key] || 0) + 1; });
+    if (ctx.scorerTable) scorers.forEach(s2 => { const nat = s2[0] === 'h' ? h : a; const key = s2[1] + '|' + nat; ctx.scorerTable[key] = (ctx.scorerTable[key] || 0) + 1; });
     if (t.user && (t.user.nat === h || t.user.nat === a)) natRecordUserGame(h, a, hg, ag, pens);
-    return { h, a, hg, ag, et, pens, sc: scorers.map(s => [s[0], s[1], s[2]]) };
+    return { h, a, hg, ag, et, pens, sc: scorers.map(s2 => [s2[0], s2[1], s2[2]]) };
 }
 
 function natApplyAppearance(p, mins, ctx) {
@@ -438,11 +467,11 @@ function natApplyAppearance(p, mins, ctx) {
     const own = p.clubId === GameState.activeClubId;
     // Belastung nur für eigene Spieler festhalten (hält den Spielstand klein)
     if (own) {
-        const drain = (mins >= 90 ? 7 : 2) * getConditionDrainFactor(p);
+        const drain = (mins >= 45 ? 7 * Math.min(1, mins / 90) : 2) * getConditionDrainFactor(p);
         p.fit = Math.max(25, parseFloat((getFitness(p) - drain).toFixed(1)));
-        if (ctx.tourFatigue) p.tFat = Math.min(30, (p.tFat || 0) + (mins >= 90 ? 4 : 1.5));
+        if (ctx.tourFatigue) p.tFat = Math.min(30, (p.tFat || 0) + (mins >= 60 ? 4 : 1.5));
     }
-    if (mins >= 90 && Math.random() < 0.011 * (hasTrait(p, 'fragile') ? 1.8 : 1)) {
+    if (mins >= 45 && !ctx.noInjury && Math.random() < 0.011 * Math.min(1, mins / 90) * (hasTrait(p, 'fragile') ? 1.8 : 1)) {
         const n = 1 + Math.floor(Math.random() * 3);
         p.injuredMatches = Math.max(p.injuredMatches || 0, n);
         p.injuryReason = `Verletzung bei der Nationalmannschaft (${natName(getPlayerNat(p))})`;
@@ -595,6 +624,12 @@ function natPlayWindow(w, wi, silent) {
     const follow = intlFollowNat();
     w.fx.forEach((day, k) => {
         day.forEach(([h, a]) => {
+            // v1.27: Spiele deiner Nationalmannschaft spielst du selbst im Live-Ticker (Aufstellung & Wechsel)
+            if (!silent && t.user && (h === t.user.nat || a === t.user.nat)) {
+                if (!Array.isArray(t.liveQueue)) t.liveQueue = [];
+                t.liveQueue.push({ id: `nl_${w.id}_${k}`, kind: 'window', wi, k, h, a, d: w.d[k], c: w.type === 'quali' ? 'Q' : 'F', comp: w.type === 'quali' && t.quali ? `${t.quali.comp}-Qualifikation` : 'Testspiel', squads: { [h]: [...(w.called[h] || [])], [a]: [...(w.called[a] || [])] }, kf: w.type === 'quali' ? 30 : 20 });
+                return;
+            }
             const r = natPlayMatch(h, a, { squads: w.called, homeAdv: true, effects: silent ? 'stats' : true, report, k: w.type === 'quali' ? 30 : 20 });
             r.d = w.d[k];
             r.c = w.type === 'quali' ? 'Q' : 'F';
@@ -615,6 +650,8 @@ function natPlayWindow(w, wi, silent) {
     const own = Object.keys(report.apps);
     const label = w.type === 'quali' ? `${t.quali.comp}-Qualifikation` : 'Testspiele';
     let text = `${label} vom ${formatGameDate(w.d[0])} bis ${formatGameDate(w.d[1])}:\n${lines.join('\n') || '–'}`;
+    const liveMine = natLiveQueue().filter(e => e.id.startsWith(`nl_${w.id}_`));
+    if (liveMine.length) text += `\n\n🔴 Deine Spiele als Nationaltrainer spielst du selbst im Live-Ticker: ${liveMine.map(e => `${natName(e.h)} – ${natName(e.a)}`).join(', ')} (▶ WEITER).`;
     if (own.length) text += `\n\nDeine Spieler: ${own.map(n => `${n} (${report.apps[n]} Sp.)`).join(', ')}`;
     if (report.goals.length) text += `\n⚽ Tore: ${report.goals.join(', ')}`;
     if (report.injuries.length) text += `\n🚑 Verletzt zurück: ${report.injuries.join(', ')}`;
@@ -741,7 +778,7 @@ function natPlayTourStage(silent = false) {
     if (stage.startsWith('g')) {
         const PAIRS = { g1: [[0, 1], [2, 3]], g2: [[0, 2], [3, 1]], g3: [[3, 0], [1, 2]] }[stage];
         tour.groups.forEach(g => PAIRS.forEach(([x, y]) => {
-            const r = natPlayMatch(g.t[x], g.t[y], ctxBase);
+            const r = natTourLiveOrPlay(tour, stage, g.t[x], g.t[y], ctxBase);
             r.g = g.n;
             g.m.push([r.h, r.a, r.hg, r.ag]);
             results.push(r);
@@ -750,7 +787,7 @@ function natPlayTourStage(silent = false) {
     } else {
         const pairs = tour.ko[stage] || [];
         pairs.forEach(pr => {
-            const r = natPlayMatch(pr[0], pr[1], { ...ctxBase, knockout: true });
+            const r = natTourLiveOrPlay(tour, stage, pr[0], pr[1], { ...ctxBase, knockout: true });
             const winner = r.hg > r.ag ? r.h : (r.ag > r.hg ? r.a : (r.pens === 'h' ? r.h : r.a));
             const loser = winner === r.h ? r.a : r.h;
             tour.elim[loser] = stage;
@@ -771,6 +808,30 @@ function natPlayTourStage(silent = false) {
     tour.stage++;
     if (tour.stage >= tour.stages.length) natFinalizeTournament(silent);
     return results;
+}
+
+// v1.27: Wurde das Spiel deiner Nationalmannschaft in dieser Runde live gespielt, zählt das Live-Ergebnis
+function natTourLiveOrPlay(tour, stage, h, a, ctx) {
+    const lr = tour.liveRes;
+    if (lr && lr.stage === stage && lr.h === h && lr.a === a) {
+        tour.liveRes = null;
+        return natFinishMatch(h, a, ctx, natLiveResultToRes(lr.res));
+    }
+    return natPlayMatch(h, a, ctx);
+}
+// Paarung deiner Nationalmannschaft in der aktuellen Turnierrunde (oder null)
+function natTourUserPairing(tour) {
+    const t = GameState.intl;
+    const u = t.user && t.user.nat;
+    if (!tour || tour.done || !u || !natTourAlive(tour, u)) return null;
+    const stage = tour.stages[tour.stage];
+    if (stage.startsWith('g')) {
+        const PAIRS = { g1: [[0, 1], [2, 3]], g2: [[0, 2], [3, 1]], g3: [[3, 0], [1, 2]] }[stage];
+        for (const g of tour.groups) for (const [x, y] of PAIRS) if (g.t[x] === u || g.t[y] === u) return { stage, h: g.t[x], a: g.t[y], knockout: false, label: `${NAT_STAGE_LABEL[stage]} (Gruppe ${g.n})` };
+        return null;
+    }
+    const pr = (tour.ko[stage] || []).find(p => p.includes(u));
+    return pr ? { stage, h: pr[0], a: pr[1], knockout: true, label: NAT_STAGE_LABEL[stage] } : null;
 }
 
 function natTourBuildKo(tour) {
@@ -956,6 +1017,7 @@ function intlUserLeaves(reason, silent = false) {
     const t = GameState.intl;
     if (!t.user) return;
     const nat = t.user.nat;
+    if (Array.isArray(t.liveQueue) && t.liveQueue.length) natLiveResolveQueue();     // offene Länderspiele noch abschließen
     const st = natCurrentStation();
     if (st) st.to = GameState.meta.season;
     t.user = null;
@@ -978,6 +1040,12 @@ function intlBeforeSeasonFinish() {
     if (!t) return true;
     const lastWin = t.windows.reduce((m, w) => (w.d[1] > m ? w.d[1] : m), '0000');
     intlPlayDueWindows(lastWin, false);
+    if (natLiveHasPending()) {
+        saveGame();
+        alert('🌍 Vor dem Saisonabschluss stehen noch Länderspiele deiner Nationalmannschaft an – stelle deine Elf auf!');
+        natLiveOpenNext();
+        return false;
+    }
     const tour = t.tour;
     if (tour && !tour.done) {
         const u = t.user && t.user.nat;
@@ -1031,6 +1099,7 @@ function buildIntlOverviewHtml() {
     const eligible = NAT_CODES.filter(c => !natIsBanned(c) && natReq(c) <= rep + 6).sort((a, b) => natBase(b) - natBase(a)).slice(0, 6);
     const st = natCurrentStation();
     return `
+        ${buildNatLiveBannerHtml()}
         ${u ? `
         <div class="bmh-box intl-hero" style="--nat1:${natColors(u.nat)[0]}; --nat2:${natColors(u.nat)[1]};">
             <div class="intl-hero-head">${natFlagSvg(u.nat, 26)}<div><strong>NATIONALTRAINER VON ${natName(u.nat).toUpperCase()}</strong><br><span>seit ${u.since} • Vertrag bis zur ${intlTourComp(u.untilYear)} ${u.untilYear}</span></div></div>
@@ -1120,14 +1189,14 @@ function buildIntlSquadHtml() {
     const shown = sorted.slice(0, UI.intlSquadFilter === 'ALL' ? 70 : 120);
     const cnt = { TW: 0, DEF: 0, MID: 0, FWD: 0 };
     t.userSquad.forEach(id => { const p = natPlayerById(id); if (p) cnt[natGroupOf(p.pos)]++; });
-    const xi = natBestXI(t.userSquad);
+    const xi = natBestXI(t.userSquad, natPreferredFormation(code));
     return `
         <div class="bmh-box" style="padding:8px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                 <strong style="font-size:0.80rem;">${natFlagSvg(code, 14)} KADER ${natName(code).toUpperCase()}: ${t.userSquad.length}/${limit}</strong>
                 <span style="font-size:0.62rem;">TW ${cnt.TW} • ABW ${cnt.DEF} • MF ${cnt.MID} • ANG ${cnt.FWD}</span>
             </div>
-            <p style="font-size:0.62rem; color:#444; margin:3px 0;">Stärke der besten Elf: <strong>${natTeamStrength(xi.xi).toFixed(2)}</strong> • ${limit === 26 ? 'Turnierkader: bis zu 26 Spieler.' : 'Länderspiele: bis zu 23 Spieler.'} Verletzte Spieler werden bei der Abreise automatisch ersetzt.</p>
+            <p style="font-size:0.62rem; color:#444; margin:3px 0;">Stärke der besten Elf: <strong>${natTeamStrength(xi).toFixed(2)}</strong> (System ${xi.formation}) • ${limit === 26 ? 'Turnierkader: bis zu 26 Spieler.' : 'Länderspiele: bis zu 23 Spieler.'} Verletzte Spieler werden bei der Abreise automatisch ersetzt.</p>
             <div style="display:flex; gap:4px; margin:4px 0;">
                 <button type="button" id="btn-intl-auto" class="bmh-btn small-btn" style="flex:2;">🧑‍🏫 VORSCHLAG CO-TRAINER</button>
                 <button type="button" id="btn-intl-clear" class="bmh-btn danger small-btn" style="flex:1;">LEEREN</button>
@@ -1160,7 +1229,7 @@ function natSquadTableHtml(list, sel, xi = []) {
                 <td><strong>${p.pos}</strong></td>
                 <td title="${escAttr(p.name)}"><strong>${mine ? '⭐ ' : ''}${p.name}</strong>${xiIds.has(p.id) ? ' <span class="intl-badge">ELF</span>' : ''}${inj ? ' 🚑' : ''}<br><span style="font-size:0.58rem; color:#555;">${natPlayerClubLabel(p)} • ${p.age || '–'} J.${p.virtual ? '' : ` • ⚡${Math.round(getFitness(p))}%`}</span></td>
                 <td><strong>${p.rating.toFixed(1)}</strong></td>
-                <td style="font-size:0.62rem;">${p.virtual ? '–' : `${p.caps || 0} / ${p.intlGoals || 0}⚽`}</td>
+                <td style="font-size:0.62rem;">${p.virtual ? '–' : `${p.caps || 0} / ${p.intlGoals || 0}⚽${p.intlGradeCount ? `<br>Ø ${gradeLabel(p.intlGradeSum / p.intlGradeCount)}` : ''}`}</td>
             </tr>`;
         }).join('')}
     </tbody></table>`;
@@ -1262,7 +1331,7 @@ function buildIntlTourHtml() {
             <p style="font-size:0.70rem; margin-top:4px;">Nächste Runde: <strong>${NAT_STAGE_LABEL[stage]}</strong> (${formatGameDate(natTourDate(tour, stage))})${u ? ` • ${natName(u)}: ${tour.teams.includes(u) ? (alive ? '✅ noch dabei' : `❌ ausgeschieden (${NAT_STAGE_SHORT[tour.elim[u]]})`) : 'nicht qualifiziert'}` : ''}</p>
             ${canPlay ? `
                 <div style="display:flex; gap:6px; margin-top:6px;">
-                    ${alive ? `<button type="button" id="btn-tour-next" class="bmh-btn gold-btn small-btn" style="flex:2;">▶ ${NAT_STAGE_LABEL[stage].toUpperCase()} SPIELEN</button>` : ''}
+                    ${alive ? `<button type="button" id="btn-tour-next" class="bmh-btn gold-btn small-btn" style="flex:2;">${natTourUserPairing(tour) ? '🔴 LIVE: ' : '▶ '}${NAT_STAGE_LABEL[stage].toUpperCase()} SPIELEN</button>` : ''}
                     <button type="button" id="btn-tour-sim" class="bmh-btn small-btn" style="flex:1;">⏩ ${alive ? 'REST SIMULIEREN' : 'TURNIER SIMULIEREN'}</button>
                 </div>
                 ${!tour.squads && u && tour.teams.includes(u) ? `<p style="font-size:0.60rem; color:var(--ic-mint); margin-top:4px;">Vorher den Turnierkader prüfen: bis zu 26 Spieler (🌍 KADER).</p>` : ''}` : `<p style="font-size:0.62rem; color:var(--ic-mint); margin-top:4px;">Das Turnier startet nach dem letzten Liga-Spieltag deiner Saison.</p>`}`}
@@ -1305,6 +1374,7 @@ function renderIntlView(viewport) {
     const rerender = () => renderIntlView(viewport);
     viewport.querySelectorAll('[data-itab]').forEach(b => b.addEventListener('click', (e) => { UI.intlSubTab = e.currentTarget.dataset.itab; rerender(); }));
     bindIntlOfferButtons(viewport, rerender);
+    bindNatLiveBanner();
     const resign = document.getElementById('btn-intl-resign');
     if (resign) resign.addEventListener('click', () => {
         if (!confirm(`Wirklich als Nationaltrainer von ${natName(t.user.nat)} zurücktreten?`)) return;
@@ -1337,6 +1407,8 @@ function renderIntlView(viewport) {
     if (tac) tac.addEventListener('change', (e) => { t.userTactic = e.target.value; saveGame(); });
     const next = document.getElementById('btn-tour-next');
     if (next) next.addEventListener('click', () => {
+        // v1.27: Spiel deiner Nationalmannschaft live spielen (Aufstellung, Ticker, Wechsel)
+        if (natTourUserPairing(t.tour) && natLiveStartTour()) return;
         const stage = t.tour.stages[t.tour.stage];
         const res = natPlayTourStage(false);
         res.label = NAT_STAGE_LABEL[stage];

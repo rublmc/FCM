@@ -160,6 +160,10 @@ function getPreMatchContext() {
     c.lines.push(role === 'underdog' ? `🐺 Du bist <strong>Außenseiter</strong>: ${c.oppName} ist ca. ${fmt(diff)} Stärkepunkte besser.`
         : (role === 'favorite' ? `🦁 Du bist <strong>Favorit</strong> gegen ${c.oppName} (ca. +${fmt(diff)}).` : `⚖️ <strong>Offenes Duell</strong> gegen ${c.oppName}.`));
     c.lines.push(`${getMotivationIcon(c.avgMot)} Stimmung in der Startelf: <strong>${c.avgMot}%</strong>${streakL ? ' • 3 Niederlagen in Folge – der Druck wächst' : (streakW ? ' • 3 Siege in Folge – die Mannschaft ist im Flow' : '')}`);
+    if (!isExtClub(oppId)) {
+        const lu = getAiLineup(oppId);
+        if (lu.xi.length) c.lines.push(`📋 ${c.oppName} spielt im <strong>${lu.formation}</strong>${lu.counter ? ' – der Trainer hat sein System auf dich eingestellt' : ''}. ${formationMatchupPlain(getFormationSlots(), FORMATIONS[lu.formation])}. Umstellen: „Aufstellung & Taktik noch anpassen“ oder im Spiel unter TAKTIK.`);
+    }
     if (final) c.lines.push('🏆 <strong>Endspiel</strong> – hier geht es um alles.');
     else if (euro) c.lines.push('⭐ Europapokal-Abend – internationale Bühne.');
     else if (big) c.lines.push('🏆 Pokalspiel – es zählt nur das Weiterkommen.');
@@ -494,6 +498,8 @@ function startLiveMatchday(skipInterview = false) {
         alert("Es sind keine Ligen geladen. Bitte auf dem Startbildschirm unter 📦 DATENBANK ein Länderpaket einspielen!");
         return;
     }
+    // v1.27: Erst die offenen Länderspiele deiner Nationalmannschaft (live)
+    if (natLiveHasPending()) { natLiveOpenNext(); return; }
     if (GameState.meta.phase !== 'season') {
         advanceBreakWeek();
         return;
@@ -914,6 +920,7 @@ function calculateLiveClubStrength(clubId, isHome) {
             str += (liveMatchState.teamTalkStrengthBonus || 0);
         }
         if (liveMatchState) str += (liveMatchState.preTalkStrBonus || 0);      // Ansprache vor dem Spiel (ganzes Spiel)
+        str += userFormationMatchupBonus();                                      // v1.28: System gegen System
         if (isHome && !(liveMatchState && liveMatchState.userMatch && liveMatchState.userMatch.neutral)) str += 0.35 + getFanHomeBonus();
         return Math.max(1.0, str);
     }
@@ -1039,23 +1046,33 @@ function getLiveSideXI(clubId) {
     let all;
     if (clubId === GameState.activeClubId) {
         const sq = getClubPlayers();
-        all = GameState.tactics.lineup.map(id => sq.find(p => p.id === id)).filter(Boolean).map(p => ({ name: p.name, pos: p.pos }));
+        const slots = getFormationSlots();
+        all = GameState.tactics.lineup.map((id, i) => { const p = id ? sq.find(x => x.id === id) : null; return p ? { id: p.id, name: p.name, pos: slots[i] || p.pos, natPos: p.pos } : null; }).filter(Boolean);
     } else {
         st.xiCache = st.xiCache || {};
         if (!st.xiCache[clubId]) {
             let list;
-            const sq = [...getClubPlayers(clubId)].sort((a, b) => b.rating - a.rating).slice(0, 11);
-            if (isExtClub(clubId) || sq.length < 11) {
+            const lu = isExtClub(clubId) ? null : getAiLineup(clubId);
+            if (!lu || lu.xi.filter(x => x.p).length < 7) {
                 const used = new Set();
-                list = LIVE_FALLBACK_POS.map(pos => {
+                list = LIVE_FALLBACK_POS.map((pos, i) => {
                     let nm = randomForeignScorerName();
                     let g = 0;
                     while (used.has(nm) && g++ < 12) nm = randomForeignScorerName();
                     used.add(nm);
-                    return { name: nm, pos };
+                    return { name: nm, pos, slot: i };
                 });
+                st.oppFormation = st.oppFormation || {};
+                st.oppFormation[clubId] = '4-4-2';
             } else {
-                list = sq.map(p => ({ id: p.id, name: p.name, pos: p.pos }));
+                // v1.27: echte Aufstellung nach Formation (pos = Position, auf der er spielt)
+                list = lu.xi.map((x, i) => x.p
+                    ? { id: x.p.id, name: x.p.name, pos: x.pos, natPos: x.p.pos, eff: x.eff, slot: i }
+                    : { name: randomForeignScorerName(), pos: x.pos, slot: i, youth: true });
+                st.oppFormation = st.oppFormation || {};
+                st.oppFormation[clubId] = lu.formation;
+                st.oppBench = st.oppBench || {};
+                st.oppBench[clubId] = lu.bench.map(p => p.id);
             }
             st.xiCache[clubId] = list;
         }
@@ -1730,19 +1747,7 @@ function finalizeLiveMatchdayInner() {
                 [lm.homeId, lm.awayId].forEach(cid => {
                     if (cid === GameState.activeClubId) return;
                     const conceded = cid === lm.homeId ? lm.awayGoals : lm.homeGoals;
-                    const sq = [...getClubPlayers(cid)].sort((a, b) => b.rating - a.rating);
-                    sq.slice(0, 11).forEach(p => {
-                        p.seasonApps = (p.seasonApps || 0) + 1;
-                        p.clubApps = (p.clubApps || 0) + 1;
-                        p.seasonMinutes = (p.seasonMinutes || 0) + 90;
-                        if (conceded === 0 && ["TW", "IV", "LV", "RV", "DM"].includes(p.pos)) p.seasonCleanSheets = (p.seasonCleanSheets || 0) + 1;
-                    });
-                    shiftAiForm(sq.slice(0, 14), cid === lm.homeId ? lm.homeGoals : lm.awayGoals, conceded);
-                    sq.slice(11, 15).forEach(p => {
-                        p.seasonApps = (p.seasonApps || 0) + 1;
-                        p.clubApps = (p.clubApps || 0) + 1;
-                        p.seasonMinutes = (p.seasonMinutes || 0) + 22;
-                    });
+                    creditAiAppearances(cid, cid === lm.homeId ? lm.homeGoals : lm.awayGoals, conceded);
                 });
             });
         });

@@ -347,7 +347,7 @@ function getMotivationIcon(mot) {
 function setupNavigation() {
     document.querySelectorAll('.nav-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
-            if (liveMatchState) {
+            if (liveMatchState || natLiveState) {
                 setStatus("🔒 Live-Spiel läuft – die Menüs sind bis zum Abpfiff gesperrt.");
                 return;
             }
@@ -362,6 +362,7 @@ function setupNavigation() {
                 switchToView('liveticker');
                 return;
             }
+            if (natLiveState) { switchToView('natlive'); return; }
             switchToView('calendar');
         });
     }
@@ -371,6 +372,16 @@ function setupNavigation() {
             setStatus('🎙️ Bitte erst das Interview beenden.');
             return;
         }
+          // v1.27: Länderspiel live (Nationaltrainer)
+          if (natLiveState) {
+              const ns = natLiveState;
+              if (ns.phase === 'LINEUP') natLiveKickoff();
+              else if (ns.phase === 'FULLTIME') natLiveFinish();
+              else if (ns.phase === 'HALFTIME' || ns.phase === 'ET_BREAK') natLiveResume();
+              else natLiveTogglePause();
+              return;
+          }
+          if (!liveMatchState && natLiveHasPending()) { natLiveOpenNext(); return; }
           if (liveMatchState) {
               if (liveMatchState.phase === 'FULLTIME') finalizeLiveMatchday();
               else if (liveMatchState.phase === 'PREMATCH') startMatchFromPrematch();
@@ -395,10 +406,14 @@ function renderHeader() {
     const phaseLabelEl = document.getElementById('header-phase-label');
     const nextBtn = document.getElementById('btn-next-day');
     const phase = GameState.meta.phase;
-    const dateISO = (liveMatchState && liveMatchState.dateISO) || GameState.meta.currentDate || getCurrentGameDate();
+    const dateISO = (liveMatchState && liveMatchState.dateISO) || (natLiveState && natLiveState.date) || GameState.meta.currentDate || getCurrentGameDate();
     if (phaseLabelEl) phaseLabelEl.textContent = formatGameDate(dateISO).toUpperCase();
 
-    if (liveMatchState) {
+    if (natLiveState) {
+        const ns = natLiveState;
+        dateEl.textContent = `🔴 🌍 ${natName(ns.me).toUpperCase()}`;
+        if (nextBtn) nextBtn.textContent = ns.phase === 'LINEUP' ? '▶ ANPFIFF' : (ns.phase === 'FULLTIME' ? '✔ ÜBERNEHMEN' : (ns.phase === 'HALFTIME' ? '▶ 2. HZ' : (ns.phase === 'ET_BREAK' ? '▶ VERL.' : (ns.paused ? '▶ WEITER' : '⏸ PAUSE'))));
+    } else if (liveMatchState) {
         dateEl.textContent = `🔴 ${liveMatchState.shortLabel || 'ST ' + liveMatchState.matchday}`;
         if (nextBtn) {
             if (liveMatchState.phase === 'FULLTIME') nextBtn.textContent = "🏢 INS BÜRO ▶";
@@ -418,7 +433,7 @@ function renderHeader() {
         const desc = describeUserEvent(ev);
         if (desc) {
             dateEl.textContent = desc.short;
-            if (nextBtn) nextBtn.textContent = ev.type === 'league' ? "SPIELTAG ▶" : `${desc.short} ▶`;
+            if (nextBtn) nextBtn.textContent = natLiveQueue().length ? '🌍 LÄNDERSPIEL ▶' : (ev.type === 'league' ? "SPIELTAG ▶" : `${desc.short} ▶`);
         } else {
             const pending = getPendingEvents().length;
             dateEl.textContent = pending > 0 ? "RESTSPIELE" : "SAISONENDE";
@@ -435,7 +450,7 @@ function renderHeader() {
 
     SoundFX.syncAmbience();
     // Während eines Live-Spiels oder Interviews sind die Kacheln unten gesperrt
-    const locked = Boolean(liveMatchState) || Boolean(interviewState);
+    const locked = Boolean(liveMatchState) || Boolean(interviewState) || Boolean(natLiveState);
     const nav = document.querySelector('.bmh-nav');
     if (nav) nav.classList.toggle('nav-locked', locked);
     document.querySelectorAll('.nav-btn').forEach(b => {
@@ -481,6 +496,7 @@ function renderView(viewName) {
         case 'training': renderTrainingView(viewport); break;
         case 'trainer': renderTrainerView(viewport); break;
         case 'intl': renderIntlView(viewport); break;
+        case 'natlive': renderNatLiveView(viewport); break;
         default: renderMenuView(viewport);
     }
     // Titel gewonnen? Feier mit Pokalbild zeigen – liegt über einer anschließenden Pressekonferenz (erst feiern, dann Interview)

@@ -493,8 +493,9 @@ function renderLiveTickerView(viewport) {
             ? '<p style="font-size:0.70rem; color:#444;">Keine Wechselspieler mehr auf der Bank.</p>'
             : availBench.map(item => `
                 <div class="live-sub-row">
-                    <span style="width:14%; font-weight:bold;">${item.player.pos}</span>
-                    <span style="flex:1;">${natFlagHtml(item.player, 9)} <strong title="${escAttr(item.player.name)}">${getAbbrevName(item.player.name)}</strong> (Stä. ${item.player.rating.toFixed(1)})</span>
+                    <span style="width:22%; font-weight:bold; font-size:0.66rem;">${posListHtml(item.player, selectedSlotPos)}</span>
+                    <span style="flex:1;">${natFlagHtml(item.player, 9)} <strong title="${escAttr(item.player.name)}">${getAbbrevName(item.player.name)}</strong> ${item.player.rating.toFixed(1)} <span style="font-size:0.6rem; color:#555;">⚡${Math.round(getFitness(item.player))}%</span></span>
+                    ${selectedSlotPos ? (() => { const k = positionFitKind(item.player, selectedSlotPos); return `<span style="font-size:0.64rem; white-space:nowrap; text-align:center;" title="${escAttr(POSITION_FIT_LABEL[k])}">als ${selectedSlotPos}<br><b style="${k === 'main' || k === 'second' ? 'color:var(--ic-green);' : 'color:#a82424;'}">${calculateSlotEffectiveRating(item.player, selectedSlotPos).toFixed(1)}</b></span>`; })() : ''}
                     <button class="mini-action-btn youth btn-exec-live-sub" data-bidx="${item.benchIdx}"
                             style="width:auto; padding:3px 7px;"
                             ${!canSubOntoSelected ? 'disabled' : ''}>
@@ -814,8 +815,11 @@ function buildMatchDetail(homeId, awayId, seedKey, events) {
             xi = CONF_FALLBACK_POS.map(pos => ({ name: FOREIGN_SURNAMES[rint(FOREIGN_SURNAMES.length)], pos }));
             bench = Array.from({ length: 5 }, () => ({ name: FOREIGN_SURNAMES[rint(FOREIGN_SURNAMES.length)], pos: 'ZM' }));
         } else {
-            xi = sq.slice(0, 11).sort((a, b) => (POS_ORDER[a.pos] || 99) - (POS_ORDER[b.pos] || 99)).map(p => ({ name: p.name, pos: p.pos }));
-            bench = sq.slice(11, 18).map(p => ({ name: p.name, pos: p.pos }));
+            // v1.27: gleiche Aufstellung (Formation) wie in der Spielberechnung
+            const lu = getAiLineup(cid);
+            xi = lu.xi.filter(x => x.p).map(x => ({ name: x.p.name, pos: x.pos }));
+            bench = lu.bench.map(p => ({ name: p.name, pos: p.pos }));
+            if (xi.length < 11) { xi = sq.slice(0, 11).map(p => ({ name: p.name, pos: p.pos })); bench = sq.slice(11, 18).map(p => ({ name: p.name, pos: p.pos })); }
         }
         // Torschützen müssen auf dem Platz gestanden haben
         const protect = new Set(scorersOf(side));

@@ -269,36 +269,47 @@ function resumeFromEtBreak() {
 }
 
 // ---------- Gegner-Aufstellung auf dem Spielfeld ----------
-const OPP_FORMATION_COORDS = {
-    TW: [{ x: 50, y: 88 }], LV: [{ x: 15, y: 69 }], IV: [{ x: 38, y: 72 }, { x: 62, y: 72 }, { x: 50, y: 74 }], RV: [{ x: 85, y: 69 }],
-    DM: [{ x: 50, y: 58 }, { x: 35, y: 58 }], ZM: [{ x: 38, y: 47 }, { x: 62, y: 47 }, { x: 50, y: 50 }], LM: [{ x: 15, y: 45 }], RM: [{ x: 85, y: 45 }],
-    OM: [{ x: 50, y: 36 }], LA: [{ x: 18, y: 24 }], RA: [{ x: 82, y: 24 }], ST: [{ x: 40, y: 18 }, { x: 60, y: 18 }, { x: 50, y: 15 }]
-};
+// v1.27: Der Gegner steht nach seiner Formation auf dem Feld (gleiche Koordinaten wie bei deinem Team).
+// Jeder Knoten zeigt die Position, auf der er spielt, seine Stärke dort (rot = nicht seine Position)
+// und darunter seine Positionen. Darunter folgt die Ersatzbank mit allen Positionen.
+function buildOppPitchNodesHtml(list, formation, opts = {}) {
+    const coords = FORMATION_COORDS[formation] || FORMATION_COORDS['4-4-2'];
+    const sentNames = opts.sentNames || [];
+    return list.map((x, i) => {
+        const c = coords[typeof x.slot === 'number' ? x.slot : i] || { x: 50, y: 50 };
+        const real = x.p || (x.id ? GameState.players.find(pp => pp.id === x.id) : null);
+        const sent = sentNames.includes(x.name);
+        const kind = real ? positionFitKind(real, x.pos) : 'main';
+        const mismatch = kind !== 'main' && kind !== 'second';
+        const eff = typeof x.eff === 'number' ? x.eff : (real ? applyPositionPenalty(real.rating, real, x.pos) : null);
+        return `<div class="pitch-node opp-node ${sent ? 'empty-slot' : ''} ${mismatch ? 'mismatch' : ''}" style="left:${c.x}%; top:${c.y}%;" title="${escAttr(x.name)}${real ? ` – ${getPlayerPositions(real).join('/')} • ${POSITION_FIT_LABEL[kind]}` : ''}">
+                    <div class="pitch-node-top"><span class="pitch-node-pos">${x.pos}</span>${eff !== null ? `<span class="pitch-node-rating">${eff.toFixed(1)}</span>` : ''}</div>
+                    ${real ? secondPosHtml(real, x.pos) : ''}
+                    <div class="pitch-node-name">${sent ? '🟥 ' : ''}${escHtml(getShortName(x.name))}${real && !opts.noSkills ? ' ' + skillIconsHtml(real) : ''}</div>
+                </div>`;
+    }).join('');
+}
+function buildOppBenchHtml(players) {
+    if (!players || !players.length) return '';
+    return `<div class="opp-bench"><strong>🪑 Bank:</strong> ${players.map(p => `<span class="opp-bench-item">${posListHtml(p)} ${escHtml(getAbbrevName(p.name))} <b>${(p.rating || 0).toFixed(1)}</b></span>`).join('')}</div>`;
+}
+
 function buildOpponentPitchHtml() {
     const st = liveMatchState;
     const um = st.userMatch;
     const oppId = um.homeId === GameState.activeClubId ? um.awayId : um.homeId;
-    const xi = getLiveSideXI(oppId);
-    const used = {};
-    const nodes = xi.all.map(p => {
-        const list = OPP_FORMATION_COORDS[p.pos] || [{ x: 50, y: 50 }];
-        const k = used[p.pos] = (used[p.pos] || 0) + 1;
-        const c = list[(k - 1) % list.length];
-        const jitter = k > list.length ? (k - list.length) * 9 : 0;
-        const real = p.id ? GameState.players.find(x => x.id === p.id) : null;
-        const sec = real ? getSecondPositions(real) : [];
-        const sent = (st.oppSentOff || []).includes(p.name);
-        return `<div class="pitch-node opp-node ${sent ? 'empty-slot' : ''}" style="left:${Math.min(92, c.x + jitter)}%; top:${c.y}%;">
-                    <div class="pitch-node-top"><span class="pitch-node-pos">${p.pos}</span>${real ? `<span class="pitch-node-rating">${real.rating.toFixed(1)}</span>` : ''}</div>
-                    ${sec.length ? `<div class="pitch-node-pos2">${sec.join('/')}</div>` : ''}
-                    <div class="pitch-node-name">${escHtml(getShortName(p.name))}${real ? ' ' + skillIconsHtml(real) : ''}</div>
-                </div>`;
-    }).join('');
+    getLiveSideXI(oppId);                                  // legt Aufstellung & Formation fest
+    const list = (st.xiCache && st.xiCache[oppId]) || [];
+    const formation = (st.oppFormation && st.oppFormation[oppId]) || '4-4-2';
+    const benchIds = (st.oppBench && st.oppBench[oppId]) || [];
+    const bench = benchIds.map(id => GameState.players.find(p => p.id === id)).filter(Boolean);
     const oppName = getAnyClubName(oppId);
+    const off = list.filter(x => x.id && positionFitKind(GameState.players.find(p => p.id === x.id), x.pos) !== 'main' && positionFitKind(GameState.players.find(p => p.id === x.id), x.pos) !== 'second').length;
     return `
-        <p style="font-size:0.66rem; margin:2px 0 4px 0;"><strong>👀 Aufstellung ${escHtml(oppName)}</strong> • Spielstärke ca. ${calculateLiveClubStrength(oppId, um.homeId === oppId).toFixed(1)}</p>
+        <p style="font-size:0.66rem; margin:2px 0 4px 0;"><strong>👀 ${escHtml(oppName)} • System ${formation}</strong> • Spielstärke ca. ${calculateLiveClubStrength(oppId, um.homeId === oppId).toFixed(1)}${off ? ` • <span style="color:#a82424;">${off} Spieler auf ungewohnter Position</span>` : ''}${list.some(x => x.id) && getAiLineup(oppId).counter ? ' • 🧠 gezielt gegen dein System gewählt' : ''}<br>Dein System ${escHtml(GameState.tactics.formation === 'custom' ? describeCustomFormation() : GameState.tactics.formation)} gegen ${formation}: ${formationMatchupBadge(getFormationSlots(), FORMATIONS[formation] || FORMATIONS['4-4-2'])}</p>
         <div class="pitch-board live-pitch-board opp-pitch">
             <div class="pitch-halfline"></div><div class="pitch-circle"></div><div class="pitch-box-top"></div><div class="pitch-box-bottom"></div>
-            ${nodes}
-        </div>`;
+            ${buildOppPitchNodesHtml(list, formation, { sentNames: st.oppSentOff || [] })}
+        </div>
+        ${buildOppBenchHtml(bench)}`;
 }

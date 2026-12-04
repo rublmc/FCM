@@ -268,44 +268,12 @@ function autoPickBestLineup(notify = true) {
         .filter(p => !isPlayerUnavailable(p))
         .sort((a, b) => (b.rating - fitnessPenalty(b)) - (a.rating - fitnessPenalty(a)));
     const slots = getFormationSlots();
+    // v1.27: Positionsgerechte Aufstellung – jeder Platz bekommt den Spieler mit der höchsten Stärke AUF DIESER POSITION
+    // (Hauptposition voll, Nebenposition −0,3, verwandte −10 %, fremde −25 %). Knappe Positionen werden zuerst besetzt.
+    const prep = prepLineupSquad(squad, p => p.rating - fitnessPenalty(p) + getTrainingAttrBonus(p));
+    const assigned = assignFormationXI(prep, slots);
     const usedIds = new Set();
-    const newLineup = new Array(11).fill(null);
-
-    slots.forEach((slotPos, idx) => {
-        const exact = squad.find(p => !usedIds.has(p.id) && p.pos === slotPos);
-        if (exact) {
-            newLineup[idx] = exact.id;
-            usedIds.add(exact.id);
-        }
-    });
-
-    slots.forEach((slotPos, idx) => {
-        if (newLineup[idx]) return;
-        const second = squad.find(p => !usedIds.has(p.id) && playsPosition(p, slotPos));
-        if (second) {
-            newLineup[idx] = second.id;
-            usedIds.add(second.id);
-        }
-    });
-    slots.forEach((slotPos, idx) => {
-        if (newLineup[idx]) return;
-        const allowed = POS_GROUPS[slotPos] || [];
-        const related = squad.find(p => !usedIds.has(p.id) && allowed.includes(p.pos));
-        if (related) {
-            newLineup[idx] = related.id;
-            usedIds.add(related.id);
-        }
-    });
-
-    slots.forEach((slotPos, idx) => {
-        if (newLineup[idx]) return;
-        const fallback = squad.find(p => !usedIds.has(p.id));
-        if (fallback) {
-            newLineup[idx] = fallback.id;
-            usedIds.add(fallback.id);
-        }
-    });
-
+    const newLineup = assigned.map(x => { if (x.p) { usedIds.add(x.p.id); return x.p.id; } return null; });
     const newBench = new Array(MAX_BENCH_SIZE).fill(null);
     const remaining = squad.filter(p => !usedIds.has(p.id));
     let benchIdx = 0;
@@ -421,14 +389,8 @@ function performPlayerSwap(src, tgt) {
 function calculateSlotEffectiveRating(player, slotPos) {
     if (!player) return 0;
     const r = player.rating - fitnessPenalty(player) + getTrainingAttrBonus(player) + getSkillSlotBonus(player, slotPos);   // müde Spieler sind schwächer, Trainingsstand & Fähigkeiten zählen mit
-    if (player.pos === slotPos) return r;
-    // Nebenposition (höchstens 2): nur leicht schwächer
-    if (playsPosition(player, slotPos)) return Math.max(0.0, r - SECONDARY_POS_PENALTY);
-    const related = POS_GROUPS[slotPos] || [];
-    if (related.includes(player.pos)) {
-        return Math.max(0.0, r * 0.90);
-    }
-    return Math.max(0.0, r * 0.75);
+    // v1.27: gleicher Positionsabzug für alle Teams (siehe skills.js)
+    return applyPositionPenalty(r, player, slotPos);
 }
 
 function calculateTeamStrength() {
@@ -512,6 +474,14 @@ function renderTacticsView(viewport) {
         `;
     }).join('');
 
+    // v1.27: Ist ein Platz auf dem Feld gewählt, zeigen Bank & Tribüne die Stärke auf genau dieser Position
+    const selSlotPos = UI.selectedSwapSource && UI.selectedSwapSource.zone === 'pitch' ? slots[UI.selectedSwapSource.index] : null;
+    const chipRating = (p) => {
+        if (!selSlotPos) return p.rating.toFixed(1);
+        const eff = calculateSlotEffectiveRating(p, selSlotPos);
+        const k = positionFitKind(p, selSlotPos);
+        return `<span title="Stärke als ${selSlotPos}: ${POSITION_FIT_LABEL[k]}" style="${k === 'main' || k === 'second' ? '' : 'color:#a82424;'}">${eff.toFixed(1)}</span>`;
+    };
     const benchSlotsHtml = GameState.tactics.bench.map((pid, idx) => {
         const player = squad.find(p => p.id === pid);
         const isSelected = UI.selectedSwapSource && UI.selectedSwapSource.zone === 'bench' && UI.selectedSwapSource.index === idx;
@@ -533,10 +503,10 @@ function renderTacticsView(viewport) {
                  data-zone="bench"
                  data-index="${idx}"
                  data-playerid="${player.id}">
-                  <span class="chip-pos" title="Positionen: ${getPlayerPositions(player).join(', ')}">${player.pos}</span>
+                  <span class="chip-pos chip-pos-multi">${posListHtml(player, selSlotPos)}</span>
                   <span class="chip-name">${natFlagHtml(player, 8)} ${getAbbrevName(player.name)}</span>
                   <span class="chip-form">${getFormArrow(player)}</span>
-                  <span class="chip-rating">${player.rating.toFixed(1)}</span>
+                  <span class="chip-rating">${chipRating(player)}</span>
             </div>
         `;
     }).join('');
@@ -550,7 +520,7 @@ function renderTacticsView(viewport) {
                 const injCount = player.injuredMatches || 0;
                 const unavailable = suspCount > 0 || injCount > 0;
                 const suspStyle = unavailable ? 'background:#ffe3e3; border-color:#a82424; opacity:0.88;' : '';
-                const badgeTxt = suspCount > 0 ? '🟥' + suspCount : (injCount > 0 ? '🚑' + injCount : player.pos);
+                const badgeTxt = suspCount > 0 ? '🟥' + suspCount : (injCount > 0 ? '🚑' + injCount : posListHtml(player, selSlotPos));
                 return `
                     <div class="player-chip stands-chip swap-slot ${isSelected ? 'selected-swap' : ''}"
                          style="${suspStyle}"
@@ -559,10 +529,10 @@ function renderTacticsView(viewport) {
                          data-index=""
                          data-playerid="${player.id}"
                          title="${escAttr(unavailable ? `${player.name}: ${getUnavailableLabel(player)}` : player.name)}">
-                        <span class="chip-pos" style="${unavailable ? 'background:#a82424; color:#fff; width:auto; padding:0 2px;' : ''}">${badgeTxt}</span>
+                        <span class="chip-pos ${unavailable ? '' : 'chip-pos-multi'}" style="${unavailable ? 'background:#a82424; color:#fff; width:auto; padding:0 2px;' : ''}">${badgeTxt}</span>
                           <span class="chip-name">${natFlagHtml(player, 8)} ${getAbbrevName(player.name)}</span>
                           <span class="chip-form">${getFormArrow(player)}</span>
-                          <span class="chip-rating">${player.rating.toFixed(1)}</span>
+                          <span class="chip-rating">${unavailable ? player.rating.toFixed(1) : chipRating(player)}</span>
                     </div>
                 `;
             }).join('')}
