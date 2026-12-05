@@ -130,6 +130,7 @@ function buildStaffTabHtml() {
         ${empKeys.map(roleCard).join('')}`;
 
     return `
+        <div class="bmh-box" style="padding:6px; font-size:0.66rem;">📅 Vorstellungsgespräch mit einem Kandidaten (Gehalt −10 %) oder Stabsbesprechung (Training +8 %): <button type="button" class="sort-btn btn-open-agenda" data-grp="talks">TERMIN PLANEN</button></div>
         <p style="font-size:0.64rem; color:#444; margin-bottom:6px;">Trainerstab und Mitarbeiter kannst du jederzeit einstellen und entlassen – auch während der Saison. Das Gehalt wird pro Liga-Spieltag abgerechnet.</p>
         ${negotiationHtml}
         <div class="bmh-box" style="padding:8px;">${roleCards}</div>

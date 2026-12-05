@@ -1,4 +1,4 @@
-## FC Manager 27 – Modulübersicht (v1.28.0)
+## FC Manager 27 – Modulübersicht (v1.29.0)
 
 Ladereihenfolge wie in `index.html`. `start.html` lädt nur `utils.js`, `storage.js`, `data.js`, `setup.js`.
 
@@ -81,3 +81,13 @@ Play-offs werden am Saisonende still berechnet; das Ergebnis steht im Postfach.
 - **Länderspiel live**: Ansprache vor dem Spiel & Kabinenansprache, Noten mit Spieler des Spiels, eigener Länderspiel-Notenschnitt
   (`p.intlGradeSum/intlGradeCount`), Form wird angepasst.
 - **Positionen lernen** auch in der Nationalmannschaft (`learnPositionsFor()`, gemeinsamer Fortschritt `p.posProg`).
+
+## v1.29
+- **Länderspiele im normalen Live-Ticker** (`natlive.js`, Modus `'intl'`): vorübergehender Nationalmannschafts-Modus
+  (`GameState.natCtx`, Pseudo-Vereine `NAT_xx`, eigene Taktik `GameState.intl.tactics`). Aufstellung in der normalen TAKTIK-Ansicht.
+  Gespeichert wird immer der Vereinsstand (`natSaveView()` in engine.js).
+- **Superstars** (`NAT_SUPERSTARS` in intl_data.js, `ensureSuperstars()`): reale Stärke & Nationalität; fehlende Stars als Auslandsprofis.
+- **13 Formationen** (data.js) – auch Computer & Nationalteams.
+- **Termine** (agenda.js): Gruppen Gespräche/Mannschaft/Fans/Verein; Transfer-, Stab-, Präsidiums- & Sponsorentermine; Fan-Termine der Saison.
+- **Übersicht**: Handlungsbedarf (menu.js), Menü in Gruppen, Büro kompakt, Postfach-Filter & Wochen-Bündel (world.js), Finanzen-Ansicht,
+  Kalender eingeklappt, MEINE DEALS, Sponsoren kompakt, ⚙️ im Kopf, KADER in der unteren Leiste.

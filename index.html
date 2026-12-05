@@ -14,10 +14,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>FC Manager - Retro Edition</title>
-    <link rel="icon" type="image/png" href="logo.png?v=38.0">
-    <link rel="apple-touch-icon" href="logo.png?v=38.0">
+    <link rel="icon" type="image/png" href="logo.png?v=39.0">
+    <link rel="apple-touch-icon" href="logo.png?v=39.0">
     <script>try{var __t=localStorage.getItem('fcm_theme');if(__t)document.documentElement.setAttribute('data-theme',__t);}catch(e){}</script>
-    <link rel="stylesheet" href="style.css?v=38.0">
+    <link rel="stylesheet" href="style.css?v=39.0">
 </head>
 <body>
     <div id="app-container">
@@ -25,13 +25,14 @@
         <header class="bmh-header">
             <div class="header-top-row">
                 <div class="header-left">
-                    <img src="logo.png?v=38.0" alt="FC Manager Logo" class="header-logo">
+                    <img src="logo.png?v=39.0" alt="FC Manager Logo" class="header-logo">
                     <div class="club-title-wrap">
                         <h1 id="header-club-name">KEIN VEREIN</h1>
                         <span id="header-league-info" class="sub-info">Bitte Update laden</span>
                     </div>
                 </div>
                 <div class="header-right">
+                    <button id="btn-header-settings" type="button" class="header-gear" title="Einstellungen">⚙️</button>
                     <div id="header-date-box" class="stat-box" style="cursor:pointer;" title="Kalender öffnen">
                         <span id="header-phase-label" class="label">DATUM</span>
                         <span id="header-date" class="value">26/27 | W1</span>
@@ -52,7 +53,7 @@
         <!-- Fixierter unterer Bereich: Status/Weiter-Button + Schnellzugriff (alle Bereiche im 🏠 MENÜ) -->
         <div class="bmh-bottom-dock">
             <div class="bmh-footer">
-                <span id="status-message">Bereit (v1.28.0)</span>
+                <span id="status-message">Bereit (v1.29.0)</span>
                 <button id="btn-next-day" class="bmh-btn primary small-btn">WEITER ▶</button>
             </div>
 
@@ -60,7 +61,7 @@
                 <button class="nav-btn nav-home active" data-view="menu"><span class="nav-icon">🏠</span><span>MENÜ</span></button>
                 <button class="nav-btn" data-view="office"><span class="nav-icon">🏢</span><span>BÜRO</span></button>
                 <button class="nav-btn" data-view="tactics"><span class="nav-icon">📋</span><span>TAKTIK</span></button>
-                <button class="nav-btn" data-view="training"><span class="nav-icon">🏋️</span><span>TRAINING</span></button>
+                <button class="nav-btn" data-view="squad"><span class="nav-icon">👥</span><span>KADER</span></button>
                 <button class="nav-btn" data-view="league"><span class="nav-icon">📊</span><span>TABELLE</span></button>
             </nav>
         </div>
@@ -75,46 +76,46 @@
             if (st) st.textContent = 'Fehler: ' + window.FCM_SCRIPT_ERROR;
         });
     </script>
-    <script src="utils.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'utils.js';"></script>
-    <script src="storage.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'storage.js';"></script>
-    <script src="settings.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'settings.js';"></script>
-    <script src="crowd.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'crowd.js';"></script>
-    <script src="sound.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'sound.js';"></script>
-    <script src="data.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'data.js';"></script>
-    <script src="engine.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'engine.js';"></script>
-    <script src="world.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'world.js';"></script>
-    <script src="negotiation.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'negotiation.js';"></script>
-    <script src="cups.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'cups.js';"></script>
-    <script src="gameflow.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'gameflow.js';"></script>
-    <script src="life.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'life.js';"></script>
-    <script src="transfers.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'transfers.js';"></script>
-    <script src="loans.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'loans.js';"></script>
-    <script src="stadium.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'stadium.js';"></script>
-    <script src="stadium3d.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'stadium3d.js';"></script>
-    <script src="finance.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'finance.js';"></script>
-    <script src="staff.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'staff.js';"></script>
-    <script src="sponsors.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'sponsors.js';"></script>
-    <script src="grades.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'grades.js';"></script>
-    <script src="interview.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'interview.js';"></script>
-    <script src="coach.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'coach.js';"></script>
-    <script src="motivation.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'motivation.js';"></script>
-    <script src="skills.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'skills.js';"></script>
-    <script src="setpieces.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'setpieces.js';"></script>
-    <script src="training.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'training.js';"></script>
-    <script src="trainer.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'trainer.js';"></script>
-    <script src="intl_data.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'intl_data.js';"></script>
-    <script src="intl.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'intl.js';"></script>
-    <script src="natlive.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'natlive.js';"></script>
-    <script src="calendar.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'calendar.js';"></script>
-    <script src="league.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'league.js';"></script>
-    <script src="liveticker_engine.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'liveticker_engine.js';"></script>
-    <script src="liveticker_ui.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'liveticker_ui.js';"></script>
-    <script src="texts.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'texts.js';"></script>
-    <script src="agenda.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'agenda.js';"></script>
-    <script src="squad.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'squad.js';"></script>
-    <script src="tactics.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'tactics.js';"></script>
-    <script src="menu.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'menu.js';"></script>
-    <script src="club.js?v=38.0" onerror="window.FCM_NETWORK_ERROR = 'club.js';"></script>
+    <script src="utils.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'utils.js';"></script>
+    <script src="storage.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'storage.js';"></script>
+    <script src="settings.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'settings.js';"></script>
+    <script src="crowd.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'crowd.js';"></script>
+    <script src="sound.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'sound.js';"></script>
+    <script src="data.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'data.js';"></script>
+    <script src="engine.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'engine.js';"></script>
+    <script src="world.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'world.js';"></script>
+    <script src="negotiation.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'negotiation.js';"></script>
+    <script src="cups.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'cups.js';"></script>
+    <script src="gameflow.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'gameflow.js';"></script>
+    <script src="life.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'life.js';"></script>
+    <script src="transfers.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'transfers.js';"></script>
+    <script src="loans.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'loans.js';"></script>
+    <script src="stadium.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'stadium.js';"></script>
+    <script src="stadium3d.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'stadium3d.js';"></script>
+    <script src="finance.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'finance.js';"></script>
+    <script src="staff.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'staff.js';"></script>
+    <script src="sponsors.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'sponsors.js';"></script>
+    <script src="grades.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'grades.js';"></script>
+    <script src="interview.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'interview.js';"></script>
+    <script src="coach.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'coach.js';"></script>
+    <script src="motivation.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'motivation.js';"></script>
+    <script src="skills.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'skills.js';"></script>
+    <script src="setpieces.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'setpieces.js';"></script>
+    <script src="training.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'training.js';"></script>
+    <script src="trainer.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'trainer.js';"></script>
+    <script src="intl_data.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'intl_data.js';"></script>
+    <script src="intl.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'intl.js';"></script>
+    <script src="natlive.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'natlive.js';"></script>
+    <script src="calendar.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'calendar.js';"></script>
+    <script src="league.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'league.js';"></script>
+    <script src="liveticker_engine.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'liveticker_engine.js';"></script>
+    <script src="liveticker_ui.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'liveticker_ui.js';"></script>
+    <script src="texts.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'texts.js';"></script>
+    <script src="agenda.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'agenda.js';"></script>
+    <script src="squad.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'squad.js';"></script>
+    <script src="tactics.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'tactics.js';"></script>
+    <script src="menu.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'menu.js';"></script>
+    <script src="club.js?v=39.0" onerror="window.FCM_NETWORK_ERROR = 'club.js';"></script>
     <script>
         if (!window.FCM_APP_LOADED) {
             var vp = document.getElementById('main-viewport');

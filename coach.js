@@ -76,7 +76,9 @@ function startCoachNegotiation() {
         alert('Das Präsidium ist nach den letzten Gesprächen nicht gesprächsbereit. Versuche es in ein paar Wochen/Spielen noch einmal.');
         return false;
     }
-    const maxMult = rollCoachMaxMult();
+    let maxMult = rollCoachMaxMult();
+    const cp = ensureCoachInitialized();
+    if ((cp.talkPrepUntil || -1) >= (GameState.meta.tick || 0)) maxMult += 0.04;     // v1.29: Termin mit dem Präsidium
     negoStart({
         kind: 'coach', voice: 'board', key: 'coach', targetId: 'coach', name: 'Präsidium',
         reservation: 1 / maxMult, maxReservation: 1.18,
@@ -177,6 +179,7 @@ function buildCoachTabHtml() {
     const hist = (GameState.board.log || []).slice(0, 5);
     const negoHtml = activeNegotiation && activeNegotiation.kind === 'coach' ? buildCoachNegotiationHtml() : '';
     return `
+        <div class="bmh-box" style="padding:6px; font-size:0.66rem;">📅 Gespräch mit dem Präsidium über deinen Vertrag (bessere Stimmung, leichtere Verhandlung): <button type="button" class="sort-btn btn-open-agenda" data-grp="talks">TERMIN PLANEN</button></div>
         ${negoHtml}
         <div class="bmh-box" style="padding:8px;">
             <h3 style="font-size:0.84rem; color:var(--ic-green); margin-bottom:6px;">🎓 DEIN TRAINERVERTRAG • ${club ? club.name : ''}</h3>

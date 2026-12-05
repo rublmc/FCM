@@ -180,7 +180,8 @@ function getUpcomingUserFixtures(limit = 3) {
 }
 
 function buildNextEventBannerHtml(showUpcoming = true) {
-    return buildNatLiveBannerHtml() + buildNextEventBannerHtmlInner(showUpcoming);
+    // v1.29: wartende Länderspiele stehen im 🔔 HANDLUNGSBEDARF (Menü & Büro) und im Nationalteam
+    return buildNextEventBannerHtmlInner(showUpcoming);
 }
 function buildNextEventBannerHtmlInner(showUpcoming = true) {
     const phase = GameState.meta.phase;

@@ -136,11 +136,46 @@ function deriveNationality(p) {
 
 function getPlayerNat(p) {
     if (!p) return 'DE';
+    if (p.virtual) return p.nat;
     if (!p.nat || !NATIONS[p.nat]) {
         const c = natClubCountry(p);
         p.nat = (GameState.meta.natVer === 1 && c && NATIONS[c]) ? c : deriveNationality(p);
     }
     return p.nat;
+}
+
+// ---------- v1.29: Superstars (reale Stärke & Nationalität) ----------
+let natSuperMap = null;
+function getSuperstarMap() {
+    if (natSuperMap) return natSuperMap;
+    natSuperMap = new Map();
+    Object.keys(NAT_SUPERSTARS).forEach(key => {
+        const [nat, pos, r, age, club] = NAT_SUPERSTARS[key];
+        const names = key.split('|');
+        const info = { name: names[0], nat, pos, r, age, club, key };
+        names.forEach(n => natSuperMap.set(natNormName(n), info));
+    });
+    return natSuperMap;
+}
+function getSuperstarInfo(p) {
+    return p && p.name ? getSuperstarMap().get(natNormName(p.name)) || null : null;
+}
+// Superstars in geladenen Paketen: Nationalität korrigieren, Stärke einmalig auf Realniveau anheben (nie absenken)
+function ensureSuperstars() {
+    const m = GameState.meta;
+    if (m.starCheck === GameState.players.length + ':' + m.season) return;
+    m.starCheck = GameState.players.length + ':' + m.season;
+    GameState.players.forEach(p => {
+        if (p.virtual) return;
+        const info = getSuperstarInfo(p);
+        if (!info) return;
+        if (p.nat !== info.nat) p.nat = info.nat;
+        if (p.starFix) return;
+        p.starFix = 1;
+        if (getBaseRating(p) < info.r - 0.05) setBaseRating(p, info.r);
+        if ((p.talent || 3) < 4) p.talent = 4;
+    });
+    natVirtualStarKey = null;
 }
 
 // Einmalig für alle Spieler; danach wird die Staatsbürgerschaft nur gespeichert, wenn sie vom Vereinsland abweicht
@@ -164,9 +199,25 @@ function natHasDomesticLeague(code) { return Object.values(GameState.leagues).so
 const NAT_VIRTUAL_POS = ['TW', 'TW', 'TW', 'IV', 'IV', 'IV', 'IV', 'IV', 'LV', 'LV', 'RV', 'RV', 'DM', 'DM', 'DM', 'ZM', 'ZM', 'ZM', 'ZM', 'OM', 'OM', 'LM', 'RM', 'LA', 'LA', 'RA', 'RA', 'ST', 'ST', 'ST'];
 const natVirtualCache = {};
 // Spieler aus Ligen, die nicht in der Datenbank sind (z. B. Brasilien, Japan, Kroatien)
+// v1.29: Superstars, deren Verein nicht geladen ist, spielen trotzdem für ihr Land („Auslandsprofis“)
+let natVirtualStarKey = null;
+function getMissingStars(code) {
+    const have = new Set(GameState.players.filter(p => !p.virtual).map(p => natNormName(p.name)));
+    const out = [];
+    Object.keys(NAT_SUPERSTARS).forEach((key, i) => {
+        const [nat, pos, r, age, club] = NAT_SUPERSTARS[key];
+        if (nat !== code) return;
+        if (key.split('|').some(n => have.has(natNormName(n)))) return;
+        out.push({ id: `v_${code}_s${i}`, name: key.split('|')[0], pos, rating: r, age, virtual: true, nat: code, starClub: club });
+    });
+    return out;
+}
 function getVirtualNatPlayers(code) {
+    const vk = GameState.players.length + ':' + Object.keys(GameState.leagues).length;
+    if (natVirtualStarKey !== vk) { Object.keys(natVirtualCache).forEach(k => delete natVirtualCache[k]); natVirtualStarKey = vk; }
     if (natVirtualCache[code]) return natVirtualCache[code];
-    if (natHasDomesticLeague(code)) { natVirtualCache[code] = []; return []; }
+    const stars = getMissingStars(code);
+    if (natHasDomesticLeague(code)) { natVirtualCache[code] = stars; return stars; }
     const pool = (PLAYER_NAME_POOLS[code]) || NAT_NAME_POOLS[NAT_NAME_POOL_OF[code]] || PLAYER_NAME_POOLS[NAT_NAME_POOL_OF[code]] || PLAYER_NAME_POOLS.DE;
     const base = natBase(code);
     const seenPos = {};
@@ -179,8 +230,8 @@ function getVirtualNatPlayers(code) {
         used.add(name);
         return { id: `v_${code}_${i}`, name, pos, rating: parseFloat(natClamp(base - 0.45 - (k - 1) * 0.3 - (h % 25) / 100, 3.5, 9.5).toFixed(1)), age: 21 + (h % 13), virtual: true, nat: code };
     });
-    natVirtualCache[code] = list;
-    return list;
+    natVirtualCache[code] = stars.concat(list);
+    return natVirtualCache[code];
 }
 
 let natIndexCache = null;
@@ -189,7 +240,7 @@ function buildNatIndex() {
     const byId = new Map();
     GameState.players.forEach(p => {
         byId.set(p.id, p);
-        if (!p.clubId || p.clubId === 'free') return;
+        if (!p.clubId || p.clubId === 'free' || p.virtual) return;
         const n = getPlayerNat(p);
         (byNat[n] = byNat[n] || []).push(p);
     });
@@ -206,7 +257,7 @@ function natPlayerById(id) {
 }
 function natPlayerClubLabel(p) {
     if (!p) return '';
-    if (p.virtual) return `Heimatliga (${natName(p.nat)})`;
+    if (p.virtual) return p.starClub ? `${p.starClub} ⭐` : `Heimatliga (${natName(p.nat)})`;
     return getAnyClubName(p.clubId) || '';
 }
 function natEffRating(p) {
@@ -272,6 +323,7 @@ function natEloStart(c) { return Math.round(1000 + (natBase(c) - 6) * 260); }
 
 function ensureIntlInitialized() {
     ensureNationalities();
+    ensureSuperstars();
     if (!GameState.intl || typeof GameState.intl !== 'object') {
         GameState.intl = { v: 1, season: null, elo: {}, coaches: {}, user: null, userSquad: [], userTactic: 'bal', offers: [], vac: [], windows: [], quali: null, results: [], tour: null, history: [], followNat: null };
     }
@@ -768,6 +820,7 @@ function natTourStart(tour) {
 
 // Spielt die nächste Runde. Gibt die Ergebnisse zurück.
 function natPlayTourStage(silent = false) {
+    if (GameState.intl.tour && GameState.intl.tour.liveRes && GameState.intl.tour.liveRes.stage !== GameState.intl.tour.stages[GameState.intl.tour.stage]) GameState.intl.tour.liveRes = null;
     const t = GameState.intl;
     const tour = t.tour;
     if (!tour || tour.done) return [];
@@ -813,9 +866,11 @@ function natPlayTourStage(silent = false) {
 // v1.27: Wurde das Spiel deiner Nationalmannschaft in dieser Runde live gespielt, zählt das Live-Ergebnis
 function natTourLiveOrPlay(tour, stage, h, a, ctx) {
     const lr = tour.liveRes;
-    if (lr && lr.stage === stage && lr.h === h && lr.a === a) {
-        tour.liveRes = null;
-        return natFinishMatch(h, a, ctx, natLiveResultToRes(lr.res));
+    // v1.29: alle Spiele der Runde, die live im Ticker liefen (deins + Konferenz)
+    if (lr && lr.stage === stage && lr.map && lr.map[h + '-' + a]) {
+        const res = lr.map[h + '-' + a];
+        delete lr.map[h + '-' + a];
+        return natFinishMatch(h, a, ctx, natLiveResultToRes(res));
     }
     return natPlayMatch(h, a, ctx);
 }

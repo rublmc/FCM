@@ -21,31 +21,14 @@ function motClamp(v, lo, hi) {
 
 // ---------- Rollen & Erwartung ----------
 // Idealelf nach Stärke und Position (wie "Beste 11"), unabhängig von Verletzungen und deiner Aufstellung
+// v1.29: gleiche Logik wie „⚡ BESTE 11“ (Stärke AUF der Position, knappe Positionen zuerst) – ohne Tagesform/Müdigkeit,
+// damit die Rolle eines Spielers nicht von Woche zu Woche springt
 function computeIdealXI(squad) {
     const sorted = [...squad].sort((a, b) => (getBaseRating(b) - getBaseRating(a)) || (a.id < b.id ? -1 : 1));
-    const slots = getFormationSlots();
+    const pool = squad.filter(p => !isPlayerInjured(p) || (p.injuredMatches || 0) <= 2);
+    const prep = prepLineupSquad(pool, p => getBaseRating(p) + getTrainingAttrBonus(p));
     const used = new Set();
-    const xi = new Array(slots.length).fill(null);
-    slots.forEach((slotPos, i) => {
-        const p = sorted.find(x => !used.has(x.id) && x.pos === slotPos);
-        if (p) { xi[i] = p.id; used.add(p.id); }
-    });
-    slots.forEach((slotPos, i) => {
-        if (xi[i]) return;
-        const p = sorted.find(x => !used.has(x.id) && playsPosition(x, slotPos));
-        if (p) { xi[i] = p.id; used.add(p.id); }
-    });
-    slots.forEach((slotPos, i) => {
-        if (xi[i]) return;
-        const allowed = POS_GROUPS[slotPos] || [];
-        const p = sorted.find(x => !used.has(x.id) && allowed.includes(x.pos));
-        if (p) { xi[i] = p.id; used.add(p.id); }
-    });
-    slots.forEach((slotPos, i) => {
-        if (xi[i]) return;
-        const p = sorted.find(x => !used.has(x.id) && x.pos !== 'TW');
-        if (p) { xi[i] = p.id; used.add(p.id); }
-    });
+    assignFormationXI(prep, getFormationSlots()).forEach(x => { if (x.p) used.add(x.p.id); });
     return { sorted, xiSet: used };
 }
 

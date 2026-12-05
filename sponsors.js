@@ -325,7 +325,17 @@ function renderSponsorsView(viewport) {
         }
     }
 
+    // v1.29: Abgeschlossene Verträge kompakt in EINER Liste, offene Plätze nur in der Vorbereitung aufgeklappt
+    const activeRows = [];
+    if (!UI.sponsorOpen) UI.sponsorOpen = {};
     const renderSlotSection = (slotKey, title, unitLabel, activeDeal, offersList) => {
+        if (activeDeal && !UI.sponsorOpen[slotKey]) {
+            activeRows.push(`<button type="button" class="sponsor-row btn-sp-toggle" data-slot="${slotKey}"><span>${title.split(' ')[0]} <strong>${escHtml(activeDeal.name)}</strong></span><span>${formatMoneyShort(activeDeal.perMatch)}/${unitLabel} • bis ${activeDeal.untilYear} ▸</span></button>`);
+            return '';
+        }
+        if (!activeDeal && !isPreseason && !UI.sponsorOpen[slotKey]) {
+            return `<button type="button" class="sponsor-row open btn-sp-toggle" data-slot="${slotKey}"><span>${title}</span><span>unbesetzt • ${offersList.length} Angebote ▸</span></button>`;
+        }
         if (activeDeal) {
             return `
                 <div class="bmh-box">
@@ -359,14 +369,19 @@ function renderSponsorsView(viewport) {
         `;
     };
 
+    const slotHtml = [
+        renderSlotSection('main', '👕 TRIKOT- & HAUPTSPONSOR', 'ST', mainDeal, GameState.sponsors.offersMain),
+        renderSlotSection('boards', '📺 BANDENWERBUNG & PARTNER', 'HS', boardsDeal, GameState.sponsors.offersBoards),
+        renderSlotSection('kit', '🧢 AUSRÜSTER & FANARTIKEL', 'ST', GameState.sponsors.kit, GameState.sponsors.offersKit || []),
+        renderSlotSection('naming', '🏟️ STADIONNAME', 'HS', GameState.sponsors.naming, GameState.sponsors.offersNaming || [])
+    ].join('');
     viewport.innerHTML = `
         <h2 class="section-title">💼 SPONSOREN & WERBEPARTNER</h2>
         ${windowBannerHtml}
         ${negotiationHtml}
-        ${renderSlotSection('main', '👕 TRIKOT- & HAUPTSPONSOR', 'ST', mainDeal, GameState.sponsors.offersMain)}
-        ${renderSlotSection('boards', '📺 BANDENWERBUNG & PARTNER', 'HS', boardsDeal, GameState.sponsors.offersBoards)}
-        ${renderSlotSection('kit', '👕 AUSRÜSTER & FANARTIKEL', 'ST', GameState.sponsors.kit, GameState.sponsors.offersKit || [])}
-        ${renderSlotSection('naming', '🏟️ STADIONNAME', 'HS', GameState.sponsors.naming, GameState.sponsors.offersNaming || [])}
+        ${activeRows.length ? `<div class="bmh-box" style="padding:6px;"><h3 style="font-size:0.80rem; color:var(--ic-green); margin-bottom:4px;">✅ LAUFENDE VERTRÄGE</h3>${activeRows.join('')}</div>` : ''}
+        ${slotHtml}
+        <div class="bmh-box" style="padding:6px; font-size:0.66rem;">📅 Persönlicher Termin mit den Sponsoren (Angebote +6 %): <button type="button" class="sort-btn btn-open-agenda" data-grp="talks">TERMIN PLANEN</button></div>
         ${(isPreseason && (!mainDeal || !boardsDeal || !GameState.sponsors.kit || !GameState.sponsors.naming)) ? `
             <div class="bmh-box">
                 <button id="btn-refresh-sponsors" type="button" class="bmh-btn" style="width:100%; background:var(--ib-gold);">🔄 NEUE SPONSOREN-ANGEBOTE EINHOLEN (100k €)</button>
@@ -376,6 +391,7 @@ function renderSponsorsView(viewport) {
 
     if (!isPreseason) return;
 
+    viewport.querySelectorAll('.btn-sp-toggle').forEach(b => b.addEventListener('click', (e) => { const k = e.currentTarget.dataset.slot; UI.sponsorOpen[k] = !UI.sponsorOpen[k]; renderSponsorsView(viewport); }));
     viewport.querySelectorAll('.btn-open-sponsor').forEach(btn => {
         btn.addEventListener('click', (e) => {
             if (GameState.meta.phase !== 'preseason') return;

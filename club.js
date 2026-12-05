@@ -89,6 +89,10 @@ ${rep.preTalk ? `<br>🗣️ Vor dem Spiel: ${rep.preTalk}` : ''}
 function buildInboxActionHtml(msg) {
     if (msg.action && msg.action.type === 'newspaper') return buildNewspaperHtml(msg.action, msg.date);
     if (msg.action && msg.action.type === 'intlOffer') return buildIntlInboxActionHtml(msg);
+    if (msg.action && msg.action.type === 'agendaGo') {
+        const lbl = { bid: '💼 GESPRÄCH FÜHREN', staff: '🧑‍🏫 ZUM TRAINERSTAB', coach: '🎓 VERTRAG BESPRECHEN', sponsors: '💼 ZU DEN SPONSOREN' }[msg.action.kind] || '▶ ÖFFNEN';
+        return `<button type="button" class="bmh-btn primary small-btn btn-ago" data-kind="${msg.action.kind}" data-pid="${msg.action.pid || ''}" style="width:100%; margin-top:6px;">${lbl}</button>`;
+    }
     if (!msg.action || msg.action.type !== 'transferOffer') return '';
     const off = (GameState.transferOffers || []).find(o => o.id === msg.action.offerId);
     if (!off || off.status !== 'open') return `<p style="margin-top:4px; color:#555;"><em>Dieses Angebot ist nicht mehr aktiv.</em></p>`;
@@ -100,8 +104,15 @@ function buildInboxActionHtml(msg) {
 }
 
 function buildInboxHtml() {
-    const inbox = GameState.inbox || [];
+    const all = GameState.inbox || [];
     const unread = getUnreadInboxCount();
+    const flt = UI.inboxFilter && INBOX_GROUPS[UI.inboxFilter] ? UI.inboxFilter : 'all';
+    // Wichtige ungelesene Nachrichten mit Handlung stehen immer oben
+    const pinned = all.filter(m => !m.read && m.action && m.action.type !== 'newspaper');
+    const sorted = pinned.concat(all.filter(m => !pinned.includes(m)));
+    const inbox = flt === 'all' ? sorted : sorted.filter(m => inboxGroupOf(m) === flt);
+    const cnt = (g) => all.filter(m => !m.read && inboxGroupOf(m) === g).length;
+    const tabs = `<div class="inbox-filter">${[['all', '📬', 'ALLE', unread]].concat(Object.keys(INBOX_GROUPS).map(g => [g, INBOX_GROUPS[g].icon, INBOX_GROUPS[g].label, cnt(g)])).map(([k, ic, lb, n]) => `<button type="button" class="sort-btn ${flt === k ? 'active' : ''}" data-ifilter="${k}">${ic} ${lb}${n ? ` <b>${n}</b>` : ''}</button>`).join('')}</div>`;
     const list = UI.inboxShowAll ? inbox : inbox.slice(0, 10);
     return `
         <div class="bmh-box" style="padding:8px;">
@@ -112,10 +123,11 @@ function buildInboxHtml() {
                     <button id="btn-inbox-clear" type="button" class="sort-btn" style="padding:3px 6px;">🗑️ GELESENE</button>
                 </div>
             </div>
+            ${tabs}
             ${list.length === 0 ? '<p style="font-size:0.72rem; color:#444;">Keine Nachrichten.</p>' : list.map(msg => {
                 const open = UI.openInboxMsgId === msg.id;
                 return `
-                    <div class="inbox-item ${msg.read ? '' : 'unread'} ${open ? 'open' : ''}" data-mid="${msg.id}" role="button" tabindex="0">
+                    <div class="inbox-item ${msg.read ? '' : 'unread'} ${open ? 'open' : ''} ${pinned.includes(msg) ? 'pinned' : ''}" data-mid="${msg.id}" role="button" tabindex="0">
                         <div class="inbox-head">
                             <span class="inbox-icon">${msg.icon}</span>
                             <span class="inbox-title">${msg.title}</span>
@@ -278,22 +290,7 @@ function renderOfficeView(viewport) {
 
     viewport.innerHTML = `
         <h2 class="section-title">🏢 MANAGER-BÜRO • ${formatGameDate(dateISO, true).toUpperCase()}</h2>
-        <div class="bmh-box clickable" data-goto="league" role="button" tabindex="0">
-            <p><strong>Willkommen im Chefbüro, ${GameState.meta.managerName}!</strong></p>
-            <p style="font-size:0.76rem; color:#333; margin-top:2px;">
-                ${club ? club.name : '-'} • ${club && GameState.leagues[club.leagueId] ? GameState.leagues[club.leagueId].name : '-'}
-                ${isPreseason ? `• <strong>Vorbereitung W${GameState.meta.preseasonWeek}/4</strong>` : (isWinter ? `• <strong>❄️ Winterpause</strong>` : '')}
-                ${!isPreseason && myRank > 0 ? `• <strong>${myRank}. Platz (${myPoints} Pkt) ›</strong>` : ''}
-            </p>
-        </div>
-        ${(!ls.ok && phase === 'season') ? `
-            <div class="locked-banner">
-                <strong>⚠️ STARTELF UNVOLLSTÄNDIG (${ls.onPitch}/${ls.required})</strong>
-                <p style="font-size:0.7rem; margin:2px 0 6px 0;">${unavailable.length > 0 ? unavailable.map(p => `${p.name}: ${getUnavailableLabel(p)}`).join(' • ') : 'Es fehlen Spieler in der Startelf.'}</p>
-                <button id="btn-office-tactics" type="button" class="bmh-btn danger small-btn" style="width:100%;">📋 ZUR AUFSTELLUNG</button>
-            </div>
-        ` : ''}
-        ${buildBackupReminderHtml()}
+        ${buildActionBoxHtml(6)}
         ${buildNextEventBannerHtml(true)}
         ${!isPreseason ? buildCollapsibleLastReportHtml() : ''}
         ${(isPreseason || isWinter) ? `
@@ -307,34 +304,18 @@ function renderOfficeView(viewport) {
                 </div>
             </div>
         ` : ''}
-        ${(() => { const np = getLatestUnreadNewspaper(); return np ? `<div class="np-office">${buildNewspaperHtml(np.action, np.date)}<button id="btn-np-read" type="button" data-mid="${np.id}" class="bmh-btn small-btn" style="width:100%; margin-top:4px;">✓ GELESEN</button></div>` : ''; })()}
+        ${(() => { const np = getLatestUnreadNewspaper(); if (!np) return ''; if (!UI.officeNpOpen) return `<button type="button" id="btn-np-open" class="np-line">📰 <strong>${escHtml((np.action && np.action.headline) || np.title)}</strong> ›</button>`; return `<div class="np-office">${buildNewspaperHtml(np.action, np.date)}<button id="btn-np-read" type="button" data-mid="${np.id}" class="bmh-btn small-btn" style="width:100%; margin-top:4px;">✓ GELESEN</button></div>`; })()}
         ${activeNegotiation && activeNegotiation.kind === 'sale' ? buildSaleNegotiationHtml() : ''}
         ${buildInboxHtml()}
         <div class="kpi-grid">
             ${kpi('squad', 'KADER & TEAM-Ø',`${squad.length}/${MAX_SQUAD_USER} • Ø ${calculateTeamStrength()}`)}
-            ${kpi('squad', 'STIMMUNG / MOTIVATION', `${getMotivationIcon(avgMotivation)} ${avgMotivation}%`)}
-            ${kpi('contracts', `VERTRÄGE '${String(seasonEnd).slice(-2)}`, expiringCount > 0 ? '⚠️ ' + expiringCount + ' laufen aus' : '✅ Alle gesichert', expiringCount > 0 ? 'warn' : '', 'data-cfilter="EXPIRING"')}
-            ${kpi('tactics', 'VERLETZT / GESPERRT', unavailable.length > 0 ? `🚑 ${unavailable.filter(isPlayerInjured).length} • 🟥 ${unavailable.filter(isPlayerSuspended).length}` : '✅ Alle fit', unavailable.length > 0 ? 'warn' : '')}
-            ${kpi('stadium', 'STADION-PROGNOSE', `${forecast.occupancyPct}% (${formatMoneyShort(forecast.totalMatchRevenue)})`)}
-            ${kpi('fans', 'FAN-STIMMUNG', `${getFanMoodInfo().icon} ${Math.round(getFanMood())}% <span style="font-size:0.62rem;">${getFanMoodInfo().label} ${UI.officeFansOpen ? '▴' : '▾'}</span>`, getFanMoodInfo().cls)}
-            ${kpi('fans', 'PRÄSIDIUM / PRESSE', `${getBoardMoodInfo().icon} ${Math.round(GameState.board.mood)}% • ${getPressMoodInfo().icon} ${Math.round(GameState.press.mood)}%`, (getBoardMoodInfo().cls || getPressMoodInfo().cls))}
-            ${kpi('staff', 'STAB & MITARBEITER', `${staffCount}/${Object.keys(STAFF_ROLES).length} besetzt`, staffCount === 0 ? 'warn' : '')}
-            ${kpi('cups', 'POKAL & EUROPA', `<span style="font-size:0.68rem;">${compText}</span>`)}
-            ${kpi('finance', 'KONTOSTAND', `${formatMoneyShort(club.budget)} <span style="font-size:0.62rem;">(${financeTotal >= 0 ? '+' : ''}${formatMoneyShort(financeTotal)}) ${UI.officeFinanceOpen ? '▴' : '▾'}</span>`, club.budget < 0 ? 'warn' : '')}
+            ${kpi('league', 'TABELLE', !isPreseason && myRank > 0 ? `${myRank}. Platz • ${myPoints} Pkt` : (isPreseason ? `Vorbereitung W${GameState.meta.preseasonWeek}/4` : '–'))}
+            ${kpi('tactics', 'VERLETZT / GESPERRT', unavailable.length > 0 ? `🚑 ${unavailable.filter(isPlayerInjured).length} • 🟥 ${unavailable.filter(isPlayerSuspended).length}` : '✅ Alle fit', unavailable.length > 2 ? 'warn' : '')}
+            ${kpi('squad', 'STIMMUNG', `${getMotivationIcon(avgMotivation)} ${avgMotivation}%`)}
+            ${kpi('fans', 'FANS / PRÄSIDIUM', `${getFanMoodInfo().icon} ${Math.round(getFanMood())}% • ${getBoardMoodInfo().icon} ${Math.round(GameState.board.mood)}% <span style="font-size:0.62rem;">${UI.officeFansOpen ? '▴' : '▾'}</span>`, getFanMoodInfo().cls || '')}
+            ${kpi('finance', 'KONTOSTAND', `${formatMoneyShort(club.budget)} <span style="font-size:0.62rem;">(${financeTotal >= 0 ? '+' : ''}${formatMoneyShort(financeTotal)})</span>`, club.budget < 0 ? 'warn' : '')}
         </div>
-        ${UI.officeFinanceOpen ? buildFinanceDetailHtml() : ''}
         ${UI.officeFansOpen ? buildFanDetailHtml() : ''}
-        <div class="bmh-box" style="font-size:0.78rem;">
-            <p class="clickable" data-goto="sponsors" role="button" tabindex="0"><strong>💼 Trikotsponsor ›</strong> ${GameState.sponsors.main ? `${GameState.sponsors.main.name} (${formatMoneyShort(GameState.sponsors.main.perMatch)}/ST)` : `<span style="color:#a82424;">Noch kein Partner! ${isPreseason ? '(Jetzt verhandelbar)' : '(Fenster geschlossen)'}</span>`}</p>
-            <p class="clickable" data-goto="sponsors" role="button" tabindex="0" style="margin-top:4px;"><strong>👕 Ausrüster ›</strong> ${GameState.sponsors.kit ? `${GameState.sponsors.kit.name} (${formatMoneyShort(GameState.sponsors.kit.perMatch)}/ST • ${Math.round((GameState.sponsors.kit.share || 0) * 100)}% Fanartikel)` : `<span style="color:#a82424;">Noch kein Ausrüster! ${isPreseason ? '(Jetzt verhandelbar)' : '(Fenster geschlossen)'}</span>`}</p>
-            <p class="clickable" data-goto="sponsors" role="button" tabindex="0" style="margin-top:4px;"><strong>📺 Bandenwerbung ›</strong> ${GameState.sponsors.boards ? `${GameState.sponsors.boards.name} (${formatMoneyShort(GameState.sponsors.boards.perMatch)}/HS)` : `<span style="color:#a82424;">Noch kein Partner! ${isPreseason ? '(Jetzt verhandelbar)' : '(Fenster geschlossen)'}</span>`}</p>
-            <p class="clickable" data-goto="stadium" role="button" tabindex="0" style="margin-top:4px;"><strong>🏟️ Stadion ›</strong> ${club?.stadium?.name || '-'} (${(club?.stadium?.capacity || 0).toLocaleString('de-DE')} Plätze • Ticket ${club?.stadium?.ticketPrice || 24} €${club?.stadium?.heating ? ' • 🔥 Rasenheizung' : ''})</p>
-            <p class="clickable" data-goto="squadmarket" role="button" tabindex="0" style="margin-top:4px;"><strong>🔄 Transferfenster ›</strong> ${getTransferWindow().open ? `<span style="color:var(--ic-green);">offen bis ${formatGameDate(getTransferWindow().closesISO)}</span>` : `<span style="color:#a82424;">geschlossen – öffnet ${formatGameDate(getTransferWindow().nextOpenISO)}</span>`}${getPendingTransfers().length ? ` • ⏳ ${getPendingTransfers().length} vereinbart` : ''}</p>
-            <p class="clickable" data-goto="contracts" role="button" tabindex="0" style="margin-top:4px;"><strong>💶 Gehälter / Saison ›</strong> ${formatMoneyShort(totalSalary)} Spieler + ${formatMoneyShort(getStaffAnnualCost())} Stab & Trainer</p>
-            <p class="clickable" data-goto="coach" role="button" tabindex="0" style="margin-top:4px;"><strong>🎓 Trainervertrag ›</strong> ${(() => { const c = ensureCoachInitialized(); const left = c.untilYear - getCurrentSeasonEndYear(); return `bis ${c.untilYear} • ${formatMoneyShort(c.salary)}/J.${left <= 0 ? ' <span style="color:#a82424; font-weight:bold;">⚠️ läuft aus</span>' : ''}`; })()}</p>
-${GameState.stadiumProject ? (() => { const pi = getStadiumProjectInfo(GameState.stadiumProject); return `<p class="clickable" data-goto="stadium" role="button" tabindex="0" style="margin-top:4px; color:var(--ic-green);"><strong>🏗️ Baustelle ›</strong> ${GameState.stadiumProject.title} (noch ${pi.remainingDays} Tage • ca. ${formatGameDate(pi.etaISO)})</p>`; })() : ''}
-        </div>
-                <p style="font-size:0.60rem; color:#555; text-align:center; margin:4px 0 8px 0;">⚙️ Sound, Design & Backup findest du jetzt unter 🏠 MENÜ → EINSTELLUNGEN.</p>
     `;
 
     const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
@@ -350,6 +331,17 @@ ${GameState.stadiumProject ? (() => { const pi = getStadiumProjectInfo(GameState
     bind('btn-office-spons', () => switchToView('sponsors'));
     bind('btn-office-staff', () => { UI.contractsSubTab = 'staff'; switchToView('contracts'); });
     bind('btn-office-tactics', () => switchToView('tactics'));
+    bindActionBox(() => renderOfficeView(viewport));
+    bind('btn-np-open', () => { UI.officeNpOpen = true; renderOfficeView(viewport); });
+    viewport.querySelectorAll('[data-ifilter]').forEach(b => b.addEventListener('click', (e) => { UI.inboxFilter = e.currentTarget.dataset.ifilter; UI.inboxShowAll = false; renderOfficeView(viewport); }));
+    viewport.querySelectorAll('.btn-ago').forEach(b => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const d = e.currentTarget.dataset;
+        if (d.kind === 'bid') { UI.squadSubTab = 'deals'; switchToView('squad'); startBidForPlayer(d.pid, () => renderView('squad')); return; }
+        if (d.kind === 'staff') { UI.contractsSubTab = 'staff'; switchToView('contracts'); return; }
+        if (d.kind === 'coach') { switchToView('trainer'); return; }
+        if (d.kind === 'sponsors') { switchToView('sponsors'); return; }
+    }));
     
     bind('btn-inbox-readall', () => {
         GameState.inbox.forEach(m => { m.read = true; });
@@ -377,11 +369,7 @@ ${GameState.stadiumProject ? (() => { const pi = getStadiumProjectInfo(GameState
     viewport.querySelectorAll('.clickable[data-goto]').forEach(el => {
         const go = () => {
             const target = el.dataset.goto;
-            if (target === 'finance') {
-                UI.officeFinanceOpen = !UI.officeFinanceOpen;
-                renderOfficeView(viewport);
-                return;
-            }
+            if (target === 'finance') { switchToView('finance'); return; }
             if (target === 'fans') {
                 UI.officeFansOpen = !UI.officeFansOpen;
                 renderOfficeView(viewport);
@@ -431,3 +419,34 @@ ${GameState.stadiumProject ? (() => { const pi = getStadiumProjectInfo(GameState
 }
 
 window.FCM_APP_LOADED = true;
+
+// ==========================================
+// v1.29: FINANZEN als eigene Ansicht (vorher im Büro versteckt)
+// ==========================================
+function renderFinanceView(viewport) {
+    const club = GameState.clubs[GameState.activeClubId];
+    const f = ensureFinanceLedger();
+    const total = sumFinanceItems(f.items);
+    const payroll = getUserPayroll();
+    const staffCost = getStaffAnnualCost();
+    viewport.innerHTML = `
+        <h2 class="section-title">💶 FINANZEN • SAISON ${GameState.meta.season}</h2>
+        <div class="kpi-grid">
+            <div class="kpi-card"><span class="kpi-label">KONTOSTAND</span><span class="kpi-value ${club.budget < 0 ? 'warn' : ''}">${formatMoneyShort(club.budget)}</span></div>
+            <div class="kpi-card"><span class="kpi-label">BILANZ SAISON</span><span class="kpi-value ${total < 0 ? 'warn' : ''}">${total >= 0 ? '+' : ''}${formatMoneyShort(total)}</span></div>
+            <div class="kpi-card clickable" data-fgo="contracts"><span class="kpi-label">GEHÄLTER SPIELER ›</span><span class="kpi-value">${formatMoneyShort(payroll)}/J.</span></div>
+            <div class="kpi-card clickable" data-fgo="staff"><span class="kpi-label">STAB & MITARBEITER ›</span><span class="kpi-value">${formatMoneyShort(staffCost)}/J.</span></div>
+        </div>
+        ${buildFinanceDetailHtml()}
+        <div class="bmh-box" style="font-size:0.74rem;">
+            <p class="clickable" data-fgo="sponsors">💼 <strong>Sponsoren ›</strong> ${['main', 'boards', 'kit', 'naming'].map(k => GameState.sponsors[k] ? escHtml(GameState.sponsors[k].name) : null).filter(Boolean).join(', ') || 'keine Verträge'}</p>
+            <p class="clickable" data-fgo="stadium" style="margin-top:4px;">🏟️ <strong>Stadion ›</strong> ${escHtml((club.stadium && club.stadium.name) || '-')} (${((club.stadium && club.stadium.capacity) || 0).toLocaleString('de-DE')} Plätze)</p>
+            <p class="clickable" data-fgo="squadmarket" style="margin-top:4px;">🔄 <strong>Transferfenster ›</strong> ${getTransferWindow().open ? 'offen' : 'geschlossen'}</p>
+        </div>`;
+    viewport.querySelectorAll('[data-fgo]').forEach(el => el.addEventListener('click', () => {
+        const g = el.dataset.fgo;
+        if (g === 'staff') { UI.contractsSubTab = 'staff'; switchToView('contracts'); return; }
+        if (g === 'squadmarket') { UI.squadSubTab = 'market'; switchToView('squad'); return; }
+        switchToView(g);
+    }));
+}

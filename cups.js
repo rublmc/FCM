@@ -893,6 +893,7 @@ function completeCupRoundIfDone(comp, roundIdx) {
 function applyLiveKoDecider() {
     const st = liveMatchState;
     if (!st || !st.cupCtx || st.cupCtx.decided) return;
+    if (st.cupCtx.intl) return;                       // Länderspiel: Verlängerung/Elfmeter regelt der Ticker
     const comp = GameState.cups.comps[st.cupCtx.compId];
     const round = comp.rounds[st.cupCtx.roundIdx];
     st.cupCtx.decided = true;

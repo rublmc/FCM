@@ -8,6 +8,7 @@ const SETTINGS_DEFAULTS = {
     wakeLock: true,    // Bildschirm bleibt an, solange das Spiel geöffnet ist
     interviews: true,  // Trainer-Interviews vor/nach manchen Spielen
     preTalk: true,     // Ansprache vor dem Spiel anbieten (überspringbar)
+    transferNews: true, // v1.29: Transfernews der Konkurrenz im Postfach (gebündelt pro Woche)
     difficulty: 'normal',  // 'easy' | 'normal' | 'hard'
     theme: 'classic',      // Erscheinungsbild: 'classic' | 'win31'
     openSections: {}       // aufgeklappte Abschnitte in den Einstellungen
@@ -190,6 +191,13 @@ function buildSettingsHtml() {
                 <span>Vor jedem Anpfiff kannst du die Mannschaft einstimmen – oder direkt anpfeifen</span>
             </div>
             ${toggle('set-pretalk', s.preTalk)}
+        </div>
+        <div class="setting-row">
+            <div>
+                <strong>Transfernews der Konkurrenz</strong><br>
+                <span>Wechsel anderer Vereine & Transferlisten – gebündelt in einem Wochen-Ticker im Postfach</span>
+            </div>
+            ${toggle('set-trnews', s.transferNews !== false)}
         </div>`;
     const themeBody = `
         <div class="theme-grid">
@@ -226,6 +234,8 @@ function bindSettings(rerender) {
         setSetting('theme', ev.currentTarget.dataset.themeId);
         rerender();
     }));
+    const tn = document.getElementById('set-trnews');
+    if (tn) tn.addEventListener('click', () => { setSetting('transferNews', getSetting('transferNews') === false); rerender(); });
     const pt = document.getElementById('set-pretalk');
     if (pt) pt.addEventListener('click', () => {
         setSetting('preTalk', !getSetting('preTalk'));

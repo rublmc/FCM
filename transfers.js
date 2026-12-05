@@ -255,7 +255,15 @@ function updateAiTransferListings(big = false) {
     // Hinweis im Postfach: ein interessanter Neuzugang auf der Liste (höchstens einer pro Runde)
     if (!big && newlyListed.length > 0 && Math.random() < 0.40) {
         const myAvg = getClubTop11Strength(uid);
-        const hot = newlyListed.filter(p => p.rating >= myAvg - 0.3 && (p.age || 25) <= 33).sort((a, b) => b.rating - a.rating)[0];
+        // v1.29: nur melden, wenn er eine Lücke schließt (Mannschaftsteil dünn besetzt oder er wäre dort Stammspieler)
+        const mySq = getClubPlayers(uid);
+        const fits = (p) => {
+            const g = POS_GROUP_OF[p.pos] || 'MID';
+            const inG = mySq.filter(x => (POS_GROUP_OF[x.pos] || 'MID') === g).sort((a, b) => b.rating - a.rating);
+            const need = (GROUP_STARTERS[g] || 2);
+            return inG.length < need + 1 || p.rating > ((inG[need - 1] || {}).rating || 0) + 0.1;
+        };
+        const hot = newlyListed.filter(p => p.rating >= myAvg - 0.3 && (p.age || 25) <= 33 && fits(p)).sort((a, b) => b.rating - a.rating)[0];
         if (hot) {
             addInbox('📋', `Transferliste: ${hot.name} zu haben`, `${getAnyClubName(hot.clubId)} bietet ${hot.name} (${hot.pos}, ${hot.rating.toFixed(1)}, ${hot.age} J.) zum Verkauf an – Ablöse ca. ${formatMoneyShort(calculateTransferFee(hot))}.${isTransferWindowOpen() ? '' : ' Das Fenster ist zu: Bei Einigung gibt es einen Vorvertrag, der Wechsel erfolgt zum Fensterstart.'} Du findest ihn unter 👥 KADER → TRANSFERMARKT.`, 'transfer');
         }
@@ -271,6 +279,7 @@ function ensureAiListingsSeeded() {
 
 function isOnTransferMarket(p) {
     if (!p || p.pendingMove || p.loanFrom) return false;
+    if (p.awayUntilSeason && p.awayUntilSeason > getCurrentSeasonEndYear()) return false;
     if (p.clubId === 'free') return true;
     return Boolean(p.aiListed);
 }
@@ -405,7 +414,8 @@ function buildOtherPlayerCardHtml(p) {
     else if (pend || p.pendingMove) actionHtml = '<p style="font-size:0.70rem;">⏳ <strong>Wechsel vereinbart</strong> – der Spieler ist nicht mehr zu haben.</p>';
     else if (p.loanFrom) actionHtml = `<p style="font-size:0.70rem;">🔁 Aktuell verliehen bis ${p.loanUntil || ''} – nicht verfügbar.</p>`;
     else actionHtml = `<button id="btn-oc-bid" type="button" class="bmh-btn primary small-btn" ${blocked ? 'disabled' : ''} style="width:100%;">${blocked ? '🔒 GESPRÄCHSSPERRE' : (p.clubId === 'free' ? '✍️ VERHANDELN (ablösefrei)' : `💼 ANGEBOT ABGEBEN (Ablöse ca. ${formatMoneyShort(fee)})`)}</button>
-        ${p.clubId !== 'free' ? `<button id="btn-oc-loan" type="button" class="bmh-btn small-btn" ${blocked ? 'disabled' : ''} style="width:100%; margin-top:4px;" data-pid="${p.id}">🔁 AUSLEIHEN (Gebühr ca. ${formatMoneyShort(loanBaseFee(p))})</button>` : ''}`;
+        ${p.clubId !== 'free' ? `<button id="btn-oc-loan" type="button" class="bmh-btn small-btn" ${blocked ? 'disabled' : ''} style="width:100%; margin-top:4px;" data-pid="${p.id}">🔁 AUSLEIHEN (Gebühr ca. ${formatMoneyShort(loanBaseFee(p))})</button>` : ''}
+          ${blocked ? '' : agendaQuickPickHtml('transfertalk', p.id)}`;
     return `
         <div class="player-card">
             <div class="pc-head">
@@ -443,6 +453,7 @@ function bindOtherPlayerCard(viewport, rerender) {
     if (bid) bid.addEventListener('click', () => startBidForPlayer(UI.viewedPlayerId, rerender));
     const ln = document.getElementById('btn-oc-loan');
     if (ln) ln.addEventListener('click', () => startLoanFor(ln.dataset.pid, rerender));
+    bindAgendaQuickPick(rerender);
 }
 
 // ==========================================
@@ -1119,6 +1130,10 @@ function quickSellPlayer(p) {
     GameState.tactics.lineup = GameState.tactics.lineup.map(id => (id === p.id ? null : id));
     GameState.tactics.bench = GameState.tactics.bench.map(id => (id === p.id ? null : id));
     movePlayerToClub(p, 'free');
+    // v1.29: Er ist ins Ausland gewechselt – kein ablösefreies Zurückholen
+    p.awayUntilSeason = getCurrentSeasonEndYear() + 1;
+    p.contractUntil = getCurrentSeasonEndYear() + 1;
+    blockNego('player:' + p.id, 60);
     return { name: 'einen ausländischen Verein', state: 'done' };
 }
 

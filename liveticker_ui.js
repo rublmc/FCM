@@ -93,7 +93,7 @@ function renderLiveTickerView(viewport) {
 
     const st = liveMatchState;
     const um = st.userMatch;
-    const leagueName = GameState.leagues[st.userLeagueId]?.name || "Liga";
+    const leagueName = st.mode === 'intl' ? 'Länderspiele' : (GameState.leagues[st.userLeagueId]?.name || "Liga");
     const isCup = st.mode === 'cup';
 
     // Spieluhr-Anzeige
@@ -267,7 +267,7 @@ function renderLiveTickerView(viewport) {
                     Wechsel: ${st.subsUsed}/${st.maxSubs} • Verletzungen: ${st.injuredIds.length} • Platzverweise: ${st.sentOffIds.length}
                 </p>
                 <button id="btn-finalize-live-md" class="bmh-btn gold-btn" style="width:100%; padding:9px; font-size:0.82rem;">
-                    🏢 SPIELTAG BEENDEN & INS BÜRO ▶
+                    ${st.mode === 'intl' ? '🌍 ERGEBNIS ÜBERNEHMEN ▶' : '🏢 SPIELTAG BEENDEN & INS BÜRO ▶'}
                 </button>
             </div>
         `;
@@ -299,6 +299,8 @@ function renderLiveTickerView(viewport) {
         `;
     } else if (st.activeSubTab === 'conference') {
         subContentHtml = buildConferenceHtml(st, leagueName);
+    } else if (st.activeSubTab === 'livetable' && st.mode === 'intl') {
+        subContentHtml = buildIntlLiveTableHtml(st);
     } else if (st.activeSubTab === 'livetable' && isCup) {
         const comp = GameState.cups.comps[st.cupCtx.compId];
         const round = comp.rounds[st.cupCtx.roundIdx];
@@ -407,6 +409,7 @@ function renderLiveTickerView(viewport) {
         ` : '';
 
         let pitchOrListHtml = "";
+        if (UI.liveTacticsDisplayMode === 'list' || !UI.liveTacticsDisplayMode) UI.liveTacticsDisplayMode = 'pitch';     // v1.29: Listenansicht entfällt
         if (UI.liveTacticsDisplayMode === 'pitch') {
             const formEdit = UI.liveFormationEditMode && st.phase !== 'FULLTIME';
             const liveGrades = getLiveGrades();
@@ -510,7 +513,6 @@ function renderLiveTickerView(viewport) {
                     <h3 style="font-size:0.82rem; color:var(--ic-green); margin:0;">📋 LIVE-TAKTIK & WECHSEL (${st.subsUsed}/${st.maxSubs})</h3>
                     <div style="display:flex; gap:4px;">
                         <button type="button" class="sort-btn btn-live-tac-mode ${UI.liveTacticsDisplayMode === 'pitch' ? 'active' : ''}" data-mode="pitch" style="padding:2px 7px; font-size:0.64rem;">⚽ SPIELFELD</button>
-                        <button type="button" class="sort-btn btn-live-tac-mode ${UI.liveTacticsDisplayMode === 'list' ? 'active' : ''}" data-mode="list" style="padding:2px 7px; font-size:0.64rem;">☰ LISTE</button>
                         <button type="button" class="sort-btn btn-live-tac-mode ${UI.liveTacticsDisplayMode === 'grades' ? 'active' : ''}" data-mode="grades" style="padding:2px 7px; font-size:0.64rem;">📝 NOTEN</button>
                         <button type="button" class="sort-btn btn-live-tac-mode ${UI.liveTacticsDisplayMode === 'opp' ? 'active' : ''}" data-mode="opp" style="padding:2px 7px; font-size:0.64rem;">👀 GEGNER</button>
                     </div>
@@ -929,7 +931,7 @@ function buildFinishedMatchDetailHtml(m, seedKey, reportKey) {
 function buildConferenceHtml(st, leagueName) {
     const keys = Object.keys(st.leaguesMatches).filter(k => (st.leaguesMatches[k] || []).length > 0);
     if (!UI.liveConfLeagueId || !st.leaguesMatches[UI.liveConfLeagueId]) UI.liveConfLeagueId = st.confKey || st.userLeagueId;
-    const nameOf = (k) => (GameState.leagues[k] ? `${COUNTRY_FLAGS[GameState.leagues[k].country || 'DE'] || ''} ${GameState.leagues[k].name}` : (GameState.cups && GameState.cups.comps[k] ? `${GameState.cups.comps[k].icon} ${GameState.cups.comps[k].name}` : k));
+    const nameOf = (k) => k === NAT_LEAGUE_KEY ? `🌍 ${st.label}` : (GameState.leagues[k] ? `${COUNTRY_FLAGS[GameState.leagues[k].country || 'DE'] || ''} ${GameState.leagues[k].name}` : (GameState.cups && GameState.cups.comps[k] ? `${GameState.cups.comps[k].icon} ${GameState.cups.comps[k].name}` : k));
     const cur = getConfCurrentMinute(st);
     const matches = st.leaguesMatches[UI.liveConfLeagueId] || [];
     const goalsTotal = matches.reduce((s, m) => { const sc = getConfScore(m, cur); return s + sc.h + sc.a; }, 0);

@@ -577,7 +577,16 @@ function buildSeasonCalendarHtml(club, isPreseason) {
             <p style="font-size:0.60rem; color:#444; margin-bottom:4px;">${venueBadgeHtml(true)} Heimspiel • ${venueBadgeHtml(false)} Auswärtsspiel<br>📅 Nachholspiel • 🏆 Pokal • ⭐ CL • 🟠 EL • 🟢 ECL • <strong>Gespielte Partien antippen = Spielbericht</strong></p>
             ${preseasonSectionHtml}
             <p style="font-size:0.68rem; color:#444; margin:4px 0 4px 0;"><strong>PFLICHTSPIELE</strong></p>
-            ${rows.map(r => r.html).join('')}
+            ${(() => {
+                // v1.29: Vergangenes eingeklappt, von den kommenden Terminen zuerst nur die nächsten 3
+                const today = GameState.meta.currentDate || getCurrentGameDate();
+                const past = rows.filter(r => r.date < today);
+                const next = rows.filter(r => r.date >= today);
+                const shownNext = UI.calShowAll ? next : next.slice(0, 3);
+                return `${past.length ? `<button type="button" class="cal-fold" id="btn-cal-past">${UI.calShowPast ? '▾' : '▸'} Vergangene Termine (${past.length})</button>${UI.calShowPast ? past.map(r => r.html).join('') : ''}` : ''}
+                    ${shownNext.map(r => r.html).join('') || '<p style="font-size:0.7rem;">Keine weiteren Termine.</p>'}
+                    ${next.length > 3 ? `<button type="button" class="cal-fold" id="btn-cal-all">${UI.calShowAll ? '▴ Weniger anzeigen' : `▾ Alle kommenden Termine (${next.length})`}</button>` : ''}`;
+            })()}
         </div>
     `;
 }
@@ -713,7 +722,8 @@ function renderCalendarView(viewport) {
         phaseBannerHtml = buildNextEventBannerHtml(true);
     }
 
-    const tabBodyHtml = (isBreak && UI.calendarSubTab === 'preseason') ? buildBreakWeeksHtml(brk, true) : (buildSeasonFanEventsHtml() + buildSeasonCalendarHtml(club, isPreseason));
+    // v1.29: Fan-Termine laufen jetzt über die Termine pro Tag (🗓️ DIE NÄCHSTEN 14 TAGE → Tag antippen → 🎉 FANS)
+    const tabBodyHtml = (isBreak && UI.calendarSubTab === 'preseason') ? buildBreakWeeksHtml(brk, true) : buildSeasonCalendarHtml(club, isPreseason);
 
     viewport.innerHTML = `
         <h2 class="section-title">📅 KALENDER • ${formatGameDate(GameState.meta.currentDate || getCurrentGameDate(), true).toUpperCase()}</h2>
@@ -734,7 +744,10 @@ function renderCalendarView(viewport) {
 
     bindNextEventBanner();
     bindAgendaCalendar(() => renderCalendarView(viewport));
-    bindSeasonFanEvents(() => renderCalendarView(viewport));
+    const cp = document.getElementById('btn-cal-past');
+    if (cp) cp.addEventListener('click', () => { UI.calShowPast = !UI.calShowPast; renderCalendarView(viewport); });
+    const ca = document.getElementById('btn-cal-all');
+    if (ca) ca.addEventListener('click', () => { UI.calShowAll = !UI.calShowAll; renderCalendarView(viewport); });
     const hideDevBtn = document.getElementById('btn-hide-dev-report');
     if (hideDevBtn) hideDevBtn.addEventListener('click', () => { GameState.lastSeasonDevelopmentReport = null; saveGame(); renderCalendarView(viewport); });
     const simPreBtn = document.getElementById('btn-sim-preseason-week');

@@ -183,6 +183,7 @@ function computePlayerReservation(player, kind) {
         const myAvg = getClubAverageRating(GameState.activeClubId);
         if (player.rating > myAvg + 0.8) r += 0.06;
         if (player.clubId === 'free') r -= 0.03;
+        if ((player.talkPrepUntil || -1) >= (GameState.meta.tick || 0)) r -= 0.05;     // v1.29: Transfergespräch (Termin)
     }
     if (hasTrait(player, 'diva')) r += 0.05;
     return r;
@@ -427,7 +428,7 @@ function renderSquadAndMarketView(viewport) {
     let tabContentHtml = "";
     if (UI.squadSubTab === 'roster') {
         tabContentHtml = buildRosterTabHtml(mySquad);
-    } else if (UI.squadSubTab === 'market') {
+    } else if (UI.squadSubTab === 'market' || UI.squadSubTab === 'deals') {
         tabContentHtml = buildTransferMarketTabHtml();
     } else {
         tabContentHtml = buildYouthCampTabHtml();
@@ -441,10 +442,13 @@ function renderSquadAndMarketView(viewport) {
                 👥KADER (${mySquad.length}/${MAX_SQUAD_USER})
             </button>
             <button class="sub-tab-btn ${UI.squadSubTab === 'market' ? 'active' : ''}" data-subtab="market">
-                💰 TRANSFERMARKT
+                💰 MARKT
+            </button>
+            <button class="sub-tab-btn ${UI.squadSubTab === 'deals' ? 'active' : ''}" data-subtab="deals">
+                📁 MEINE DEALS${(() => { const n = (GameState.transferOffers || []).filter(o => o.status === 'open').length + getPendingTransfers().filter(pt => pt.dir !== 'aiLoan' && pt.dir !== 'ai').length; return n ? ` (${n})` : ''; })()}
             </button>
             <button class="sub-tab-btn ${UI.squadSubTab === 'youth' ? 'active' : ''}" data-subtab="youth">
-                🌱 JUGEND (${GameState.youthAcademy.players.length})
+                🌱 JUGEND
             </button>
         </div>
 
@@ -463,8 +467,12 @@ function renderSquadAndMarketView(viewport) {
 
     if (UI.squadSubTab === 'roster') {
         bindRosterTabEvents(viewport);
-    } else if (UI.squadSubTab === 'market') {
+    } else if (UI.squadSubTab === 'market' || UI.squadSubTab === 'deals') {
         bindTransferMarketEvents(viewport);
+        if (UI.squadSubTab === 'deals') {
+            bindTransferOfferButtons(viewport, () => renderSquadAndMarketView(viewport));
+            viewport.querySelectorAll('.btn-club-bid').forEach(b => b.addEventListener('click', (e) => startBidForPlayer(e.currentTarget.dataset.pid, () => renderSquadAndMarketView(viewport))));
+        }
     } else {
         bindYouthCampEvents(viewport);
     }
@@ -645,13 +653,28 @@ function buildTransferMarketTabHtml() {
                 </div>`).join('')}
         </details>`;
 
+    // v1.29: Eigene Vorgänge stehen im Reiter 📁 MEINE DEALS – der Markt zeigt direkt Filter & Spieler
+    if (UI.squadSubTab === 'deals') {
+        const offers = (GameState.transferOffers || []).filter(o => o.status === 'open');
+        const talks = ensureAgenda().filter(a => !a.done && a.type === 'transfertalk');
+        const commits = Object.keys(GameState.playerCommits || {}).map(pid => ({ c: getPlayerCommit(pid), p: GameState.players.find(x => x.id === pid) })).filter(x => x.c && x.p);
+        const empty = !offers.length && !talks.length && !commits.length && !buildMyTransferListHtml() && !buildMyLoansHtml() && !buildPendingTransfersHtml();
+        return `
+            ${buildTransferWindowBannerHtml(true)}
+            ${negotiationHtml}
+            ${offers.length ? `<div class="bmh-box" style="padding:6px;"><h3 class="deals-h">💰 OFFENE ANGEBOTE FÜR DEINE SPIELER (${offers.length})</h3>${offers.map(o => { const p = GameState.players.find(x => x.id === o.playerId); return p ? `<div class="fixture-row" style="font-size:0.68rem;"><span style="flex:1;"><strong>${escHtml(p.name)}</strong> – ${escHtml(getAnyClubName(o.clubId))}</span><span>${formatMoneyShort(o.fee)}</span><button type="button" class="mini-action-btn btn-offer-negotiate" data-oid="${o.id}" style="width:auto; padding:2px 6px;">VERHANDELN</button></div>` : ''; }).join('')}</div>` : ''}
+            ${talks.length || commits.length ? `<div class="bmh-box" style="padding:6px;"><h3 class="deals-h">🤝 LAUFENDE GESPRÄCHE</h3>
+                ${commits.map(x => `<div class="fixture-row" style="font-size:0.68rem;"><span style="flex:1;">✅ <strong>${escHtml(x.p.name)}</strong> hat zugesagt – Ablöse mit ${escHtml(getAnyClubName(x.p.clubId))} offen (${playerCommitLeftText(x.c)})</span><button type="button" class="mini-action-btn btn-club-bid" data-pid="${x.p.id}" style="width:auto; padding:2px 6px;">WEITER</button></div>`).join('')}
+                ${talks.map(a => `<div class="fixture-row" style="font-size:0.68rem;"><span style="flex:1;">📅 ${formatGameDate(a.iso)}: ${escHtml(a.title)}</span></div>`).join('')}</div>` : ''}
+            ${buildMyTransferListHtml()}
+            ${buildMyLoansHtml()}
+            ${buildPendingTransfersHtml()}
+            ${empty ? '<div class="bmh-box" style="font-size:0.72rem;">Gerade laufen keine eigenen Transfers. Spieler findest du unter 💰 TRANSFERMARKT.</div>' : ''}
+            ${newsHtml}`;
+    }
     return `
-        ${buildTransferWindowBannerHtml()}
-        ${buildMyTransferListHtml()}
-        ${buildMyLoansHtml()}
+        ${buildTransferWindowBannerHtml(true)}
         ${negotiationHtml}
-        ${buildPendingTransfersHtml()}
-        ${newsHtml}
         <div class="bmh-box" style="padding: 6px;">
             <div class="filter-bar">
                 <button class="filter-btn ${UI.marketPosFilter === 'ALL' ? 'active' : ''}" data-posf="ALL">ALLE</button>

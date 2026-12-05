@@ -178,6 +178,7 @@ function getTrainingEfficiency() {
     const t = ensureTrainingInitialized();
     let eff = 1 + co * 0.04;                                   // guter Co-Trainer: bis +20 %
     if (t.mode === 'co' && co === 0) eff *= 0.85;              // ohne Co-Trainer plant der Assistent
+    if (t.boostUntil && (GameState.meta.currentDate || '') <= t.boostUntil) eff *= 1.08;   // v1.29: Stabsbesprechung
     return eff;
 }
 

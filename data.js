@@ -2,8 +2,8 @@
 // FC MANAGER 27 - MODUL: DATA & KONSTANTEN
 // ==========================================
 window.FCM_APP_STARTED = true;
-const GAME_VERSION = "1.28.0";
-const ASSET_VERSION = "38.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
+const GAME_VERSION = "1.29.0";
+const ASSET_VERSION = "39.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
 const GAME_BUILD_DATE = "04.12.2026";
 
 const FORMATIONS = {
@@ -11,7 +11,16 @@ const FORMATIONS = {
     "4-3-3":   ["TW", "LV", "IV", "IV", "RV", "ZM", "ZM", "OM", "LA", "ST", "RA"],
     "4-2-3-1": ["TW", "LV", "IV", "IV", "RV", "DM", "DM", "LM", "OM", "RM", "ST"],
     "3-5-2":   ["TW", "IV", "IV", "IV", "LM", "DM", "ZM", "OM", "RM", "ST", "ST"],
-    "5-3-2":   ["TW", "LV", "IV", "IV", "IV", "RV", "ZM", "ZM", "OM", "ST", "ST"]
+    "5-3-2":   ["TW", "LV", "IV", "IV", "IV", "RV", "ZM", "ZM", "OM", "ST", "ST"],
+    // v1.29: weitere Systeme (auch für Computer-Teams und Nationalmannschaften)
+    "4-1-4-1": ["TW", "LV", "IV", "IV", "RV", "DM", "LM", "ZM", "ZM", "RM", "ST"],
+    "4-3-2-1": ["TW", "LV", "IV", "IV", "RV", "ZM", "DM", "ZM", "OM", "OM", "ST"],
+    "4-4-2 Raute": ["TW", "LV", "IV", "IV", "RV", "DM", "ZM", "ZM", "OM", "ST", "ST"],
+    "4-2-2-2": ["TW", "LV", "IV", "IV", "RV", "DM", "DM", "LM", "RM", "ST", "ST"],
+    "3-4-3":   ["TW", "IV", "IV", "IV", "LM", "ZM", "ZM", "RM", "LA", "ST", "RA"],
+    "3-4-2-1": ["TW", "IV", "IV", "IV", "LM", "DM", "DM", "RM", "OM", "OM", "ST"],
+    "5-4-1":   ["TW", "LV", "IV", "IV", "IV", "RV", "LM", "ZM", "ZM", "RM", "ST"],
+    "4-5-1":   ["TW", "LV", "IV", "IV", "RV", "LM", "DM", "OM", "DM", "RM", "ST"]
 };
 
 const FORMATION_COORDS = {
@@ -45,6 +54,58 @@ const FORMATION_COORDS = {
         { x: 13, y: 66 }, { x: 31, y: 73 }, { x: 50, y: 75 }, { x: 69, y: 73 }, { x: 87, y: 66 },
         { x: 28, y: 47 }, { x: 72, y: 47 }, { x: 50, y: 38 },
         { x: 35, y: 17 }, { x: 65, y: 17 }
+    ],
+    "4-1-4-1": [
+        { x: 50, y: 88 },
+        { x: 15, y: 70 }, { x: 38, y: 73 }, { x: 62, y: 73 }, { x: 85, y: 70 },
+        { x: 50, y: 57 },
+        { x: 14, y: 40 }, { x: 37, y: 43 }, { x: 63, y: 43 }, { x: 86, y: 40 },
+        { x: 50, y: 15 }
+    ],
+    "4-3-2-1": [
+        { x: 50, y: 88 },
+        { x: 15, y: 70 }, { x: 38, y: 73 }, { x: 62, y: 73 }, { x: 85, y: 70 },
+        { x: 24, y: 51 }, { x: 50, y: 56 }, { x: 76, y: 51 },
+        { x: 34, y: 32 }, { x: 66, y: 32 },
+        { x: 50, y: 15 }
+    ],
+    "4-4-2 Raute": [
+        { x: 50, y: 88 },
+        { x: 15, y: 70 }, { x: 38, y: 73 }, { x: 62, y: 73 }, { x: 85, y: 70 },
+        { x: 50, y: 58 }, { x: 24, y: 46 }, { x: 76, y: 46 }, { x: 50, y: 35 },
+        { x: 36, y: 17 }, { x: 64, y: 17 }
+    ],
+    "4-2-2-2": [
+        { x: 50, y: 88 },
+        { x: 15, y: 70 }, { x: 38, y: 73 }, { x: 62, y: 73 }, { x: 85, y: 70 },
+        { x: 36, y: 55 }, { x: 64, y: 55 },
+        { x: 20, y: 36 }, { x: 80, y: 36 },
+        { x: 37, y: 17 }, { x: 63, y: 17 }
+    ],
+    "3-4-3": [
+        { x: 50, y: 88 },
+        { x: 24, y: 72 }, { x: 50, y: 74 }, { x: 76, y: 72 },
+        { x: 13, y: 47 }, { x: 37, y: 51 }, { x: 63, y: 51 }, { x: 87, y: 47 },
+        { x: 18, y: 21 }, { x: 50, y: 15 }, { x: 82, y: 21 }
+    ],
+    "3-4-2-1": [
+        { x: 50, y: 88 },
+        { x: 24, y: 72 }, { x: 50, y: 74 }, { x: 76, y: 72 },
+        { x: 13, y: 48 }, { x: 37, y: 54 }, { x: 63, y: 54 }, { x: 87, y: 48 },
+        { x: 34, y: 32 }, { x: 66, y: 32 },
+        { x: 50, y: 15 }
+    ],
+    "5-4-1": [
+        { x: 50, y: 88 },
+        { x: 13, y: 66 }, { x: 31, y: 73 }, { x: 50, y: 75 }, { x: 69, y: 73 }, { x: 87, y: 66 },
+        { x: 15, y: 43 }, { x: 38, y: 47 }, { x: 62, y: 47 }, { x: 85, y: 43 },
+        { x: 50, y: 17 }
+    ],
+    "4-5-1": [
+        { x: 50, y: 88 },
+        { x: 15, y: 70 }, { x: 38, y: 73 }, { x: 62, y: 73 }, { x: 85, y: 70 },
+        { x: 13, y: 44 }, { x: 33, y: 52 }, { x: 50, y: 38 }, { x: 67, y: 52 }, { x: 87, y: 44 },
+        { x: 50, y: 15 }
     ]
 };
 

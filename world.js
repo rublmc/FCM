@@ -192,18 +192,77 @@ function processBirthdays(oldISO, newISO) {
 // ==========================================
 // POSTFACH
 // ==========================================
+// v1.29: Postfach-Gruppen für die Filter-Reiter
+const INBOX_GROUPS = {
+    important: { icon: '⭐', label: 'WICHTIG' },
+    transfer: { icon: '💼', label: 'TRANSFERS' },
+    players: { icon: '👥', label: 'SPIELER' },
+    club: { icon: '🏟️', label: 'VEREIN' },
+    press: { icon: '📰', label: 'PRESSE' }
+};
+const INBOX_CAT_GROUP = {
+    transfer: 'transfer', loan: 'transfer',
+    injury: 'players', discipline: 'players', mood: 'players', birthday: 'players', training: 'players', squad: 'players', private: 'players', youth: 'players', contract: 'players',
+    newspaper: 'press', press: 'press', interview: 'press'
+};
+const INBOX_LIMIT = 150;
+// Wichtig = Nachricht mit Handlung (Angebot, Anfrage …) oder Präsidium/Trainer-Themen
+function isInboxImportant(m) {
+    if (m.action && m.action.type !== 'newspaper') return true;
+    return /^(Angebot für|Anfrage für|Wechselwunsch|Ultimatum|Entlassung|Krisengespräch)/i.test(m.title || '') || (m.cat === 'coach');
+}
+function inboxGroupOf(m) {
+    if (isInboxImportant(m)) return 'important';
+    return INBOX_CAT_GROUP[m.cat] || 'club';
+}
+// v1.29: Nebensächliche Meldungen werden pro Woche in EINER Nachricht gebündelt
+const INBOX_DIGESTS = [
+    { key: 'tr', icon: '📰', cat: 'transfer', title: 'Transfer-Ticker der Woche', test: (icon, title, cat) => cat === 'transfer' && (icon === '📰' || /^Transferliste: /.test(title || '')), setting: 'transferNews' },
+    { key: 'wd', icon: '⌛', cat: 'transfer', title: 'Zurückgezogene Angebote', test: (icon, title, cat) => cat === 'transfer' && /^Angebot zurückgezogen/.test(title || '') },
+    { key: 'bd', icon: '🎂', cat: 'birthday', title: 'Geburtstage der Woche', test: (icon, title, cat) => cat === 'birthday' }
+];
 function addInbox(icon, title, text, cat = 'info', dateISO = null, action = null) {
     if (!Array.isArray(GameState.inbox)) GameState.inbox = [];
+    const date = dateISO || GameState.meta.currentDate || getCurrentGameDate();
+    const dg = !action && INBOX_DIGESTS.find(d => d.test(icon, title, cat));
+    if (dg) {
+        if (dg.setting && typeof getSetting === 'function' && getSetting(dg.setting) === false) return;
+        const wk = `${dg.key}:${fromISODate(date).getFullYear()}-${getIsoWeek(fromISODate(date))}`;
+        const digest = GameState.inbox.find(m => m.digest === wk);
+        const block = `▸ ${title}\n${String(text || '').trim()}`;
+        if (digest) {
+            digest.text = `${digest.text}\n\n${block}`;
+            digest.count = (digest.count || 1) + 1;
+            digest.title = `${dg.title} (${digest.count} Meldungen)`;
+            if (digest.read) { digest.read = false; GameState.inbox = [digest, ...GameState.inbox.filter(m => m !== digest)]; }
+            return;
+        }
+        GameState.inbox.unshift({ id: `msg_${Date.now()}_${Math.floor(Math.random() * 1e6)}`, date, icon: dg.icon, title: dg.key === 'bd' ? title : `${dg.title} (1 Meldung)`, text: block, cat: dg.cat, digest: wk, count: 1, action: null, read: false });
+        pruneInbox();
+        return;
+    }
     GameState.inbox.unshift({
         id: `msg_${Date.now()}_${Math.floor(Math.random() * 1e6)}`,
-        date: dateISO || GameState.meta.currentDate || getCurrentGameDate(),
+        date,
         icon, title, text, cat,
         action,
         read: false
     });
-    if (GameState.inbox.length > 80) GameState.inbox.length = 80;
+    pruneInbox();
 }
-
+// v1.29: Beim Aufräumen fliegen zuerst GELESENE Nachrichten raus, dann ungelesene Nebensachen – nie Nachrichten mit Handlung
+function pruneInbox() {
+    const inbox = GameState.inbox;
+    if (inbox.length <= INBOX_LIMIT) return;
+    const drop = (pred) => {
+        for (let i = inbox.length - 1; i >= 0 && inbox.length > INBOX_LIMIT; i--) if (pred(inbox[i])) inbox.splice(i, 1);
+    };
+    drop(m => m.read && !isInboxImportant(m));
+    drop(m => m.read);
+    drop(m => !isInboxImportant(m) && ['birthday', 'training', 'private', 'newspaper'].includes(m.cat));
+    drop(m => !isInboxImportant(m));
+    if (inbox.length > INBOX_LIMIT + 30) inbox.length = INBOX_LIMIT + 30;
+}
 function getUnreadInboxCount() {
     return (GameState.inbox || []).filter(m => !m.read).length;
 }

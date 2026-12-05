@@ -549,6 +549,8 @@ function finishSeasonAndAdvance() {
     if (GameState.cups) Object.values(GameState.cups.comps).forEach(c => { if (c.type === 'euro' && c.winner === club.id) titles.push(`${c.name}-Sieger`); });
     if (!isTopTier && plan.promoted.includes(club.id)) titles.push('Aufsteiger');
     runSeasonFanEvents('end', { title: titles.join(' & ') });
+    GameState.meta.lastSeasonTitles = titles.join(' & ');
+    GameState.meta.lastSeasonTitlesSeason = GameState.meta.season;
     if (titles.length > 0) changeFanMood(12, `Titel: ${titles.join(' & ')}`);
     postSeasonFinanceReport();
 

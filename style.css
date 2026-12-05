@@ -1995,3 +1995,48 @@ html[data-theme="win31"] {
 .nl-slot { cursor: pointer; }
 html[data-theme="win31"] .opp-bench { background: #ffffff; border: 1px solid #000; }
 html[data-theme="win31"] .pos-list small { color: #404040; }
+
+/* ==========================================
+   v1.29: HANDLUNGSBEDARF, KOMPAKTES MENÜ, POSTFACH-FILTER, LÄNDERSPIEL-MODUS, TERMINE
+   ========================================== */
+.header-gear { background: transparent; border: 1px solid var(--ibd-gold, #c9a227); color: #fff; font-size: 1.0rem; padding: 2px 6px; margin-right: 4px; cursor: pointer; border-radius: 3px; }
+.action-box { background: #fffdf2; border: 2px solid var(--ibd-gold, #c9a227); padding: 6px; margin-bottom: 8px; }
+.action-box.ok { font-size: 0.72rem; border-color: var(--ibd-green2, #2b8a3e); background: var(--ib-pale, #ebfbee); }
+.action-head { font-size: 0.74rem; font-weight: bold; color: #7c5800; margin-bottom: 4px; }
+.action-count { background: #c92a2a; color: #fff; border-radius: 8px; padding: 0 6px; font-size: 0.62rem; margin-left: 4px; }
+.action-row { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; background: #fff; border: 1px solid #ddd; border-left: 4px solid #adb5bd; padding: 5px 6px; margin-bottom: 3px; font-size: 0.70rem; cursor: pointer; font-family: inherit; color: #111; }
+.action-row.sev3 { border-left-color: #c92a2a; background: #fff5f5; }
+.action-row.sev2 { border-left-color: #e67700; }
+.action-row.sev1 { border-left-color: #b58900; }
+.action-row .ai-ic { width: 18px; text-align: center; }
+.action-row .ai-tx { flex: 1; min-width: 0; }
+.action-row .ai-go { font-weight: bold; color: var(--ic-green, #2b8a3e); }
+.action-more { width: 100%; font-size: 0.64rem; background: none; border: none; color: #7c5800; cursor: pointer; padding: 3px; font-family: inherit; }
+.menu-group-label { font-size: 0.62rem; font-weight: bold; letter-spacing: 1px; color: #555; margin: 8px 0 3px 2px; }
+.menu-grid.compact { grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.menu-grid.compact .menu-tile { min-height: 0; padding: 7px 3px; }
+.menu-grid.compact .menu-icon { font-size: 1.3rem; }
+.menu-grid.compact .menu-title { font-size: 0.66rem; }
+.menu-grid.compact .menu-sub { font-size: 0.54rem; line-height: 1.2; }
+.inbox-filter { display: flex; gap: 3px; overflow-x: auto; margin-bottom: 6px; padding-bottom: 2px; }
+.inbox-filter .sort-btn { white-space: nowrap; padding: 3px 6px; font-size: 0.60rem; }
+.inbox-filter .sort-btn b { background: #c92a2a; color: #fff; border-radius: 6px; padding: 0 4px; margin-left: 2px; }
+.inbox-item.pinned { border-left: 4px solid var(--ibd-gold, #c9a227); }
+.np-line { width: 100%; text-align: left; background: #f8f9fa; border: 1px solid #ccc; padding: 6px; font-size: 0.70rem; margin-bottom: 8px; cursor: pointer; font-family: inherit; color: #111; }
+.natctx-banner { background: #e7f5ff; border: 2px solid #1c5fb8; padding: 7px; margin-bottom: 8px; font-size: 0.70rem; color: #111; }
+.natctx-banner .natctx-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 0.80rem; }
+.natctx-banner p { margin: 3px 0 0 0; }
+.natlive-wait { padding: 8px; background: #e7f5ff; border-color: #1c5fb8; }
+.cal-fold { width: 100%; text-align: left; background: var(--ib-light, #f1f3f5); border: 1px solid var(--panel-shadow, #ccc); padding: 5px 6px; font-size: 0.68rem; font-weight: bold; margin: 3px 0; cursor: pointer; font-family: inherit; color: #111; }
+.agenda-group-tabs { display: flex; gap: 3px; flex-wrap: wrap; margin: 6px 0; }
+.agenda-group-tabs .sort-btn { font-size: 0.60rem; padding: 3px 6px; }
+.agenda-type-card { background: var(--ib-dark2, #1b3a24); border: 1px solid var(--ibd-green2, #2b8a3e); padding: 6px; margin-bottom: 5px; }
+.agenda-type-card.blocked { opacity: 0.6; }
+.agenda-quick { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; margin-top: 5px; font-size: 0.62rem; }
+.agenda-quick .sort-btn { padding: 2px 5px; font-size: 0.58rem; }
+.sponsor-row { display: flex; justify-content: space-between; gap: 6px; width: 100%; text-align: left; background: #fff; border: 1px solid #ddd; padding: 6px; margin-bottom: 3px; font-size: 0.68rem; cursor: pointer; font-family: inherit; color: #111; }
+.sponsor-row.open { background: #fff9db; border-color: #b58900; margin-bottom: 6px; }
+.deals-h { font-size: 0.78rem; color: var(--ic-green, #2b8a3e); margin-bottom: 4px; }
+html[data-theme="win31"] .action-box, html[data-theme="win31"] .natctx-banner { background: #fff; border: 2px solid #000; }
+html[data-theme="win31"] .header-gear { border-color: #fff; }
+.menu-grid.compact.cols4 { grid-template-columns: repeat(4, 1fr); }

@@ -7,15 +7,32 @@
 // • Wenn die Zeit bis zum nächsten Spiel vergeht, laufen die Tage einzeln in einer Wochenansicht ab.
 // ==========================================
 
+// group: Bereich im Termin-Dialog • cooldownDays: frühestens wieder nach x Tagen • pick: Auswahl im Dialog
+const AGENDA_GROUPS = {
+    talks: { icon: '🤝', label: 'GESPRÄCHE' },
+    team: { icon: '👥', label: 'MANNSCHAFT' },
+    fans: { icon: '🎉', label: 'FANS' },
+    club: { icon: '🏟️', label: 'VEREIN & PARTNER' }
+};
 const AGENDA_TYPES = {
-    contract: { icon: '✍️', label: 'Vertragsgespräch', cost: 0, desc: 'Gespräch mit einem eigenen Spieler vorbereiten. Am Termin ist er gut eingestimmt: Seine Forderung sinkt in den folgenden Tagen etwas.', needsPlayer: true },
-    teamevent: { icon: '🍻', label: 'Teamabend', cost: 30000, desc: 'Gemeinsamer Abend der Mannschaft: +4% Motivation für alle, stärkt den Zusammenhalt.' },
-    fanday: { icon: '🎪', label: 'Fan-Tag am Trainingsgelände', cost: 40000, desc: 'Autogramme & offenes Training: +4 Fan-Stimmung, etwas Fanartikel-Umsatz.' },
-    sponsor: { icon: '🤝', label: 'Sponsorentreffen', cost: 0, desc: 'Pflege der Partner: kleine Zusatzzahlung und besseres Verhältnis zum Präsidium.' },
-    special: { icon: '🧠', label: 'Taktik-Sondereinheit', cost: 15000, desc: 'Videoanalyse & Laufwege: Mannschafts-Taktik +3, kostet etwas Frische.' },
-    press: { icon: '🎙️', label: 'Pressetag', cost: 0, desc: 'Offene Gesprächsrunde mit Journalisten: bessere Stimmung in den Medien.' },
-    scouting: { icon: '🔍', label: 'Talentsichtung', cost: 90000, desc: 'Sichtungstag für Jugendspieler: Ein zusätzliches Talent kommt ins Nachwuchs-Camp.' },
-    medical: { icon: '🩺', label: 'Medizincheck', cost: 25000, desc: 'Gründlicher Check beim Teamarzt: Verletzte kehren etwas schneller zurück, müde Spieler erholen sich.' }
+    contract: { group: 'talks', pick: 'own', icon: '✍️', label: 'Vertragsgespräch', cost: 0, desc: 'Gespräch mit einem eigenen Spieler vorbereiten. Am Termin ist er gut eingestimmt: Seine Forderung sinkt in den folgenden Tagen (✍️ VERTRÄGE).', needsPlayer: true },
+    transfertalk: { group: 'talks', pick: 'market', icon: '💼', label: 'Transfergespräch', cost: 0, desc: 'Persönliches Treffen mit einem Wunschspieler. Am Termin ist er offener (Forderung −5 %), und du kannst direkt verhandeln.', needsPlayer: true },
+    stafftalk: { group: 'talks', pick: 'staff', icon: '🧑‍🏫', label: 'Vorstellungsgespräch (Stab)', cost: 0, desc: 'Ein Kandidat für deinen Trainerstab stellt sich vor. Danach ist er günstiger (Gehalt −10 %) und du kannst ihn einstellen.' },
+    coachtalk: { group: 'talks', icon: '🎓', label: 'Gespräch mit dem Präsidium', cost: 0, cooldownDays: 21, desc: 'Termin zu deinem Trainervertrag: bessere Stimmung im Präsidium, die nächsten Vertragsgespräche laufen leichter.' },
+    sponsortalk: { group: 'talks', icon: '💶', label: 'Verhandlungstermin Sponsoren', cost: 0, cooldownDays: 28, desc: 'Persönlicher Termin mit den Sponsoren: Ihre offenen Angebote steigen um 6 %. Danach kannst du direkt abschließen.' },
+    teamevent: { group: 'team', icon: '🍻', label: 'Teamabend', cost: 30000, cooldownDays: 14, desc: 'Gemeinsamer Abend der Mannschaft: +4% Motivation für alle, stärkt den Zusammenhalt.' },
+    special: { group: 'team', icon: '🧠', label: 'Taktik-Sondereinheit', cost: 15000, desc: 'Videoanalyse & Laufwege: Mannschafts-Taktik +3, kostet etwas Frische.' },
+    medical: { group: 'team', icon: '🩺', label: 'Medizincheck', cost: 25000, cooldownDays: 14, desc: 'Gründlicher Check beim Teamarzt: Verletzte kehren etwas schneller zurück, müde Spieler erholen sich.' },
+    staffmeet: { group: 'team', icon: '📋', label: 'Stabsbesprechung', cost: 0, cooldownDays: 14, desc: 'Trainerstab und Ärzte stimmen sich ab: Die nächsten 7 Trainingstage wirken 8 % besser.' },
+    fanday: { group: 'fans', icon: '🎪', label: 'Fan-Tag am Trainingsgelände', cost: 40000, cooldownDays: 21, fan: 4, desc: 'Autogramme & offenes Training: +4 Fan-Stimmung, etwas Fanartikel-Umsatz.' },
+    fan_signing: { group: 'fans', icon: '✍️', label: 'Autogrammstunde in der Innenstadt', cost: 25000, revenue: 40000, fan: 4, mot: 2, cooldownDays: 28, desc: '+4 Fan-Stimmung, +2 % Motivation, Fanartikel-Verkauf.' },
+    fan_clubs: { group: 'fans', icon: '🚌', label: 'Mannschaft besucht Fanclubs', cost: 15000, revenue: 0, fan: 5, mot: 3, cooldownDays: 35, desc: 'Die Spieler besuchen Fanclubs in der Region: +5 Fan-Stimmung, +3 % Motivation.' },
+    fan_opentraining: { group: 'fans', icon: '👀', label: 'Öffentliches Training mit Fan-Fest', cost: 40000, revenue: 30000, fan: 6, mot: 1, cooldownDays: 42, desc: 'Training vor Publikum mit Bratwurst und Hüpfburg: +6 Fan-Stimmung.' },
+    fan_xmas: { group: 'fans', icon: '🎄', label: 'Weihnachtsfeier mit Fans', cost: 120000, revenue: 60000, fan: 8, mot: 6, oncePerSeason: true, months: [12, 1], desc: 'Nur im Dezember/Januar: +8 Fan-Stimmung, +6 % Motivation.' },
+    fan_seasonparty: { group: 'fans', icon: '🏆', label: 'Saisonabschlussfeier', cost: 250000, revenue: 150000, fan: 6, mot: 5, oncePerSeason: true, afterSeason: true, desc: 'Nach dem letzten Spieltag. Mit Titel wird daraus eine Meisterfeier (+10 Fan-Stimmung extra).' },
+    sponsor: { group: 'club', icon: '🤝', label: 'Sponsorentreffen', cost: 0, cooldownDays: 14, desc: 'Pflege der Partner: kleine Zusatzzahlung und besseres Verhältnis zum Präsidium.' },
+    press: { group: 'club', icon: '🎙️', label: 'Pressetag', cost: 0, cooldownDays: 14, desc: 'Offene Gesprächsrunde mit Journalisten: bessere Stimmung in den Medien.' },
+    scouting: { group: 'club', icon: '🔍', label: 'Talentsichtung', cost: 90000, cooldownDays: 28, desc: 'Sichtungstag für Jugendspieler: Ein zusätzliches Talent kommt ins Nachwuchs-Camp.' }
 };
 const WEEKDAY_SHORT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 
@@ -85,20 +102,66 @@ function agendaDayBlockReason(iso) {
     return '';
 }
 
+// Darf der Termin an diesem Tag eingetragen werden? -> Grund oder ''
+function agendaTypeBlockReason(iso, type) {
+    const T = AGENDA_TYPES[type];
+    if (!T) return 'Unbekannter Termin.';
+    const list = ensureAgenda();
+    if (T.cooldownDays) {
+        const near = list.find(a => a.type === type && Math.abs((fromISODate(a.iso) - fromISODate(iso)) / 86400000) < T.cooldownDays);
+        if (near) return `${T.label}: höchstens alle ${T.cooldownDays} Tage (schon am ${formatGameDate(near.iso)}).`;
+    }
+    if (T.oncePerSeason && list.some(a => a.type === type && a.season === GameState.meta.season)) return `${T.label}: nur einmal pro Saison.`;
+    if (T.months && !T.months.includes(fromISODate(iso).getMonth() + 1)) return `${T.label}: nur im Dezember oder Januar.`;
+    if (T.afterSeason) {
+        const club = GameState.clubs[GameState.activeClubId];
+        const last = club ? getMatchdayDate(club.leagueId, getLeagueTotalMatchdays(club.leagueId)) : null;
+        if (GameState.meta.phase !== 'season' || (last && iso <= last)) return `${T.label}: erst nach dem letzten Spieltag${last ? ` (${formatGameDate(last)})` : ''}.`;
+    }
+    return '';
+}
 function addAgendaItem(iso, type, playerId = null) {
-    const why = agendaDayBlockReason(iso);
+    const why = agendaDayBlockReason(iso) || agendaTypeBlockReason(iso, type);
     if (why) { alert(why); return false; }
     const T = AGENDA_TYPES[type];
     const club = GameState.clubs[GameState.activeClubId];
     if (!T || !club) return false;
     if (T.needsPlayer && !playerId) { alert('Bitte einen Spieler auswählen.'); return false; }
+    if (T.pick === 'staff' && !playerId) { alert('Bitte einen Kandidaten auswählen.'); return false; }
     if (T.cost > 0 && club.budget < T.cost) { alert(`Nicht genügend Budget (${formatMoneyShort(T.cost)} nötig).`); return false; }
-    const p = playerId ? GameState.players.find(x => x.id === playerId) : null;
-    ensureAgenda().push({ id: `ag_${Date.now().toString(36)}_${Math.floor(Math.random() * 1e4)}`, iso, type, playerId, title: T.label + (p ? `: ${p.name}` : ''), done: false });
+    const p = playerId && T.pick !== 'staff' ? GameState.players.find(x => x.id === playerId) : null;
+    const cand = T.pick === 'staff' ? (GameState.staffOffers || []).find(o => o.id === playerId) : null;
+    const who = p ? p.name : (cand ? `${cand.name} (${(STAFF_ROLES[cand.role] || {}).label || cand.role})` : '');
+    ensureAgenda().push({ id: `ag_${Date.now().toString(36)}_${Math.floor(Math.random() * 1e4)}`, iso, type, playerId, season: GameState.meta.season, title: T.label + (who ? `: ${who}` : ''), done: false });
     ensureAgenda().sort((a, b) => a.iso.localeCompare(b.iso));
     saveGame();
-    setStatus(`📅 Termin am ${formatGameDate(iso, true)}: ${T.label}${p ? ' mit ' + p.name : ''}`);
+    setStatus(`📅 Termin am ${formatGameDate(iso, true)}: ${T.label}${who ? ' – ' + who : ''}`);
     return true;
+}
+// Nächste freie Tage für einen Termin (für Schnell-Auswahl auf Spielerkarte, Stab, Sponsoren …)
+function getFreeAgendaDays(type, n = 7) {
+    const today = GameState.meta.currentDate || getCurrentGameDate();
+    const out = [];
+    for (let i = 1; i <= 21 && out.length < n; i++) {
+        const iso = toISODate(addDaysDate(fromISODate(today), i));
+        if (!agendaDayBlockReason(iso) && !agendaTypeBlockReason(iso, type)) out.push(iso);
+    }
+    return out;
+}
+function agendaQuickPickHtml(type, targetId, btnClass = '') {
+    const days = getFreeAgendaDays(type, 6);
+    const T = AGENDA_TYPES[type];
+    const planned = ensureAgenda().find(a => a.type === type && !a.done && (!targetId || a.playerId === targetId));
+    if (planned) return `<p style="font-size:0.64rem; margin-top:4px;">📅 ${T.label} geplant: <strong>${formatGameDate(planned.iso, true)}</strong></p>`;
+    if (!days.length) return '';
+    return `<div class="agenda-quick ${btnClass}"><span>📅 ${T.label} am:</span>${days.map(d => `<button type="button" class="sort-btn btn-ag-quick" data-type="${type}" data-iso="${d}" data-pid="${targetId || ''}">${formatGameDate(d)}</button>`).join('')}</div>`;
+}
+function bindAgendaQuickPick(rerender) {
+    document.querySelectorAll('.btn-ag-quick').forEach(b => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const d = e.currentTarget.dataset;
+        if (addAgendaItem(d.iso, d.type, d.pid || null)) { renderHeader(); rerender(); }
+    }));
 }
 
 function removeAgendaItem(id) {
@@ -123,6 +186,7 @@ function processAgenda(fromISO, toISO) {
         if (T.cost > 0) bookMoney(a.type === 'scouting' ? 'youth' : 'operations', -T.cost);
         const squad = getClubPlayers();
         let text = '';
+        let action = null;
         if (a.type === 'contract') {
             const p = GameState.players.find(x => x.id === a.playerId);
             if (!p || p.clubId !== GameState.activeClubId) { a.result = 'Spieler nicht mehr im Verein'; return; }
@@ -132,11 +196,6 @@ function processAgenda(fromISO, toISO) {
         } else if (a.type === 'teamevent') {
             squad.forEach(p => adjustPlayerMotivation(p, 4));
             text = pickOne(['Grillabend mit Karaoke – der Kapitän hat erstaunlich gut gesungen.', 'Bowling-Abend: Der Torwart hat gewonnen und lässt sich feiern.', 'Gemeinsames Kochen – nur einer hat sich in den Finger geschnitten.', 'Escape-Room-Abend: Die Abwehr hat den Ausgang zuerst gefunden.']) + ' (+4% Motivation)';
-        } else if (a.type === 'fanday') {
-            changeFanMood(4, 'Fan-Tag');
-            const merch = Math.round(15000 + Math.random() * 25000);
-            bookMoney('merch', merch);
-            text = `Hunderte Fans kamen zum Fan-Tag – Autogramme, Selfies, offenes Training. +4 Fan-Stimmung, Fanartikel +${formatMoneyShort(merch)}.`;
         } else if (a.type === 'sponsor') {
             const amount = Math.round((25000 + Math.random() * 50000) / 5000) * 5000;
             bookMoney('sponsors', amount);
@@ -155,6 +214,53 @@ function processAgenda(fromISO, toISO) {
             const y = generateYouthTalent(used);
             GameState.youthAcademy.players.push(y);
             text = `Beim Sichtungstag ist ${y.name} (${y.pos}, ${y.age} J., Stärke ${y.rating.toFixed(1)}, ${y.potential}) aufgefallen. Er ist jetzt im Nachwuchs-Camp.`;
+        } else if (a.type === 'transfertalk') {
+            const p = GameState.players.find(x => x.id === a.playerId);
+            if (!p || p.clubId === GameState.activeClubId) { a.result = 'Spieler nicht mehr verfügbar'; text = `Das Treffen mit ${p ? p.name : 'dem Spieler'} entfällt – er ist schon bei uns oder nicht mehr zu haben.`; }
+            else {
+                p.talkPrepUntil = (GameState.meta.tick || 0) + 2;
+                text = `Gutes Kennenlernen mit ${p.name} (${p.pos}, ${p.rating.toFixed(1)}, ${getAnyClubName(p.clubId)}). Er ist offen für einen Wechsel – in den nächsten 2 Spielen/Wochen sinkt seine Forderung um ca. 5 %.`;
+                action = { type: 'agendaGo', kind: 'bid', pid: p.id };
+            }
+        } else if (a.type === 'stafftalk') {
+            const o = (GameState.staffOffers || []).find(x => x.id === a.playerId);
+            if (!o) { text = 'Der Kandidat hat inzwischen abgesagt.'; }
+            else {
+                if (!o.interviewed) { o.salary = Math.round(o.salary * 0.9 / 10000) * 10000; o.interviewed = true; }
+                text = `${o.name} hat sich als ${(STAFF_ROLES[o.role] || {}).label || o.role} vorgestellt (${'★'.repeat(o.quality)}). Er würde jetzt für ${formatMoneyShort(o.salary)}/Jahr kommen (−10 %).`;
+                action = { type: 'agendaGo', kind: 'staff' };
+            }
+        } else if (a.type === 'coachtalk') {
+            changeBoardMood(2, 'Gespräch mit dem Präsidium');
+            const c = ensureCoachInitialized();
+            c.talkPrepUntil = (GameState.meta.tick || 0) + 3;
+            text = 'Konstruktives Gespräch mit dem Präsidium über deine Arbeit und deinen Vertrag. Die Stimmung ist besser (+2), Vertragsgespräche laufen in den nächsten Wochen leichter.';
+            action = { type: 'agendaGo', kind: 'coach' };
+        } else if (a.type === 'sponsortalk') {
+            let n = 0;
+            ['offersMain', 'offersBoards', 'offersKit', 'offersNaming'].forEach(k => (GameState.sponsors[k] || []).forEach(o => {
+                if (!o || o.talked) return;
+                Object.keys(o).forEach(f => { if (typeof o[f] === 'number' && /perMatch|winBonus|signOn|perSeason|amount|bonus|fee/i.test(f)) o[f] = Math.round(o[f] * 1.06 / 1000) * 1000; });
+                o.talked = true; n++;
+            }));
+            text = n ? `Gute Gespräche mit den Sponsoren: ${n} offene Angebote wurden um 6 % verbessert.` : 'Alle Sponsorplätze sind vergeben – die Partner haben sich trotzdem über den Termin gefreut.';
+            if (n) action = { type: 'agendaGo', kind: 'sponsors' };
+            changeBoardMood(1, 'Sponsorentermin');
+        } else if (a.type === 'staffmeet') {
+            const t = ensureTrainingInitialized();
+            t.boostUntil = toISODate(addDaysDate(fromISODate(a.iso), 7));
+            text = 'Stabsbesprechung: Trainer, Ärzte und Analysten sind auf einer Linie. Die nächsten 7 Trainingstage wirken 8 % besser.';
+        } else if (T.fan) {
+            let fan = T.fan, mot = T.mot || 0, title = T.label;
+            if (a.type === 'fan_seasonparty' && GameState.meta.lastSeasonTitles && GameState.meta.lastSeasonTitlesSeason === a.season) {
+                fan += 10; mot += 5; title = `🏆 Meisterfeier: ${GameState.meta.lastSeasonTitles}`;
+            }
+            if (mot) squad.forEach(p => adjustPlayerMotivation(p, mot));
+            changeFanMood(fan, T.label);
+            const rev = T.revenue || (a.type === 'fanday' ? Math.round(15000 + Math.random() * 25000) : 0);
+            if (rev) bookMoney('merch', rev);
+            markFanEventHeld();
+            text = `${title}: Fans und Mannschaft hatten einen tollen Tag. Fan-Stimmung +${fan}${mot ? `, Motivation +${mot} %` : ''}${rev ? `, Einnahmen +${formatMoneyShort(rev)}` : ''}.`;
         } else if (a.type === 'medical') {
             let healed = 0;
             squad.forEach(p => {
@@ -164,7 +270,7 @@ function processAgenda(fromISO, toISO) {
             text = `Der Teamarzt hat alle durchgecheckt. ${healed ? `${healed} Verletzte kommen schneller zurück. ` : ''}Alle Spieler erholen sich etwas (+4% Frische).`;
         }
         a.result = text;
-        addInbox(T.icon, `${T.label} (${formatGameDate(a.iso, true)})`, text, 'calendar', a.iso);
+        addInbox(T.icon, `${T.label} (${formatGameDate(a.iso, true)})`, text, 'calendar', a.iso, action);
     });
     // Alte Termine aufräumen
     GameState.agenda = ensureAgenda().filter(a => !a.done || a.iso >= toISODate(addDaysDate(fromISODate(toISO), -30)));
@@ -299,19 +405,31 @@ function buildAgendaCalendarHtml() {
     }
     let dialog = '';
     if (UI.agendaDialog) {
-        const sq = [...getClubPlayers()].sort((a, b) => (a.contractUntil - b.contractUntil) || (b.rating - a.rating));
+        const iso = UI.agendaDialog.iso;
+        const own = [...getClubPlayers()].filter(p => !p.loanFrom).sort((a, b) => (a.contractUntil - b.contractUntil) || (b.rating - a.rating));
+        const market = GameState.players.filter(p => p.clubId !== GameState.activeClubId && isOnTransferMarket(p)).sort((a, b) => b.rating - a.rating).slice(0, 40);
+        const staff = (GameState.staffOffers || []).slice().sort((a, b) => b.quality - a.quality);
+        const sel = (id, opts) => `<select id="${id}" class="bmh-select" style="font-size:0.68rem; margin:3px 0;">${opts}</select>`;
+        const picker = (T) => {
+            if (T.pick === 'own') return sel('ag-pick-own', own.map(p => `<option value="${p.id}">${escHtml(getAbbrevName(p.name))} (${p.pos}) – Vertrag bis ${p.contractUntil}</option>`).join(''));
+            if (T.pick === 'market') return market.length ? sel('ag-pick-market', market.map(p => `<option value="${p.id}">${escHtml(getAbbrevName(p.name))} (${p.pos}, ${p.rating.toFixed(1)}) – ${escHtml(p.clubId === 'free' ? 'vereinslos' : getAnyClubName(p.clubId))}</option>`).join('')) + '<p style="font-size:0.58rem; color:var(--ic-mint);">Tipp: Auch auf jeder Spielerkarte kannst du ein Treffen festlegen.</p>' : '<p style="font-size:0.62rem;">Keine Spieler auf dem Transfermarkt.</p>';
+            if (T.pick === 'staff') return staff.length ? sel('ag-pick-staff', staff.map(o => `<option value="${o.id}">${escHtml(o.name)} – ${(STAFF_ROLES[o.role] || {}).label || o.role} ${'★'.repeat(o.quality)} (${formatMoneyShort(o.salary)})</option>`).join('')) : '<p style="font-size:0.62rem;">Keine Kandidaten.</p>';
+            return '';
+        };
+        const grp = UI.agendaGroup && AGENDA_GROUPS[UI.agendaGroup] ? UI.agendaGroup : 'talks';
         dialog = `
             <div class="negotiation-box" style="margin-top:6px;">
-                <div style="display:flex; justify-content:space-between; align-items:center;"><h3 style="margin:0;">📅 TERMIN AM ${formatGameDate(UI.agendaDialog.iso, true).toUpperCase()}</h3>
+                <div style="display:flex; justify-content:space-between; align-items:center;"><h3 style="margin:0;">📅 TERMIN AM ${formatGameDate(iso, true).toUpperCase()}</h3>
                 <button id="btn-ag-close" type="button" class="bmh-btn danger small-btn" style="padding:2px 6px;">✕</button></div>
-                <label style="font-size:0.62rem; display:block; margin-top:4px;">SPIELER (nur für Vertragsgespräch)</label>
-                <select id="ag-player" class="bmh-select" style="font-size:0.7rem;">${sq.filter(p => !p.loanFrom).map(p => `<option value="${p.id}">${escHtml(getAbbrevName(p.name))} (${p.pos}) – Vertrag bis ${p.contractUntil}</option>`).join('')}</select>
-                ${Object.keys(AGENDA_TYPES).map(k => {
+                <div class="agenda-group-tabs">${Object.keys(AGENDA_GROUPS).map(g => `<button type="button" class="sort-btn btn-ag-grp ${g === grp ? 'active' : ''}" data-grp="${g}">${AGENDA_GROUPS[g].icon} ${AGENDA_GROUPS[g].label}</button>`).join('')}</div>
+                ${Object.keys(AGENDA_TYPES).filter(k => AGENDA_TYPES[k].group === grp).map(k => {
                     const T = AGENDA_TYPES[k];
-                    return `<div style="background:var(--ib-dark2); border:1px solid var(--ibd-green2); padding:6px; margin-bottom:5px;">
-                        <div style="display:flex; justify-content:space-between; gap:4px;"><strong style="color:var(--ic-gold);">${T.icon} ${T.label}</strong><span style="font-size:0.66rem;">${T.cost ? '−' + formatMoneyShort(T.cost) : 'kostenlos'}</span></div>
+                    const why = agendaTypeBlockReason(iso, k);
+                    return `<div class="agenda-type-card ${why ? 'blocked' : ''}">
+                        <div style="display:flex; justify-content:space-between; gap:4px;"><strong style="color:var(--ic-gold);">${T.icon} ${T.label}</strong><span style="font-size:0.66rem;">${T.cost ? formatMoneyShort(T.cost) : 'kostenlos'}</span></div>
                         <p style="font-size:0.64rem; color:var(--ic-mint); margin:2px 0;">${T.desc}</p>
-                        <button type="button" class="bmh-btn primary small-btn btn-ag-add" data-type="${k}" style="width:100%;">✅ EINTRAGEN</button></div>`;
+                        ${why ? `<p style="font-size:0.6rem; color:#ffa8a8;">${escHtml(why)}</p>` : `${picker(T)}<button type="button" class="bmh-btn primary small-btn btn-ag-add" data-type="${k}" style="width:100%;">✅ EINTRAGEN</button>`}
+                    </div>`;
                 }).join('')}
             </div>`;
     }
@@ -344,9 +462,13 @@ function bindAgendaCalendar(rerender) {
     if (cb) cb.addEventListener('click', () => { UI.agendaDialog = null; rerender(); });
     document.querySelectorAll('.btn-ag-add').forEach(b => b.addEventListener('click', (e) => {
         const type = e.currentTarget.dataset.type;
-        const pid = AGENDA_TYPES[type].needsPlayer ? (document.getElementById('ag-player') || {}).value : null;
-        if (addAgendaItem(UI.agendaDialog.iso, type, pid)) { UI.agendaDialog = null; rerender(); }
+        const T = AGENDA_TYPES[type];
+        const el = T.pick ? document.getElementById('ag-pick-' + T.pick) : null;
+        const pid = el ? el.value : null;
+        if (addAgendaItem(UI.agendaDialog.iso, type, pid)) { UI.agendaDialog = null; renderHeader(); rerender(); }
     }));
+    document.querySelectorAll('.btn-ag-grp').forEach(b => b.addEventListener('click', (e) => { UI.agendaGroup = e.currentTarget.dataset.grp; rerender(); }));
+    bindAgendaQuickPick(rerender);
     document.querySelectorAll('.btn-ag-del').forEach(b => b.addEventListener('click', (e) => { removeAgendaItem(e.currentTarget.dataset.id); rerender(); }));
     const on = document.getElementById('btn-ag-dayrun-on');
     if (on) on.addEventListener('click', () => { GameState.meta.dayRunOff = false; saveGame(); setStatus('Der Wochenablauf wird wieder angezeigt.'); rerender(); });

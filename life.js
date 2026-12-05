@@ -172,7 +172,7 @@ function updateFansWeekly() {
         changeFanMood(-1, 'Zu wenige Fan-Veranstaltungen');
         if (!f.warnedNoEvents) {
             f.warnedNoEvents = true;
-            addInbox('📣', 'Fans vermissen Aktionen', 'Der Fanclub-Dachverband beklagt, dass es lange keine Veranstaltung mehr mit den Fans gab. Buche eine Autogrammstunde, einen Fanclub-Besuch oder ein öffentliches Training (📅 KALENDER → Fan-Termine).', 'fans');
+            addInbox('📣', 'Fans vermissen Aktionen', 'Der Fanclub-Dachverband beklagt, dass es lange keine Veranstaltung mehr mit den Fans gab. Buche eine Autogrammstunde, einen Fanclub-Besuch oder ein öffentliches Training (📅 KALENDER → Tag antippen → 🎉 FANS).', 'fans');
         }
     }
 }

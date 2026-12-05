@@ -139,7 +139,12 @@ function getPreMatchContext() {
     const streakL = rp.length >= 3 && rp.slice(-3).every(v => v === 0);
     const streakW = rp.length >= 3 && rp.slice(-3).every(v => v === 3);
     let big = false, euro = false, final = false;
-    if (st.cupCtx && GameState.cups) {
+    if (st.cupCtx && st.cupCtx.intl) {
+        big = true;
+        final = Boolean(st.cupCtx.final);
+    } else if (st.mode === 'intl') {
+        big = false;
+    } else if (st.cupCtx && GameState.cups) {
         const comp = GameState.cups.comps[st.cupCtx.compId];
         big = true;
         euro = comp.type === 'euro';
@@ -537,9 +542,8 @@ function startLiveMatchday(skipInterview = false) {
         syncGameClock();
         saveGame();
         renderHeader();
-        if (isSeasonComplete()) {
-            alert("Die Saison ist beendet! Gehe in die Tabelle (📊 TABELLE), um den Saisonabschluss durchzuführen.");
-        }
+        // v1.29: kein Pop-up mehr – der WEITER-Knopf heißt jetzt „SAISON ABSCHLIESSEN“
+        if (isSeasonComplete()) { finishSeasonAndAdvance(); return; }
         switchToView('league');
         return;
     }
@@ -596,13 +600,14 @@ function startLiveSession(opts) {
 
 function startLiveSessionInner(opts) {
     const club = GameState.clubs[GameState.activeClubId];
-    const userLeagueId = club.leagueId;
-    const totalMds = getLeagueTotalMatchdays(userLeagueId);
-    const currentMd = GameState.meta.matchday;
     const mode = opts.mode || 'league';
+    const isIntl = mode === 'intl';                          // v1.29: Länderspiel im normalen Ticker
+    const userLeagueId = isIntl ? NAT_LEAGUE_KEY : club.leagueId;
+    const totalMds = isIntl ? 1 : getLeagueTotalMatchdays(userLeagueId);
+    const currentMd = GameState.meta.matchday;
     stopLiveTickerTimer();
 
-    const preStandings = computeLeagueStandings(userLeagueId);
+    const preStandings = isIntl ? [] : computeLeagueStandings(userLeagueId);
     const baseRanks = {};
     preStandings.forEach((row, idx) => { baseRanks[row.clubId] = idx + 1; });
 
@@ -616,7 +621,16 @@ function startLiveSessionInner(opts) {
     let confKey = userLeagueId;
     let cupCtx = null;
 
-    if (mode === 'catchup') {
+    if (isIntl) {
+        dateISO = opts.date;
+        const built = natBuildLiveMatches(opts, dateISO);
+        userMatchRef = built.user;
+        leaguesMatches[NAT_LEAGUE_KEY] = built.list;
+        label = opts.label;
+        shortLabel = opts.short || 'LÄNDERSP.';
+        confKey = NAT_LEAGUE_KEY;
+        if (opts.knockout) cupCtx = { intl: true, decided: false, final: Boolean(opts.final) };
+    } else if (mode === 'catchup') {
         const cu = opts.catchUp;
         dateISO = cu.date;
         const orig = getCatchUpMatch(cu);
@@ -1670,6 +1684,7 @@ function computeLiveBlitzStandings(leagueId) {
 
 function finalizeLiveMatchday() {
     if (!liveMatchState) return;
+    if (liveMatchState.mode === 'intl') { finalizeIntlLive(); return; }
     // Index nur für die Ergebnisverarbeitung; Ansichtswechsel danach ohne Index
     let after = null;
     withClubIndex(() => { after = finalizeLiveMatchdayInner(); });
@@ -2043,6 +2058,7 @@ function finalizeLiveMatchdayUi(st, um, currentMd) {
 // ==========================================
 function liveKoAggregate() {
     const st = liveMatchState;
+    if (st.cupCtx && st.cupCtx.intl) return { hg: st.userMatch.homeGoals, ag: st.userMatch.awayGoals, leg1: null };
     const comp = GameState.cups.comps[st.cupCtx.compId];
     const um = st.userMatch;
     const m = comp.rounds[st.cupCtx.roundIdx].matches[um.ref.idx];
@@ -2050,7 +2066,9 @@ function liveKoAggregate() {
 }
 function liveKoNeedsExtraTime() {
     const st = liveMatchState;
-    if (!st || !st.cupCtx || st.cupCtx.decided || !st.userMatch || !GameState.cups) return false;
+    if (!st || !st.cupCtx || st.cupCtx.decided || !st.userMatch) return false;
+    if (st.cupCtx.intl) return st.userMatch.homeGoals === st.userMatch.awayGoals;
+    if (!GameState.cups) return false;
     const comp = GameState.cups.comps[st.cupCtx.compId];
     const round = comp && comp.rounds[st.cupCtx.roundIdx];
     if (!round || !isDecisiveRound(round)) return false;
