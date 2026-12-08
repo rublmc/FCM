@@ -146,7 +146,9 @@ function syncGameClock() {
     if (oldISO && newISO > oldISO) processBirthdays(oldISO, newISO);
     if (oldISO && newISO > oldISO) intlPrepare(newISO);      // Kader für Länderspiele berufen
     if (oldISO && newISO > oldISO) processTrainingDays(oldISO, newISO);
-    if (oldISO && newISO > oldISO) finalizeDueCamps(newISO);          // v1.30: beendete Trainingslager auswerten
+    if (oldISO && newISO > oldISO) finalizeDueCamps(newISO);
+    if (oldISO && newISO > oldISO) recoverAiFitness(oldISO, newISO);     // v1.31: Erholung der KI-Spieler
+    if (oldISO && newISO > oldISO) processFinanceHealth(newISO);          // v1.31: Finanzlage prüfen (Transfersperre)          // v1.30: beendete Trainingslager auswerten
     if (oldISO && newISO > oldISO) processStaffApplicants(oldISO, newISO);   // v1.30: neue Bewerber für freie Stellen
     if (oldISO && newISO > oldISO) processSponsorMarket(oldISO, newISO);     // v1.30: Sponsorenangebote laufen ab / neue kommen
     if (!oldISO || newISO > oldISO) {

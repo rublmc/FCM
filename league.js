@@ -183,7 +183,9 @@ function getAiLineup(clubId) {
     if (aiStrCache.has(cKey)) return aiStrCache.get(cKey);
     const avail = getClubPlayers(clubId).filter(p => !isPlayerUnavailable(p));
     if (avail.length === 0) { const empty = { str: 6.5, formation: '4-4-2', xi: [], bench: [] }; aiStrCache.set(cKey, empty); return empty; }
-    const prep = prepLineupSquad(avail, p => p.rating - fitnessPenalty(p));
+    // v1.31: Rotation – müde Spieler (Englische Wochen) werden bei der AUSWAHL zurückgestellt;
+    // die Spielstärke wird danach mit der echten Fitness berechnet (kein künstlicher Stärkeverlust).
+    const prep = prepLineupSquad(avail, p => p.rating - fitnessPenalty(p) - aiRotationPenalty(p));
     // Formation nur alle paar Runden neu wählen (Rechenzeit bei vielen Ligen), dazwischen nur die Elf neu besetzen
     const t0 = GameState.meta.tick || 0;
     const pick = aiFormationPick.get(clubId);
@@ -194,7 +196,7 @@ function getAiLineup(clubId) {
         const lock = liveMatchState && liveMatchState.aiFormLock && liveMatchState.aiFormLock[clubId];
         if (lock && FORMATIONS[lock]) best = { formation: lock, xi: assignFormationXI(prep, FORMATIONS[lock]) };
         else {
-            const prefer = Object.keys(FORMATIONS)[hashString(String(clubId) + ':form') % Object.keys(FORMATIONS).length];
+            const prefer = getAiPreferredFormations(clubId);
             best = pickBestFormation(prep, prefer, vs);
             if (liveMatchState) { liveMatchState.aiFormLock = liveMatchState.aiFormLock || {}; liveMatchState.aiFormLock[clubId] = best.formation; }
         }
@@ -202,11 +204,15 @@ function getAiLineup(clubId) {
         const xi = assignFormationXI(prep, FORMATIONS[pick.formation]);
         best = { formation: pick.formation, xi };
     } else {
-        const prefer = Object.keys(FORMATIONS)[hashString(String(clubId) + ':form') % Object.keys(FORMATIONS).length];
+        const prefer = getAiPreferredFormations(clubId);
         best = pickBestFormation(prep, prefer);
         aiFormationPick.set(clubId, { formation: best.formation, tick: t0 });
     }
     const xiPlayers = best.xi.filter(x => x.p).map(x => x.p);
+    if (xiPlayers.some(p => aiRotationPenalty(p) > 0)) {
+        const truePrep = new Map(prepLineupSquad(xiPlayers, p => p.rating - fitnessPenalty(p)).map(e => [e.id, e]));
+        best = { ...best, xi: best.xi.map(x => x.p ? { ...x, eff: prepSlotRating(truePrep.get(x.p.id), x.pos) } : x) };
+    }
     let str = best.xi.reduce((s, x) => s + x.eff, 0) / 11;
     str += Math.min(0.06, xiPlayers.filter(p => hasSkill(p, 'stratege')).length * 0.03);   // Spielmacher
     // Systemduell mit deiner Formation (wirkt live: stellst du um, ändert sich der Effekt)
@@ -239,6 +245,53 @@ function userFormationMatchupBonus() {
     const lu = getAiLineup(oppId);
     return lu.xi.length ? formationMatchup(getFormationSlots(), FORMATIONS[lu.formation]) : 0;
 }
+// ==========================================
+// v1.31: KI-TRAINER – Spielphilosophie & Rotation
+// ==========================================
+function getAiCoachStyle(clubId) {
+    if (!clubId || clubId === GameState.activeClubId) return null;
+    const keys = Object.keys(AI_COACH_STYLES);
+    // Ein Trainerwechsel (neue Saison) kann die Philosophie ändern – etwa jeder fünfte Verein pro Saison
+    const season = GameState.meta.season || '';
+    const changed = hashString(String(clubId) + ':chg:' + season) % 5 === 0;
+    return keys[hashString(String(clubId) + ':coach' + (changed ? season : '')) % keys.length];
+}
+function getAiCoachStyleInfo(clubId) {
+    const k = getAiCoachStyle(clubId);
+    return k ? { key: k, ...AI_COACH_STYLES[k] } : null;
+}
+function getAiPreferredFormations(clubId) {
+    const st = getAiCoachStyleInfo(clubId);
+    const list = st ? st.forms.filter(f => FORMATIONS[f]) : [];
+    if (list.length) {
+        const first = list[hashString(String(clubId) + ':form') % list.length];
+        return [first, ...list.filter(f => f !== first)];
+    }
+    return Object.keys(FORMATIONS)[hashString(String(clubId) + ':form') % Object.keys(FORMATIONS).length];
+}
+// Nur für die Auswahl: Wer unter 90 % Kondition ist, rückt hinter ausgeruhte Konkurrenten
+function aiRotationPenalty(p) {
+    const f = getFitness(p);
+    return f < 90 ? (90 - f) * 0.035 : 0;
+}
+// KI-Spieler: Belastung nach dem Spiel …
+function applyAiMatchFatigue(xiPlayers, subs) {
+    xiPlayers.forEach(p => { p.fit = Math.max(50, parseFloat((getFitness(p) - (11 + Math.random() * 5)).toFixed(1))); });
+    (subs || []).forEach(p => { p.fit = Math.max(50, parseFloat((getFitness(p) - 3).toFixed(1))); });
+}
+// … und Erholung an spielfreien Tagen (eigener Verein: über das Training)
+function recoverAiFitness(oldISO, newISO) {
+    const days = Math.round((fromISODate(newISO) - fromISODate(oldISO)) / 86400000);
+    if (days <= 0) return;
+    const keep = Math.pow(0.82, days);
+    const uid = GameState.activeClubId;
+    GameState.players.forEach(p => {
+        if (typeof p.fit !== 'number' || p.fit >= 100 || p.clubId === uid || p.clubId === 'free') return;
+        const nf = 100 - (100 - p.fit) * keep + 0.5 * days;
+        if (nf >= 99.5) delete p.fit; else p.fit = parseFloat(nf.toFixed(1));
+    });
+}
+
 function getAiFormationStrength(clubId) {
     return getAiLineup(clubId).str;
 }
@@ -256,6 +309,7 @@ function creditAiAppearances(cid, goalsFor, conceded) {
     });
     const subs = lu.bench.filter(p => p.pos !== 'TW').slice(0, 4);
     shiftAiForm(xi.map(x => x.p).concat(subs.slice(0, 3)), goalsFor, conceded);
+    applyAiMatchFatigue(xi.map(x => x.p), subs);                // v1.31: Belastung → Rotation in Englischen Wochen
     subs.forEach(p => {
         p.seasonApps = (p.seasonApps || 0) + 1;
         p.clubApps = (p.clubApps || 0) + 1;

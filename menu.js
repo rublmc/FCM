@@ -106,6 +106,105 @@ function bindActionBox(rerender) {
     if (more) more.addEventListener('click', () => { UI.actionBoxAll = !UI.actionBoxAll; rerender(); });
 }
 
+// ==========================================
+// v1.31: LAGEBERICHT – das Wichtigste auf einen Blick (Tabelle, Form, Fitness, Ausfälle, Finanzen, Verhandlungen, Termine, News)
+// ==========================================
+function getRecentFormList(n = 5) {
+    const uid = GameState.activeClubId;
+    return (GameState.matchReports || []).filter(r => r && r.match && r.mode !== 'friendly' && !r.cancelled)
+        .slice(-n).map(r => {
+            const m = r.match;
+            const home = typeof m.isHome === 'boolean' ? m.isHome : m.homeId === uid;
+            const gf = home ? m.homeGoals : m.awayGoals, ga = home ? m.awayGoals : m.homeGoals;
+            const pensWon = m.pens && (home ? m.pens.h > m.pens.a : m.pens.a > m.pens.h);
+            const res = gf > ga ? 'S' : (gf < ga ? 'N' : (m.pens ? (pensWon ? 'S' : 'N') : 'U'));
+            return { res, txt: `${gf}:${ga}` };
+        });
+}
+function getUpcomingOverview(days = 21, max = 5) {
+    const today = GameState.meta.currentDate || getCurrentGameDate();
+    const end = toISODate(addDaysDate(fromISODate(today), days));
+    const list = [];
+    const matches = getUserMatchDates(today, end);
+    Object.keys(matches).forEach(iso => list.push({ iso, icon: matches[iso].icon, text: matches[iso].text }));
+    ensureAgenda().filter(a => !a.done && a.iso >= today && a.iso <= end).forEach(a => list.push({ iso: a.iso, icon: (AGENDA_TYPES[a.type] || {}).icon || '📅', text: a.title }));
+    getAllActiveCamps().filter(c => c.status !== 'done' && c.status !== 'cancelled' && c.startISO <= end && c.endISO >= today)
+        .forEach(c => list.push({ iso: c.startISO < today ? today : c.startISO, icon: c.icon || '🏔️', text: `Trainingslager bis ${formatGameDate(c.endISO)}` }));
+    const ph = GameState.meta.phase;
+    if (ph === 'preseason' || ph === 'winter') {
+        const brk = getActiveBreak();
+        (brk.data.weeks || []).forEach(w => {
+            if (!w.booking || w.completed || w.booking.played) return;
+            const iso = toISODate(addDaysDate(fromISODate(getBreakWeekStartISO(brk, w.week)), w.booking.dow || 3));
+            if (iso >= today && iso <= end) list.push({ iso, icon: w.booking.icon || '📅', text: w.booking.title });
+        });
+    }
+    const iw = GameState.intl && Array.isArray(GameState.intl.windows) ? GameState.intl.windows.find(w => w.d && w.d[0] >= today && w.d[0] <= end) : null;
+    if (iw) list.push({ iso: iw.d[0], icon: '🌍', text: 'Länderspielpause beginnt' });
+    return list.sort((a, b) => a.iso.localeCompare(b.iso)).slice(0, max);
+}
+function buildDashboardHtml() {
+    const club = GameState.clubs[GameState.activeClubId];
+    if (!club) return '';
+    const squad = getClubPlayers();
+    const phase = GameState.meta.phase;
+    const st = computeLeagueStandings(club.leagueId);
+    const rank = st.findIndex(r => r.clubId === club.id) + 1;
+    const row = rank > 0 ? st[rank - 1] : null;
+    const form = getRecentFormList(5);
+    const injured = squad.filter(p => isPlayerInjured(p));
+    const suspended = squad.filter(p => (p.suspendedMatches || 0) > 0);
+    const fresh = getTeamFreshness();
+    const fs = getFinanceStatus();
+    const offers = (GameState.transferOffers || []).filter(o => o.status === 'open').length;
+    const pend = (GameState.pendingTransfers || []).length;
+    const nego = activeNegotiation ? 1 : 0;
+    const formHtml = form.length ? form.map(f => `<span class="dash-form ${f.res}" title="${f.txt}">${f.res}</span>`).join('') : '<span style="opacity:0.6;">noch keine Spiele</span>';
+    const up = getUpcomingOverview(21, 5);
+    const news = (GameState.inbox || []).slice(0, 3);
+    return `
+        <div class="dash-grid">
+            <button type="button" class="dash-card" data-dgo="league">
+                <span class="dash-label">📊 TABELLE</span>
+                <span class="dash-value">${rank > 0 && phase !== 'preseason' ? `${rank}. Platz` : '–'}</span>
+                <span class="dash-sub">${row && phase !== 'preseason' ? `${row.points} Pkt. • ` : ''}${formHtml}</span>
+            </button>
+            <button type="button" class="dash-card ${fresh < 70 || injured.length >= 4 ? 'warn' : ''}" data-dgo="training">
+                <span class="dash-label">🔋 FITNESS</span>
+                <span class="dash-value">${fresh}%</span>
+                <span class="dash-sub">🚑 ${injured.length} verletzt • 🟥 ${suspended.length} gesperrt</span>
+            </button>
+            <button type="button" class="dash-card ${fs.key === 'warn' || fs.key === 'embargo' ? 'warn' : ''}" data-dgo="finance">
+                <span class="dash-label">💶 FINANZEN</span>
+                <span class="dash-value">${formatMoneyShort(club.budget)}</span>
+                <span class="dash-sub">${fs.icon} ${fs.label}</span>
+            </button>
+            <button type="button" class="dash-card" data-dgo="deals">
+                <span class="dash-label">🤝 VERHANDLUNGEN</span>
+                <span class="dash-value">${offers + pend + nego}</span>
+                <span class="dash-sub">${offers} Angebote • ${pend} vereinbart${nego ? ' • 1 läuft' : ''}</span>
+            </button>
+        </div>
+        ${injured.length ? `<p class="dash-line">🚑 ${injured.slice(0, 4).map(p => `${escHtml(getAbbrevName(p.name))} (${p.injuredMatches || '?'} Sp.)`).join(', ')}${injured.length > 4 ? ` +${injured.length - 4}` : ''}</p>` : ''}
+        <div class="dash-two">
+            <div class="dash-box" data-dgo="calendar">
+                <strong>📅 NÄCHSTE TERMINE</strong>
+                ${up.length ? up.map(e => `<div class="dash-row"><span class="dash-date">${formatGameDate(e.iso)}</span> ${e.icon} ${escHtml(e.text)}</div>`).join('') : '<div class="dash-row" style="opacity:0.6;">Keine Termine in den nächsten 3 Wochen.</div>'}
+            </div>
+            <div class="dash-box" data-dgo="office">
+                <strong>📰 NEUESTE NACHRICHTEN</strong>
+                ${news.length ? news.map(m => `<div class="dash-row ${m.read ? '' : 'unread'}">${m.icon || '📨'} ${escHtml(m.title)}</div>`).join('') : '<div class="dash-row" style="opacity:0.6;">Keine Nachrichten.</div>'}
+            </div>
+        </div>`;
+}
+function bindDashboard() {
+    document.querySelectorAll('[data-dgo]').forEach(el => el.addEventListener('click', () => {
+        const g = el.dataset.dgo;
+        if (g === 'deals') { UI.squadSubTab = 'deals'; switchToView('squad'); return; }
+        switchToView(g);
+    }));
+}
+
 // ---------- Hauptmenü: kompakte Kacheln in vier Gruppen ----------
 const MENU_GROUPS = [
     { label: 'MANNSCHAFT', views: ['squad', 'tactics', 'training'] },
@@ -130,9 +229,11 @@ function renderMenuView(viewport) {
     viewport.innerHTML = `
         <h2 class="section-title">🏠 ${club ? club.name.toUpperCase() : 'HAUPTMENÜ'}</h2>
         ${buildNextEventBannerHtml(false)}
+        ${buildDashboardHtml()}
         ${buildActionBoxHtml(5)}
         ${MENU_GROUPS.map(g => `<div class="menu-group-label">${g.label}</div><div class="menu-grid compact ${g.views.length === 4 ? 'cols4' : ''}">${g.views.map(v => byView.get(v)).filter(Boolean).map(tileHtml).join('')}</div>`).join('')}`;
     bindNextEventBanner();
+    bindDashboard();
     bindActionBox(() => renderMenuView(viewport));
     viewport.querySelectorAll('.menu-tile').forEach(b => b.addEventListener('click', (e) => switchToView(e.currentTarget.dataset.mview)));
 }

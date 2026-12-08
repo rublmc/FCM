@@ -788,6 +788,7 @@ function buildTransferMarketTabHtml() {
     }
     return `
         ${buildTransferWindowBannerHtml(true)}
+        ${isTransferEmbargo() ? `<div class="locked-banner"><strong>🔴 TRANSFERSPERRE</strong><p style="font-size:0.68rem; margin-top:2px;">Kontostand ${formatMoneyShort(GameState.clubs[GameState.activeClubId].budget)} – nur ablösefreie Spieler möglich, bis der Kontostand wieder über ${formatMoneyShort(getFinanceStatus().lim.embargo)} liegt.</p></div>` : ''}
         ${negotiationHtml}
         <div class="bmh-box" style="padding: 6px;">
             <div class="filter-bar">

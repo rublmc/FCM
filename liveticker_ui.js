@@ -22,7 +22,7 @@ function getTickerClubLabel(item, st) {
 // Nicht jede Spielminute baut die ganze Ansicht neu: In TAKTIK und TABELLE wird nur bei wichtigen
 // Ereignissen neu gezeichnet – sonst laufen nur Uhr und Spielstand weiter (Auswahllisten bleiben offen).
 // ==========================================
-const LIVE_MAJOR_TYPES = new Set(['goal', 'opp-goal', 'card-red', 'card-yellow', 'injury', 'sub', 'halftime']);
+const LIVE_MAJOR_TYPES = new Set(['goal', 'opp-goal', 'card-red', 'card-yellow', 'injury', 'sub', 'halftime', 'opp-sub', 'opp-tactic', 'opp-injury']);
 const LIVE_TICKER_MAX_ROWS = 60;
 let liveLastRenderedAlert = null;
 

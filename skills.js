@@ -368,7 +368,8 @@ function pickBestFormation(prep, prefer = null, vsSlots = null) {
     Object.keys(FORMATIONS).forEach(f => {
         const xi = assignFormationXI(prep, FORMATIONS[f]);
         let total = xi.reduce((s, x) => s + x.eff, 0);
-        if (f === prefer) total += 0.15;        // Lieblingssystem des Trainers bei Gleichstand
+        if (Array.isArray(prefer)) { const i = prefer.indexOf(f); if (i >= 0) total += i === 0 ? 0.9 : 0.6; }   // v1.31: Spielphilosophie
+        else if (f === prefer) total += 0.15;        // Lieblingssystem des Trainers bei Gleichstand
         if (vsSlots) total += 11 * (formationMatchup(FORMATIONS[f], vsSlots) - formationMatchup(vsSlots, FORMATIONS[f]));   // Netto-Vorteil im Duell
         if (!best || total > best.total) best = { formation: f, xi, total };
     });

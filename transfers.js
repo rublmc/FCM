@@ -387,6 +387,7 @@ if (getClubPlayers().length >= MAX_SQUAD_USER) {
         alert(`${target.name} hat sich bereits für einen Wechsel entschieden.`);
         return;
     }
+    if (checkTransferEmbargo(target)) return;          // v1.31: Transfersperre bei kritischer Finanzlage
     UI.viewedPlayerId = null;
     startTransferNegotiation(target);
     rerender();
@@ -882,12 +883,55 @@ const market = GameState.players.filter(p =>p.clubId !== uid && !p.pendingMove &
     const done = [];
     const attempts = Math.max(1, Math.round(aiClubs.length * intensity));
 
+    // v1.31: Tabellenlage je Liga (einmal je Runde) – erfolgreiche Vereine investieren mehr, Krisenklubs sparen
+    const rankCache = new Map();
+    const rankShare = (c) => {
+        if (!rankCache.has(c.leagueId)) {
+            let order = [];
+            try {
+                order = (GameState.meta.phase === 'season' && (GameState.meta.matchday || 1) > 6)
+                    ? computeLeagueStandings(c.leagueId).map(r => r.clubId)
+                    : ((GameState.prevStandings && GameState.prevStandings[c.leagueId]) || []);
+            } catch (e) { order = []; }
+            rankCache.set(c.leagueId, new Map(order.map((id, i) => [id, order.length > 1 ? i / (order.length - 1) : 0.5])));
+        }
+        const v = rankCache.get(c.leagueId).get(c.id);
+        return typeof v === 'number' ? v : 0.5;          // 0 = Spitze, 1 = Tabellenende
+    };
+
+    // v1.31: Notverkäufe – Vereine mit hohen Schulden müssen einen wertvollen Spieler abgeben
+    aiClubs.forEach(seller => {
+        const tier = GameState.leagues[seller.leagueId]?.tier || 1;
+        const limit = tier === 1 ? -8000000 : (tier === 2 ? -2000000 : -600000);
+        if ((seller.budget || 0) >= limit || Math.random() > 0.35) return;
+        const sq = squadOf(seller.id);
+        if (sq.length <= 18) return;
+        const p = [...sq].filter(x => !x.pendingMove && !x.loanFrom && x.lastMoveSeason !== GameState.meta.season + windowKey)
+            .sort((x, y) => calculateMarketValue(y) - calculateMarketValue(x))[0];
+        if (!p) return;
+        const fee = Math.round(calculateTransferFee(p) * (0.8 + Math.random() * 0.15) / 50000) * 50000;
+        const buyers = aiClubs.filter(c => c.id !== seller.id && (c.budget || 0) >= fee * 1.3 && avgOf(c.id) >= p.rating - 0.6 && squadOf(c.id).length < MAX_SQUAD_SIZE);
+        if (!buyers.length || fee <= 0) return;
+        const buyer = buyers[Math.floor(Math.random() * buyers.length)];
+        buyer.budget = (buyer.budget || 0) - fee;
+        seller.budget = (seller.budget || 0) + fee;
+        movePlayer(p, buyer.id);
+        p.lastMoveSeason = GameState.meta.season + windowKey;
+        p.contractUntil = seasonEnd + 2 + Math.floor(Math.random() * 3);
+        p.salary = calculateExpectedSalary(p);
+        recordTransferNews(p, seller.id, buyer.id, fee);
+        done.push({ p, fromId: seller.id, toId: buyer.id, fee, distress: true });
+    });
+
     for (let a = 0; a < attempts; a++) {
         const buyer = aiClubs[Math.floor(Math.random() * aiClubs.length)];
         const bSquad = squadOf(buyer.id);
         if (bSquad.length >= MAX_SQUAD_SIZE + 1) continue;
         const teamAvg = avgOf(buyer.id);
         const budget = buyer.budget || 0;
+        const thin = bSquad.length < 18;                  // v1.31: zu kleiner Kader → dringend auffüllen
+        if (budget < 0 && !thin) continue;                // v1.31: verschuldete Vereine kaufen nicht (nur ablösefreie Notlösungen)
+        const youthMode = !thin && Math.random() < (budget < 5000000 ? 0.35 : 0.22);   // v1.31: Talente statt Fertiger
 
         // Schwächsten Mannschaftsteil bestimmen
         let need = null;
@@ -896,19 +940,24 @@ const market = GameState.players.filter(p =>p.clubId !== uid && !p.pendingMove &
             const inG = bSquad.filter(p => POS_GROUP_OF[p.pos] === g).sort((x, y) => y.rating - x.rating).slice(0, GROUP_STARTERS[g]);
             const gAvg = inG.length ? inG.reduce((s, p) => s + p.rating, 0) / inG.length : teamAvg - 1.5;
             const missing = GROUP_STARTERS[g] - inG.length;
-            const gap = (teamAvg - gAvg) + missing * 0.8 + Math.random() * 0.25;
+            const aging = inG.filter(p => (p.age || 25) >= 32).length;        // v1.31: alternde Stammspieler ersetzen
+            const depth = bSquad.filter(p => POS_GROUP_OF[p.pos] === g).length - GROUP_STARTERS[g];
+            const gap = (teamAvg - gAvg) + missing * 0.8 + aging * 0.3 + (depth <= 0 ? 0.4 : 0) + Math.random() * 0.25;
             if (gap > needGap) { needGap = gap; need = { g, gAvg }; }
         });
         if (!need) continue;
-        const minR = Math.max(need.gAvg + 0.15, teamAvg - 0.4);
+        const rs = rankShare(buyer);
+        const minR = youthMode ? need.gAvg - 0.8 : (thin ? teamAvg - 1.2 : Math.max(need.gAvg + 0.15, teamAvg - 0.4));
         const maxR = teamAvg + 0.9;
         const buyerCountry = getLeagueCountry(buyer.leagueId);
-        const maxFee = budget * 0.6;
+        const maxFee = Math.max(0, budget) * (rs <= 0.25 ? 0.75 : (rs >= 0.75 ? 0.45 : 0.6)) * (youthMode ? 0.5 : 1);
 
         const cands = [];
         for (const p of market) {
             if (POS_GROUP_OF[p.pos] !== need.g || p.rating < minR || p.rating > maxR) continue;
             if (p.clubId === buyer.id || (p.age || 25) > 31) continue;
+            if (youthMode && (p.age || 25) > 21) continue;
+            if (budget < 0 && p.clubId !== 'free') continue;
             if (p.clubId !== 'free') {
                 if (squadOf(p.clubId).length <= 17) continue;
                 const fee = calculateTransferFee(p);
@@ -920,7 +969,10 @@ const market = GameState.players.filter(p =>p.clubId !== uid && !p.pendingMove &
             if (cands.length > 40) break;
         }
         if (cands.length === 0) continue;
-        cands.sort((x, y) => y.rating - x.rating);
+        // Talente nach Entwicklungspotenzial, sonst nach Stärke
+        const potOf = (p) => p.rating + (typeof p.pot === 'number' ? (p.pot - p.rating) * 0.5 : Math.max(0, 22 - (p.age || 25)) * 0.12);
+        if (youthMode) cands.sort((x, y) => potOf(y) - potOf(x));
+        else cands.sort((x, y) => y.rating - x.rating);
         const target = cands[Math.floor(Math.random() * Math.min(5, cands.length))];
         const fromId = target.clubId;
         let fee = 0;
@@ -945,7 +997,9 @@ const market = GameState.players.filter(p =>p.clubId !== uid && !p.pendingMove &
         // Kader zu groß -> schwächsten älteren Spieler abgeben
         const after = squadOf(buyer.id);
         if (after.length > MAX_SQUAD_SIZE) {
-            const out = [...after].filter(p => p !== target).sort((x, y) => (x.rating - y.rating) || (y.age - x.age))[0];
+            // v1.31: abgegeben wird zuerst der schwache, ältere Spieler (Talente bleiben)
+            const out = [...after].filter(p => p !== target && !((p.age || 25) <= 21 && p.rating >= teamAvg - 1.0))
+                .sort((x, y) => (x.rating - (x.age || 25) * 0.02) - (y.rating - (y.age || 25) * 0.02))[0];
             if (out) {
                 movePlayer(out, 'free');
                 out.contractUntil = seasonEnd;

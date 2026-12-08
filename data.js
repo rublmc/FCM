@@ -2,8 +2,8 @@
 // FC MANAGER 27 - MODUL: DATA & KONSTANTEN
 // ==========================================
 window.FCM_APP_STARTED = true;
-const GAME_VERSION = "1.30.0";
-const ASSET_VERSION = "40.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
+const GAME_VERSION = "1.31.0";
+const ASSET_VERSION = "41.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
 const GAME_BUILD_DATE = "08.12.2026";
 
 const FORMATIONS = {
@@ -739,7 +739,15 @@ const UEFA_EXCLUDED = ['RU', 'BR', 'SA', 'US'];
 // ==========================================
 const FRIENDLY_LIVE_KEY = '__FRIENDLY';       // Schlüssel des Testspiels im Live-Ticker
 const FRIENDLY_MAX_SUBS = 11;                  // Testspiele: bis zu 11 Wechsel (Pflichtspiele: 5)
-const CAMP_DURATIONS = [3, 5, 7, 10, 14, 21];  // wählbare Dauer eines Trainingslagers in Tagen
+const CAMP_DURATIONS = [3, 5, 7, 10, 14, 21];
+// v1.31: Spielphilosophie der Computer-Trainer (fest je Verein). Bestimmt Lieblingssysteme und das Verhalten im Spiel.
+// goalsFor/goalsAgainst: Faktor auf eigene Torchancen bzw. Gegentorgefahr • poss: Ballbesitz-Tendenz
+const AI_COACH_STYLES = {
+    offensiv:   { label: 'Offensivtrainer',   icon: '⚔️', forms: ['4-3-3', '3-4-3', '4-2-3-1'], goalsFor: 1.06, goalsAgainst: 1.05, poss: 2,  desc: 'spielt mutig nach vorne – Tore auf beiden Seiten' },
+    defensiv:   { label: 'Defensivtrainer',   icon: '🛡️', forms: ['5-3-2', '5-4-1', '4-5-1'],   goalsFor: 0.92, goalsAgainst: 0.90, poss: -3, desc: 'steht tief und kompakt – wenig Torchancen' },
+    ballbesitz: { label: 'Ballbesitztrainer', icon: '🎯', forms: ['4-1-4-1', '4-3-2-1', '4-2-3-1'], goalsFor: 1.00, goalsAgainst: 0.95, poss: 6, desc: 'kontrolliert das Spiel mit viel Ballbesitz' },
+    konter:     { label: 'Kontertrainer',     icon: '⚡', forms: ['4-4-2', '4-2-2-2', '3-5-2'],   goalsFor: 1.03, goalsAgainst: 0.98, poss: -6, desc: 'lauert auf Ballgewinne und schnelle Gegenstöße' }
+};  // wählbare Dauer eines Trainingslagers in Tagen
 // Schwerpunkte: Trainingseinheiten (Vormittag/Nachmittag), die sich im Lager abwechseln
 const CAMP_FOCUS = {
     kondition:    { icon: '🏃', label: 'Kondition',            units: [['kondition', 'technik'], ['spritzig', 'taktik'], ['kondition', 'spielform']] },

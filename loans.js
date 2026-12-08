@@ -435,6 +435,7 @@ function startLoanFor(pid, rerender) {
     if (!target) return;
     if (target.clubId === 'free') { alert('Vereinslose Spieler kannst du direkt verpflichten – eine Leihe ist nicht nötig.'); return; }
     if (target.loanFrom) { alert(`${target.name} ist bereits verliehen.`); return; }
+    if (checkTransferEmbargo(target)) return;          // v1.31: Transfersperre
     if (getClubPlayers().length >= MAX_SQUAD_USER) {
         alert(`Dein Kader ist voll (${MAX_SQUAD_USER} Spieler). Verkaufe oder verleihe zuerst einen Spieler!`);
         return;

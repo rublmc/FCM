@@ -167,6 +167,8 @@ function getPreMatchContext() {
     c.lines.push(`${getMotivationIcon(c.avgMot)} Stimmung in der Startelf: <strong>${c.avgMot}%</strong>${streakL ? ' • 3 Niederlagen in Folge – der Druck wächst' : (streakW ? ' • 3 Siege in Folge – die Mannschaft ist im Flow' : '')}`);
     if (!isExtClub(oppId)) {
         const lu = getAiLineup(oppId);
+        const cs = getAiCoachStyleInfo(oppId);
+        if (cs) c.lines.push(`${cs.icon} Gegner-Trainer: <strong>${cs.label}</strong> – ${cs.desc}.`);
         if (lu.xi.length) c.lines.push(`📋 ${c.oppName} spielt im <strong>${lu.formation}</strong>${lu.counter ? ' – der Trainer hat sein System auf dich eingestellt' : ''}. ${formationMatchupPlain(getFormationSlots(), FORMATIONS[lu.formation])}. Umstellen: „Aufstellung & Taktik noch anpassen“ oder im Spiel unter TAKTIK.`);
     }
     if (st.mode === 'friendly') c.lines.push(`⚽ <strong>Testspiel</strong> – bis zu ${FRIENDLY_MAX_SUBS} Wechsel, keine Sperren, kein Einfluss auf Tabelle und Notenschnitt.`);
@@ -956,7 +958,129 @@ function calculateLiveClubStrength(clubId, isHome) {
     }
 
     const neutral = liveMatchState && liveMatchState.userMatch && liveMatchState.userMatch.neutral;
-    return calculateClubMatchStrength(clubId, isHome && !neutral);
+    return calculateClubMatchStrength(clubId, isHome && !neutral) + liveAiFreshLegsBonus(clubId);
+}
+
+// ==========================================
+// v1.31: KI-TRAINER IM LIVE-SPIEL
+// Der gegnerische Trainer stellt je nach Spielstand um (Rückstand → offensiv, Führung → defensiv),
+// wechselt müde oder verletzte Spieler aus und spielt nach seiner Philosophie (Offensiv/Defensiv/Ballbesitz/Konter).
+// ==========================================
+function ensureLiveAiTac() {
+    const st = liveMatchState;
+    if (!st || !st.userMatch) return null;
+    if (!st.aiTac) {
+        const um = st.userMatch;
+        const oppId = um.homeId === GameState.activeClubId ? um.awayId : um.homeId;
+        const maxSubs = st.mode === 'friendly' ? 7 : 5;
+        // geplante Wechselzeitpunkte (Testspiele: viele Wechsel zur Pause)
+        const plan = st.mode === 'friendly'
+            ? [46, 46, 46, 60 + Math.floor(Math.random() * 6), 68 + Math.floor(Math.random() * 6), 75 + Math.floor(Math.random() * 6), 82]
+            : [56 + Math.floor(Math.random() * 10), 66 + Math.floor(Math.random() * 8), 74 + Math.floor(Math.random() * 8), 82 + Math.floor(Math.random() * 5)];
+        st.aiTac = { oppId, mood: 0, lastChange: 0, subs: 0, maxSubs, plan, fresh: 0, injuredNames: [], subbedNames: [] };
+    }
+    return st.aiTac;
+}
+
+function liveAiFreshLegsBonus(clubId) {
+    const st = liveMatchState;
+    if (!st || !st.aiTac || st.aiTac.oppId !== clubId) return 0;
+    return st.minute >= 60 ? Math.min(0.08, st.aiTac.fresh) : 0;
+}
+
+function liveAiSubstitute(t, oppName, minLabel, reason, preferPos) {
+    const st = liveMatchState;
+    if (t.subs >= t.maxSubs) return false;
+    const xi = st.xiCache && st.xiCache[t.oppId];
+    if (!xi || !xi.length) return false;
+    const sent = st.oppSentOff || [];
+    let outIdx = -1;
+    if (reason === 'injury') outIdx = xi.findIndex(x => x.name === preferPos);
+    if (outIdx < 0) {
+        const cands = xi.map((x, i) => ({ x, i })).filter(o => o.x.pos !== 'TW' && !sent.includes(o.x.name) && !o.x.subIn);
+        if (!cands.length) return false;
+        const want = preferPos === 'att' ? ['IV', 'DM', 'LV', 'RV'] : (preferPos === 'def' ? ['ST', 'LA', 'RA', 'OM'] : null);
+        const pick = (want && cands.find(o => want.includes(o.x.pos))) || cands[Math.floor(Math.random() * cands.length)];
+        outIdx = pick.i;
+    }
+    const out = xi[outIdx];
+    if (!out || sent.includes(out.name)) return false;
+    const benchIds = (st.oppBench && st.oppBench[t.oppId]) || [];
+    let inName, inId = null, inPos = out.pos;
+    const benchPlayers = benchIds.map(id => GameState.players.find(p => p.id === id)).filter(p => p && p.pos !== 'TW');
+    if (benchPlayers.length) {
+        const wantPos = preferPos === 'att' ? ['ST', 'LA', 'RA', 'OM'] : (preferPos === 'def' ? ['IV', 'DM', 'LV', 'RV'] : null);
+        const bp = (wantPos && benchPlayers.find(p => wantPos.includes(p.pos))) || benchPlayers.find(p => p.pos === out.pos) || benchPlayers[0];
+        inName = bp.name; inId = bp.id;
+        if (wantPos && wantPos.includes(bp.pos)) inPos = bp.pos;
+        st.oppBench[t.oppId] = benchIds.filter(id => id !== bp.id);
+    } else {
+        inName = randomForeignScorerName();
+    }
+    xi[outIdx] = { id: inId, name: inName, pos: inPos, natPos: inPos, slot: out.slot, subIn: true };
+    t.subs++;
+    t.fresh += reason === 'injury' ? 0 : 0.02;
+    t.subbedNames.push(out.name);
+    const why = reason === 'injury' ? ' (verletzt)' : (preferPos === 'att' ? ' – mehr Offensive' : (preferPos === 'def' ? ' – zur Absicherung' : ''));
+    addLiveTickerEntry(minLabel, 'system', 'opp-sub', `🔄 Wechsel bei ${oppName}: ${getTickerShortName(inName)} kommt für ${getTickerShortName(out.name)}${why}.`);
+    return true;
+}
+
+// Wird jede Minute des eigenen Live-Spiels aufgerufen. Rückgabe: Faktoren auf die Torwahrscheinlichkeit { home, away }
+function liveAiCoachTick(minLabel, userHome) {
+    const st = liveMatchState;
+    const t = ensureLiveAiTac();
+    if (!t) return { home: 1, away: 1 };
+    const um = st.userMatch;
+    const oppName = userHome ? um.awayName : um.homeName;
+    const style = getAiCoachStyleInfo(t.oppId) || { goalsFor: 1, goalsAgainst: 1, key: 'none' };
+    const min = st.minute || 0;
+    const oppGoals = userHome ? um.awayGoals : um.homeGoals;
+    const myGoals = userHome ? um.homeGoals : um.awayGoals;
+    const lead = oppGoals - myGoals;                     // aus Sicht des Gegners
+    // 1. Taktische Umstellung (frühestens ab der 55., danach höchstens alle 12 Minuten)
+    if (st.phase === 'SECOND_HALF' && !st.penState && min >= 55 && min - t.lastChange >= 12) {
+        let newMood = t.mood;
+        if (lead < 0) newMood = (lead <= -2 && min >= 70) || min >= 75 || style.key === 'offensiv' ? 1 : t.mood;
+        else if (lead > 0 && min >= 68) newMood = style.key === 'offensiv' && lead === 1 && min < 80 ? 0 : -1;
+        else if (lead === 0 && min >= 78 && (style.key === 'offensiv' || st.cupCtx)) newMood = 1;
+        if (lead < 0 && min >= 60 && newMood === t.mood && t.mood < 1) newMood = 1;
+        if (newMood !== t.mood) {
+            t.mood = newMood;
+            t.lastChange = min;
+            addLiveTickerEntry(minLabel, 'system', 'opp-tactic', newMood > 0
+                ? `🧠 ${oppName} stellt um: alles nach vorne! Mehr Risiko – aber auch mehr Räume für Konter.`
+                : (newMood < 0 ? `🧱 ${oppName} zieht sich zurück und verteidigt die Führung mit einer Abwehrkette mehr.` : `⚖️ ${oppName} kehrt zur gewohnten Ordnung zurück.`));
+            if (t.subs < t.maxSubs && Math.random() < 0.75) liveAiSubstitute(t, oppName, minLabel, 'tactic', newMood > 0 ? 'att' : (newMood < 0 ? 'def' : null));
+        }
+    }
+    // 2. Geplante Wechsel (frische Beine)
+    if ((st.phase === 'SECOND_HALF' || (st.phase === 'FIRST_HALF' && false)) && !st.penState) {
+        while (t.plan.length && t.plan[0] <= min && t.subs < t.maxSubs) {
+            t.plan.shift();
+            liveAiSubstitute(t, oppName, minLabel, 'fresh', t.mood > 0 ? 'att' : (t.mood < 0 ? 'def' : null));
+        }
+    }
+    // 3. Verletzung beim Gegner (selten) → sofortiger Wechsel
+    if (st.phase !== 'HALFTIME' && !st.penState && Math.random() < 0.0016) {
+        const xi = st.xiCache && st.xiCache[t.oppId];
+        const sent = st.oppSentOff || [];
+        const cand = xi ? xi.filter(x => x.pos !== 'TW' && !sent.includes(x.name)) : [];
+        if (cand.length) {
+            const v = cand[Math.floor(Math.random() * cand.length)];
+            addLiveTickerEntry(minLabel, 'system', 'opp-injury', `🚑 ${getTickerShortName(v.name)} (${oppName}) muss verletzt behandelt werden.`);
+            if (!liveAiSubstitute(t, oppName, minLabel, 'injury', v.name)) {
+                st.oppSentOff = sent.concat([v.name]);           // kein Wechsel mehr: Gegner in Unterzahl
+                st.oppReds = (st.oppReds || 0) + 0.5;
+                addLiveTickerEntry(minLabel, 'system', 'opp-injury', `⚠️ ${oppName} hat kein Wechselkontingent mehr und spielt in Unterzahl weiter.`);
+            }
+        }
+    }
+    // 4. Wirkung: Philosophie + aktuelle Ausrichtung
+    let oppF = style.goalsFor, myF = style.goalsAgainst;
+    if (t.mood > 0) { oppF *= 1.18; myF *= 1.15; }
+    else if (t.mood < 0) { oppF *= 0.80; myF *= 0.86; }
+    return userHome ? { home: myF, away: oppF } : { home: oppF, away: myF };
 }
 
 function performAutomaticInjurySub(slotIdx, injuredPlayer) {
@@ -1380,7 +1504,9 @@ function tickLiveMatchday(silentRender = false) {
         const diff = (hStr - aStr) * wx.diffMult;
 
         // Ballbesitz leicht dynamisch anpassen
-        const targetPoss = Math.max(30, Math.min(70, Math.round(50 + diff * 6 + (Math.random() * 4 - 2))));
+        const oppStyleP = getAiCoachStyleInfo(userIsHome ? um.awayId : um.homeId);
+        const possShift = (oppStyleP ? oppStyleP.poss : 0) + ((liveMatchState.aiTac && liveMatchState.aiTac.mood) || 0) * 4;
+        const targetPoss = Math.max(30, Math.min(70, Math.round(50 + diff * 6 + (userIsHome ? -possShift : possShift) + (Math.random() * 4 - 2))));
         liveMatchState.stats.homePossession = Math.round((liveMatchState.stats.homePossession * 4 + targetPoss) / 5);
 
         const goalFactor = wx.goalMult * getMentalityGoalMult();
@@ -1390,8 +1516,9 @@ function tickLiveMatchday(silentRender = false) {
         const oppRedMult = (liveMatchState.oppReds || 0) > 0 ? { own: 1 + 0.18 * liveMatchState.oppReds, opp: Math.pow(0.82, liveMatchState.oppReds) } : { own: 1, opp: 1 };
         const userHome = um.homeId === GameState.activeClubId;
                 const stdMult = getStandardsGoalMult() * getSetPieceGoalMult();   // Standards-Training & Freistoß-/Elfmeterspezialisten                                  // Standards-Training: eigene Torgefahr
-        const pHomeGoal = Math.max(0.003, Math.min(0.058, (rates.lh * goalFactor * (userHome ? oppRedMult.own * stdMult : oppRedMult.opp)) / 90));
-        const pAwayGoal = Math.max(0.003, Math.min(0.055, (rates.la * goalFactor * (userHome ? oppRedMult.opp : oppRedMult.own * stdMult)) / 90));
+        const aiM = liveAiCoachTick(minLabel, userHome);           // v1.31: Gegner-Trainer reagiert (Umstellung, Wechsel)
+        const pHomeGoal = Math.max(0.003, Math.min(0.062, (rates.lh * goalFactor * aiM.home * (userHome ? oppRedMult.own * stdMult : oppRedMult.opp)) / 90));
+        const pAwayGoal = Math.max(0.003, Math.min(0.059, (rates.la * goalFactor * aiM.away * (userHome ? oppRedMult.opp : oppRedMult.own * stdMult)) / 90));
 
         let highlightOccurred = false;
 

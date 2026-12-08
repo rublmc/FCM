@@ -366,25 +366,66 @@ function replayLastDayRun() {
 }
 
 // ---------- Kalender-Ansicht: 14-Tage-Übersicht ----------
+// v1.31: Ergebnisse vergangener Spiele je Datum (für die Monatsansicht)
+function getPastResultsByDate() {
+    const uid = GameState.activeClubId;
+    const out = {};
+    (GameState.matchReports || []).forEach(r => {
+        if (!r || !r.date || !r.match || r.cancelled) return;
+        const m = r.match;
+        const home = typeof m.isHome === 'boolean' ? m.isHome : m.homeId === uid;
+        const gf = home ? m.homeGoals : m.awayGoals, ga = home ? m.awayGoals : m.homeGoals;
+        const opp = home ? m.awayName : m.homeName;
+        out[r.date] = { res: gf > ga ? 'S' : (gf < ga ? 'N' : 'U'), text: `${r.mode === 'friendly' ? 'Testspiel' : (r.label || 'Spiel')}: ${gf}:${ga} ${home ? 'vs.' : 'bei'} ${opp}`, friendly: r.mode === 'friendly' };
+    });
+    return out;
+}
+
+function agendaCellHtml(iso, today, matches, past, withMonthStyle) {
+    const d = fromISODate(iso);
+    const icons = [];
+    const cls = [];
+    if (matches[iso]) { icons.push(matches[iso].icon); cls.push(matches[iso].icon === '🏆' ? 'cup' : 'matchday'); }
+    ensureAgenda().filter(a => a.iso === iso && !a.done).forEach(a => icons.push((AGENDA_TYPES[a.type] || {}).icon || '📅'));
+    const bb = getBreakBookingOn(iso);
+    if (bb) { icons.push(bb.booking.icon || '📅'); if (bb.booking.category === 'friendly') cls.push('friendly'); }
+    if (getCampForDate(iso)) { icons.push('🏔️'); cls.push('camp'); }
+    if (getBirthdaysOn(iso).length) icons.push('🎂');
+    if (getIntlWindowOn(iso)) icons.push('🌍');
+    if (iso < today) {
+        cls.push('past');
+        const r = past[iso];
+        if (r) { icons.unshift(r.friendly ? '⚽' : (r.res === 'S' ? '✅' : (r.res === 'N' ? '❌' : '➖'))); cls.push('res-' + r.res); }
+    }
+    if (iso === today) cls.push('today');
+    if (UI.agendaSelectedDay === iso) cls.push('sel');
+    return `<button type="button" class="agenda-cell ${cls.join(' ')}" data-iso="${iso}">
+                <span class="ag-dow">${WEEKDAY_SHORT[d.getDay()]}</span><span class="ag-num">${d.getDate()}.</span><span class="ag-ic">${icons.slice(0, withMonthStyle ? 2 : 3).join('')}</span></button>`;
+}
+
+const MONTH_NAMES = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+
 function buildAgendaCalendarHtml() {
     const today = GameState.meta.currentDate || getCurrentGameDate();
     const start = fromISODate(today);
-    const end = toISODate(addDaysDate(start, 13));
-    const matches = getUserMatchDates(today, end);
+    const monthMode = UI.agendaMode === 'month';
+    const past = getPastResultsByDate();
     const cells = [];
-    for (let i = 0; i < 14; i++) {
-        const iso = toISODate(addDaysDate(start, i));
-        const d = fromISODate(iso);
-        const icons = [];
-        if (matches[iso]) icons.push(matches[iso].icon);
-        ensureAgenda().filter(a => a.iso === iso && !a.done).forEach(a => icons.push((AGENDA_TYPES[a.type] || {}).icon || '📅'));
-        const bb = getBreakBookingOn(iso);
-        if (bb) icons.push(bb.booking.icon || '📅');
-        if (getCampForDate(iso)) icons.push('🏔️');
-        if (getBirthdaysOn(iso).length) icons.push('🎂');
-        if (getIntlWindowOn(iso)) icons.push('🌍');
-        cells.push(`<button type="button" class="agenda-cell ${iso === today ? 'today' : ''} ${matches[iso] ? 'matchday' : ''} ${UI.agendaSelectedDay === iso ? 'sel' : ''}" data-iso="${iso}">
-                <span class="ag-dow">${WEEKDAY_SHORT[d.getDay()]}</span><span class="ag-num">${d.getDate()}.</span><span class="ag-ic">${icons.slice(0, 3).join('')}</span></button>`);
+    let heading = '🗓️ DIE NÄCHSTEN 14 TAGE';
+    if (monthMode) {
+        // v1.31: Monatsansicht (Mo–So), mit Blättern; vergangene Spiele mit Ergebnis
+        const off = UI.agendaMonthOffset || 0;
+        const first = new Date(start.getFullYear(), start.getMonth() + off, 1);
+        const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
+        const matches = getUserMatchDates(toISODate(first), toISODate(last));
+        const lead = (first.getDay() + 6) % 7;
+        for (let i = 0; i < lead; i++) cells.push('<span class="agenda-cell blank"></span>');
+        for (let day = 1; day <= last.getDate(); day++) cells.push(agendaCellHtml(toISODate(new Date(first.getFullYear(), first.getMonth(), day)), today, matches, past, true));
+        heading = `🗓️ ${MONTH_NAMES[first.getMonth()].toUpperCase()} ${first.getFullYear()}`;
+    } else {
+        const end = toISODate(addDaysDate(start, 13));
+        const matches = getUserMatchDates(today, end);
+        for (let i = 0; i < 14; i++) cells.push(agendaCellHtml(toISODate(addDaysDate(start, i)), today, matches, past, false));
     }
     let detail = '';
     if (UI.agendaSelectedDay) {
@@ -392,6 +433,8 @@ function buildAgendaCalendarHtml() {
         const list = [];
         const m = getUserMatchDates(iso, iso)[iso];
         if (m) list.push(`${m.icon} <strong>${escHtml(m.text)}</strong>`);
+        const pr = iso < today ? getPastResultsByDate()[iso] : null;
+        if (pr) list.push(`${pr.res === 'S' ? '✅' : (pr.res === 'N' ? '❌' : '➖')} <strong>${escHtml(pr.text)}</strong>`);
         const bb = getBreakBookingOn(iso);
         if (bb) list.push(`${bb.booking.icon} <strong>${escHtml(bb.booking.title)}</strong> (Woche ${bb.week.week})`);
         const campD = getCampForDate(iso);
@@ -442,12 +485,25 @@ function buildAgendaCalendarHtml() {
     return `
         <div class="bmh-box" style="padding:8px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                <h3 style="font-size:0.82rem; color:var(--ic-green); margin:0;">🗓️ DIE NÄCHSTEN 14 TAGE</h3>
+                <h3 style="font-size:0.82rem; color:var(--ic-green); margin:0;">${heading}</h3>
                 <span>${GameState.meta.dayRunOff ? '<button type="button" id="btn-ag-dayrun-on" class="sort-btn" style="padding:2px 6px; font-size:0.6rem;">👁️ WOCHENABLAUF AN</button>' : ''}
                 ${GameState.meta.lastDayRun ? '<button type="button" id="btn-ag-replay" class="sort-btn" style="padding:2px 6px; font-size:0.6rem;">▶ LETZTE WOCHE</button>' : ''}</span>
             </div>
+            <div class="agenda-month-nav">
+                <span>
+                    <button type="button" class="sort-btn btn-ag-mode ${monthMode ? '' : 'active'}" data-mode="14" style="padding:2px 6px;">14 TAGE</button>
+                    <button type="button" class="sort-btn btn-ag-mode ${monthMode ? 'active' : ''}" data-mode="month" style="padding:2px 6px;">MONAT</button>
+                </span>
+                ${monthMode ? `<span>
+                    <button type="button" class="sort-btn btn-ag-month" data-d="-1" style="padding:2px 8px;">◀</button>
+                    <button type="button" class="sort-btn btn-ag-month" data-d="0" style="padding:2px 6px;">HEUTE</button>
+                    <button type="button" class="sort-btn btn-ag-month" data-d="1" style="padding:2px 8px;">▶</button>
+                </span>` : ''}
+            </div>
+            ${monthMode ? `<div class="agenda-grid" style="margin-bottom:-3px;">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(x => `<span style="font-size:0.56rem; text-align:center; font-weight:bold;">${x}</span>`).join('')}</div>` : ''}
             <div class="agenda-grid">${cells.join('')}</div>
-            <p style="font-size:0.58rem; color:#444; margin:3px 0 0 0;">⚽ Spiel • 🏆 Pokal • 🎂 Geburtstag • 🌍 Länderspiele • Tippe auf einen Tag für Details und neue Termine.</p>
+            <div class="agenda-legend"><span><i style="background:#d3f9d8;"></i>Liga</span><span><i style="background:#fff3bf;"></i>Pokal/Europa</span><span><i style="background:#ffe8cc;"></i>Testspiel</span><span><i style="background:#2b6cb0;"></i>Trainingslager</span><span>✅❌➖ Ergebnis</span><span>🎂 Geburtstag</span><span>🌍 Länderspiele</span></div>
+            <p style="font-size:0.58rem; color:#444; margin:3px 0 0 0;">Tippe auf einen Tag für Details und neue Termine.</p>
             ${detail}
             ${dialog}
             ${upcoming.length ? `<p style="font-size:0.64rem; margin-top:5px;"><strong>Geplante Termine:</strong> ${upcoming.slice(0, 6).map(a => `${(AGENDA_TYPES[a.type] || {}).icon || '📅'} ${formatGameDate(a.iso)} ${escHtml(a.title)}`).join(' • ')}</p>` : ''}
@@ -455,7 +511,13 @@ function buildAgendaCalendarHtml() {
 }
 
 function bindAgendaCalendar(rerender) {
-    document.querySelectorAll('.agenda-cell').forEach(c => c.addEventListener('click', (e) => {
+    document.querySelectorAll('.btn-ag-mode').forEach(b => b.addEventListener('click', (e) => { UI.agendaMode = e.currentTarget.dataset.mode; UI.agendaMonthOffset = 0; rerender(); }));
+    document.querySelectorAll('.btn-ag-month').forEach(b => b.addEventListener('click', (e) => {
+        const d = parseInt(e.currentTarget.dataset.d, 10);
+        UI.agendaMonthOffset = d === 0 ? 0 : Math.max(-12, Math.min(12, (UI.agendaMonthOffset || 0) + d));
+        rerender();
+    }));
+    document.querySelectorAll('.agenda-cell:not(.blank)').forEach(c => c.addEventListener('click', (e) => {
         const iso = e.currentTarget.dataset.iso;
         UI.agendaSelectedDay = UI.agendaSelectedDay === iso ? null : iso;
         UI.agendaDialog = null;

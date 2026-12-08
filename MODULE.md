@@ -1,4 +1,4 @@
-## FC Manager 27 – Modulübersicht (v1.30.0)
+## FC Manager 27 – Modulübersicht (v1.31.0)
 
 Ladereihenfolge wie in `index.html`. `start.html` lädt nur `utils.js`, `storage.js`, `data.js`, `setup.js`.
 
@@ -102,3 +102,15 @@ Play-offs werden am Saisonende still berechnet; das Ergebnis steht im Postfach.
 - **Trainerstab**: freie Stellen haben immer Bewerber; nach Entlassung/Vertragsende sofort neue Kandidaten; Abfindung nach Restlaufzeit.
 - **Fehler**: Elfmeterschießen (Sudden Death), Doppel-Auswertung eines Spiels, Wiedereinwechslung, Überschreiben bezahlter Buchungen,
   fehlender Trainingstag pro Pausenwoche, feste „5 Wechsel“-Texte.
+
+## v1.31
+- **KI-Trainer** (league.js, liveticker_engine.js): Jeder Computer-Verein hat eine Spielphilosophie (`AI_COACH_STYLES`: Offensiv, Defensiv,
+  Ballbesitz, Konter) mit Lieblingssystemen. Im Live-Spiel reagiert der Gegner (`liveAiCoachTick`): bei Rückstand offensiv, bei Führung defensiv,
+  geplante und verletzungsbedingte Wechsel, frische Beine. Anzeige in Spielvorschau und Gegner-Aufstellung.
+- **KI-Rotation**: KI-Spieler ermüden nach Spielen und erholen sich täglich (`applyAiMatchFatigue`, `recoverAiFitness`); müde Spieler werden zurückgestellt.
+- **KI-Transfers**: Notverkäufe bei Schulden, keine Käufe verschuldeter Vereine, Talente-Einkäufe, Ersatz für alternde Stammspieler,
+  Budget nach Tabellenlage, dünne Kader werden aufgefüllt.
+- **Finanzlage** (finance.js): Stufen Solide / Im Minus / Angespannt / Kritisch. Bei „Kritisch“ Transfersperre (nur ablösefreie Spieler),
+  Meldungen und Präsidiumsunruhe. `auditFinanceLedger()` prüft Kontostand gegen Buchhaltung.
+- **Lagebericht** im Hauptmenü (menu.js): Tabelle + Form, Fitness/Ausfälle, Finanzen, Verhandlungen, nächste Termine, Nachrichten.
+- **Monatskalender** (agenda.js): Umschalter 14 Tage / Monat, Blättern, Farben je Termintyp, Ergebnisse vergangener Spiele.

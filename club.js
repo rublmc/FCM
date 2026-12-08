@@ -437,11 +437,12 @@ function renderFinanceView(viewport) {
             <div class="kpi-card clickable" data-fgo="contracts"><span class="kpi-label">GEHÄLTER SPIELER ›</span><span class="kpi-value">${formatMoneyShort(payroll)}/J.</span></div>
             <div class="kpi-card clickable" data-fgo="staff"><span class="kpi-label">STAB & MITARBEITER ›</span><span class="kpi-value">${formatMoneyShort(staffCost)}/J.</span></div>
         </div>
+        ${(() => { const fs = getFinanceStatus(); return `<div class="bmh-box fin-status ${fs.key}" style="font-size:0.72rem;">${fs.icon} <strong>Finanzlage: ${fs.label}</strong>${fs.lim ? `<br><span style="font-size:0.64rem;">Angespannt unter ${formatMoneyShort(fs.lim.warn)} • Transfersperre unter ${formatMoneyShort(fs.lim.embargo)}${club.budget < 0 ? ' • Im Minus fallen Zinsen an (8 % p. a.)' : ''}</span>` : ''}</div>`; })()}
         ${buildFinanceDetailHtml()}
         <div class="bmh-box" style="font-size:0.74rem;">
             <p class="clickable" data-fgo="sponsors">💼 <strong>Sponsoren ›</strong> ${['main', 'boards', 'kit', 'naming'].map(k => GameState.sponsors[k] ? escHtml(GameState.sponsors[k].name) : null).filter(Boolean).join(', ') || 'keine Verträge'}</p>
             <p class="clickable" data-fgo="stadium" style="margin-top:4px;">🏟️ <strong>Stadion ›</strong> ${escHtml((club.stadium && club.stadium.name) || '-')} (${((club.stadium && club.stadium.capacity) || 0).toLocaleString('de-DE')} Plätze)</p>
-            <p class="clickable" data-fgo="squadmarket" style="margin-top:4px;">🔄 <strong>Transferfenster ›</strong> ${getTransferWindow().open ? 'offen' : 'geschlossen'}</p>
+            <p class="clickable" data-fgo="squadmarket" style="margin-top:4px;">🔄 <strong>Transferfenster ›</strong> ${getTransferWindow().open ? 'offen' : 'geschlossen'}${isTransferEmbargo() ? ' • 🔴 TRANSFERSPERRE' : ''}</p>
         </div>`;
     viewport.querySelectorAll('[data-fgo]').forEach(el => el.addEventListener('click', () => {
         const g = el.dataset.fgo;

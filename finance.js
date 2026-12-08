@@ -297,3 +297,74 @@ function bookLeagueMatchdayIncome(leagueId, totalMds) {
     return { tv, merch, ops };
 }
 
+
+
+// ==========================================
+// v1.31: FINANZLAGE MIT KONSEQUENZEN
+// ok → angespannt (Warnung, Präsidium unruhig) → kritisch (Transfersperre: nur noch ablösefreie Spieler, keine Leihgebühren)
+// Die Grenzen hängen von der Spielklasse ab. Die Sperre endet automatisch, sobald der Kontostand wieder über der Grenze liegt.
+// ==========================================
+function getFinanceLimits(club) {
+    const tier = GameState.leagues[club?.leagueId]?.tier || 1;
+    const warn = tier === 1 ? -10000000 : (tier === 2 ? -3000000 : -1000000);
+    return { warn, embargo: warn * 2.5 };
+}
+function getFinanceStatus(clubId = GameState.activeClubId) {
+    const club = GameState.clubs[clubId];
+    if (!club) return { key: 'ok', label: 'Solide', icon: '🟢' };
+    const lim = getFinanceLimits(club);
+    const b = club.budget || 0;
+    if (b < lim.embargo) return { key: 'embargo', label: 'Kritisch – Transfersperre', icon: '🔴', lim };
+    if (b < lim.warn) return { key: 'warn', label: 'Angespannt', icon: '🟠', lim };
+    if (b < 0) return { key: 'minus', label: 'Im Minus (Zinsen)', icon: '🟡', lim };
+    return { key: 'ok', label: 'Solide', icon: '🟢', lim };
+}
+function isTransferEmbargo() {
+    return getFinanceStatus().key === 'embargo';
+}
+// Prüft vor Kauf/Leihe; Rückgabe true = blockiert (mit Hinweis)
+function checkTransferEmbargo(target) {
+    if (!isTransferEmbargo() || !target || target.clubId === 'free') return false;
+    const lim = getFinanceStatus().lim;
+    alert(`🔴 TRANSFERSPERRE\n\nDer Kontostand liegt unter ${formatMoneyShort(lim.embargo)}. Das Präsidium hat Ablöse- und Leihgeschäfte gestoppt.\nErlaubt sind nur ablösefreie (vereinslose) Spieler. Die Sperre endet, sobald der Kontostand wieder über ${formatMoneyShort(lim.embargo)} liegt – z. B. durch Spielerverkäufe.`);
+    return true;
+}
+// Täglich aus syncGameClock: Statuswechsel melden, im kritischen Bereich wöchentlich Unruhe
+function processFinanceHealth(newISO) {
+    const club = GameState.clubs[GameState.activeClubId];
+    if (!club) return;
+    const st = getFinanceStatus();
+    const prev = GameState.meta.finStatus || 'ok';
+    const order = { ok: 0, minus: 1, warn: 2, embargo: 3 };
+    if (st.key !== prev) {
+        GameState.meta.finStatus = st.key;
+        if (order[st.key] > order[prev]) {
+            if (st.key === 'warn') {
+                addInbox('🟠', 'Finanzen angespannt', `Der Kontostand (${formatMoneyShort(club.budget)}) liegt unter ${formatMoneyShort(st.lim.warn)}. Das Präsidium erwartet Einsparungen. Fällt er unter ${formatMoneyShort(st.lim.embargo)}, folgt eine Transfersperre.`, 'board', newISO);
+                changeBoardMood(-3, 'Finanzen angespannt');
+            } else if (st.key === 'embargo') {
+                addInbox('🔴', 'TRANSFERSPERRE verhängt', `Der Kontostand (${formatMoneyShort(club.budget)}) ist unter ${formatMoneyShort(st.lim.embargo)} gefallen. Bis zur Sanierung sind keine Ablöse- oder Leihgeschäfte möglich – nur ablösefreie Spieler. Spielerverkäufe helfen.`, 'board', newISO);
+                changeBoardMood(-6, 'Transfersperre wegen Schulden');
+                if (typeof changeFanMood === 'function') changeFanMood(-3, 'Finanzkrise im Verein');
+            }
+        } else if (prev === 'embargo') {
+            addInbox('🟢', 'Transfersperre aufgehoben', `Der Kontostand liegt wieder bei ${formatMoneyShort(club.budget)} – Ablöse- und Leihgeschäfte sind wieder möglich.`, 'board', newISO);
+            changeBoardMood(2, 'Finanzen stabilisiert');
+        }
+    }
+    // Dauerkrise: jede Woche etwas Unruhe im Präsidium
+    if (st.key === 'embargo') {
+        const last = GameState.meta.finLastWeekly || '';
+        if (!last || (fromISODate(newISO) - fromISODate(last)) >= 7 * 86400000) {
+            GameState.meta.finLastWeekly = newISO;
+            if (last) changeBoardMood(-1, 'Anhaltende Finanzkrise');
+        }
+    }
+}
+// Für Tests & Diagnose: Stimmt die Buchhaltung mit dem Kontostand überein?
+function auditFinanceLedger() {
+    const club = GameState.clubs[GameState.activeClubId];
+    const f = ensureFinanceLedger();
+    const sum = Object.values(f.items || {}).reduce((s, v) => s + v, 0);
+    return { opening: f.openingBalance, sum, budget: club ? club.budget : 0, diff: club ? Math.round(club.budget - (f.openingBalance + sum)) : 0 };
+}
