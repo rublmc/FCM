@@ -25,7 +25,7 @@ function ensureSponsorOffersInitialized(forceRegenerate = false) {
 
     const galaMult = GameState.preseason?.sponsorBonusMult || 1.0;
     // Größere / stärkere Vereine sind für Sponsoren deutlich attraktiver
-    const scale = (isTopTier ? Math.max(0.8, Math.pow(avgStrength / 7.0, 6) * 1.2) : Math.max(0.3, (avgStrength / 6.5) * 0.45)) * galaMult * getRevCalib(club.id);
+    const scale = (isTopTier ? Math.max(0.8, Math.pow(avgStrength / 7.0, 6) * 1.2) : Math.max(0.3, (avgStrength / 6.5) * 0.45)) * galaMult * getRevCalib(club.id) * getSponsorFormFactor();
     const pickThree = (pool) => [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
 
     const mainBrands = pickThree(SPONSOR_BRANDS_MAIN);
@@ -107,9 +107,9 @@ function ensureSponsorOffersInitialized(forceRegenerate = false) {
     });
 
     GameState.sponsors.clubId = GameState.activeClubId;
-    GameState.sponsors.offersMain = offersMain;
-    GameState.sponsors.offersBoards = offersBoards;
-    GameState.sponsors.offersKit = generateKitOffers(scale);
+    GameState.sponsors.offersMain = decorateSponsorOffers(offersMain);
+    GameState.sponsors.offersBoards = decorateSponsorOffers(offersBoards);
+    GameState.sponsors.offersKit = decorateSponsorOffers(generateKitOffers(scale));
     saveGame();
 }
 
@@ -136,8 +136,144 @@ function ensureKitOffers() {
         const avg = getClubAverageRating(GameState.activeClubId);
         const top = !lg || (lg.tier || 1) === 1;
         const scale = (top ? Math.max(0.8, Math.pow(avg / 7.0, 6) * 1.2) : Math.max(0.3, (avg / 6.5) * 0.45)) * getRevCalib(club.id);
-        GameState.sponsors.offersKit = generateKitOffers(scale);
+        GameState.sponsors.offersKit = decorateSponsorOffers(generateKitOffers(scale * getSponsorFormFactor()));
     }
+}
+
+// ==========================================
+// v1.30: SPONSOREN GANZJÄHRIG
+// Verhandeln ist jederzeit möglich. In der laufenden Saison wird die Antrittsprämie anteilig gezahlt,
+// die Angebote richten sich nach Tabellenplatz, Fan-Stimmung, Liga & Europapokal und laufen nach einigen Wochen ab.
+// Laufende Verträge sind geschützt: Wechsel nur über Kündigung mit Vertragsstrafe; auslaufende Verträge lassen sich verlängern.
+// ==========================================
+function isSponsorInSeason() {
+    return GameState.meta.phase === 'season' || GameState.meta.phase === 'winter';
+}
+
+// Anteil der Saison, der noch aussteht (1 = ganze Saison, z. B. in der Vorbereitung)
+function getSponsorSeasonShare() {
+    if (!isSponsorInSeason()) return 1;
+    const club = GameState.clubs[GameState.activeClubId];
+    if (!club) return 1;
+    const total = getLeagueTotalMatchdays(club.leagueId) || 34;
+    const left = Math.max(0, total - (GameState.meta.matchday || 1) + 1);
+    return Math.max(0.25, Math.min(1, left / total));
+}
+
+// 0,80 … 1,20: sportliche Lage (Tabellenplatz), Fan-Stimmung, Europapokal
+function getSponsorFormFactor() {
+    const club = GameState.clubs[GameState.activeClubId];
+    if (!club || !isSponsorInSeason() || (GameState.meta.matchday || 1) <= 3) return 1;
+    let f = 1;
+    try {
+        const table = computeLeagueStandings(club.leagueId);
+        const rank = table.findIndex(r => r.clubId === club.id) + 1;
+        if (rank > 0 && table.length > 1) f += 0.12 - 0.24 * ((rank - 1) / (table.length - 1));
+    } catch (e) { /* Tabelle noch nicht verfügbar */ }
+    f += ((getFanMood() || 50) - 50) / 500;
+    if (GameState.cups && GameState.cups.comps && Object.values(GameState.cups.comps).some(c => c.type === 'euro' && c.alive && c.alive[club.id])) f += 0.05;
+    return Math.max(0.8, Math.min(1.2, f));
+}
+
+// Ablaufdatum und Erfolgsprämien (Aufstieg / Meisterschaft / Europapokal) ergänzen
+function decorateSponsorOffers(list) {
+    const today = GameState.meta.currentDate || null;
+    return (list || []).map(o => {
+        const succ = o.slot === 'main' ? 2.5 : (o.slot === 'kit' ? 1.5 : (o.slot === 'boards' ? 1.0 : 0));
+        return {
+            ...o,
+            successBonus: o.successBonus ?? Math.round((o.perMatch * succ * (o.style === 'Erfolg' ? 1.6 : 1)) / 10000) * 10000,
+            expiresISO: o.expiresISO ?? (today && isSponsorInSeason() ? toISODate(addDaysDate(fromISODate(today), 21 + Math.floor(Math.random() * 21))) : null)
+        };
+    });
+}
+
+function generateSponsorOffersForSlot(slot) {
+    if (slot === 'naming') return generateNamingOffers();
+    const keep = { main: GameState.sponsors.offersMain, boards: GameState.sponsors.offersBoards, kit: GameState.sponsors.offersKit };
+    // Neue Angebote für ALLE Pools würfeln, aber nur den gewünschten übernehmen
+    const backup = { main: GameState.sponsors.main, boards: GameState.sponsors.boards };
+    ensureSponsorOffersInitialized(true);
+    const fresh = GameState.sponsors[sponsorPoolKey(slot)];
+    GameState.sponsors.offersMain = slot === 'main' ? fresh : keep.main;
+    GameState.sponsors.offersBoards = slot === 'boards' ? fresh : keep.boards;
+    GameState.sponsors.offersKit = slot === 'kit' ? fresh : keep.kit;
+    GameState.sponsors.main = backup.main;
+    GameState.sponsors.boards = backup.boards;
+    return fresh;
+}
+
+// Täglicher Sponsorenmarkt (aus syncGameClock): abgelaufene Angebote ziehen zurück, freie Plätze bekommen neue Angebote
+function processSponsorMarket(oldISO, newISO) {
+    if (!GameState.activeClubId || !GameState.sponsors || !isSponsorInSeason()) return;
+    const withdrawn = [];
+    const fresh = [];
+    ['main', 'boards', 'kit', 'naming'].forEach(slot => {
+        const key = sponsorPoolKey(slot);
+        const pool = Array.isArray(GameState.sponsors[key]) ? GameState.sponsors[key] : [];
+        const inNego = activeNegotiation && activeNegotiation.kind === 'sponsor' ? activeNegotiation.targetId : null;
+        const keepList = pool.filter(o => o.renewalOf || !o.expiresISO || o.expiresISO >= newISO || o.id === inNego);
+        pool.filter(o => !keepList.includes(o)).forEach(o => withdrawn.push(o.name));
+        GameState.sponsors[key] = keepList;
+        if (!GameState.sponsors[slot] && GameState.sponsors[key].filter(o => !o.renewalOf).length === 0 && Math.random() < 0.6) {
+            const list = decorateSponsorOffers(slot === 'naming' ? generateNamingOffers() : generateSponsorOffersForSlot(slot)).map(o => ({ ...o, expiresISO: toISODate(addDaysDate(fromISODate(newISO), 21 + Math.floor(Math.random() * 21))) }));
+            GameState.sponsors[key] = list;
+            fresh.push(...list.map(o => o.name));
+        }
+    });
+    if (withdrawn.length || fresh.length) {
+        addInbox('💼', 'Sponsorenmarkt', `${withdrawn.length ? `Zurückgezogene Angebote: ${withdrawn.join(', ')}.` : ''}${withdrawn.length && fresh.length ? '\n' : ''}${fresh.length ? `Neue Angebote für freie Werbeflächen: ${fresh.join(', ')}.` : ''}`, 'sponsor', newISO);
+    }
+}
+
+// Restwert eines laufenden Vertrags (für Vertragsstrafe bei Kündigung)
+function getSponsorTerminationPenalty(slot) {
+    const d = GameState.sponsors[slot];
+    if (!d) return 0;
+    const club = GameState.clubs[GameState.activeClubId];
+    const total = club ? getLeagueTotalMatchdays(club.leagueId) || 34 : 34;
+    const perSeason = d.perMatch * (['boards', 'naming'].includes(slot) ? total / 2 : total);
+    const seasonsLeft = Math.max(0, (d.untilYear || 0) - getCurrentSeasonEndYear()) + getSponsorSeasonShare();
+    return Math.round((perSeason * seasonsLeft * 0.25) / 10000) * 10000;
+}
+
+// Verlängerungsangebot für einen auslaufenden Vertrag (gilt ab der nächsten Saison)
+function createSponsorRenewalOffer(slot) {
+    const d = GameState.sponsors[slot];
+    if (!d) return null;
+    const key = sponsorPoolKey(slot);
+    if (!Array.isArray(GameState.sponsors[key])) GameState.sponsors[key] = [];
+    const existing = GameState.sponsors[key].find(o => o.renewalOf === slot);
+    if (existing) return existing;
+    const f = getSponsorFormFactor();
+    const offer = {
+        id: `sp_ren_${slot}_${Date.now()}`, slot, renewalOf: slot, name: d.name, sector: d.sector, style: 'Treue',
+        stadiumName: d.stadiumName, perMatch: Math.round(d.perMatch * f / 5000) * 5000, winBonus: Math.round(d.winBonus * f / 5000) * 5000,
+        signOnBonus: Math.round(d.perMatch * 1.5 * f / 10000) * 10000, successBonus: d.successBonus || 0
+    };
+    GameState.sponsors[key].push(offer);
+    return offer;
+}
+
+// Am Saisonende (league.js): Verlängerungen aktivieren und Erfolgsprämien auszahlen
+function settleSponsorsAtSeasonEnd(seasonEnd, success) {
+    const paid = [];
+    ['main', 'boards', 'kit', 'naming'].forEach(slot => {
+        const d = GameState.sponsors[slot];
+        if (!d) return;
+        if (success && d.successBonus > 0) {
+            bookMoney('sponsors', d.successBonus);
+            paid.push(`${d.name}: +${formatMoneyShort(d.successBonus)}`);
+        }
+        if (d.untilYear <= seasonEnd && d.renewal) {
+            const r = d.renewal;
+            GameState.sponsors[slot] = { ...d, ...r, renewal: undefined };
+            if (r.signOnBonus > 0) bookMoney('sponsors', r.signOnBonus);
+            addInbox('💼', `Vertrag verlängert: ${d.name}`, `Die Verlängerung mit ${d.name} tritt in Kraft: ${formatMoneyShort(r.perMatch)} je Spiel bis ${r.untilYear}${r.signOnBonus > 0 ? `, Antrittsprämie +${formatMoneyShort(r.signOnBonus)}` : ''}.`, 'sponsor');
+        }
+    });
+    if (paid.length) addInbox('🏆', 'Erfolgsprämien der Sponsoren', `Für den sportlichen Erfolg (${success}) zahlen die Sponsoren Prämien:
+${paid.join('\n')}`, 'sponsor');
 }
 
 function sponsorPoolKey(slot) {
@@ -283,18 +419,17 @@ function renderSponsorsView(viewport) {
     const seasonEnd = getCurrentSeasonEndYear();
     const mainDeal = GameState.sponsors.main;
     const boardsDeal = GameState.sponsors.boards;
-    const isPreseason = GameState.meta.phase === 'preseason';
-    if (!isPreseason && activeNegotiation && activeNegotiation.kind === 'sponsor') activeNegotiation = null;
+    // v1.30: Sponsoren können ganzjährig verhandelt werden – laufende Verträge bleiben geschützt
+    const isPreseason = true;
+    const inSeason = isSponsorInSeason();
+    const seasonShare = getSponsorSeasonShare();
+    const formF = getSponsorFormFactor();
 
-    const windowBannerHtml = isPreseason ? `
+    const windowBannerHtml = `
         <div class="open-window-banner">
-            <strong>✅ SAISONVORBEREITUNG: VERHANDLUNGSFENSTER GEÖFFNET</strong>
+            <strong>✅ ${inSeason ? 'LAUFENDE SAISON: SPONSOREN VERHANDELBAR' : 'SAISONVORBEREITUNG: VERHANDLUNGSFENSTER GEÖFFNET'}</strong>
             <p style="font-size:0.7rem; margin-top:2px;">Du kannst das Angebot direkt annehmen oder mehr fordern – aber Vorsicht: Überzogene Forderungen verärgern den Sponsor, nach 3 Runden ist Schluss!</p>
-        </div>
-    ` : `
-        <div class="locked-banner">
-            <strong>🔒 VERHANDLUNGSFENSTER GESCHLOSSEN</strong>
-            <p style="font-size:0.7rem; margin-top:2px;">Sponsorenverträge können ausschließlich während der <strong>Saisonvorbereitung</strong> verhandelt werden.</p>
+            ${inSeason ? `<p style="font-size:0.66rem; margin-top:2px;">📆 Neue Verträge gelten sofort. Die Antrittsprämie wird anteilig gezahlt (noch <strong>${Math.round(seasonShare * 100)}%</strong> der Saison). Angebote laufen nach einigen Wochen ab. Sportliche Lage: <strong>${formF >= 1.04 ? '📈 gefragt' : (formF <= 0.96 ? '📉 zurückhaltend' : '➖ normal')}</strong> (${Math.round(formF * 100)}%).</p>` : ''}
         </div>
     `;
 
@@ -312,6 +447,8 @@ function renderSponsorsView(viewport) {
                 infoHtml: `<p>${slotLabel} • ${offer.sector}</p>
                            <p>Basisangebot: Antritt <strong>${formatMoneyShort(offer.signOnBonus)}</strong> • Fix <strong>${formatMoneyShort(offer.perMatch)}/${['boards', 'naming'].includes(offer.slot) ? 'HS' : 'ST'}</strong> • Sieg <strong>+${formatMoneyShort(offer.winBonus)}</strong></p>
                            ${offer.slot === 'kit' ? `<p style="font-size:0.66rem;">👕 Zusätzlich verhandelbar: <strong>Beteiligung an den Fanartikel-Einnahmen</strong> (aktuell ca. ${formatMoneyShort(getAnnualMerchMoney(GameState.activeClubId))}/Saison). Mehr Beteiligung = höhere Einnahmen, aber der Ausrüster wird zögerlicher.</p>` : ''}
+                           ${offer.successBonus > 0 ? `<p style="font-size:0.66rem;">🏆 Erfolgsprämie bei Meisterschaft/Aufstieg/Europapokal-Titel: <strong>+${formatMoneyShort(offer.successBonus)}</strong></p>` : ''}
+                           ${offer.renewalOf ? `<p style="font-size:0.66rem;">🔁 <strong>Vertragsverlängerung</strong> – gilt ab der nächsten Saison, Antrittsprämie bei Inkrafttreten.</p>` : (inSeason && seasonShare < 1 ? `<p style="font-size:0.66rem;">📆 Antrittsprämie anteilig: <strong>${Math.round(seasonShare * 100)}%</strong> (Restsaison).</p>` : '')}
                            <p style="font-size:0.64rem; color:var(--ic-mint);">Das Basisangebot (100%${offer.slot === 'kit' ? ', 10% Beteiligung' : ''}) nimmt der Sponsor immer an.</p>`,
                 optionsHtml: `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;">
                         ${negoSelectHtml('nego-sp-demand', 'DEINE FORDERUNG', SPONSOR_DEMAND_STEPS, n.sel.demand ?? 1.0)}
@@ -344,7 +481,12 @@ function renderSponsorsView(viewport) {
                         <div class="sponsor-card-header"><strong>✅ ${activeDeal.name}</strong><span class="sponsor-tag">BIS ${activeDeal.untilYear}</span></div>
                         <p style="font-size:0.72rem; color:#333;">Branche: ${activeDeal.sector} (${activeDeal.years} J. Laufzeit)</p>
                         ${activeDeal.stadiumName ? `<p style="font-size:0.72rem;">🏟️ Stadionname: <strong>${escHtml(activeDeal.stadiumName)}</strong></p>` : ''}
-                        <p style="font-size:0.75rem; margin-top:4px;">Fixum: <strong>${formatMoneyShort(activeDeal.perMatch)}/${unitLabel}</strong> • Siegprämie: <strong>+${formatMoneyShort(activeDeal.winBonus)}</strong>${typeof activeDeal.share === 'number' ? ` • 👕 Fanartikel-Beteiligung <strong>${Math.round(activeDeal.share * 100)}%</strong>` : ''}</p>
+                        <p style="font-size:0.75rem; margin-top:4px;">Fixum: <strong>${formatMoneyShort(activeDeal.perMatch)}/${unitLabel}</strong> • Siegprämie: <strong>+${formatMoneyShort(activeDeal.winBonus)}</strong>${typeof activeDeal.share === 'number' ? ` • 👕 Fanartikel-Beteiligung <strong>${Math.round(activeDeal.share * 100)}%</strong>` : ''}${activeDeal.successBonus ? ` • 🏆 Erfolg +${formatMoneyShort(activeDeal.successBonus)}` : ''}</p>
+                        ${activeDeal.renewal ? `<p style="font-size:0.68rem; color:var(--ic-green); margin-top:3px;">🔁 Verlängert bis ${activeDeal.renewal.untilYear}: ${formatMoneyShort(activeDeal.renewal.perMatch)}/${unitLabel} ab nächster Saison</p>` : ''}
+                        <div style="display:flex; gap:4px; margin-top:5px;">
+                            ${activeDeal.untilYear <= seasonEnd && !activeDeal.renewal ? `<button type="button" class="bmh-btn primary small-btn btn-sp-renew" data-slot="${slotKey}" style="flex:1;">🔁 VERLÄNGERUNG VERHANDELN</button>` : ''}
+                            <button type="button" class="bmh-btn danger small-btn btn-sp-terminate" data-slot="${slotKey}" style="flex:1;" title="Vertragsstrafe ${formatMoneyShort(getSponsorTerminationPenalty(slotKey))}">✂️ KÜNDIGEN</button>
+                        </div>
                     </div>
                 </div>
             `;
@@ -353,13 +495,14 @@ function renderSponsorsView(viewport) {
             <div class="bmh-box">
                 <h3 style="font-size:0.84rem; margin-bottom:6px;">${title} ${isPreseason ? `(${offersList.length} Angebote)` : '(Unbesetzt)'}</h3>
                 ${offersList.length === 0 ? '<p style="font-size:0.72rem;">Keine Angebote mehr – hol neue Angebote über die Agentur ein.</p>' : ''}
-                ${offersList.map(o => {
+                ${offersList.filter(o => !o.renewalOf).map(o => {
                     const blocked = isNegoBlocked('sponsor:' + o.name);
                     return `
                     <div class="sponsor-card" style="${!isPreseason ? 'opacity:0.72;' : ''}">
                         <div class="sponsor-card-header"><strong>${o.name}</strong><span class="sponsor-tag">${o.style.toUpperCase()}</span></div>
                         <p style="font-size:0.68rem; color:#444;">${o.sector}${o.stadiumName ? ` • 🏟️ Stadion heißt dann <strong>„${escHtml(o.stadiumName)}“</strong>` : ''}</p>
-                        <p style="font-size:0.73rem; margin-top:4px;">Antritt: <strong style="color:var(--ic-green);">+${formatMoneyShort(o.signOnBonus)}</strong> | Fix: <strong>${formatMoneyShort(o.perMatch)}/${unitLabel}</strong> | Sieg: <strong>+${formatMoneyShort(o.winBonus)}</strong></p>
+                        <p style="font-size:0.73rem; margin-top:4px;">Antritt: <strong style="color:var(--ic-green);">+${formatMoneyShort(Math.round(o.signOnBonus * seasonShare / 5000) * 5000)}</strong>${seasonShare < 1 ? ` <span style="font-size:0.6rem;">(${Math.round(seasonShare * 100)}%)</span>` : ''} | Fix: <strong>${formatMoneyShort(o.perMatch)}/${unitLabel}</strong> | Sieg: <strong>+${formatMoneyShort(o.winBonus)}</strong>${o.successBonus ? ` | 🏆 +${formatMoneyShort(o.successBonus)}` : ''}</p>
+                        ${o.expiresISO ? `<p style="font-size:0.6rem; color:#666;">⏳ Angebot gültig bis ${formatGameDate(o.expiresISO)}</p>` : ''}
                         <button type="button" class="bmh-btn ${isPreseason ? 'primary' : ''} small-btn btn-open-sponsor" data-slot="${slotKey}" data-oid="${o.id}" style="width:100%; margin-top:6px;" ${!isPreseason || blocked ? 'disabled' : ''}>
                             ${!isPreseason ? '🔒 NUR IN SAISONVORBEREITUNG MÖGLICH' : (blocked ? '🔒 GESPRÄCHSSPERRE' : '✍️ VERHANDELN')}
                         </button>
@@ -390,11 +533,37 @@ function renderSponsorsView(viewport) {
     `;
 
     if (!isPreseason) return;
+    // v1.30: Verlängern & Kündigen
+    viewport.querySelectorAll('.btn-sp-renew').forEach(b => b.addEventListener('click', (e) => {
+        const slot = e.currentTarget.dataset.slot;
+        const offer = createSponsorRenewalOffer(slot);
+        if (!offer) return;
+        const maxMult = negoRandomReservation(1.00, 1.15) + (getSponsorFormFactor() - 1) * 0.5;
+        negoStart({ kind: 'sponsor', voice: 'sponsor', key: 'sponsor:' + offer.name, targetId: offer.id, name: offer.name, reservation: 1 / Math.max(1, maxMult), maxReservation: 1.0, extra: { slot } });
+        renderSponsorsView(viewport);
+        document.getElementById('main-viewport').scrollTop = 0;
+    }));
+    viewport.querySelectorAll('.btn-sp-terminate').forEach(b => b.addEventListener('click', (e) => {
+        const slot = e.currentTarget.dataset.slot;
+        const d = GameState.sponsors[slot];
+        if (!d || !club) return;
+        const pen = getSponsorTerminationPenalty(slot);
+        if (!confirm(`Vertrag mit ${d.name} (bis ${d.untilYear}) vorzeitig kündigen?\n\nVertragsstrafe: ${formatMoneyShort(pen)}\nDer Werbeplatz ist danach frei für neue Angebote.`)) return;
+        bookMoney('sponsors', -pen);
+        GameState.sponsors[slot] = null;
+        if (slot === 'naming') { changeFanMood(3, 'Alter Stadionname ist zurück'); GameState.sponsors.offersNaming = []; ensureNamingOffers(); }
+        else { const key = sponsorPoolKey(slot); GameState.sponsors[key] = decorateSponsorOffers(generateSponsorOffersForSlot(slot)); }
+        addInbox('✂️', `Sponsorvertrag gekündigt: ${d.name}`, `Der Vertrag mit ${d.name} wurde vorzeitig beendet. Vertragsstrafe: ${formatMoneyShort(pen)}. Neue Angebote für den freien Platz liegen vor.`, 'sponsor');
+        UI.sponsorOpen[slot] = true;
+        saveGame();
+        renderHeader();
+        renderSponsorsView(viewport);
+    }));
 
     viewport.querySelectorAll('.btn-sp-toggle').forEach(b => b.addEventListener('click', (e) => { const k = e.currentTarget.dataset.slot; UI.sponsorOpen[k] = !UI.sponsorOpen[k]; renderSponsorsView(viewport); }));
     viewport.querySelectorAll('.btn-open-sponsor').forEach(btn => {
         btn.addEventListener('click', (e) => {
-            if (GameState.meta.phase !== 'preseason') return;
+            if (false) return;
             const slot = e.currentTarget.dataset.slot;
             const oid = e.currentTarget.dataset.oid;
             const pool = GameState.sponsors[sponsorPoolKey(slot)] || [];
@@ -412,7 +581,7 @@ function renderSponsorsView(viewport) {
         bindNegotiationPanel({
             onClose: () => renderSponsorsView(viewport),
             onSubmit: () => {
-                if (GameState.meta.phase !== 'preseason' || !club) return;
+                if (false || !club) return;
                 const slot = activeNegotiation.extra.slot;
                 const poolKey = sponsorPoolKey(slot);
                 const offer = GameState.sponsors[poolKey].find(o => o.id === activeNegotiation.targetId);
@@ -429,9 +598,23 @@ function renderSponsorsView(viewport) {
                     if (!step && share !== null && share > 0.10) return 'Bei dieser Fanartikel-Beteiligung sind wir raus – bitte weniger Beteiligung fordern.';
                     return step ? `Bei ${years} J. Laufzeit${share !== null ? ` und ${Math.round(share * 100)}% Beteiligung` : ''} ist höchstens „${step.label}“ drin.` : '';
                 });
-                if (n.status === 'accepted') {
+                if (n.status === 'accepted' && offer.renewalOf && GameState.sponsors[slot]) {
+                    // v1.30: Verlängerung – gilt ab nächster Saison (Antrittsprämie bei Inkrafttreten)
                     const mult = demand * sponsorYearsMult(years);
-                    const finalSignOn = Math.round((offer.signOnBonus * mult) / 5000) * 5000;
+                    GameState.sponsors[slot].renewal = {
+                        years, untilYear: seasonEnd + years,
+                        perMatch: Math.round((offer.perMatch * mult) / 5000) * 5000,
+                        winBonus: Math.round((offer.winBonus * mult) / 5000) * 5000,
+                        signOnBonus: Math.round((offer.signOnBonus * mult) / 5000) * 5000,
+                        successBonus: offer.successBonus || 0, share: share !== null ? share : GameState.sponsors[slot].share
+                    };
+                    GameState.sponsors[poolKey] = GameState.sponsors[poolKey].filter(o => o.id !== offer.id);
+                    addInbox('💼', `Verlängerung: ${offer.name}`, `${offer.name} verlängert bis ${seasonEnd + years}. Ab nächster Saison: ${formatMoneyShort(GameState.sponsors[slot].renewal.perMatch)} je Spiel, Antrittsprämie ${formatMoneyShort(GameState.sponsors[slot].renewal.signOnBonus)}.`, 'sponsor');
+                    setStatus(`🔁 Vertrag mit ${offer.name} verlängert!`);
+                } else if (n.status === 'accepted') {
+                    if (GameState.sponsors[slot]) { alert('Dieser Werbeplatz ist bereits vergeben. Kündige zuerst den laufenden Vertrag.'); return; }
+                    const mult = demand * sponsorYearsMult(years);
+                    const finalSignOn = Math.round((offer.signOnBonus * mult * getSponsorSeasonShare()) / 5000) * 5000;
                     bookMoney('sponsors', finalSignOn);
                     GameState.sponsors[slot] = {
                         name: offer.name,
@@ -441,8 +624,10 @@ function renderSponsorsView(viewport) {
                         stadiumName: offer.stadiumName || undefined,
                         perMatch: Math.round((offer.perMatch * mult) / 5000) * 5000,
                         winBonus: Math.round((offer.winBonus * mult) / 5000) * 5000,
+                        successBonus: offer.successBonus || 0,
                         share: share !== null ? share : undefined
                     };
+                    GameState.sponsors[poolKey] = GameState.sponsors[poolKey].filter(o => o.id !== offer.id);
                     if (slot === 'naming') changeFanMood(-6, `Stadion wird umbenannt in „${offer.stadiumName}“`);
                     addInbox('💼', `Sponsorvertrag: ${offer.name}`, `${offer.name} ist neuer ${slot === 'main' ? 'Trikotsponsor' : (slot === 'kit' ? 'Ausrüster' : (slot === 'naming' ? `Namenssponsor – das Stadion heißt ab sofort „${offer.stadiumName}“. Viele Fans sind wenig begeistert (−6 Fan-Stimmung)` : 'Bandenpartner'))} bis ${seasonEnd + years - 1}. Antrittsprämie: +${formatMoneyShort(finalSignOn)}.${share !== null ? ` Fanartikel-Beteiligung: ${Math.round(share * 100)}%.` : ''}`, 'sponsor');
                     setStatus(`💼 Vertrag mit ${offer.name} unterschrieben (+${formatMoneyShort(finalSignOn)} Antritt)!`);
@@ -459,7 +644,7 @@ function renderSponsorsView(viewport) {
     const refreshSpBtn = document.getElementById('btn-refresh-sponsors');
     if (refreshSpBtn) {
         refreshSpBtn.addEventListener('click', () => {
-            if (GameState.meta.phase !== 'preseason' || !club) return;
+            if (false || !club) return;
             if (club.budget < 100000) {
                 alert("Nicht genügend Budget für die Agentur-Gebühr (100k €)!");
                 return;

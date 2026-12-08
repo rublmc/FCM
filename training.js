@@ -247,11 +247,21 @@ function buildTrainingSchedule(fromISO, toISO, preview = false) {
     let fresh = getTeamFreshness();
     const recent = [];
     // Die Begrenzung auf 21 Tage gilt nur für die Vorschau – die Simulation verarbeitet ALLE Tage
-    const lastDay = preview ? Math.min(total, 22) : total;
+    // v1.30: In Vorbereitung/Winterpause ist der Zieltag (Montag der nächsten Woche) ein normaler Trainingstag –
+    // bisher fiel dort jede Woche ein Trainingstag weg. Spieltage bleiben ausgeschlossen.
+    const ph = GameState.meta.phase;
+    const includeEnd = (ph === 'preseason' || ph === 'winter') && !getUserMatchDates(toISO, toISO)[toISO];
+    const lastDay = preview ? Math.min(total + (includeEnd ? 1 : 0), 22) : total + (includeEnd ? 1 : 0);
     for (let i = 1; i < lastDay; i++) {
         const iso = toISODate(addDaysDate(start, i));
         let plan;
-        if (t.mode === 'co') {
+        const camp = getCampForDate(iso);
+        const fr = getBreakBookingOn(iso);
+        if (fr && fr.booking.category === 'friendly' && !fr.booking.played) {
+            plan = { am: 'frische', pm: 'frei', match: true };          // v1.30: Testspieltag – nur Aktivierung
+        } else if (camp) {
+            plan = { ...campUnitsForDay(camp, iso), camp: camp.id };     // v1.30: Programm des Trainingslagers
+        } else if (t.mode === 'co') {
             // Vorschau ohne Zufall: der Co-Trainer zeigt seinen bevorzugten Plan
             plan = coTrainerPlanFor(i, total - i, fresh, recent.slice(-3), preview);
             recent.push(plan.am, plan.pm);
@@ -260,7 +270,7 @@ function buildTrainingSchedule(fromISO, toISO, preview = false) {
         }
         const drain = (TRAINING_UNITS[plan.am]?.drain || 0) + (TRAINING_UNITS[plan.pm]?.drain || 0);
         fresh = Math.max(20, Math.min(100, fresh + (100 - fresh) * 0.12 - drain));
-        days.push({ iso, am: plan.am, pm: plan.pm, daysTo: total - i });
+        days.push({ iso, am: plan.am, pm: plan.pm, daysTo: total - i, camp: plan.camp || null });
     }
     return days;
 }
@@ -274,7 +284,7 @@ function trainingAgeFactor(age) {
     return 0.45;
 }
 
-function applyTrainingSession(p, unitKey, eff, log) {
+function applyTrainingSession(p, unitKey, eff, log, drainMult = 1) {
     const u = TRAINING_UNITS[unitKey];
     if (!u) return;
     if (!p.tr) p.tr = newTrainingState();
@@ -295,7 +305,7 @@ function applyTrainingSession(p, unitKey, eff, log) {
     });
     // Kraft: Kondition-Stand hilft bei der Belastung
     let drain = u.drain;
-    if (drain > 0) drain *= (unitKey === 'kondition' ? 1 : getConditionDrainFactor(p)) * (getStaffQuality('fitness') > 0 ? 0.95 : 1);
+    if (drain > 0) drain *= (unitKey === 'kondition' ? 1 : getConditionDrainFactor(p)) * (getStaffQuality('fitness') > 0 ? 0.95 : 1) * drainMult;
     p.fit = Math.max(20, Math.min(100, parseFloat((getFitness(p) - drain).toFixed(1))));
     if (u.mot) adjustPlayerMotivation(p, u.mot);
 }
@@ -323,6 +333,12 @@ function processTrainingDays(fromISO, toISO) {
     days.forEach(d => {
         const dayUnits = [d.am, d.pm];
         const absentToday = new Set();      // Nationalmannschaft / Turnierurlaub: weder Training noch Trainingsverletzung
+        // v1.30: Trainingslager – bessere Bedingungen (Wirkung), andere Belastung und anderes Verletzungsrisiko
+        const camp = d.camp ? getCampForDate(d.iso) : null;
+        const campInt = camp ? (CAMP_INTENSITY[camp.intensity] || CAMP_INTENSITY.normal) : null;
+        const dayEff = camp ? eff * campInt.eff : eff;
+        const dayDrain = camp ? campInt.drain : 1;
+        const trainedToday = [];
         // Einheiten des Tages
         squad.forEach(p => {
             if (isPlayerInjured(p)) {
@@ -333,7 +349,9 @@ function processTrainingDays(fromISO, toISO) {
             if (intlCheckTournamentHoliday(p, d.iso)) { absentToday.add(p.id); return; }   // Turnierurlaub
             const rec = 0.12 * (1 + 0.12 * Math.max(-1, Math.min(1.2, getTrainedOffset(p, 'cond')))) + fq * 0.004;
             p.fit = Math.min(100, parseFloat((getFitness(p) + (100 - getFitness(p)) * rec).toFixed(1)));
-            dayUnits.forEach(uk => applyTrainingSession(p, uk, eff, log));
+            const youthF = camp && CAMP_FOCUS[camp.focus]?.youth && (p.age || 25) <= 21 ? CAMP_FOCUS[camp.focus].youth : 1;
+            dayUnits.forEach(uk => applyTrainingSession(p, uk, dayEff * youthF, log, dayDrain));
+            trainedToday.push(p);
             partic[p.id] = (partic[p.id] || 0) + 1;
             // Abwechslung hält die Laune oben, Monotonie und harte Tage nerven
             const hardDay = dayUnits.reduce((s, uk) => s + Math.max(0, TRAINING_UNITS[uk]?.drain || 0), 0) >= 5;
@@ -343,7 +361,7 @@ function processTrainingDays(fromISO, toISO) {
         dayUnits.forEach(uk => {
             units[uk] = (units[uk] || 0) + 1;
             const team = TRAINING_UNITS[uk]?.team || {};
-            Object.keys(team).forEach(k => { t.team[k] = Math.min(100, t.team[k] + team[k] * eff * teamGainFactor(t.team[k])); });
+            Object.keys(team).forEach(k => { t.team[k] = Math.min(100, t.team[k] + team[k] * dayEff * teamGainFactor(t.team[k])); });
         });
         // Abbau der Mannschafts-Werte und nicht trainierter Spieler-Werte
         ['tactics', 'pressing', 'standards'].forEach(k => { t.team[k] = Math.max(TRAIN_TEAM_FLOOR, t.team[k] - (t.team[k] - TRAIN_TEAM_FLOOR) * 0.03); });
@@ -365,7 +383,7 @@ function processTrainingDays(fromISO, toISO) {
         });
         // Trainingsverletzung (selten, häufiger bei harten Einheiten)
         const intensity = dayUnits.reduce((s, uk) => s + (TRAINING_UNITS[uk]?.inj || 0), 0);
-        if (intensity > 0 && Math.random() < 0.010 * intensity * (1 - 0.08 * fq)) {
+        if (intensity > 0 && Math.random() < 0.010 * intensity * (1 - 0.08 * fq) * (campInt ? campInt.inj : 1)) {
             const pool = squad.filter(p => !isPlayerUnavailable(p) && !isPlayerInjured(p) && !absentToday.has(p.id));
             if (pool.length) {
                 const p = pickWeighted(pool, x => (hasTrait(x, 'fragile') ? 2 : 1) * (1 + fitnessPenalty(x) * 4));
@@ -375,9 +393,11 @@ function processTrainingDays(fromISO, toISO) {
                 const cause = pickWeighted(dayUnits.filter(uk => (TRAINING_UNITS[uk]?.inj || 0) > 0), uk => TRAINING_UNITS[uk].inj);
                 p.injuryReason = `Trainingsverletzung (${TRAINING_UNITS[cause].label})`;
                 const wasIn = removePlayerFromMatchSquad(p.id);
+                if (camp) camp.stats.injuries.push(`${p.name} (${n} Sp.)`);
                 addInbox('🚑', `Trainingsverletzung: ${p.name}`, `${p.name} (${p.pos}) hat sich am ${formatGameDate(d.iso, true)} beim ${TRAINING_UNITS[cause].label}-Training verletzt und fällt voraussichtlich ${n} ${n === 1 ? 'Spiel' : 'Spiele'} aus.${wasIn ? ' Er wurde aus der Startelf genommen.' : ''}`, 'injury', d.iso);
             }
         }
+        if (camp) applyCampDay(camp, d.iso, trainedToday);
         lastUnits = dayUnits;
     });
     const fitAfter = getTeamFreshness();

@@ -26,34 +26,91 @@ function generateStaffCandidate(role, quality) {
     const fn = STAFF_FIRST_NAMES[Math.floor(Math.random() * STAFF_FIRST_NAMES.length)];
     const ln = STAFF_LAST_NAMES[Math.floor(Math.random() * STAFF_LAST_NAMES.length)];
     const base = STAFF_ROLES[role].baseSalary * getStaffSalaryTierFactor();
-    const salary = Math.round((base * (0.45 + 0.35 * quality)) / 10000) * 10000;
+    // v1.30: Gehaltsforderung streut (±15 %), dazu Wunsch-Laufzeit
+    const salary = Math.round((base * (0.45 + 0.35 * quality) * (0.85 + Math.random() * 0.30)) / 10000) * 10000;
     return {
         id: `staff_${role}_${Date.now().toString(36)}_${Math.floor(Math.random() * 1e5)}`,
         role,
         name: `${fn} ${ln}`,
-        age: 34 + Math.floor(Math.random() * 28),
+        age: 30 + Math.floor(Math.random() * 34),
         quality,
-        salary
+        salary,
+        prefYears: 1 + Math.floor(Math.random() * 3),
+        since: GameState.meta.currentDate || null
     };
 }
 
+// Zufällige Qualität: meist Mittelmaß, selten Spitzenkräfte
+function randomStaffQuality() {
+    const r = Math.random();
+    return r < 0.20 ? 1 : (r < 0.50 ? 2 : (r < 0.80 ? 3 : (r < 0.95 ? 4 : 5)));
+}
+
+// v1.30: Für eine frei gewordene Stelle melden sich SOFORT neue, zufällige Bewerber (alte Bewerbungen der Rolle verfallen).
+function refreshStaffApplicants(role, count = 3) {
+    if (!STAFF_ROLES[role]) return [];
+    if (!Array.isArray(GameState.staffOffers)) GameState.staffOffers = [];
+    GameState.staffOffers = GameState.staffOffers.filter(o => o.role !== role);
+    const fresh = [];
+    const qs = [randomStaffQuality(), randomStaffQuality(), Math.min(5, randomStaffQuality() + 1)];
+    for (let i = 0; i < count; i++) fresh.push(generateStaffCandidate(role, qs[i % qs.length]));
+    GameState.staffOffers.push(...fresh);
+    return fresh;
+}
+
 function ensureStaffOffersInitialized(force = false) {
-    if (!force && GameState.staffOffersSeason === GameState.meta.season && GameState.staffOffers.length > 0) {
-        // Spielstände aus älteren Versionen: Angebote für neue Rollen (Mitarbeiter) ergänzen
-        Object.keys(STAFF_ROLES).forEach(role => {
-            if (GameState.staff[role] || GameState.staffOffers.some(o => o.role === role)) return;
-            [1 + Math.floor(Math.random() * 2), 2 + Math.floor(Math.random() * 2), 3 + Math.floor(Math.random() * 3)]
-                .forEach(q => GameState.staffOffers.push(generateStaffCandidate(role, Math.min(5, q))));
-        });
-        return;
+    if (!Array.isArray(GameState.staffOffers)) GameState.staffOffers = [];
+    if (!GameState.staff || typeof GameState.staff !== 'object') GameState.staff = {};
+    if (force || GameState.staffOffersSeason !== GameState.meta.season) {
+        GameState.staffOffers = [];
+        GameState.staffOffersSeason = GameState.meta.season;
     }
-    const offers = [];
+    // Jede FREIE Stelle hat immer mindestens 2 Bewerber (auf 3 aufgefüllt). Besetzte Stellen brauchen keine Bewerber.
     Object.keys(STAFF_ROLES).forEach(role => {
-        const qs = [1 + Math.floor(Math.random() * 2), 2 + Math.floor(Math.random() * 2), 3 + Math.floor(Math.random() * 3)];
-        qs.forEach(q => offers.push(generateStaffCandidate(role, Math.min(5, q))));
+        if (GameState.staff[role]) {
+            GameState.staffOffers = GameState.staffOffers.filter(o => o.role !== role);
+            return;
+        }
+        const n = GameState.staffOffers.filter(o => o.role === role).length;
+        if (n < 2) for (let i = n; i < 3; i++) GameState.staffOffers.push(generateStaffCandidate(role, randomStaffQuality()));
     });
-    GameState.staffOffers = offers;
-    GameState.staffOffersSeason = GameState.meta.season;
+}
+
+// v1.30: Bewerbermarkt lebt – etwa wöchentlich zieht mal jemand zurück und neue Bewerber kommen hinzu (nur freie Stellen)
+function processStaffApplicants(oldISO, newISO) {
+    if (!GameState.activeClubId) return;
+    ensureStaffOffersInitialized(false);
+    const weeks = Math.max(1, Math.round((fromISODate(newISO) - fromISODate(oldISO)) / (7 * 86400000)));
+    const fresh = [];
+    Object.keys(STAFF_ROLES).forEach(role => {
+        if (GameState.staff[role]) return;
+        for (let w = 0; w < Math.min(weeks, 4); w++) {
+            if (Math.random() >= 0.12) continue;
+            // Kandidaten mit vereinbartem Vorstellungsgespräch ziehen nicht zurück
+            const booked = new Set(ensureAgenda().filter(x => !x.done && x.playerId).map(x => x.playerId));
+            const list = GameState.staffOffers.filter(o => o.role === role && !booked.has(o.id));
+            if (list.length >= 3) {
+                const leave = list.sort((a, b) => String(a.since || '').localeCompare(String(b.since || '')))[0];
+                GameState.staffOffers = GameState.staffOffers.filter(o => o.id !== leave.id);
+            }
+            const c = generateStaffCandidate(role, randomStaffQuality());
+            GameState.staffOffers.push(c);
+            fresh.push(c);
+        }
+    });
+    // Postfach nicht fluten: höchstens alle 3 Wochen eine Sammelmeldung
+    const lastMsg = GameState.meta.lastStaffApplicantMsg || '';
+    if (fresh.length && (!lastMsg || (fromISODate(newISO) - fromISODate(lastMsg)) >= 21 * 86400000)) {
+        GameState.meta.lastStaffApplicantMsg = newISO;
+        addInbox('📨', `${fresh.length} neue Bewerbung${fresh.length === 1 ? '' : 'en'} für den Stab`, `Neue Bewerber für deine freien Stellen:\n${fresh.map(c => `• ${STAFF_ROLES[c.role].icon} ${STAFF_ROLES[c.role].title}: ${c.name} (${c.age}) ${'★'.repeat(c.quality)} – ${formatMoneyShort(c.salary)}/J.`).join('\n')}\nZu finden unter ✍️ VERTRÄGE → STAB.`, 'staff', newISO);
+    }
+}
+
+// Abfindung: halbes Jahresgehalt je verbleibender Saison (mindestens ein halbes Jahresgehalt)
+function getStaffSeverance(s) {
+    if (!s) return 0;
+    const remaining = Math.max(1, (s.untilYear || getCurrentSeasonEndYear()) - getCurrentSeasonEndYear() + 1);
+    return Math.round((s.salary || 0) * 0.5 * remaining / 10000) * 10000;
 }
 
 function processStaffContractsAtSeasonEnd(seasonEnd) {
@@ -62,6 +119,7 @@ function processStaffContractsAtSeasonEnd(seasonEnd) {
         if (s && (s.untilYear || 0) <= seasonEnd) {
             addInbox(STAFF_ROLES[role].icon, `${STAFF_ROLES[role].title} verabschiedet`, `Der Vertrag von ${s.name} (${'★'.repeat(s.quality)}) ist ausgelaufen. Die Position ist ab sofort unbesetzt – stelle unter ✍️ VERTRÄGE → STAB einen Nachfolger ein (jederzeit möglich).`, 'staff');
             GameState.staff[role] = null;
+            refreshStaffApplicants(role);
         }
     });
 }
@@ -85,10 +143,10 @@ function buildStaffTabHtml() {
             const yearOpts = [1, 2, 3].map(y => ({ value: y, label: `${y} ${y === 1 ? 'Jahr' : 'Jahre'} (bis ${seasonEnd + y - 1})` }));
             negotiationHtml = buildNegotiationPanelHtml({
                 title: `${role.icon} ${role.title.toUpperCase()}: ${cand.name}`,
-                infoHtml: `<p>Qualität: <strong>${'★'.repeat(cand.quality)}${'☆'.repeat(5 - cand.quality)}</strong> • Alter: ${cand.age} • Gehaltsforderung: <strong>${formatMoneyShort(cand.salary)}/J.</strong></p><p style="font-size:0.66rem; color:var(--ic-mint);">${role.desc}</p>`,
+                infoHtml: `<p>Qualität: <strong>${'★'.repeat(cand.quality)}${'☆'.repeat(5 - cand.quality)}</strong> • Alter: ${cand.age} • Gehaltsforderung: <strong>${formatMoneyShort(cand.salary)}/J.</strong>${cand.prefYears ? ` • Wunsch: ${cand.prefYears} ${cand.prefYears === 1 ? 'Jahr' : 'Jahre'}` : ''}</p><p style="font-size:0.66rem; color:var(--ic-mint);">${role.desc}</p>`,
                 optionsHtml: `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;">
                         ${negoSelectHtml('nego-staff-salary', 'GEHALT / JAHR', salOpts, n.sel.salary ?? 1.0)}
-                        ${negoSelectHtml('nego-staff-years', 'LAUFZEIT', yearOpts, n.sel.years ?? 2)}
+                        ${negoSelectHtml('nego-staff-years', 'LAUFZEIT', yearOpts, n.sel.years ?? (cand.prefYears || 2))}
                     </div>`,
                 successText: `${cand.name} ist ab sofort dein neuer ${role.title}!`,
                 abortText: `${cand.name} hat abgesagt und steht nicht mehr zur Verfügung.`
@@ -107,7 +165,7 @@ function buildStaffTabHtml() {
                 ${cur ? `
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:4px; font-size:0.72rem;">
                         <span><strong>${cur.name}</strong> ${'★'.repeat(cur.quality)} • ${formatMoneyShort(cur.salary)}/J. • bis ${cur.untilYear}</span>
-                        <button type="button" class="mini-action-btn sell btn-fire-staff" data-role="${roleKey}" style="width:auto; padding:3px 6px;">ENTLASSEN</button>
+                        <button type="button" class="mini-action-btn sell btn-fire-staff" data-role="${roleKey}" style="width:auto; padding:3px 6px;" title="Abfindung ${formatMoneyShort(getStaffSeverance(cur))}">ENTLASSEN</button>
                     </div>
                 ` : (offers.length ? offers.map(o => {
                     const blocked = isNegoBlocked('staff:' + o.id);
@@ -154,11 +212,12 @@ function bindStaffTabEvents(viewport) {
             const roleKey = e.currentTarget.dataset.role;
             const cur = GameState.staff[roleKey];
             if (!cur || !club) return;
-            const severance = Math.round(cur.salary * 0.5 / 10000) * 10000;
-            if (!confirm(`${cur.name} wirklich entlassen? Abfindung: ${formatMoneyShort(severance)}`)) return;
+            const severance = getStaffSeverance(cur);
+            if (!confirm(`${cur.name} wirklich entlassen?\nVertrag bis ${cur.untilYear} • Abfindung: ${formatMoneyShort(severance)}`)) return;
             bookMoney('staff', -severance);
             GameState.staff[roleKey] = null;
-            addInbox(STAFF_ROLES[roleKey].icon, `${STAFF_ROLES[roleKey].title} entlassen`, `${cur.name} wurde freigestellt. Abfindung: ${formatMoneyShort(severance)}.`, 'staff');
+            const fresh = refreshStaffApplicants(roleKey);       // v1.30: sofort neue, zufällige Bewerber
+            addInbox(STAFF_ROLES[roleKey].icon, `${STAFF_ROLES[roleKey].title} entlassen`, `${cur.name} wurde freigestellt. Abfindung: ${formatMoneyShort(severance)}.\nFür die Stelle haben sich bereits ${fresh.length} neue Kandidaten gemeldet.`, 'staff');
             saveGame();
             renderHeader();
             renderContractsView(viewport);
@@ -182,10 +241,12 @@ function bindStaffTabEvents(viewport) {
                 if (n.status === 'accepted') {
                     GameState.staff[cand.role] = { ...cand, salary, untilYear: getCurrentSeasonEndYear() + years - 1 };
                     GameState.staffOffers = GameState.staffOffers.filter(o => o.id !== cand.id);
+                    ensureStaffOffersInitialized();
                     addInbox(STAFF_ROLES[cand.role].icon, `Neuer ${STAFF_ROLES[cand.role].title}`, `${cand.name} (${'★'.repeat(cand.quality)}) hat unterschrieben: ${formatMoneyShort(salary)}/J. bis ${getCurrentSeasonEndYear() + years - 1}.`, 'staff');
                     setStatus(`🤝 ${cand.name} eingestellt!`);
                 } else if (n.status === 'aborted') {
                     GameState.staffOffers = GameState.staffOffers.filter(o => o.id !== cand.id);
+                    ensureStaffOffersInitialized();                 // freie Stelle: Bewerberliste wird wieder aufgefüllt
                 }
                 saveGame();
                 renderHeader();

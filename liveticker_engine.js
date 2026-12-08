@@ -142,7 +142,7 @@ function getPreMatchContext() {
     if (st.cupCtx && st.cupCtx.intl) {
         big = true;
         final = Boolean(st.cupCtx.final);
-    } else if (st.mode === 'intl') {
+    } else if (st.mode === 'intl' || st.mode === 'friendly') {
         big = false;
     } else if (st.cupCtx && GameState.cups) {
         const comp = GameState.cups.comps[st.cupCtx.compId];
@@ -169,6 +169,7 @@ function getPreMatchContext() {
         const lu = getAiLineup(oppId);
         if (lu.xi.length) c.lines.push(`📋 ${c.oppName} spielt im <strong>${lu.formation}</strong>${lu.counter ? ' – der Trainer hat sein System auf dich eingestellt' : ''}. ${formationMatchupPlain(getFormationSlots(), FORMATIONS[lu.formation])}. Umstellen: „Aufstellung & Taktik noch anpassen“ oder im Spiel unter TAKTIK.`);
     }
+    if (st.mode === 'friendly') c.lines.push(`⚽ <strong>Testspiel</strong> – bis zu ${FRIENDLY_MAX_SUBS} Wechsel, keine Sperren, kein Einfluss auf Tabelle und Notenschnitt.`);
     if (final) c.lines.push('🏆 <strong>Endspiel</strong> – hier geht es um alles.');
     else if (euro) c.lines.push('⭐ Europapokal-Abend – internationale Bühne.');
     else if (big) c.lines.push('🏆 Pokalspiel – es zählt nur das Weiterkommen.');
@@ -630,6 +631,19 @@ function startLiveSessionInner(opts) {
         shortLabel = opts.short || 'LÄNDERSP.';
         confKey = NAT_LEAGUE_KEY;
         if (opts.knockout) cupCtx = { intl: true, decided: false, final: Boolean(opts.final) };
+    } else if (mode === 'friendly') {
+        // v1.30: Testspiel im normalen Live-Ticker (eigenes Spiel, keine Tabelle, keine Sperren)
+        dateISO = opts.date;
+        const b = opts.booking;
+        const oppId = ensureFriendlyOpponent(b);
+        const atHome = b.venue !== 'away' && b.venue !== 'camp';
+        const fm = { homeId: atHome ? club.id : oppId, awayId: atHome ? oppId : club.id, neutral: b.venue === 'camp' };
+        const weatherKey = rollWeather(dateISO, getLeagueCountry(club.leagueId), false);
+        userMatchRef = buildLiveMatchObj(FRIENDLY_LIVE_KEY, { friendly: true, breakKey: opts.breakKey, week: opts.week }, fm, weatherKey);
+        leaguesMatches[FRIENDLY_LIVE_KEY] = [userMatchRef];
+        label = `⚽ TESTSPIEL • ${b.venue === 'camp' ? 'Trainingslager' : (atHome ? 'Heimspiel' : 'Auswärts')}`;
+        shortLabel = 'TESTSPIEL';
+        confKey = FRIENDLY_LIVE_KEY;
     } else if (mode === 'catchup') {
         const cu = opts.catchUp;
         dateISO = cu.date;
@@ -750,7 +764,8 @@ function startLiveSessionInner(opts) {
         teamTalkCardMult: 1.0,
         prevMotDelta: 0,
         subsUsed: 0,
-        maxSubs: 5,
+        maxSubs: mode === 'friendly' ? FRIENDLY_MAX_SUBS : 5,   // v1.30: Testspiele mit bis zu 11 Wechseln
+        friendlyCtx: mode === 'friendly' ? { breakKey: opts.breakKey, week: opts.week } : null,
         initialFormation: initialFormationSnapshot,
         dayNoiseH: gaussRandom() * 0.30,
         dayNoiseA: gaussRandom() * 0.30,
@@ -789,6 +804,7 @@ function startLiveSessionInner(opts) {
         const w = getWeather(userMatchRef.weather);
         let prefix = `🏟️ ANPFIFF`;
         if (mode === 'catchup') prefix = `📅 NACHHOLSPIEL (ST ${opts.catchUp.md})`;
+        if (mode === 'friendly') prefix = `⚽ TESTSPIEL (bis zu ${FRIENDLY_MAX_SUBS} Wechsel)`;
         if (mode === 'cup') {
             const comp = GameState.cups.comps[cupCtx.compId];
             const round = comp.rounds[cupCtx.roundIdx];
@@ -953,7 +969,7 @@ function performAutomaticInjurySub(slotIdx, injuredPlayer) {
     // Kann noch gewechselt werden?
     if (liveMatchState.subsUsed >= liveMatchState.maxSubs) {
         GameState.tactics.lineup[slotIdx] = null;
-        return { success: false, reason: "Alle 5 Wechsel bereits ausgeschöpft!" };
+        return { success: false, reason: `Alle ${liveMatchState.maxSubs} Wechsel bereits ausgeschöpft!` };
     }
 
     // Verfügbare Bankspieler suchen
@@ -1634,7 +1650,7 @@ function performManualLiveSub(pitchSlotIdx, benchIdx) {
         return;
     }
     if (liveMatchState.subsUsed >= liveMatchState.maxSubs) {
-        alert("Du hast bereits alle 5 Wechsel ausgeschöpft!");
+        alert(`Du hast bereits alle ${liveMatchState.maxSubs} Wechsel ausgeschöpft!`);
         return;
     }
     const squad = getClubPlayers();
@@ -1652,6 +1668,13 @@ function performManualLiveSub(pitchSlotIdx, benchIdx) {
     const outPlayer = squad.find(p => p.id === outId);
     const inPlayer = squad.find(p => p.id === inId);
     if (!inPlayer) return;
+    // v1.30: Ausgewechselte, verletzte oder vom Platz gestellte Spieler dürfen nicht (erneut) eingewechselt werden,
+    // und ein Spieler kann nicht gleichzeitig auf dem Platz und auf der Bank stehen.
+    if (liveMatchState.subbedOutIds.includes(inId) || liveMatchState.sentOffIds.includes(inId) || liveMatchState.injuredIds.includes(inId)
+        || GameState.tactics.lineup.includes(inId)) {
+        alert(`${inPlayer.name} kann in diesem Spiel nicht mehr eingewechselt werden.`);
+        return;
+    }
 
     if (outPlayer) {
         snapshotPlayerGrade(outPlayer.id, pitchSlotIdx);
@@ -1673,7 +1696,7 @@ function performManualLiveSub(pitchSlotIdx, benchIdx) {
         "sub",
         `🔄 WECHSEL (${liveMatchState.subsUsed}/${liveMatchState.maxSubs}): ${inPlayer.name} (${inPlayer.pos}) kommt für ${outPlayer ? outPlayer.name : 'freien Platz'}.`
     );
-    setStatus(`🔄 Wechsel ${liveMatchState.subsUsed}/5: ${inPlayer.name} eingewechselt!`);
+    setStatus(`🔄 Wechsel ${liveMatchState.subsUsed}/${liveMatchState.maxSubs}: ${inPlayer.name} eingewechselt!`);
     renderView('liveticker');
 }
 
@@ -1684,7 +1707,11 @@ function computeLiveBlitzStandings(leagueId) {
 
 function finalizeLiveMatchday() {
     if (!liveMatchState) return;
+    // v1.30: Ein Spiel darf nur EINMAL ausgewertet werden (Doppelklick auf WEITER, Timer + Knopf gleichzeitig)
+    if (liveMatchState.finalizing) return;
+    liveMatchState.finalizing = true;
     if (liveMatchState.mode === 'intl') { finalizeIntlLive(); return; }
+    if (liveMatchState.mode === 'friendly') { finalizeFriendlyLive(); return; }
     // Index nur für die Ergebnisverarbeitung; Ansichtswechsel danach ohne Index
     let after = null;
     withClubIndex(() => { after = finalizeLiveMatchdayInner(); });
@@ -1923,26 +1950,7 @@ function finalizeLiveMatchdayInner() {
     }
 
     // 5. Ausgangsaufstellung wiederherstellen – gesperrte/verletzte Spieler bleiben LEER (manuell ersetzen!)
-    if (st.initialCustomCoords) GameState.tactics.customCoords = st.initialCustomCoords;
-    // Ausrichtung & Einsatz springen nach dem Spiel auf den Stand vor dem Anpfiff zurück
-    if (st.initialMentality) GameState.tactics.mentality = st.initialMentality;
-    if (st.initialAggression) GameState.tactics.aggression = st.initialAggression;
-    if (st.initialFormation && isValidFormation(st.initialFormation)) GameState.tactics.formation = st.initialFormation;
-    UI.liveFormationEditMode = false;
-    const baseLineup = Array.isArray(st.initialLineup) && st.initialLineup.length === 11 ? [...st.initialLineup] : [...GameState.tactics.lineup];
-    const baseBench = Array.isArray(st.initialBench) && st.initialBench.length === MAX_BENCH_SIZE ? [...st.initialBench] : [...GameState.tactics.bench];
-    const squadById = new Map(squad.map(p => [p.id, p]));
-    const restoredUsed = new Set();
-    const restoreId = (pid) => {
-        if (!pid) return null;
-        const pl = squadById.get(pid);
-        if (!pl || restoredUsed.has(pid) || isPlayerUnavailable(pl)) return null;
-        restoredUsed.add(pid);
-        return pid;
-    };
-    GameState.tactics.lineup = baseLineup.map(restoreId);
-    GameState.tactics.bench = baseBench.map(restoreId);
-    ensureValidSquadAssignment();
+    restoreLineupAfterLive(st, squad);
 
     // 6. Spielbericht fürs Büro
     const highlightTypes = new Set(['goal', 'opp-goal', 'card-yellow', 'card-red', 'injury', 'sub']);
@@ -2022,6 +2030,30 @@ function finalizeLiveMatchdayInner() {
     }
     syncGameClock();
     return () => finalizeLiveMatchdayUi(st, um, currentMd);
+}
+
+// v1.30: gemeinsame Funktion (Pflichtspiel & Testspiel) – Ausgangsaufstellung nach dem Abpfiff wiederherstellen
+function restoreLineupAfterLive(st, squad) {
+    if (st.initialCustomCoords) GameState.tactics.customCoords = st.initialCustomCoords;
+    // Ausrichtung & Einsatz springen nach dem Spiel auf den Stand vor dem Anpfiff zurück
+    if (st.initialMentality) GameState.tactics.mentality = st.initialMentality;
+    if (st.initialAggression) GameState.tactics.aggression = st.initialAggression;
+    if (st.initialFormation && isValidFormation(st.initialFormation)) GameState.tactics.formation = st.initialFormation;
+    UI.liveFormationEditMode = false;
+    const baseLineup = Array.isArray(st.initialLineup) && st.initialLineup.length === 11 ? [...st.initialLineup] : [...GameState.tactics.lineup];
+    const baseBench = Array.isArray(st.initialBench) && st.initialBench.length === MAX_BENCH_SIZE ? [...st.initialBench] : [...GameState.tactics.bench];
+    const squadById = new Map(squad.map(p => [p.id, p]));
+    const restoredUsed = new Set();
+    const restoreId = (pid) => {
+        if (!pid) return null;
+        const pl = squadById.get(pid);
+        if (!pl || restoredUsed.has(pid) || isPlayerUnavailable(pl)) return null;
+        restoredUsed.add(pid);
+        return pid;
+    };
+    GameState.tactics.lineup = baseLineup.map(restoreId);
+    GameState.tactics.bench = baseBench.map(restoreId);
+    ensureValidSquadAssignment();
 }
 
 function finalizeLiveMatchdayUi(st, um, currentMd) {
@@ -2175,7 +2207,7 @@ function startLivePenalties() {
 }
 
 function penaltyIsDecided(ps) {
-    if (ps.nh <= 5 || ps.na <= 5) {
+    if (ps.nh <= 5 && ps.na <= 5) {          // v1.30: im Sudden Death nicht vorzeitig abbrechen
         const leftH = Math.max(0, 5 - ps.nh), leftA = Math.max(0, 5 - ps.na);
         if (ps.h + leftH < ps.a) return true;
         if (ps.a + leftA < ps.h) return true;

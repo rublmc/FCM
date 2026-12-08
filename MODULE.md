@@ -1,4 +1,4 @@
-## FC Manager 27 – Modulübersicht (v1.29.0)
+## FC Manager 27 – Modulübersicht (v1.30.0)
 
 Ladereihenfolge wie in `index.html`. `start.html` lädt nur `utils.js`, `storage.js`, `data.js`, `setup.js`.
 
@@ -91,3 +91,14 @@ Play-offs werden am Saisonende still berechnet; das Ergebnis steht im Postfach.
 - **Termine** (agenda.js): Gruppen Gespräche/Mannschaft/Fans/Verein; Transfer-, Stab-, Präsidiums- & Sponsorentermine; Fan-Termine der Saison.
 - **Übersicht**: Handlungsbedarf (menu.js), Menü in Gruppen, Büro kompakt, Postfach-Filter & Wochen-Bündel (world.js), Finanzen-Ansicht,
   Kalender eingeklappt, MEINE DEALS, Sponsoren kompakt, ⚙️ im Kopf, KADER in der unteren Leiste.
+
+## v1.30
+- **Testspiele live** (`calendar.js`, Modus `'friendly'` in liveticker_engine.js): normaler Ticker, bis zu 11 Wechsel (`FRIENDLY_MAX_SUBS`),
+  Heim/Auswärts/Trainingslager, wahlweise „nur Ergebnis“. Keine Tabelle, keine Sperren, kein Notenschnitt; Verletzungen & Müdigkeit zählen.
+- **Mehrtägige Trainingslager** (`calendar.js`: `bookCamp()`, `GameState.preseason.camps` / `winterBreak.camps`): 3–21 Tage, Schwerpunkt
+  (`CAMP_FOCUS`) & Intensität (`CAMP_INTENSITY`), Programm ersetzt taggenau das Training (training.js), Abschlussbericht. Alte Wochen-Buchungen werden übernommen.
+- **Transfermarkt**: Namenssuche (ohne Akzente/Umlaute), Einzelpositionen, Alter, Stärke, Ablöse, Vertrag, Status, Liga, Land, Suche in allen Spielern.
+- **Sponsoren ganzjährig**: anteilige Antrittsprämie, Formfaktor, ablaufende Angebote, Verlängerung, Kündigung mit Vertragsstrafe, Erfolgsprämien.
+- **Trainerstab**: freie Stellen haben immer Bewerber; nach Entlassung/Vertragsende sofort neue Kandidaten; Abfindung nach Restlaufzeit.
+- **Fehler**: Elfmeterschießen (Sudden Death), Doppel-Auswertung eines Spiels, Wiedereinwechslung, Überschreiben bezahlter Buchungen,
+  fehlender Trainingstag pro Pausenwoche, feste „5 Wechsel“-Texte.

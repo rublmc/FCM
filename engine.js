@@ -68,7 +68,7 @@ function initGameWorld() {
     if (GameState.meta.welcomedClubId !== GameState.activeClubId) {
         GameState.meta.welcomedClubId = GameState.activeClubId;
         const club = GameState.clubs[GameState.activeClubId];
-        addInbox('🤝', 'Willkommen beim Verein!', `Hallo ${GameState.meta.managerName}, der Vorstand von ${club ? club.name : 'deinem neuen Verein'} heißt dich herzlich willkommen! In der Saisonvorbereitung kannst du Testspiele, Trainingslager und Events buchen, Sponsoren verhandeln und deinen Trainerstab (✍️ 🏠 MENÜ → VERTRÄGE → STAB) zusammenstellen. Viel Erfolg!`, 'board');
+        addInbox('🤝', 'Willkommen beim Verein!', `Hallo ${GameState.meta.managerName}, der Vorstand von ${club ? club.name : 'deinem neuen Verein'} heißt dich herzlich willkommen! In der Saisonvorbereitung kannst du Testspiele (live im Ticker), mehrtägige Trainingslager und Events buchen, Sponsoren verhandeln (auch später in der Saison) und deinen Trainerstab (✍️ 🏠 MENÜ → VERTRÄGE → STAB) zusammenstellen. Viel Erfolg!`, 'board');
     }
     saveGame();
 }
@@ -428,7 +428,7 @@ function renderHeader() {
     } else if (liveMatchState) {
         dateEl.textContent = `🔴 ${liveMatchState.shortLabel || 'ST ' + liveMatchState.matchday}`;
         if (nextBtn) {
-            if (liveMatchState.phase === 'FULLTIME') nextBtn.textContent = liveMatchState.mode === 'intl' ? "✔ ÜBERNEHMEN ▶" : "🏢 INS BÜRO ▶";
+            if (liveMatchState.phase === 'FULLTIME') nextBtn.textContent = liveMatchState.mode === 'intl' ? "✔ ÜBERNEHMEN ▶" : (liveMatchState.mode === 'friendly' ? "📅 ABSCHLIESSEN ▶" : "🏢 INS BÜRO ▶");
             else if (liveMatchState.phase === 'PREMATCH') nextBtn.textContent = "▶ ANPFIFF";
             else if (liveMatchState.phase === 'HALFTIME') nextBtn.textContent = "▶ 2. HZ";
             else if (liveMatchState.isPaused) nextBtn.textContent = "▶ WEITER";

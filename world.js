@@ -145,7 +145,10 @@ function syncGameClock() {
     const oldISO = GameState.meta.currentDate;
     if (oldISO && newISO > oldISO) processBirthdays(oldISO, newISO);
     if (oldISO && newISO > oldISO) intlPrepare(newISO);      // Kader für Länderspiele berufen
-        if (oldISO && newISO > oldISO) processTrainingDays(oldISO, newISO);
+    if (oldISO && newISO > oldISO) processTrainingDays(oldISO, newISO);
+    if (oldISO && newISO > oldISO) finalizeDueCamps(newISO);          // v1.30: beendete Trainingslager auswerten
+    if (oldISO && newISO > oldISO) processStaffApplicants(oldISO, newISO);   // v1.30: neue Bewerber für freie Stellen
+    if (oldISO && newISO > oldISO) processSponsorMarket(oldISO, newISO);     // v1.30: Sponsorenangebote laufen ab / neue kommen
     if (!oldISO || newISO > oldISO) {
         GameState.meta.currentDate = newISO;
         onTransferClockAdvance(oldISO, newISO);

@@ -296,6 +296,8 @@ function buildDayRun(fromISO, toISO) {
         ensureAgenda().filter(a => a.iso === iso).forEach(a => items.push({ icon: (AGENDA_TYPES[a.type] || {}).icon || '📅', text: a.title, strong: true }));
         const bb = getBreakBookingOn(iso);
         if (bb) items.push({ icon: bb.booking.icon || '📅', text: bb.booking.title, strong: true });
+        const campI = getCampForDate(iso);
+        if (campI) items.push({ icon: campI.icon || '🏔️', text: `Trainingslager (${campI.title})`, strong: true });
         (GameState.inbox || []).filter(m => m.date === iso && ['birthday', 'injury', 'training', 'squad'].includes(m.cat)).slice(0, 3)
             .forEach(m => items.push({ icon: m.icon, text: m.title }));
         const w = getIntlWindowOn(iso);
@@ -378,6 +380,7 @@ function buildAgendaCalendarHtml() {
         ensureAgenda().filter(a => a.iso === iso && !a.done).forEach(a => icons.push((AGENDA_TYPES[a.type] || {}).icon || '📅'));
         const bb = getBreakBookingOn(iso);
         if (bb) icons.push(bb.booking.icon || '📅');
+        if (getCampForDate(iso)) icons.push('🏔️');
         if (getBirthdaysOn(iso).length) icons.push('🎂');
         if (getIntlWindowOn(iso)) icons.push('🌍');
         cells.push(`<button type="button" class="agenda-cell ${iso === today ? 'today' : ''} ${matches[iso] ? 'matchday' : ''} ${UI.agendaSelectedDay === iso ? 'sel' : ''}" data-iso="${iso}">
@@ -391,6 +394,8 @@ function buildAgendaCalendarHtml() {
         if (m) list.push(`${m.icon} <strong>${escHtml(m.text)}</strong>`);
         const bb = getBreakBookingOn(iso);
         if (bb) list.push(`${bb.booking.icon} <strong>${escHtml(bb.booking.title)}</strong> (Woche ${bb.week.week})`);
+        const campD = getCampForDate(iso);
+        if (campD) list.push(`${campD.icon} <strong>Trainingslager: ${escHtml(campD.title)}</strong> (${formatGameDate(campD.startISO)} – ${formatGameDate(campD.endISO)})`);
         getBirthdaysOn(iso).forEach(p => list.push(`🎂 ${escHtml(p.name)} hat Geburtstag (wird ${(p.age || 25) + (iso > today ? 1 : 0)})`));
         const w = getIntlWindowOn(iso);
         if (w) list.push('🌍 Länderspielpause – Nationalspieler sind unterwegs');

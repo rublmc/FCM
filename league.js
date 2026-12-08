@@ -663,7 +663,8 @@ function finishSeasonAndAdvance() {
         players: userDevList
     };
 
-    // 4. Sponsoren auf Laufzeit prüfen
+    // 4. Sponsoren: Erfolgsprämien & Verlängerungen (v1.30), dann Laufzeit prüfen
+    settleSponsorsAtSeasonEnd(seasonEnd, (titles.length || userPromoted) ? (titles.join(' & ') || 'Aufstieg') : null);
     if (GameState.sponsors.main && GameState.sponsors.main.untilYear <= seasonEnd) {
         GameState.sponsors.main = null;
     }

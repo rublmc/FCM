@@ -622,23 +622,137 @@ function matchesPosGroup(pos, filter) {
     return true;
 }
 
+// ==========================================
+// v1.30: TRANSFERMARKT – Namenssuche, Einzelpositionen & kombinierte Filter
+// ==========================================
+const MARKET_POS_LABELS = { TW: 'Torwart', LV: 'Linksverteidiger', IV: 'Innenverteidiger', RV: 'Rechtsverteidiger', DM: 'Defensives Mittelfeld', ZM: 'Zentrales Mittelfeld', LM: 'Linkes Mittelfeld', RM: 'Rechtes Mittelfeld', OM: 'Offensives Mittelfeld', LA: 'Linksaußen', RA: 'Rechtsaußen', ST: 'Stürmer' };
+
+// Groß-/Kleinschreibung, Akzente und ß egal: „muller“ und „mueller“ finden „Müller“, „ozil“ findet „Özil“
+function normSearchText(s) {
+    return String(s || '').toLocaleLowerCase('de').replace(/ß/g, 'ss')
+        .replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u');
+}
+
+function getMarketFilteredPlayers() {
+    const seasonEnd = getCurrentSeasonEndYear();
+    const q = normSearchText(UI.marketNameSearch).trim();
+    const useAll = UI.marketScope === 'all' || q.length >= 2;     // Namenssuche: alle Spieler weltweit
+    const num = (v) => (v === '' || v === null || v === undefined || isNaN(Number(v))) ? null : Number(v);
+    const ageMin = num(UI.marketAgeMin), ageMax = num(UI.marketAgeMax), minR = num(UI.marketMinRating);
+    const maxFee = num(UI.marketMaxFee), cMax = num(UI.marketContractMax);
+    const exact = UI.marketExactPos || 'ALL';
+    const st = UI.marketStatus || 'ALL';
+    const list = [];
+    for (const p of GameState.players) {
+        if (!p.clubId || p.clubId === GameState.activeClubId) continue;
+        const onMarket = isOnTransferMarket(p);
+        if (!useAll && !onMarket) continue;
+        if (useAll && (p.pendingMove || p.loanFrom)) continue;
+        if (exact !== 'ALL') { if (p.pos !== exact && !getSecondPositions(p).includes(exact)) continue; }
+        else if (!matchesPosGroup(p.pos, UI.marketPosFilter)) continue;
+        if (q && !normSearchText(p.name).includes(q)) continue;
+        if (ageMin !== null && (p.age || 0) < ageMin) continue;
+        if (ageMax !== null && (p.age || 0) > ageMax) continue;
+        if (minR !== null && p.rating < minR) continue;
+        if (cMax !== null && p.clubId !== 'free' && (p.contractUntil || seasonEnd + 9) > cMax) continue;
+        if (st === 'listed' && !p.aiListed) continue;
+        if (st === 'free' && p.clubId !== 'free') continue;
+        if (st === 'unlisted' && (p.clubId === 'free' || p.aiListed)) continue;
+        if (st === 'expiring' && (p.clubId === 'free' || (p.contractUntil || seasonEnd + 9) > seasonEnd)) continue;
+        if (UI.marketLeague && UI.marketLeague !== 'ALL') {
+            if (UI.marketLeague === 'free') { if (p.clubId !== 'free') continue; }
+            else if (GameState.clubs[p.clubId]?.leagueId !== UI.marketLeague) continue;
+        }
+        if (UI.marketNat && UI.marketNat !== 'ALL' && getPlayerNat(p) !== UI.marketNat) continue;
+        list.push(p);
+    }
+    const rows = list.map(p => ({ p, fee: calculateTransferFee(p) }))
+        .filter(r => maxFee === null || r.fee <= maxFee * 1000000);
+    rows.sort((a, b) => {
+        if (UI.marketSortBy === 'fee') return a.fee - b.fee;
+        if (UI.marketSortBy === 'age') return (a.p.age || 0) - (b.p.age || 0);
+        if (UI.marketSortBy === 'name') return a.p.name.localeCompare(b.p.name, 'de');
+        return b.p.rating - a.p.rating;
+    });
+    return { rows, useAll, q };
+}
+
+function buildMarketResultsHtml() {
+    const { rows, useAll } = getMarketFilteredPlayers();
+    const limit = UI.marketLimit || 40;
+    const shown = rows.slice(0, limit);
+    const statusOf = (p) => p.clubId === 'free' ? '<span style="color:var(--ic-green);">vereinslos</span>' : (p.aiListed ? '📋 Transferliste' : '🔒 nicht gelistet');
+    return `
+        <p style="font-size:0.64rem; color:#444; margin:2px 0 4px 0;"><strong>${rows.length}</strong> Treffer${useAll ? ' • gesucht in <strong>allen Spielern</strong>' : ' • nur Transfermarkt'}${rows.length > limit ? ` • ${limit} angezeigt` : ''}</p>
+        ${rows.length === 0 ? '<p style="font-size:0.76rem;">Keine passenden Spieler gefunden. Tipp: Filter zurücksetzen oder „Alle Spieler“ wählen.</p>' : `
+        <table class="bmh-table">
+            <thead>
+                <tr>
+                    <th style="width:11%;">POS</th>
+                    <th style="width:35%;">SPIELER</th>
+                    <th style="width:9%;">ALT</th>
+                    <th style="width:10%;">STÄ</th>
+                    <th style="width:21%;">ABLÖSE</th>
+                    <th style="width:14%;">AKT.</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${shown.map(({ p, fee }) => {
+                    const clubLabel = p.clubId === 'free' ? 'Ablösefrei' : (GameState.clubs[p.clubId]?.name || 'Ausland');
+                    const blocked = isTransferBlocked(p.id);
+                    return `
+                    <tr class="mkt-row" data-pid="${p.id}" style="cursor:pointer;" title="Spielerkarte öffnen">
+                        <td><strong>${p.pos}</strong>${getSecondPositions(p).length ? `<br><span style="font-size:0.54rem; color:#444;">${getSecondPositions(p).join('/')}</span>` : ''}</td>
+                        <td title="${escAttr(p.name)} (${escAttr(clubLabel)})">
+                            ${getFormArrow(p)} ${natFlagHtml(p, 11)} <strong title="${escAttr(p.name)}">${escHtml(getAbbrevName(p.name))}</strong> ${skillIconsHtml(p)}<br>
+                            <span style="font-size:0.62rem; color:#444;">${escHtml(clubLabel)}${p.clubId !== 'free' ? ` • bis ${p.contractUntil || '–'}` : ''} • ${statusOf(p)}</span>
+                        </td>
+                        <td>${p.age}</td>
+                        <td><strong>${p.rating.toFixed(1)}</strong></td>
+                        <td style="color:${fee === 0 ? 'var(--ic-green)' : '#111'};"><strong>${fee === 0 ? 'FREI' : formatMoneyShort(fee)}</strong></td>
+                        <td><button type="button" class="mini-action-btn btn-open-transfer" data-pid="${p.id}" ${blocked ? 'disabled title="Gesprächssperre"' : ''}>${blocked ? '🔒' : 'KAUF'}</button>${p.clubId !== 'free' && !blocked ? `<button type="button" class="mini-action-btn btn-open-loan" data-pid="${p.id}" style="margin-top:2px;">LEIHE</button>` : ''}</td>
+                    </tr>`;
+                }).join('')}
+            </tbody>
+        </table>
+        ${rows.length > limit ? `<button type="button" id="btn-market-more" class="bmh-btn small-btn" style="width:100%; margin-top:6px;">▼ WEITERE ${Math.min(40, rows.length - limit)} ANZEIGEN</button>` : ''}`}`;
+}
+
+function buildMarketFiltersHtml() {
+    const sel = (id, val, opts) => `<select id="${id}" class="mkt-filter">${opts.map(([v, l]) => `<option value="${escAttr(String(v))}" ${String(v) === String(val ?? '') ? 'selected' : ''}>${escHtml(l)}</option>`).join('')}</select>`;
+    const posOpts = [['ALL', 'Alle Positionen'], ...Object.keys(POS_ORDER).sort((a, b) => POS_ORDER[a] - POS_ORDER[b]).map(k => [k, `${k} – ${MARKET_POS_LABELS[k] || k}`])];
+    const leagues = Object.values(GameState.leagues).sort((a, b) => String(a.country || '').localeCompare(String(b.country || '')) || (a.tier || 1) - (b.tier || 1));
+    const leagueOpts = [['ALL', 'Alle Ligen'], ['free', 'Vereinslos'], ...leagues.map(l => [l.id, `${COUNTRY_FLAGS[l.country || 'DE'] || ''} ${l.name}`])];
+    if (!UI.marketNatList) UI.marketNatList = [...new Set(GameState.players.map(p => getPlayerNat(p)).filter(Boolean))].sort();
+    const natOpts = [['ALL', 'Alle Länder'], ...UI.marketNatList.map(n => [n, `${COUNTRY_FLAGS[n] || ''} ${COUNTRY_LABELS[n] || n}`])];
+    const seasonEnd = getCurrentSeasonEndYear();
+    const active = ['marketAgeMin', 'marketAgeMax', 'marketMinRating', 'marketMaxFee', 'marketContractMax'].filter(k => UI[k] !== '' && UI[k] !== undefined && UI[k] !== null).length
+        + ['marketStatus', 'marketLeague', 'marketNat'].filter(k => UI[k] && UI[k] !== 'ALL').length;
+    return `
+        <input id="market-name-search" type="search" class="bmh-input" placeholder="🔎 Spielername suchen (z. B. Müller)" value="${escAttr(UI.marketNameSearch || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin:6px 0 2px 0;">
+        <div class="market-filter-grid">
+            <label>POSITION${sel('mkt-exact-pos', UI.marketExactPos || 'ALL', posOpts)}</label>
+            <label>SUCHBEREICH${sel('mkt-scope', UI.marketScope || 'market', [['market', 'Nur Transfermarkt'], ['all', 'Alle Spieler']])}</label>
+        </div>
+        <details id="mkt-more-filters" ${UI.marketFiltersOpen ? 'open' : ''} style="margin-bottom:4px;">
+            <summary style="font-size:0.7rem; font-weight:bold; cursor:pointer;">⚙️ WEITERE FILTER${active ? ` (${active} aktiv)` : ''}</summary>
+            <div class="market-filter-grid">
+                <label>ALTER VON<input id="mkt-age-min" type="number" inputmode="numeric" min="15" max="45" value="${escAttr(UI.marketAgeMin ?? '')}"></label>
+                <label>ALTER BIS<input id="mkt-age-max" type="number" inputmode="numeric" min="15" max="45" value="${escAttr(UI.marketAgeMax ?? '')}"></label>
+                <label>STÄRKE AB<input id="mkt-min-rating" type="number" inputmode="decimal" step="0.1" min="0" max="10" value="${escAttr(UI.marketMinRating ?? '')}"></label>
+                <label>ABLÖSE BIS (MIO €)<input id="mkt-max-fee" type="number" inputmode="decimal" step="0.5" min="0" value="${escAttr(UI.marketMaxFee ?? '')}"></label>
+                <label>VERTRAG BIS${sel('mkt-contract', UI.marketContractMax, [['', 'egal'], ...[0, 1, 2, 3].map(i => [seasonEnd + i, `spätestens ${seasonEnd + i}`])])}</label>
+                <label>STATUS${sel('mkt-status', UI.marketStatus || 'ALL', [['ALL', 'Alle'], ['listed', 'Auf der Transferliste'], ['free', 'Vereinslos'], ['expiring', 'Vertrag läuft aus'], ['unlisted', 'Nicht gelistet']])}</label>
+                <label>LIGA${sel('mkt-league', UI.marketLeague || 'ALL', leagueOpts)}</label>
+                <label>LAND${sel('mkt-nat', UI.marketNat || 'ALL', natOpts)}</label>
+            </div>
+            <button type="button" id="btn-mkt-reset" class="sort-btn" style="width:100%;">↺ FILTER ZURÜCKSETZEN</button>
+        </details>`;
+}
+
 function buildTransferMarketTabHtml() {
-    const allMarketPlayers = GameState.players.filter(p => p.clubId !== GameState.activeClubId && isOnTransferMarket(p));
-
-    const filtered = allMarketPlayers
-        .filter(p => matchesPosGroup(p.pos, UI.marketPosFilter))
-        .map(p => ({
-            ...p,
-            fee: calculateTransferFee(p),
-            clubLabel: p.clubId === 'free' ? 'Ablösefrei' : (GameState.clubs[p.clubId]?.name || 'Ausland')
-        }))
-        .sort((a, b) => {
-            if (UI.marketSortBy === 'fee') return a.fee - b.fee;
-            if (UI.marketSortBy === 'age') return a.age - b.age;
-            return b.rating - a.rating;
-        })
-        .slice(0, 35);
-
     const negotiationHtml = buildTransferNegotiationPanelHtml();
     const club = GameState.clubs[GameState.activeClubId];
 
@@ -677,83 +791,112 @@ function buildTransferMarketTabHtml() {
         ${negotiationHtml}
         <div class="bmh-box" style="padding: 6px;">
             <div class="filter-bar">
-                <button class="filter-btn ${UI.marketPosFilter === 'ALL' ? 'active' : ''}" data-posf="ALL">ALLE</button>
+                <button class="filter-btn ${UI.marketPosFilter === 'ALL' && (UI.marketExactPos || 'ALL') === 'ALL' ? 'active' : ''}" data-posf="ALL">ALLE</button>
                 <button class="filter-btn ${UI.marketPosFilter === 'TW' ? 'active' : ''}" data-posf="TW">TW</button>
                 <button class="filter-btn ${UI.marketPosFilter === 'DEF' ? 'active' : ''}" data-posf="DEF">ABW</button>
                 <button class="filter-btn ${UI.marketPosFilter === 'MID' ? 'active' : ''}" data-posf="MID">MIT</button>
                 <button class="filter-btn ${UI.marketPosFilter === 'FWD' ? 'active' : ''}" data-posf="FWD">STU</button>
             </div>
-
+            ${buildMarketFiltersHtml()}
             <div style="display:flex; gap:4px; margin-bottom:6px;">
-                <button class="sort-btn ${UI.marketSortBy === 'rating' ? 'active' : ''}" data-msort="rating" style="flex:1;">TOP-STÄRKE</button>
-                <button class="sort-btn ${UI.marketSortBy === 'fee' ? 'active' : ''}" data-msort="fee" style="flex:1;">GÜNSTIGSTE</button>
-                <button class="sort-btn ${UI.marketSortBy === 'age' ? 'active' : ''}" data-msort="age" style="flex:1;">JÜNGSTE</button>
+                <button class="sort-btn ${UI.marketSortBy === 'rating' ? 'active' : ''}" data-msort="rating" style="flex:1;">STÄRKE</button>
+                <button class="sort-btn ${UI.marketSortBy === 'fee' ? 'active' : ''}" data-msort="fee" style="flex:1;">PREIS</button>
+                <button class="sort-btn ${UI.marketSortBy === 'age' ? 'active' : ''}" data-msort="age" style="flex:1;">ALTER</button>
+                <button class="sort-btn ${UI.marketSortBy === 'name' ? 'active' : ''}" data-msort="name" style="flex:1;">NAME</button>
             </div>
 
-<p style="font-size:0.64rem; color:#444; margin-bottom:4px;">Auf dem Transfermarkt stehen <strong>vereinslose</strong> Spieler und Spieler, die ihre Vereine <strong>zum Verkauf anbieten</strong> (📋) – das ändert sich laufend. Ist das Fenster zu, gibt es bei Einigung einen Vorvertrag. Alle anderen Spieler kannst du über 📊 TABELLE → Verein → Kader abwerben. 👆 Tippe auf einen Spieler für die Spielerkarte.</p>
+<p style="font-size:0.64rem; color:#444; margin-bottom:4px;">Auf dem Transfermarkt stehen <strong>vereinslose</strong> Spieler und Spieler, die ihre Vereine <strong>zum Verkauf anbieten</strong> (📋). Mit der <strong>Namenssuche</strong> oder „Alle Spieler“ findest du jeden Spieler – auch nicht gelistete kannst du anfragen (der Verein verhandelt dann härter). Ist das Fenster zu, gibt es bei Einigung einen Vorvertrag. 👆 Tippe auf einen Spieler für die Spielerkarte.</p>
             ${UI.viewedPlayerId && GameState.players.some(p => p.id === UI.viewedPlayerId) ? buildOtherPlayerCardHtml(GameState.players.find(p => p.id === UI.viewedPlayerId)) : ''}
-            ${filtered.length === 0 ? '<p style="font-size:0.76rem;">Keine Spieler auf dem Markt gefunden.</p>' : `
-            <table class="bmh-table">
-                <thead>
-                    <tr>
-                        <th style="width:11%;">POS</th>
-                        <th style="width:33%;">SPIELER</th>
-                        <th style="width:10%;">ALT</th>
-                        <th style="width:11%;">STÄ</th>
-                        <th style="width:21%;">ABLÖSE</th>
-                        <th style="width:14%;">AKT.</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${filtered.map(p => `
-                        <tr class="mkt-row" data-pid="${p.id}" style="cursor:pointer;" title="Spielerkarte öffnen">
-                            <td><strong>${p.pos}</strong>${getSecondPositions(p).length ? `<br><span style="font-size:0.54rem; color:#444;">${getSecondPositions(p).join('/')}</span>` : ''}</td>
-                            <td title="${escAttr(p.name)} (${escAttr(p.clubLabel)})">
-                                ${getFormArrow(p)} ${natFlagHtml(p, 11)} <strong title="${escAttr(p.name)}">${getAbbrevName(p.name)}</strong> ${skillIconsHtml(p)}<br>
-                                <span style="font-size:0.62rem; color:#444;">${p.clubLabel}${p.aiListed ? ' • 📋 Transferliste' : ''}</span>
-                            </td>
-                            <td>${p.age}</td>
-                            <td><strong>${p.rating.toFixed(1)}</strong></td>
-                            <td style="color:${p.fee === 0 ? 'var(--ic-green)' : '#111'};"><strong>${p.fee === 0 ? 'FREI' : formatMoneyShort(p.fee)}</strong></td>
-<td><button type="button" class="mini-action-btn btn-open-transfer" data-pid="${p.id}" ${isTransferBlocked(p.id) ? 'disabled title="Gesprächssperre"' : ''}>${isTransferBlocked(p.id) ? '🔒' : 'KAUF'}</button>${p.clubId !== 'free' && !isTransferBlocked(p.id) ? `<button type="button" class="mini-action-btn btn-open-loan" data-pid="${p.id}" style="margin-top:2px;">LEIHE</button>` : ''}</td>
-                        </tr>
-                    `).join('')}
-                </tbody>
-            </table>`}
+            <div id="market-results">${buildMarketResultsHtml()}</div>
         </div>
     `;
 }
 
+// Ergebnisliste binden (beim ersten Aufbau und nach jeder Sucheingabe – ohne das Suchfeld neu zu zeichnen)
+function bindMarketResultEvents(root, viewport, withLoans) {
+    const rerender = () => renderSquadAndMarketView(viewport);
+    root.querySelectorAll('.btn-open-transfer').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            startBidForPlayer(e.currentTarget.dataset.pid, rerender);
+        });
+    });
+    root.querySelectorAll('.mkt-row').forEach(row => {
+        row.addEventListener('click', () => {
+            UI.viewedPlayerId = UI.viewedPlayerId === row.dataset.pid ? null : row.dataset.pid;
+            rerender();
+            document.getElementById('main-viewport').scrollTop = 0;
+        });
+    });
+    const more = root.querySelector('#btn-market-more');
+    if (more) more.addEventListener('click', () => { UI.marketLimit = (UI.marketLimit || 40) + 40; refreshMarketResults(viewport); });
+    if (withLoans) bindLoanButtons(root, rerender);
+}
+
+function refreshMarketResults(viewport) {
+    const box = viewport.querySelector('#market-results');
+    if (!box) return;
+    box.innerHTML = buildMarketResultsHtml();
+    bindMarketResultEvents(box, viewport, true);
+}
+
 function bindTransferMarketEvents(viewport) {
+    // v1.30: Namenssuche aktualisiert nur die Ergebnisliste – Tastatur & Fokus bleiben erhalten (iPhone)
+    const search = viewport.querySelector('#market-name-search');
+    if (search) {
+        search.addEventListener('input', (e) => {
+            UI.marketNameSearch = e.target.value;
+            UI.marketLimit = 40;
+            clearTimeout(UI.marketSearchTimer);
+            UI.marketSearchTimer = setTimeout(() => refreshMarketResults(viewport), 180);
+        });
+        search.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); search.blur(); } });
+    }
+    const bindSel = (id, key) => {
+        const el = viewport.querySelector('#' + id);
+        if (!el) return;
+        el.addEventListener('change', () => {
+            UI[key] = el.value;
+            UI.marketLimit = 40;
+            if (key === 'marketExactPos' && el.value !== 'ALL') UI.marketPosFilter = 'ALL';
+            renderSquadAndMarketView(viewport);
+        });
+    };
+    bindSel('mkt-exact-pos', 'marketExactPos');
+    bindSel('mkt-scope', 'marketScope');
+    bindSel('mkt-age-min', 'marketAgeMin');
+    bindSel('mkt-age-max', 'marketAgeMax');
+    bindSel('mkt-min-rating', 'marketMinRating');
+    bindSel('mkt-max-fee', 'marketMaxFee');
+    bindSel('mkt-contract', 'marketContractMax');
+    bindSel('mkt-status', 'marketStatus');
+    bindSel('mkt-league', 'marketLeague');
+    bindSel('mkt-nat', 'marketNat');
+    const det = viewport.querySelector('#mkt-more-filters');
+    if (det) det.addEventListener('toggle', () => { UI.marketFiltersOpen = det.open; });
+    const reset = viewport.querySelector('#btn-mkt-reset');
+    if (reset) reset.addEventListener('click', () => {
+        Object.assign(UI, { marketExactPos: 'ALL', marketPosFilter: 'ALL', marketNameSearch: '', marketScope: 'market', marketAgeMin: '', marketAgeMax: '', marketMinRating: '', marketMaxFee: '', marketContractMax: '', marketStatus: 'ALL', marketLeague: 'ALL', marketNat: 'ALL', marketLimit: 40 });
+        renderSquadAndMarketView(viewport);
+    });
     bindTransferOfferButtons(viewport, () => renderSquadAndMarketView(viewport));
     if (activeNegotiation && activeNegotiation.kind === 'sale') bindSaleNegotiation(() => renderSquadAndMarketView(viewport));
-    document.querySelectorAll('.filter-btn').forEach(btn => {
+    viewport.querySelectorAll('.filter-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
             UI.marketPosFilter = e.currentTarget.dataset.posf;
+            UI.marketExactPos = 'ALL';
+            UI.marketLimit = 40;
             renderSquadAndMarketView(viewport);
         });
     });
-
-    document.querySelectorAll('[data-msort]').forEach(btn => {
+    viewport.querySelectorAll('[data-msort]').forEach(btn => {
         btn.addEventListener('click', (e) => {
             UI.marketSortBy = e.currentTarget.dataset.msort;
             renderSquadAndMarketView(viewport);
         });
     });
-
-    document.querySelectorAll('.btn-open-transfer').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            startBidForPlayer(e.currentTarget.dataset.pid, () => renderSquadAndMarketView(viewport));
-        });
-    });
-    viewport.querySelectorAll('.mkt-row').forEach(row => {
-        row.addEventListener('click', () => {
-            UI.viewedPlayerId = UI.viewedPlayerId === row.dataset.pid ? null : row.dataset.pid;
-            renderSquadAndMarketView(viewport);
-            document.getElementById('main-viewport').scrollTop = 0;
-        });
-    });
+    const results = viewport.querySelector('#market-results');
+    if (results) bindMarketResultEvents(results, viewport, false);
     bindOtherPlayerCard(viewport, () => renderSquadAndMarketView(viewport));
     bindLoanButtons(viewport, () => renderSquadAndMarketView(viewport));
     bindTransferNegotiationPanel(() => renderSquadAndMarketView(viewport));

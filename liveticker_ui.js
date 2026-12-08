@@ -93,7 +93,7 @@ function renderLiveTickerView(viewport) {
 
     const st = liveMatchState;
     const um = st.userMatch;
-    const leagueName = st.mode === 'intl' ? 'Länderspiele' : (GameState.leagues[st.userLeagueId]?.name || "Liga");
+    const leagueName = st.mode === 'intl' ? 'Länderspiele' : (st.mode === 'friendly' ? 'Testspiel' : (GameState.leagues[st.userLeagueId]?.name || "Liga"));
     const isCup = st.mode === 'cup';
 
     // Spieluhr-Anzeige
@@ -262,12 +262,12 @@ function renderLiveTickerView(viewport) {
     if (st.phase === 'FULLTIME') {
         fulltimeHtml = `
             <div class="bmh-box" style="background:var(--ib-green); color:#fff; border-color:var(--ibd-gold); text-align:center; padding:9px; margin-bottom:6px;">
-                <p style="font-size:0.82rem; color:var(--ic-gold); font-weight:bold;">🏁 SCHLUSSPFIFF • ${st.mode === 'league' ? st.matchday + '. SPIELTAG' : 'SPIEL'} BEENDET</p>
+                <p style="font-size:0.82rem; color:var(--ic-gold); font-weight:bold;">🏁 SCHLUSSPFIFF • ${st.mode === 'league' ? st.matchday + '. SPIELTAG' : (st.mode === 'friendly' ? 'TESTSPIEL' : 'SPIEL')} BEENDET</p>
                 <p style="font-size:0.68rem; margin:3px 0 7px 0;">
                     Wechsel: ${st.subsUsed}/${st.maxSubs} • Verletzungen: ${st.injuredIds.length} • Platzverweise: ${st.sentOffIds.length}
                 </p>
                 <button id="btn-finalize-live-md" class="bmh-btn gold-btn" style="width:100%; padding:9px; font-size:0.82rem;">
-                    ${st.mode === 'intl' ? '🌍 ERGEBNIS ÜBERNEHMEN ▶' : '🏢 SPIELTAG BEENDEN & INS BÜRO ▶'}
+                    ${st.mode === 'intl' ? '🌍 ERGEBNIS ÜBERNEHMEN ▶' : (st.mode === 'friendly' ? '📅 TESTSPIEL ABSCHLIESSEN & ZUM KALENDER ▶' : '🏢 SPIELTAG BEENDEN & INS BÜRO ▶')}
                 </button>
             </div>
         `;
@@ -299,6 +299,8 @@ function renderLiveTickerView(viewport) {
         `;
     } else if (st.activeSubTab === 'conference') {
         subContentHtml = buildConferenceHtml(st, leagueName);
+    } else if (st.activeSubTab === 'livetable' && st.mode === 'friendly') {
+        subContentHtml = `<div class="bmh-box" style="font-size:0.74rem;">⚽ Testspiel – es gibt keine Tabelle. Ergebnisse, Karten und Noten zählen nicht für die Saison; Verletzungen und Müdigkeit schon.</div>`;
     } else if (st.activeSubTab === 'livetable' && st.mode === 'intl') {
         subContentHtml = buildIntlLiveTableHtml(st);
     } else if (st.activeSubTab === 'livetable' && isCup) {
@@ -931,7 +933,7 @@ function buildFinishedMatchDetailHtml(m, seedKey, reportKey) {
 function buildConferenceHtml(st, leagueName) {
     const keys = Object.keys(st.leaguesMatches).filter(k => (st.leaguesMatches[k] || []).length > 0);
     if (!UI.liveConfLeagueId || !st.leaguesMatches[UI.liveConfLeagueId]) UI.liveConfLeagueId = st.confKey || st.userLeagueId;
-    const nameOf = (k) => k === NAT_LEAGUE_KEY ? `🌍 ${st.label}` : (GameState.leagues[k] ? `${COUNTRY_FLAGS[GameState.leagues[k].country || 'DE'] || ''} ${GameState.leagues[k].name}` : (GameState.cups && GameState.cups.comps[k] ? `${GameState.cups.comps[k].icon} ${GameState.cups.comps[k].name}` : k));
+    const nameOf = (k) => k === FRIENDLY_LIVE_KEY ? `⚽ ${st.label}` : k === NAT_LEAGUE_KEY ? `🌍 ${st.label}` : (GameState.leagues[k] ? `${COUNTRY_FLAGS[GameState.leagues[k].country || 'DE'] || ''} ${GameState.leagues[k].name}` : (GameState.cups && GameState.cups.comps[k] ? `${GameState.cups.comps[k].icon} ${GameState.cups.comps[k].name}` : k));
     const cur = getConfCurrentMinute(st);
     const matches = st.leaguesMatches[UI.liveConfLeagueId] || [];
     const goalsTotal = matches.reduce((s, m) => { const sc = getConfScore(m, cur); return s + sc.h + sc.a; }, 0);

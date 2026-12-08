@@ -127,7 +127,9 @@ const FOREIGN_SURNAMES = ["García", "Rossi", "Silva", "Dubois", "Novak", "Janse
 // HILFSFUNKTIONEN VEREINE (Datenbank- & Gast-Vereine)
 // ==========================================
 function getExtClub(id) {
-    return (GameState.cups && GameState.cups.extClubs && GameState.cups.extClubs[id]) || null;
+    return (GameState.cups && GameState.cups.extClubs && GameState.cups.extClubs[id])
+        || (GameState.friendlyExt && GameState.friendlyExt[id])          // v1.30: Testspiel-Gegner außerhalb der Datenbank
+        || null;
 }
 function isExtClub(id) {
     return Boolean(getExtClub(id));

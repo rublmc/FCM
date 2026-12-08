@@ -2,9 +2,9 @@
 // FC MANAGER 27 - MODUL: DATA & KONSTANTEN
 // ==========================================
 window.FCM_APP_STARTED = true;
-const GAME_VERSION = "1.29.0";
-const ASSET_VERSION = "39.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
-const GAME_BUILD_DATE = "04.12.2026";
+const GAME_VERSION = "1.30.0";
+const ASSET_VERSION = "40.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
+const GAME_BUILD_DATE = "08.12.2026";
 
 const FORMATIONS = {
     "4-4-2":   ["TW", "LV", "IV", "IV", "RV", "LM", "ZM", "ZM", "RM", "ST", "ST"],
@@ -487,6 +487,11 @@ const UI = {
     rosterSortBy: 'rating',
     rosterSortDir: 'desc',
     marketPosFilter: 'ALL',
+    marketExactPos: 'ALL',     // v1.30: Einzelposition (TW, LV, IV …)
+    marketNameSearch: '',      // v1.30: Namenssuche
+    marketScope: 'market',     // 'market' = nur Transfermarkt • 'all' = alle Spieler weltweit
+    marketAgeMin: '', marketAgeMax: '', marketMinRating: '', marketMaxFee: '', marketContractMax: '',
+    marketStatus: 'ALL', marketLeague: 'ALL', marketNat: 'ALL', marketLimit: 40, marketFiltersOpen: false,
     marketSortBy: 'rating',
     contractFilter: 'ALL',
     leagueSubTab: 'table',   // 'table' | 'fixtures' | 'scorers'
@@ -728,6 +733,31 @@ const COUNTRY_LABELS = { DE: "Deutschland", AT: "Österreich", CH: "Schweiz", FR
 const COUNTRY_FLAGS = { DE: "🇩🇪", AT: "🇦🇹", CH: "🇨🇭", FR: "🇫🇷", NL: "🇳🇱", IT: "🇮🇹", ES: "🇪🇸", EN: "🏴󠁧󠁢󠁥󠁮󠁧󠁿", PT: "🇵🇹", BE: "🇧🇪", TR: "🇹🇷", GR: "🇬🇷", NO: "🇳🇴", CZ: "🇨🇿", SK: "🇸🇰", UA: "🇺🇦", RU: "🇷🇺" , BR: "🇧🇷", SA: "🇸🇦", US: "🇺🇸" };
 // Länder ohne Startrecht im Europapokal (v1.25: auch alle Ligen außerhalb Europas)
 const UEFA_EXCLUDED = ['RU', 'BR', 'SA', 'US'];
+
+// ==========================================
+// v1.30: TESTSPIELE LIVE & MEHRTÄGIGE TRAININGSLAGER
+// ==========================================
+const FRIENDLY_LIVE_KEY = '__FRIENDLY';       // Schlüssel des Testspiels im Live-Ticker
+const FRIENDLY_MAX_SUBS = 11;                  // Testspiele: bis zu 11 Wechsel (Pflichtspiele: 5)
+const CAMP_DURATIONS = [3, 5, 7, 10, 14, 21];  // wählbare Dauer eines Trainingslagers in Tagen
+// Schwerpunkte: Trainingseinheiten (Vormittag/Nachmittag), die sich im Lager abwechseln
+const CAMP_FOCUS = {
+    kondition:    { icon: '🏃', label: 'Kondition',            units: [['kondition', 'technik'], ['spritzig', 'taktik'], ['kondition', 'spielform']] },
+    technik:      { icon: '⚽', label: 'Technik',              units: [['technik', 'torschuss'], ['technik', 'spielverh'], ['spielform', 'technik']] },
+    taktik:       { icon: '🧠', label: 'Taktik',               units: [['taktik', 'spielverh'], ['taktik', 'pressing'], ['taktik', 'standards']] },
+    defensiv:     { icon: '🛡️', label: 'Defensivarbeit',      units: [['zweikampf', 'taktik'], ['pressing', 'spielverh'], ['zweikampf', 'torwart']] },
+    offensiv:     { icon: '🎯', label: 'Offensivarbeit',       units: [['torschuss', 'technik'], ['spritzig', 'spielform'], ['torschuss', 'spielverh']] },
+    standards:    { icon: '🚩', label: 'Standardsituationen',  units: [['standards', 'torschuss'], ['standards', 'taktik'], ['technik', 'standards']] },
+    zusammenhalt: { icon: '🤝', label: 'Mannschaftszusammenhalt', units: [['spielform', 'frei'], ['taktik', 'spielform'], ['technik', 'frei']], mot: 0.8 },
+    regeneration: { icon: '🧘', label: 'Regeneration',         units: [['frische', 'technik'], ['frische', 'taktik'], ['frische', 'frei']] },
+    nachwuchs:    { icon: '🌱', label: 'Nachwuchsförderung',   units: [['technik', 'spielverh'], ['spielform', 'torschuss'], ['technik', 'zweikampf']], youth: 1.25 }
+};
+// Intensität: Trainingswirkung, Belastung, Verletzungsrisiko und Rhythmus der Regenerationstage
+const CAMP_INTENSITY = {
+    locker:   { label: 'Locker',   eff: 1.10, drain: 0.75, inj: 0.6, restEvery: 2, desc: 'weniger Verletzungen, gute Erholung, kleinere Fortschritte' },
+    normal:   { label: 'Normal',   eff: 1.25, drain: 1.00, inj: 1.0, restEvery: 3, desc: 'ausgewogene Entwicklung' },
+    intensiv: { label: 'Intensiv', eff: 1.40, drain: 1.30, inj: 1.6, restEvery: 4, desc: 'größte Wirkung, aber hohe Belastung und mehr Verletzungen' }
+};
 
 const WINTER_CAMPS = [
     {

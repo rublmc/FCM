@@ -2040,3 +2040,15 @@ html[data-theme="win31"] .pos-list small { color: #404040; }
 html[data-theme="win31"] .action-box, html[data-theme="win31"] .natctx-banner { background: #fff; border: 2px solid #000; }
 html[data-theme="win31"] .header-gear { border-color: #fff; }
 .menu-grid.compact.cols4 { grid-template-columns: repeat(4, 1fr); }
+
+/* v1.30: Trainingslager im Kalender */
+.camp-block { background: #eef4fb; border: 1px solid #2b6cb0; padding: 6px; margin-bottom: 8px; }
+.camp-card { background: #fff; border-left: 4px solid #2b6cb0; padding: 5px 6px; margin-top: 4px; font-size: 0.72rem; }
+.camp-card.running { border-left-color: var(--ib-gold, #c9a227); }
+.camp-card.done { border-left-color: #246b35; opacity: 0.9; }
+/* v1.30: Transfermarkt-Filter */
+.market-filter-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 6px; margin: 4px 0 6px 0; }
+.market-filter-grid label { font-size: 0.62rem; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.market-filter-grid input, .market-filter-grid select { font-size: 16px; padding: 4px; width: 100%; box-sizing: border-box; min-width: 0; }
+#market-name-search { font-size: 16px; width: 100%; box-sizing: border-box; padding: 7px; }
+@media (min-width: 700px) { .market-filter-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
