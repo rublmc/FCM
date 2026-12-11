@@ -437,13 +437,71 @@ function drawQualification(comp, year) {
     return { comp, year, groups, done: false };
 }
 
-function natGroupTable(teams, matches) {
+// v1.36: Gruppentabelle mit den echten Regeln:
+// UEFA (EM, Qualifikation): Punkte → direkter Vergleich (Punkte, Tordifferenz, Tore) → Tordifferenz → Tore → Weltrangliste
+// FIFA (WM-Endrunde):       Punkte → Tordifferenz → Tore → direkter Vergleich → Weltrangliste
+function natGroupTable(teams, matches, rule = null) {
     const rows = {};
     teams.forEach(c => { rows[c] = newTableRow(c, c); });
     matches.forEach(m => tableAddResult(rows, m[0], m[1], m[2], m[3]));
     const elo = GameState.intl.elo;
-    return finishTable(rows, (x, y) => elo[y.clubId] - elo[x.clubId])
-        .map(r => ({ c: r.clubId, sp: r.played, s: r.won, u: r.drawn, n: r.lost, gf: r.gf, ga: r.ga, pts: r.points }));
+    const uefa = rule ? rule === 'uefa' : teams.every(c => natConf(c) === 'UEFA');
+    const list = Object.values(rows).map(r => ({ ...r, gd: r.gf - r.ga }));
+    const h2h = (ids) => {
+        const set = new Set(ids), mini = {};
+        ids.forEach(c => { mini[c] = newTableRow(c, c); });
+        matches.forEach(m => { if (set.has(m[0]) && set.has(m[1])) tableAddResult(mini, m[0], m[1], m[2], m[3]); });
+        Object.values(mini).forEach(r => { r.gd = r.gf - r.ga; });
+        return mini;
+    };
+    const overall = (a, b) => b.gd - a.gd || b.gf - a.gf;
+    let sorted;
+    if (uefa) {
+        list.sort((a, b) => b.points - a.points);
+        sorted = [];
+        for (let i = 0; i < list.length;) {
+            let j = i;
+            while (j < list.length && list[j].points === list[i].points) j++;
+            const block = list.slice(i, j);
+            if (block.length > 1) {
+                const mini = h2h(block.map(r => r.clubId));
+                block.sort((a, b) => {
+                    const x = mini[a.clubId], y = mini[b.clubId];
+                    return y.points - x.points || y.gd - x.gd || y.gf - x.gf || overall(a, b) || (elo[b.clubId] || 0) - (elo[a.clubId] || 0);
+                });
+            }
+            sorted.push(...block);
+            i = j;
+        }
+    } else {
+        sorted = list.sort((a, b) => {
+            const r = b.points - a.points || overall(a, b);
+            if (r) return r;
+            const mini = h2h([a.clubId, b.clubId]);
+            return mini[b.clubId].points - mini[a.clubId].points || (elo[b.clubId] || 0) - (elo[a.clubId] || 0);
+        });
+    }
+    return sorted.map(r => ({ c: r.clubId, sp: r.played, s: r.won, u: r.drawn, n: r.lost, gf: r.gf, ga: r.ga, pts: r.points }));
+}
+
+// v1.36: Elfmeterschießen mit realistischem Ergebnis (z. B. 4:3, 6:5 n. 5 + Sudden Death). winner = 'h' | 'a'
+function natShootoutScore(winner, d = 0) {
+    for (let guard = 0; guard < 50; guard++) {
+        const ph = natClamp(0.76 + d * 0.01, 0.6, 0.9), pa = natClamp(0.76 - d * 0.01, 0.6, 0.9);
+        let h = 0, a = 0, nh = 0, na = 0;
+        while (true) {
+            if (Math.random() < ph) h++; nh++;
+            if (nh <= 5 && (h > a + (5 - na) || a > h + (5 - nh))) break;
+            if (Math.random() < pa) a++; na++;
+            if (nh <= 5 && na <= 5 && (h > a + (5 - na) || a > h + (5 - nh))) break;
+            if (nh >= 5 && na >= 5 && nh === na && h !== a) break;
+            if (nh > 15) break;
+        }
+        if (h === a) continue;
+        const w = h > a ? 'h' : 'a';
+        return w === winner ? `${h}:${a}` : `${a}:${h}`;
+    }
+    return winner === 'h' ? '5:4' : '4:5';
 }
 
 const natAttackW = (pos) => (ATTACK_WEIGHTS[pos] || ({ ST: 5, LA: 4, RA: 4, OM: 4, LM: 3, RM: 3, ZM: 3, DM: 1.5, LV: 1.2, RV: 1.2, IV: 1, TW: 0.02 })[pos] || 1);
@@ -480,6 +538,7 @@ function natPlayMatch(h, a, ctx) {
         hg += poissonSample(lh * 0.33, 11); ag += poissonSample(la * 0.33, 11);
         if (hg === ag) pens = Math.random() < 0.5 + natClamp(d * 0.08, -0.15, 0.15) ? 'h' : 'a';
     }
+    const ps = pens ? natShootoutScore(pens, d) : null;
     // Torschützen (nur Spieler auf dem Platz, gewichtet nach der Position, auf der sie spielen)
     const scorers = [];
     const field = (X) => X.slots.filter(x => x.p && x.pos !== 'TW');
@@ -489,7 +548,7 @@ function natPlayMatch(h, a, ctx) {
     for (let i = 0; i < ag; i++) { const p = pick(A); if (p) scorers.push(['a', p.name, 1 + Math.floor(Math.random() * maxMin), p.id]); }
     scorers.sort((x, y) => x[2] - y[2]);
     const apps = (X) => X.xi.map(p => ({ p, mins: 90 })).concat(X.bench.slice(0, 3).map(p => ({ p, mins: 25 })));
-    return natFinishMatch(h, a, ctx, { hg, ag, et, pens, scorers, appsH: apps(H), appsA: apps(A) });
+    return natFinishMatch(h, a, ctx, { hg, ag, et, pens, ps, scorers, appsH: apps(H), appsA: apps(A) });
 }
 
 // Ergebnis verbuchen (Weltrangliste, Einsätze, Tore, Bilanz) – für simulierte UND live gespielte Länderspiele
@@ -509,7 +568,7 @@ function natFinishMatch(h, a, ctx, res) {
     }
     if (ctx.scorerTable) scorers.forEach(s2 => { const nat = s2[0] === 'h' ? h : a; const key = s2[1] + '|' + nat; ctx.scorerTable[key] = (ctx.scorerTable[key] || 0) + 1; });
     if (t.user && (t.user.nat === h || t.user.nat === a)) natRecordUserGame(h, a, hg, ag, pens);
-    return { h, a, hg, ag, et, pens, sc: scorers.map(s2 => [s2[0], s2[1], s2[2]]) };
+    return { h, a, hg, ag, et, pens, ps: res.ps || null, sc: scorers.map(s2 => [s2[0], s2[1], s2[2]]) };
 }
 
 function natApplyAppearance(p, mins, ctx) {
@@ -712,7 +771,12 @@ function natPlayWindow(w, wi, silent) {
 
 function natResultLine(r) {
     const sc = (r.sc || []).map(s => `${s[1]} ${s[2]}'`).join(', ');
-    return `${natName(r.h)} ${r.hg}:${r.ag}${r.pens ? ` (n.E. ${r.pens === 'h' ? natName(r.h) : natName(r.a)})` : ''} ${natName(r.a)}${sc ? ` – ${sc}` : ''}`;
+    return `${natName(r.h)} ${r.hg}:${r.ag}${natKoSuffix(r)} ${natName(r.a)}${sc ? ` – ${sc}` : ''}`;
+}
+// „n.V.“ bzw. „i.E. 4:3“ hinter dem Ergebnis
+function natKoSuffix(r) {
+    if (r.pens) return ` (i.E. ${r.ps || (r.pens === 'h' ? 'Sieg ' + natName(r.h) : 'Sieg ' + natName(r.a))})`;
+    return r.et ? ' n.V.' : '';
 }
 
 // ---------- Qualifikation abschließen & Turnier auslosen ----------
@@ -729,7 +793,7 @@ function natCreateTournament(silent) {
     const q = t.quali;
     const key = `${q.comp}${q.year}`;
     const hostCfg = NAT_TOURNAMENT_HOSTS[key] || { hosts: [], guaranteed: [] };
-    const tables = q.groups.map(g => natGroupTable(g.t, g.m));
+    const tables = q.groups.map(g => natGroupTable(g.t, g.m, 'uefa'));
     const winners = tables.map(tb => tb[0]);
     const runners = tables.map(tb => tb[1]);
     const thirds = tables.map(tb => tb[2]).filter(Boolean);
@@ -857,7 +921,7 @@ function natPlayTourStage(silent = false) {
             tour.winner = results[0] ? results[0].w : null;
         }
     }
-    tour.res[stage] = results.map(r => { const o = { ...r }; delete o.et; return o; });
+    tour.res[stage] = results.map(r => ({ ...r }));         // v1.36: „n.V.“ bleibt für die Anzeige erhalten
     tour.stage++;
     if (tour.stage >= tour.stages.length) natFinalizeTournament(silent);
     return results;
@@ -890,7 +954,7 @@ function natTourUserPairing(tour) {
 }
 
 function natTourBuildKo(tour) {
-    const tables = tour.groups.map(g => ({ n: g.n, rows: natGroupTable(g.t, g.m) }));
+    const tables = tour.groups.map(g => ({ n: g.n, rows: natGroupTable(g.t, g.m, tour.comp === 'EM' ? 'uefa' : 'fifa') }));
     const nThird = tour.comp === 'EM' ? 4 : 8;
     const rank = (list) => [...list].sort((x, y) => y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf);
     const winners = rank(tables.map(tb => ({ ...tb.rows[0], grp: tb.n })));
@@ -971,7 +1035,7 @@ function natFinalizeTournament(silent) {
         } else if (got <= expected - 2 || (got < expected && Math.random() < 0.4)) t.vac.push(c);
     });
     if (!silent) {
-        const lines = [`🏆 ${natName(tour.winner)} gewinnt die ${tour.name}${runnerUp ? ` (Finale gegen ${natName(runnerUp)}: ${finalRes.hg}:${finalRes.ag}${finalRes.pens ? ' n.E.' : ''})` : ''}.`];
+        const lines = [`🏆 ${natName(tour.winner)} gewinnt die ${tour.name}${runnerUp ? ` (Finale gegen ${natName(runnerUp)}: ${finalRes.hg}:${finalRes.ag}${natKoSuffix(finalRes)})` : ''}.`];
         if (entry.top) lines.push(`👟 Torschützenkönig: ${entry.top[0]} (${natName(entry.top[1])}) mit ${entry.top[2]} Toren`);
         const follow = userNat || intlFollowNat();
         if (tour.teams.includes(follow)) lines.push(`${natName(follow)}: ${NAT_STAGE_SHORT[tour.elim[follow] || 'g']}`);
@@ -1319,7 +1383,7 @@ function buildIntlGamesHtml() {
                     <strong style="font-size:0.78rem;">${t.quali.comp}-QUALIFIKATION ${t.quali.year}</strong>
                     <select id="intl-group-select" class="bmh-select" style="margin-bottom:0; width:auto; font-size:0.66rem; padding:2px;">${t.quali.groups.map(x => `<option value="${x.n}" ${x.n === gName ? 'selected' : ''}>Gruppe ${x.n}</option>`).join('')}</select>
                 </div>
-                ${natGroupTableHtml(natGroupTable(g.t, g.m), code, t.quali.comp === 'EM' ? 2 : 1, true)}
+                ${natGroupTableHtml(natGroupTable(g.t, g.m, 'uefa'), code, t.quali.comp === 'EM' ? 2 : 1, true)}
                 <p style="font-size:0.58rem; color:#555; margin-top:3px;">${t.quali.comp === 'EM' ? 'Gruppensieger und -zweite sowie die 4 besten Dritten fahren zur EM.' : 'Die 10 Gruppensieger und die 6 besten Zweiten fahren zur WM.'}</p>
                 ${open.length ? `<p style="font-size:0.62rem; margin-top:4px;"><strong>Offen:</strong> ${open.map(m => `${natName(m[0])} – ${natName(m[1])}`).join(' • ')}</p>` : ''}
             </div>`;
@@ -1365,18 +1429,18 @@ function buildIntlTourHtml() {
     const groupsHtml = tour.groups.map(g => `
         <div class="intl-group-card">
             <strong>Gruppe ${g.n}</strong>
-            ${natGroupTableHtml(natGroupTable(g.t, g.m), u || intlFollowNat(), 2, true)}
+            ${natGroupTableHtml(natGroupTable(g.t, g.m, tour.comp === 'EM' ? 'uefa' : 'fifa'), u || intlFollowNat(), 2, true)}
         </div>`).join('');
     const koHtml = tour.stages.filter(s => !s.startsWith('g') && (tour.ko[s] || tour.res[s])).map(s => {
         const res = tour.res[s];
         return `<div class="bmh-box" style="padding:6px;"><strong style="font-size:0.74rem;">${NAT_STAGE_LABEL[s]}</strong> <span style="font-size:0.58rem; color:#555;">${formatGameDate(natTourDate(tour, s))}</span>
-            <table class="bmh-table finance-table"><tbody>${(res || tour.ko[s].map(p => ({ h: p[0], a: p[1] }))).map(r => `<tr style="${(r.h === u || r.a === u) ? 'background:#fff3bf;' : ''}"><td>${natFlagSvg(r.h, 9)} ${r.w === r.h ? `<strong>${natName(r.h)}</strong>` : natName(r.h)}</td><td style="text-align:center; white-space:nowrap;">${r.hg !== undefined ? `<strong>${r.hg}:${r.ag}</strong>${r.pens ? ' n.E.' : ''}` : '–'}</td><td style="text-align:right;">${r.w === r.a ? `<strong>${natName(r.a)}</strong>` : natName(r.a)} ${natFlagSvg(r.a, 9)}</td></tr>`).join('')}</tbody></table></div>`;
+            <table class="bmh-table finance-table"><tbody>${(res || tour.ko[s].map(p => ({ h: p[0], a: p[1] }))).map(r => `<tr style="${(r.h === u || r.a === u) ? 'background:#fff3bf;' : ''}"><td>${natFlagSvg(r.h, 9)} ${r.w === r.h ? `<strong>${natName(r.h)}</strong>` : natName(r.h)}</td><td style="text-align:center; white-space:nowrap;">${r.hg !== undefined ? `<strong>${r.hg}:${r.ag}</strong>${natKoSuffix(r)}` : '–'}</td><td style="text-align:right;">${r.w === r.a ? `<strong>${natName(r.a)}</strong>` : natName(r.a)} ${natFlagSvg(r.a, 9)}</td></tr>`).join('')}</tbody></table></div>`;
     }).join('');
     const scorers = Object.entries(tour.scorers).sort((a, b) => b[1] - a[1]).slice(0, 8);
     const last = intlLastStageResults && intlLastStageResults.length ? `
         <div class="match-report-card">
             <p style="color:var(--ic-gold); font-weight:bold; font-size:0.76rem;">📋 ERGEBNISSE: ${intlLastStageResults.label}</p>
-            <div class="match-events-list">${intlLastStageResults.filter(r => r.h === u || r.a === u).map(r => `<strong>${natResultLine(r)}</strong>`).join('<br>')}${intlLastStageResults.filter(r => r.h !== u && r.a !== u).slice(0, 24).map(r => `<br>${natName(r.h)} ${r.hg}:${r.ag}${r.pens ? ' n.E.' : ''} ${natName(r.a)}`).join('')}</div>
+            <div class="match-events-list">${intlLastStageResults.filter(r => r.h === u || r.a === u).map(r => `<strong>${natResultLine(r)}</strong>`).join('<br>')}${intlLastStageResults.filter(r => r.h !== u && r.a !== u).slice(0, 24).map(r => `<br>${natName(r.h)} ${r.hg}:${r.ag}${natKoSuffix(r)} ${natName(r.a)}`).join('')}</div>
         </div>` : '';
     return `
         <div class="bmh-box" style="padding:8px; background:var(--ib-dark1); color:#fff; border-color:var(--ibd-gold);">

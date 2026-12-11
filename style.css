@@ -2169,3 +2169,12 @@ html[data-theme="win31"] .chron-legend, html[data-theme="win31"] .chron-story.bi
 .lg-bar i { display: block; height: 100%; background: #e5b822; }
 .lg-bar.over i { background: #c92a2a; }
 .nlz-stars { font-size: 0.7rem; color: #2b8a3e; letter-spacing: 1px; }
+
+/* v1.36: Spieltags-Inszenierung */
+.ticker-item.drama { background: #fff3bf; border-left: 3px solid #e5b822; font-weight: bold; }
+.goal-flash { display: flex; flex-direction: column; align-items: center; padding: 4px 6px; margin-bottom: 4px; border: 2px solid #e5b822; animation: goalPulse 0.7s ease-in-out 3; }
+.goal-flash.mine { background: #e5b822; color: #111; } .goal-flash.opp { background: #a82424; color: #fff; border-color: #ff8787; }
+.goal-flash strong { font-size: 0.86rem; letter-spacing: 0.5px; } .goal-flash span { font-size: 0.64rem; }
+@keyframes goalPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+.ana-headline { font-size: 0.92rem; font-weight: bold; color: #ffe066; text-align: center; margin-bottom: 4px; }
+.ana-box.light .ana-headline { color: #8a5a00; }

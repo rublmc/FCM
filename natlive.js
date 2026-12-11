@@ -87,7 +87,7 @@ function natLiveResolveQueue() {
 }
 function natLiveResultToRes(lr) {
     const conv = (list) => (list || []).map(x => ({ p: natPlayerById(x.id), mins: x.mins })).filter(x => x.p);
-    return { hg: lr.hg, ag: lr.ag, et: lr.et, pens: lr.pens, scorers: lr.scorers, appsH: conv(lr.appsH), appsA: conv(lr.appsA) };
+    return { hg: lr.hg, ag: lr.ag, et: lr.et, pens: lr.pens, ps: lr.ps || null, scorers: lr.scorers, appsH: conv(lr.appsH), appsA: conv(lr.appsA) };
 }
 
 // ---------- Umschalten auf die Nationalmannschaft ----------
@@ -302,7 +302,8 @@ function natLiveMatchToRes(lm, st, isUser) {
         const lu = getAiLineup(pid);
         return lu.xi.filter(x => x.p).map(x => ({ id: x.p.id, mins: 90 })).concat(lu.bench.filter(p => p.pos !== 'TW').slice(0, 3).map(p => ({ id: p.id, mins: 25 })));
     };
-    return { hg: lm.homeGoals, ag: lm.awayGoals, et: Boolean(lm.et), pens, scorers, appsH: sideApps(lm.homeId), appsA: sideApps(lm.awayId) };
+    const ps = pens && typeof lm.pens === 'string' && lm.pens.includes(':') ? lm.pens : null;
+    return { hg: lm.homeGoals, ag: lm.awayGoals, et: Boolean(lm.et), pens, ps, scorers, appsH: sideApps(lm.homeId), appsA: sideApps(lm.awayId) };
 }
 
 // K.-o.-Spiele in der Konferenz: Unentschieden nach 90 Minuten -> Verlängerung/Elfmeter auswürfeln
@@ -320,7 +321,7 @@ function natDecideKoConference(lm) {
     } else {
         const homeWins = Math.random() < 0.5 + clampNum(d * 0.06, -0.12, 0.12);
         lm.winnerId = homeWins ? lm.homeId : lm.awayId;
-        lm.pens = homeWins ? '5:4' : '4:5';
+        lm.pens = natShootoutScore(homeWins ? 'h' : 'a', d * 10);     // v1.36: echtes Elfmeter-Ergebnis statt immer 5:4
     }
 }
 
@@ -390,7 +391,7 @@ function buildIntlLiveTableHtml(st) {
     return groups.map(g => {
         const ms = g.m.map(m => m.slice());
         live.forEach(lm => { const h = natCodeOfPid(lm.homeId), a = natCodeOfPid(lm.awayId); if (g.t.includes(h)) ms.push([h, a, lm.homeGoals, lm.awayGoals]); });
-        const tab = natGroupTable(g.t, ms);
+        const tab = natGroupTable(g.t, ms, tour.comp === 'EM' ? 'uefa' : 'fifa');
         return `<div class="bmh-box" style="padding:6px;"><h3 style="font-size:0.78rem; color:var(--ic-green); margin-bottom:4px;">📊 LIVE-TABELLE GRUPPE ${g.n}</h3>${natGroupTableHtml(tab, c.me, 2, true)}</div>`;
     }).join('');
 }

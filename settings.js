@@ -12,6 +12,7 @@ const SETTINGS_DEFAULTS = {
     weekPlan: 'needed',  // v1.33: Wochenplanung: 'always' | 'needed' | 'co'
     matchPrep: 'always', // v1.33: Spielvorbereitung: 'always' | 'needed' | 'co'
     coLineup: false,     // v1.33: Co-Trainer stellt vor jedem Spiel auf (mit Rotation)
+    dramaSlow: true,     // v1.36: knappe Schlussphase im Ticker langsamer
     difficulty: 'normal',  // 'easy' | 'normal' | 'hard'
     theme: 'classic',      // Erscheinungsbild: 'classic' | 'win31'
     openSections: {}       // aufgeklappte Abschnitte in den Einstellungen
@@ -218,6 +219,10 @@ function buildSettingsHtml() {
             <div><strong>🧑‍🏫 Co-Trainer stellt auf</strong><br><span>Vor jedem Spiel stellt der Co-Trainer die beste Elf auf und schont müde Spieler</span></div>
             ${toggle('set-colineup', Boolean(s.coLineup))}
         </div>
+        <div class="setting-row">
+            <div><strong>🐢 Schlussphase in Zeitlupe</strong><br><span>Bei knappem Spielstand läuft der Live-Ticker ab der 85. Minute langsamer (nur bei 2x/4x)</span></div>
+            ${toggle('set-dramaslow', s.dramaSlow !== false)}
+        </div>
         <p style="font-size:0.6rem; color:#555;">Das Training plant der Co-Trainer unter 🏋️ TRAINING („Co-Trainer“).</p>`;
     const themeBody = `
         <div class="theme-grid">
@@ -259,6 +264,8 @@ function bindSettings(rerender) {
     if (wpS) wpS.addEventListener('change', (e) => { setSetting('weekPlan', e.currentTarget.value); rerender(); });
     const mpS = document.getElementById('set-matchprep');
     if (mpS) mpS.addEventListener('change', (e) => { setSetting('matchPrep', e.currentTarget.value); rerender(); });
+    const dsS = document.getElementById('set-dramaslow');
+    if (dsS) dsS.addEventListener('click', () => { setSetting('dramaSlow', getSetting('dramaSlow') === false); rerender(); });
     const clS = document.getElementById('set-colineup');
     if (clS) clS.addEventListener('click', () => { setSetting('coLineup', !getSetting('coLineup')); rerender(); });
     const tn = document.getElementById('set-trnews');

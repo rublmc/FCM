@@ -114,6 +114,7 @@ function liveTacticTick(minLabel, userHome) {
     const heat = (um.weather === 'heat' ? 1.15 : 1) * (wx && wx.key === 'heat' ? 1 : 1);
     const et = min > 90 ? 1.2 : 1;
     recordAnalysisMinute(st, mp);
+    liveDramaTick(minLabel, st, mp);                    // v1.36: Spieltags-Inszenierung
     // 1. Kondition der eigenen Spieler
     const ids = onPitchUserIds();
     ids.forEach(id => {
@@ -162,6 +163,8 @@ function liveTacticTick(minLabel, userHome) {
     }
     // Müder Gegner lässt Räume
     if (mp.oppStam < 62) own *= 1 + (62 - mp.oppStam) * 0.006;
+    const sg = liveSurgeMult(st, mp);                   // v1.36: Druckphasen
+    own *= sg.own; opp *= sg.opp;
     // 4. Ballgewinne (Statistik + Ticker)
     const myKey = userHome ? 'homeBallWins' : 'awayBallWins';
     const oppKey = userHome ? 'awayBallWins' : 'homeBallWins';
@@ -236,6 +239,7 @@ function buildLiveMiniPitchHtml(st) {
     const press = PRESSING_LEVELS[getPressing()];
     return `
         <div class="mini-pitch-wrap">
+            ${buildGoalFlashHtml(st)}
             <svg class="mini-pitch" viewBox="0 0 100 60" preserveAspectRatio="none" aria-label="Mini-Spielfeld">
                 <defs><marker id="mpArrow" markerWidth="5" markerHeight="5" refX="3" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5 z" fill="${fresh && !mp.scene.mine ? '#ff8787' : '#ffe066'}"/></marker></defs>
                 <rect x="0" y="0" width="100" height="60" fill="#2f7d3c"/>
@@ -338,7 +342,7 @@ function buildMatchAnalysis(st) {
     if (won) verdict = { ic: '✅', t: 'Matchplan aufgegangen' };
     else if (gf === ga) verdict = { ic: '➖', t: sf > sa + 2 ? 'Mehr vom Spiel, aber nur ein Remis' : 'Ausgeglichenes Spiel' };
     else verdict = sf > sa + 2 ? { ic: '🍀', t: 'Pech – die besseren Chancen, aber verloren' } : { ic: '❌', t: 'Matchplan gescheitert' };
-    return { buckets, bw, poss, sf, sa, gf, ga, lateStam: lateStam ? Math.round(lateStam) : null, reasons: reasons.slice(0, 6), verdict, press: getPressing() };
+    return { headline: buildMatchHeadline(st), buckets, bw, poss, sf, sa, gf, ga, lateStam: lateStam ? Math.round(lateStam) : null, reasons: reasons.slice(0, 6), verdict, press: getPressing() };
 }
 
 function buildMatchAnalysisHtml(an, dark = true) {
@@ -347,6 +351,7 @@ function buildMatchAnalysisHtml(an, dark = true) {
     const bar = (v, col) => `<i style="height:${Math.round((v / maxS) * 26) + (v ? 2 : 0)}px; background:${col};"></i>`;
     return `
         <div class="ana-box ${dark ? '' : 'light'}">
+            ${an.headline ? `<div class="ana-headline">${an.headline.ic} ${escHtml(an.headline.t)}</div>` : ''}
             <strong class="ana-title">📊 SPIELANALYSE • ${an.verdict.ic} ${an.verdict.t}</strong>
             <div class="ana-grid">
                 ${an.buckets.map(b => `
@@ -694,4 +699,200 @@ function renderMatchPrepView(viewport) {
     document.getElementById('btn-prep-go').addEventListener('click', () => startLiveMatchday(true));
     document.getElementById('prep-mode').addEventListener('change', (e) => { setSetting('matchPrep', e.currentTarget.value); setStatus('Einstellung gespeichert.'); });
     renderHeader();
+}
+
+// ==========================================
+// v1.36 – PAKET 4: SPIELTAGS-INSZENIERUNG
+// • Atmosphäre vor dem Anpfiff: Derby, Spitzenspiel, Abstiegskampf, Pokal-K.-o., Finale – mit Choreo & Stimmung
+// • Nachspielzeit-Anzeige, Schlussphase (80.), Druckphasen (wer drückt, bekommt kurz mehr Chancen)
+// • Tor-Inszenierung: Einblendung auf dem Mini-Spielfeld, Last-Minute-Tore, Ausgleich, Führungswechsel, Comeback, VAR-Check
+// • Schlussphase in Zeitlupe (Einstellung): bei knappem Spielstand läuft der Ticker ab der 85. Minute langsamer
+// • Schlagzeile nach dem Abpfiff (Last-Minute-Sieg, Comeback, Zittersieg, Kantersieg …)
+// ==========================================
+function liveScoreFor(st) {
+    const um = st.userMatch;
+    const home = um.homeId === GameState.activeClubId;
+    return { my: home ? um.homeGoals : um.awayGoals, opp: home ? um.awayGoals : um.homeGoals, home };
+}
+function liveIsLate(st) {
+    if (!st) return false;
+    if (st.etStage) return st.minute >= 115;
+    return st.phase === 'SECOND_HALF' && st.minute >= 85;
+}
+function liveMinuteText(st) {
+    if (st.phase === 'SECOND_HALF' && !st.etStage && st.minute >= 90 && st.stoppageElapsed) return `90.+${st.stoppageElapsed}`;
+    if (st.phase === 'FIRST_HALF' && st.minute >= 45 && st.stoppageElapsed) return `45.+${st.stoppageElapsed}`;
+    return `${st.minute}.`;
+}
+
+// Bedeutung des Spiels (für Atmosphäre und Lautstärke)
+function liveMatchStakes(st) {
+    const um = st.userMatch;
+    const uid = GameState.activeClubId;
+    const oppId = um.homeId === uid ? um.awayId : um.homeId;
+    const out = { derby: false, top: false, title: false, relegation: false, cupKo: false, final: false, label: [] };
+    try { out.derby = typeof isDerby === 'function' && isDerby(uid, oppId); } catch (e) { /* ignorieren */ }
+    if (st.mode === 'league' && GameState.clubs[oppId]) {
+        const lid = GameState.clubs[uid].leagueId;
+        const tb = computeLeagueStandings(lid);
+        const n = tb.length, me = tb.findIndex(r => r.clubId === uid) + 1, op = tb.findIndex(r => r.clubId === oppId) + 1;
+        const total = getLeagueTotalMatchdays(lid), md = st.matchday || GameState.meta.matchday;
+        if (md >= 5 && me && op && me <= 4 && op <= 4) out.top = true;
+        if (md >= total - 5) {
+            if (me <= 2) out.title = true;
+            if (me >= n - 3) out.relegation = true;
+        }
+    }
+    if (st.cupCtx) {
+        out.cupKo = true;
+        if (st.cupCtx.final || (st.cupCtx.compId && GameState.cups && GameState.cups.comps[st.cupCtx.compId] && GameState.cups.comps[st.cupCtx.compId].rounds[st.cupCtx.roundIdx].stage === 'final')) out.final = true;
+    }
+    return out;
+}
+
+function liveKickoffAtmosphere(st) {
+    if (!st || !st.userMatch || st.mode === 'friendly') return;
+    const mp = ensureLiveMp(st);
+    const um = st.userMatch;
+    const home = um.homeId === GameState.activeClubId;
+    const myName = home ? um.homeName : um.awayName, oppName = home ? um.awayName : um.homeName;
+    const s = liveMatchStakes(st);
+    mp.stakes = s;
+    const lines = [];
+    if (s.final) lines.push(`🏆 FINALE! Das Stadion bebt – beide Kurven zeigen riesige Choreografien. Nur einer darf heute den Pokal in die Höhe stemmen.`);
+    else if (s.derby) lines.push(`🔥 DERBY! ${home ? `Die Heimkurve hüllt das Stadion in die Farben von ${myName}` : `Der Gästeblock ist ausverkauft – ${myName} wird lautstark unterstützt`}. Es geht um die Vorherrschaft in der Stadt!`);
+    else if (s.top) lines.push(`⭐ SPITZENSPIEL! ${myName} gegen ${oppName} – das Topspiel des Spieltags. Ausverkauftes Haus, die Kameras sind live dabei.`);
+    else if (s.cupKo) lines.push(`🏆 K.-o.-Spiel: Heute gibt es kein Morgen – wer verliert, ist raus.`);
+    if (s.title) lines.push(`👑 Im Titelkampf zählt jetzt jeder Punkt – die Fans spüren es.`);
+    if (s.relegation) lines.push(`😬 Abstiegskampf! Die Nervosität ist auf den Rängen zu spüren – jeder Ballverlust wird mit einem Raunen quittiert.`);
+    if (!lines.length && home && Math.random() < 0.5) lines.push(pickOne([`🎶 Die Kurve stimmt die Vereinshymne an – Gänsehaut beim Einlaufen.`, `🏟️ Gute Stimmung im Stadion, die Fans empfangen ${myName} mit lautem Applaus.`, `🎉 Wechselgesänge zwischen den Tribünen – das Publikum ist bereit.`]));
+    lines.forEach(t => addLiveTickerEntry("1'", 'system', 'drama', t));
+    if (lines.length && typeof SoundFX !== 'undefined' && SoundFX.bump) SoundFX.bump(s.final || s.derby || s.top ? 0.8 : 0.4);
+}
+
+// Jede Minute (aus liveTacticTick): Nachspielzeit, Schlussphase, Druckphasen, Zeitlupe
+function liveDramaTick(minLabel, st, mp) {
+    const sc = liveScoreFor(st);
+    const diff = sc.my - sc.opp;
+    const um = st.userMatch;
+    const home = sc.home;
+    const myName = home ? um.homeName : um.awayName, oppName = home ? um.awayName : um.homeName;
+    // Nachspielzeit
+    if (st.phase === 'FIRST_HALF' && st.minute === 45 && !mp.ann1) {
+        mp.ann1 = true;
+        addLiveTickerEntry("45'", 'system', 'drama', `⏱️ Der vierte Offizielle hebt die Tafel: +${st.stoppage1} Minute${st.stoppage1 === 1 ? '' : 'n'} Nachspielzeit.`);
+    }
+    if (st.phase === 'SECOND_HALF' && !st.etStage && st.minute === 90 && !mp.ann2) {
+        mp.ann2 = true;
+        const extra = Math.abs(diff) <= 1 ? (diff === 0 ? ' Reicht es noch für den Lucky Punch?' : (diff > 0 ? ` ${myName} muss noch ${st.stoppage2} Minuten zittern!` : ` Für ${myName} bleiben noch ${st.stoppage2} Minuten!`)) : '';
+        addLiveTickerEntry("90'", 'system', 'drama', `⏱️ +${st.stoppage2} Minuten Nachspielzeit!${extra}`);
+        if (Math.abs(diff) <= 1 && SoundFX.bump) SoundFX.bump(0.6);
+    }
+    // Schlussphase
+    if (st.phase === 'SECOND_HALF' && !st.etStage && st.minute === 80 && !mp.ann80 && Math.abs(diff) <= 1) {
+        mp.ann80 = true;
+        addLiveTickerEntry("80'", 'system', 'drama', diff === 0 ? `🔥 Schlussphase! Noch zehn Minuten beim Stand von ${um.homeGoals}:${um.awayGoals} – wer setzt den entscheidenden Stich?`
+            : (diff > 0 ? `🔥 Schlussphase! ${myName} führt knapp – jetzt die Nerven behalten.` : `🔥 Schlussphase! ${myName} liegt zurück – alles nach vorne!`));
+    }
+    // Druckphasen
+    const min = st.minute || 0;
+    if (mp.mom > 52) { mp.runMe = (mp.runMe || 0) + 1; mp.runOpp = 0; }
+    else if (mp.mom < -52) { mp.runOpp = (mp.runOpp || 0) + 1; mp.runMe = 0; }
+    else { mp.runMe = 0; mp.runOpp = 0; }
+    if (min - (mp.lastSurge || -20) >= 12 && st.phase !== 'HALFTIME') {
+        if (mp.runMe >= 4) {
+            mp.lastSurge = min; mp.surge = { mine: true, until: min + 5 };
+            addLiveTickerEntry(minLabel, 'system', 'drama', pickOne([`📣 Druckphase! ${myName} schnürt den Gegner ein – die Fans peitschen ihre Mannschaft nach vorne.`, `📣 Jetzt brennt es lichterloh vor dem Tor von ${oppName}! Ecke um Ecke, Angriff um Angriff.`, `📣 ${myName} drückt – das Stadion steht, es liegt etwas in der Luft!`]));
+            if (SoundFX.bump) SoundFX.bump(0.7);
+        } else if (mp.runOpp >= 4) {
+            mp.lastSurge = min; mp.surge = { mine: false, until: min + 5 };
+            addLiveTickerEntry(minLabel, 'system', 'drama', pickOne([`😰 ${oppName} drückt gewaltig – ${myName} kommt kaum noch aus der eigenen Hälfte.`, `😰 Dauerdruck von ${oppName}! Jetzt heißt es dagegenhalten – oder umstellen?`]));
+        }
+    }
+    // Zeitlupe in der Schlussphase
+    const drama = getSetting('dramaSlow') !== false && ((st.phase === 'SECOND_HALF' && !st.etStage && st.minute >= 85 && Math.abs(diff) <= 1) || (st.etStage && st.minute >= 115));
+    if (drama && !mp.slowOn && (st.speed || 1) > 1) {
+        mp.slowOn = true;
+        if (liveTickerTimer) startLiveTickerTimer();
+        addLiveTickerEntry(minLabel, 'system', 'drama', '🐢 Knappe Schlussphase – der Ticker läuft jetzt langsamer. (Einstellungen → Co-Trainer & Tempo)');
+    } else if (!drama && mp.slowOn) {
+        mp.slowOn = false;
+        if (liveTickerTimer) startLiveTickerTimer();
+    }
+    // Spielverlauf merken (für die Schlagzeile)
+    mp.maxDef = Math.max(mp.maxDef || 0, -diff);
+    mp.maxLead = Math.max(mp.maxLead || 0, diff);
+}
+function liveSurgeMult(st, mp) {
+    if (!mp.surge || (st.minute || 0) > mp.surge.until) return { own: 1, opp: 1 };
+    return mp.surge.mine ? { own: 1.08, opp: 1 } : { own: 1, opp: 1.08 };
+}
+
+// Nach jedem Tor im eigenen Spiel (side = 'home' | 'away')
+function liveGoalDrama(minLabel, side) {
+    const st = liveMatchState;
+    if (!st || !st.userMatch) return;
+    const mp = ensureLiveMp(st);
+    const um = st.userMatch;
+    const userSide = um.homeId === GameState.activeClubId ? 'home' : 'away';
+    const mine = side === userSide;
+    const sc = liveScoreFor(st);
+    const diff = sc.my - sc.opp;
+    const prevDiff = diff + (mine ? -1 : 1);
+    const ev = [...(um.events || [])].reverse().find(e => e.type === 'goal' && e.side === side);
+    const scorer = ev ? ev.playerName : '';
+    const late = liveIsLate(st);
+    const myName = userSide === 'home' ? um.homeName : um.awayName, oppName = userSide === 'home' ? um.awayName : um.homeName;
+    let headline = mine ? 'TOOOR!' : 'GEGENTOR';
+    const lines = [];
+    // VAR-Check (reine Spannung: das Tor zählt)
+    if (Math.random() < 0.08) lines.push(`📺 VAR-Check … der Schiedsrichter hält den Finger ans Ohr … ${pickOne(['Abseits? Nein – das Tor zählt!', 'Handspiel? Nichts zu sehen – Tor!', 'Foul im Vorfeld? Weiterspielen – das Tor zählt!'])}`);
+    if (mine) {
+        if (late && prevDiff === 0) { headline = 'LAST-MINUTE-SIEGTREFFER?!'; lines.push(`🤯 ${liveMinuteText(st)} Minute! ${scorer || myName} trifft – das Stadion explodiert!`); mp.lateFor = (mp.lateFor || 0) + 1; }
+        else if (late && prevDiff === -1) { headline = 'AUSGLEICH IN LETZTER MINUTE!'; lines.push(`😱 Der Ausgleich in der ${liveMinuteText(st)} Minute! ${myName} gibt niemals auf!`); mp.lateFor = (mp.lateFor || 0) + 1; }
+        else if (prevDiff === 0 && (mp.maxDef || 0) >= 1) { headline = 'FÜHRUNG! DAS SPIEL GEDREHT!'; lines.push(`🔄 Wende! ${myName} hat das Spiel gedreht – erst hinten, jetzt vorne!`); }
+        else if (prevDiff < 0 && diff === 0) { headline = 'AUSGLEICH!'; }
+        else if (diff >= 3) { headline = 'TOR – DAS IST DIE VORENTSCHEIDUNG!'; }
+    } else {
+        if (late && prevDiff === 0) { headline = 'GEGENTOR IN LETZTER MINUTE'; lines.push(`💔 Bitter! ${oppName} trifft in der ${liveMinuteText(st)} Minute – Totenstille auf den eigenen Rängen.`); mp.lateAgainst = (mp.lateAgainst || 0) + 1; }
+        else if (late && prevDiff === 1) { headline = 'AUSGLEICH IN LETZTER MINUTE'; lines.push(`💔 ${oppName} gleicht in der ${liveMinuteText(st)} Minute aus – der sicher geglaubte Sieg ist weg!`); mp.lateAgainst = (mp.lateAgainst || 0) + 1; }
+        else if (prevDiff === 0 && (mp.maxLead || 0) >= 1) { headline = 'GEGENTOR – SPIEL GEDREHT'; lines.push(`🔄 ${oppName} dreht das Spiel – jetzt ist ${myName} gefordert!`); }
+    }
+    lines.forEach(t => addLiveTickerEntry(minLabel, 'system', 'drama', t));
+    mp.flash = { mine, headline, text: `${liveMinuteText(st)} ${scorer} • ${um.homeGoals}:${um.awayGoals}`, minute: st.minute, phase: st.phase };
+    mp.maxDef = Math.max(mp.maxDef || 0, -diff);
+    mp.maxLead = Math.max(mp.maxLead || 0, diff);
+}
+
+function buildGoalFlashHtml(st) {
+    const mp = st && st.mp;
+    if (!mp || !mp.flash || mp.flash.phase !== st.phase || (st.minute - mp.flash.minute) > 1) return '';
+    const f = mp.flash;
+    return `<div class="goal-flash ${f.mine ? 'mine' : 'opp'}"><strong>${f.mine ? '⚽ ' : ''}${escHtml(f.headline)}</strong><span>${escHtml(f.text)}</span></div>`;
+}
+
+// Schlagzeile nach dem Abpfiff
+function buildMatchHeadline(st) {
+    if (!st || !st.userMatch) return null;
+    const mp = st.mp || {};
+    const um = st.userMatch;
+    const sc = liveScoreFor(st);
+    const d = sc.my - sc.opp;
+    const won = d > 0 || (um.pens && um.winnerId === GameState.activeClubId) || (st.cupCtx && um.winnerId === GameState.activeClubId && d === 0);
+    const lost = d < 0 || (um.pens && um.winnerId && um.winnerId !== GameState.activeClubId);
+    if (um.pens) return won ? { ic: '🎯', t: 'Nervenstark vom Punkt!' } : { ic: '💔', t: 'Drama im Elfmeterschießen – ausgeschieden' };
+    if (won && (mp.maxDef || 0) >= 2) return { ic: '🔄', t: `Comeback-Sieg nach ${mp.maxDef}-Tore-Rückstand!` };
+    if (won && mp.lateFor) return { ic: '🤯', t: 'Last-Minute-Sieg!' };
+    if (won && (mp.maxDef || 0) >= 1) return { ic: '🔄', t: 'Spiel gedreht – Sieg!' };
+    if (won && d >= 4) return { ic: '💥', t: 'Kantersieg!' };
+    if (won && d === 1 && sc.opp > 0) return { ic: '😅', t: 'Zittersieg' };
+    if (won && sc.opp === 0) return { ic: '🧱', t: 'Sieg zu null' };
+    if (won) return { ic: '✅', t: 'Verdienter Sieg' };
+    if (d === 0 && mp.lateFor) return { ic: '😱', t: 'Last-Minute-Ausgleich!' };
+    if (d === 0 && mp.lateAgainst) return { ic: '💔', t: 'Sieg in letzter Minute verschenkt' };
+    if (d === 0) return { ic: '➖', t: sc.my === 0 ? 'Torloses Remis' : 'Punkteteilung' };
+    if (lost && mp.lateAgainst) return { ic: '💔', t: 'Bittere Last-Minute-Niederlage' };
+    if (lost && (mp.maxLead || 0) >= 1) return { ic: '🔄', t: 'Führung verspielt – Niederlage' };
+    if (lost && d <= -3) return { ic: '🌧️', t: 'Herbe Klatsche' };
+    return { ic: '❌', t: 'Niederlage' };
 }

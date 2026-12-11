@@ -1,4 +1,4 @@
-## FC Manager 27 – Modulübersicht (v1.35.0)
+## FC Manager 27 – Modulübersicht (v1.36.0)
 
 Ladereihenfolge wie in `index.html`. `start.html` lädt nur `utils.js`, `storage.js`, `data.js`, `setup.js`.
 
@@ -177,3 +177,14 @@ Play-offs werden am Saisonende still berechnet; das Ergebnis steht im Postfach.
 - **Bankkredit** (`GameState.credit`): Rahmen nach Liga & Stadion, Zins nach Finanzlage, 1–4 Jahre, monatliche Annuität, vorzeitige Tilgung (+1 %).
 - **Budgetvorgabe des Präsidiums** (`GameState.boardBudget`): Transferbudget netto + Gehaltsobergrenze je Saison, Warnungen,
   Hinweis vor teuren Angeboten, Abrechnung am Saisonende (Präsidiumsstimmung).
+
+## v1.36 – Paket 4: Spieltags-Inszenierung & Nationalmannschaft
+- **Inszenierung** (matchplan.js): Atmosphäre vor dem Anpfiff (Derby, Spitzenspiel, Titel-/Abstiegskampf, K.-o., Finale),
+  Nachspielzeit-Anzeige, Schlussphase (80.), Druckphasen (kurz +8 % Torgefahr für das drückende Team), Tor-Einblendung
+  auf dem Mini-Spielfeld, Last-Minute-Tore, Ausgleich, Spiel gedreht, VAR-Check (reine Spannung), Schlagzeile nach dem Abpfiff.
+  Einstellung `dramaSlow`: knappe Schlussphase ab der 85. Minute langsamer (bei 2x/4x).
+- **Nationalmannschaft – Detailprüfung**: 30 simulierte Turniere (15 EM, 15 WM) ohne Regelverstoß (Teilnehmerzahl, Gruppen,
+  je 3 Gruppenspiele, beste Dritte, K.-o.-Baum, keine Gruppengegner im ersten K.-o.-Spiel, Sieger in jedem Spiel),
+  Spielstand speichern/laden mitten im Turnier geprüft.
+  Korrekturen: Gruppentabellen nach echten Regeln (UEFA/EM & Qualifikation: direkter Vergleich vor Tordifferenz; WM: Tordifferenz zuerst),
+  Elfmeterschießen mit realistischem Ergebnis (statt immer 5:4 bzw. ohne Ergebnis), „n.V.“ und „i.E. 4:3“ in allen Ergebnislisten.

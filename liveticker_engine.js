@@ -278,6 +278,7 @@ function startMatchFromPrematch() {
         addLiveTickerEntry("1'", "system", "halftime", `🗣️ ANSPRACHE VOR DEM SPIEL: ${st.preTalk.icon} ${st.preTalk.short} – ${st.preTalk.text}`);
         st.preTalk.reactions.forEach(r => addLiveTickerEntry("1'", "system", "halftime", r.text));
     }
+    if (st.userMatch && st.mode !== 'intl') liveKickoffAtmosphere(st);     // v1.36: Derby, Spitzenspiel, Finale …
     addLiveTickerEntry("1'", "system", "halftime", st.pendingKickoffText || "🏟️ ANPFIFF!");
     st.pendingKickoffText = null;
     SoundFX.playWhistle('kickoff');
@@ -305,7 +306,8 @@ function startLiveTickerTimer() {
     if (liveMatchState.isPaused || liveMatchState.phase === 'HALFTIME' || liveMatchState.phase === 'FULLTIME') {
         return;
     }
-    const ms = getLiveSpeedIntervalMs(liveMatchState.speed || 1);
+    let ms = getLiveSpeedIntervalMs(liveMatchState.speed || 1);
+    if (liveMatchState.mp && liveMatchState.mp.slowOn) ms = Math.max(ms, 700);        // v1.36: Schlussphase in Zeitlupe
     // v1.23: Während der Partie wechselt niemand den Verein -> Spieler-Index spart das Durchsuchen aller Ligen
     liveTickerTimer = setInterval(() => {
         withClubIndex(() => tickLiveMatchday());
@@ -1549,6 +1551,7 @@ function tickLiveMatchday(silentRender = false) {
             } else {
                 addLiveTickerEntry(minLabel, "home", "opp-goal", `⚽ TOR FÜR ${um.homeName.toUpperCase()}! ${gv.text} ${um.homeGoals}:${um.awayGoals}.`);
             }
+            liveGoalDrama(minLabel, 'home');                  // v1.36
             highlightOccurred = true;
         }
 
@@ -1572,6 +1575,7 @@ function tickLiveMatchday(silentRender = false) {
             } else {
                 addLiveTickerEntry(minLabel, "away", "opp-goal", `⚽ TOR FÜR ${um.awayName.toUpperCase()}! ${gv.text} ${um.homeGoals}:${um.awayGoals}.`);
             }
+            liveGoalDrama(minLabel, 'away');                  // v1.36
             highlightOccurred = true;
         }
 
