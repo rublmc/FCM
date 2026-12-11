@@ -34,6 +34,7 @@ function buildMenuTiles() {
         { view: 'stadium', icon: '🏟️', title: 'STADION', sub: proj ? `🏗️ ${proj.title}` : `${((club && club.stadium && club.stadium.capacity) || 0).toLocaleString('de-DE')} Plätze` },
         { view: 'league', icon: '📊', title: 'TABELLE', sub: rank > 0 && phase !== 'preseason' ? `${rank}. Platz • ${st[rank - 1].points} Pkt.` : (club && GameState.leagues[club.leagueId] ? GameState.leagues[club.leagueId].name : '') },
         { view: 'cups', icon: '🏆', title: 'POKAL & EUROPA', sub: myComps.length ? `${aliveComps}/${myComps.length} Wettbewerbe dabei` : 'Wettbewerbe' },
+        { view: 'chronicle', icon: '📜', title: 'CHRONIK', sub: (() => { const c = ensureChronicle(); return c ? `${c.seasons.length} Saison${c.seasons.length === 1 ? '' : 's'} • ${c.stories.length} Geschichten` : ''; })() },
         { view: 'admin', icon: '⚙️', title: 'EINSTELLUNGEN', sub: `v${GAME_VERSION}` }
     ];
 }
@@ -209,7 +210,7 @@ function bindDashboard() {
 const MENU_GROUPS = [
     { label: 'MANNSCHAFT', views: ['squad', 'tactics', 'training'] },
     { label: 'TERMINE & WETTBEWERBE', views: ['calendar', 'league', 'cups', 'intl'] },
-    { label: 'VEREIN & KARRIERE', views: ['office', 'contracts', 'finance', 'sponsors', 'stadium', 'trainer'] }
+    { label: 'VEREIN & KARRIERE', views: ['office', 'contracts', 'finance', 'sponsors', 'stadium', 'trainer', 'chronicle'] }
 ];
 function renderMenuView(viewport) {
     ensureCompetitionsInitialized();

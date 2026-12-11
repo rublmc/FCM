@@ -66,6 +66,8 @@ function updateLiveClockOnly() {
     pill.className = 'live-minute-pill ' + c.pillClass;
     const sc = vp.querySelector('.live-score-digits');
     if (sc && st.userMatch) sc.textContent = `${st.userMatch.homeGoals} : ${st.userMatch.awayGoals}`;
+    const mps = vp.querySelector('#mini-pitch-slot');            // v1.33: Mini-Spielfeld & Druckleiste jede Minute
+    if (mps && st.userMatch) mps.innerHTML = buildLiveMiniPitchHtml(st);
 }
 
 function renderLiveAfterTick(logBefore) {
@@ -119,6 +121,7 @@ function renderLiveTickerView(viewport) {
                     <span>📅 ${formatGameDate(st.dateISO, true)}</span>
                     <span>${getWeather(um.weather).icon} ${getWeather(um.weather).label}</span>
                 </div>
+                <div id="mini-pitch-slot">${buildLiveMiniPitchHtml(st)}</div>
             ` : ''}
             ${st.userCancelled ? `
                 <div style="background:#4a0d0d; border:1px solid #ff6b6b; padding:6px; margin-top:4px; font-size:0.70rem;">
@@ -266,6 +269,7 @@ function renderLiveTickerView(viewport) {
                 <p style="font-size:0.68rem; margin:3px 0 7px 0;">
                     Wechsel: ${st.subsUsed}/${st.maxSubs} • Verletzungen: ${st.injuredIds.length} • Platzverweise: ${st.sentOffIds.length}
                 </p>
+                ${st.userMatch && st.mp ? `<div style="text-align:left;">${buildMatchAnalysisHtml(buildMatchAnalysis(st))}</div>` : ''}
                 <button id="btn-finalize-live-md" class="bmh-btn gold-btn" style="width:100%; padding:9px; font-size:0.82rem;">
                     ${st.mode === 'intl' ? '🌍 ERGEBNIS ÜBERNEHMEN ▶' : (st.mode === 'friendly' ? '📅 TESTSPIEL ABSCHLIESSEN & ZUM KALENDER ▶' : '🏢 SPIELTAG BEENDEN & INS BÜRO ▶')}
                 </button>
@@ -283,6 +287,7 @@ function renderLiveTickerView(viewport) {
                 <span>Ballbesitz <strong>${possH}:${possA}%</strong></span>
                 <span>Schüsse <strong>${st.stats.homeShots}:${st.stats.awayShots}</strong></span>
                 <span>Ecken <strong>${st.stats.homeCorners}:${st.stats.awayCorners}</strong></span>
+                ${typeof st.stats.homeBallWins === 'number' ? `<span title="Ballgewinne">⚡ <strong>${st.stats.homeBallWins}:${st.stats.awayBallWins}</strong></span>` : ''}
             </div>
 
             <div class="ticker-feed-box">
@@ -441,6 +446,7 @@ function renderLiveTickerView(viewport) {
                         ${player ? secondPosHtml(player, slotPos) : ''}
                         <div class="pitch-node-name">${labelText}</div>
                         ${player && typeof liveGrades[player.id] === 'number' ? `<div class="pitch-node-grade ${gradeClass(liveGrades[player.id])}">Note ${gradeLabel(liveGrades[player.id])}</div>` : ''}
+                        ${player && st.phase !== 'PREMATCH' ? (() => { const f = Math.round(getLiveStamina(player.id)); return `<div class="pitch-node-stam ${f < 45 ? 'crit' : (f < 60 ? 'low' : (f < 75 ? 'mid' : ''))}" title="Kondition im Spiel"><i style="width:${f}%;"></i><span>🔋${f}</span></div>`; })() : ''}
                     </div>
                 `;
             }).join('');
@@ -536,6 +542,10 @@ function renderLiveTickerView(viewport) {
                         <option value="normal" ${GameState.tactics.aggression === 'normal' ? 'selected' : ''}>Normal</option>
                         <option value="hard" ${GameState.tactics.aggression === 'hard' ? 'selected' : ''}>Hart</option>
                     </select>
+                </div>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:4px; margin:-2px 0 6px 0; align-items:center;">
+                    <select id="live-pressing" class="bmh-select" style="margin-bottom:0; font-size:0.68rem; padding:4px;">${pressingOptionsHtml(getPressing())}</select>
+                    <span style="font-size:0.6rem; color:#444;">🔋 Ø Kondition <strong>${Math.round(getUserAbsStamina())} %</strong> • Gegner ca. <strong>${Math.round(st.mp ? st.mp.oppStam : 100)} %</strong></span>
                 </div>
 
                 ${st.phase !== 'FULLTIME' ? `
@@ -742,6 +752,12 @@ ${!UI.liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH
             renderLiveTickerView(viewport);
         });
     }
+    const livePress = document.getElementById('live-pressing');
+    if (livePress) livePress.addEventListener('change', (e) => {
+        GameState.tactics.pressing = e.currentTarget.value;
+        addLiveTickerEntry(`${st.minute || 0}'`, 'system', 'coach', `📋 Umstellung: ${PRESSING_LEVELS[getPressing()].icon} Pressing ${PRESSING_LEVELS[getPressing()].label}.`);
+        renderLiveTickerView(viewport);
+    });
     const liveAggr = document.getElementById('live-aggression');
     if (liveAggr) {
         liveAggr.addEventListener('change', (e) => {

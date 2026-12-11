@@ -1,4 +1,4 @@
-## FC Manager 27 – Modulübersicht (v1.32.0)
+## FC Manager 27 – Modulübersicht (v1.34.0)
 
 Ladereihenfolge wie in `index.html`. `start.html` lädt nur `utils.js`, `storage.js`, `data.js`, `setup.js`.
 
@@ -134,3 +134,33 @@ Play-offs werden am Saisonende still berechnet; das Ergebnis steht im Postfach.
   Neu: **Pfeifkonzert** (`jeers`) bei Roten Karten. Berechnung in kleinen Zeitscheiben (keine Ruckler).
 - **sound.js**: Stereo-Puffer, Hall-Bus für Live-Klänge, neuer **Schiri-Pfiff** (Erbsen-Flattern, Atem, Anblas-Gleiter), Finger-Pfiffe mit Panorama,
   nach Toren stimmt die Kurve oft ein Lied an. Einstellungen: zusätzliche Hörproben „Pfeifkonzert“ und „Schiri“.
+
+## v1.33 – Paket 1 (neu: `matchplan.js`)
+- **Wochenplanung („Montag“)**: Vor der ersten Partie einer Woche (Mo–So) hält das Spiel an: Termine, Trainingsplan (Co/eigener),
+  Belastung der Startelf, Warnungen (müde Spieler, Englische Woche, hohes Pressing bei wenig Kraft) und Rotationsvorschläge.
+  Einstellung `weekPlan`: immer / nur bei Handlungsbedarf / Co-Trainer übernimmt (schont müde Spieler selbst).
+- **Spielvorbereitung** vor jedem Pflichtspiel: Stärkevergleich, Gegneranalyse (Platz, Form, Trainertyp, erwartetes System,
+  Schlüsselspieler, Tipp), eigene Lage, Pressing-Wahl, Rotation, „Co-Trainer stellt auf“. Einstellung `matchPrep`, `coLineup`.
+  Ablauf: Wochenplanung → (Interview) → Spielvorbereitung → Ansprache → Anpfiff; kein doppeltes Interview.
+- **Pressing** (`GameState.tactics.pressing`: low/mid/high) in TAKTIK, Spielvorbereitung und Live-Taktik.
+- **Live-Kondition** (`liveTacticTick`): Ermüdung je Minute (Pressing, Ausrichtung, Einsatz, Hitze, Kondition, Dauerläufer),
+  Stärkeabzug für beide Teams (`liveUserStaminaPenalty`, `liveOppStaminaPenalty`), KI-Wechsel bringen frische Beine,
+  Ticker-Hinweise (😮‍💨/🥵, Co-Trainer-Tipp), Kondition auf dem Live-Spielfeld.
+- **Sichtbare Taktik**: Ballgewinne (Statistik + Ticker), Ballbesitz-Verschiebung, mehr Chancen bei hohem Pressing –
+  Lücken, wenn die Kraft fehlt.
+- **Mini-Spielfeld & Druckleiste** im Live-Ticker (`buildLiveMiniPitchHtml`, `liveSceneRecord`): Ballweg bei Chancen/Toren.
+- **Spielanalyse** (`buildMatchAnalysis`) beim Abpfiff und im Spielbericht: Torschüsse/Tore/Kondition je Viertelstunde,
+  Ballgewinne, Systemduell, Umstellungen des Gegners, Begründungen und Fazit.
+
+## v1.34 – Paket 2 (neu: `chronicle.js`)
+- **Vereinschronik** (📜 CHRONIK im Menü, `GameState.chronicles[clubId]`): Saisonarchiv (Liga, Platz, Punkte, Tore, Auf-/Abstieg,
+  Titel, Pokale, Torschützenkönig, Bester Spieler, Kapitän), ewige Bestenlisten (Rekordtorschützen, Rekordspieler – auch ehemalige),
+  Vereinsrekorde (höchster Sieg/Niederlage, torreichstes Spiel, Zuschauerrekord, Serien, Rekordeinkauf/-verkauf), Vereinslegenden.
+- **Geschichten** (automatisch erkannt): Joker-/Derbyheld (junger Einwechselspieler mit entscheidendem Tor), Last-Minute-Sieg,
+  Hattrick, Comeback nach 0:2, Derbysieg, Siegesserien/Ungeschlagen-Serien, Debüt von Eigengewächsen, erstes Tor junger Spieler,
+  Jubiläen (50./100./… Spiel, 25./50./… Tor), Star ohne Einsatzzeit spaltet die Kabine (Mitspieler −2 % Motivation), Titel/Auf-/Abstieg.
+  Derby = gleiche Stadt im Vereinsnamen (gleiches Land, Farb-/Allerweltswörter ausgenommen).
+- **Eingespieltheit** (`GameState.chemistry`, `p.chem`): Neuzugänge starten bei 30–45 % Eingewöhnung (Landsmann, Profi, Routinier
+  schneller), steigen durch Einsätze, Testspiele (×1,3) und Training (Trainingslager ×2). Eingespielte Elf (Stabilität der Startelf)
+  sinkt bei starker Rotation. Stärke: Eingewöhnung nur als Abzug, Eingespieltheit −0,09…+0,06; gesamt −0,25…+0,06.
+  KI: Neuzugänge der letzten ~8 Wochen in der Startelf kosten je −0,02 (max. −0,12). Anzeige unter TAKTIK, Warnung in der Spielvorbereitung.

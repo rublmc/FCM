@@ -352,6 +352,7 @@ function processTrainingDays(fromISO, toISO) {
             const youthF = camp && CAMP_FOCUS[camp.focus]?.youth && (p.age || 25) <= 21 ? CAMP_FOCUS[camp.focus].youth : 1;
             dayUnits.forEach(uk => applyTrainingSession(p, uk, dayEff * youthF, log, dayDrain));
             trainedToday.push(p);
+            chemTrainDay(p, Boolean(camp));                            // v1.34: Eingewöhnung durch Training
             partic[p.id] = (partic[p.id] || 0) + 1;
             // Abwechslung hält die Laune oben, Monotonie und harte Tage nerven
             const hardDay = dayUnits.reduce((s, uk) => s + Math.max(0, TRAINING_UNITS[uk]?.drain || 0), 0) >= 5;

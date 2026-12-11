@@ -848,6 +848,7 @@ function recordTransferNews(p, fromId, toId, fee) {
     GameState.transferNews.unshift(entry);
     if (GameState.transferNews.length > 80) GameState.transferNews.length = 80;
     checkNewspaperTransfer(entry);
+    chronicleTransfer(entry);                                      // v1.34: Rekordeinkauf/-verkauf
 }
 
 // Eine Runde KI-Transfers. intensity = Anteil der KI-Vereine, die einen Transfer versuchen

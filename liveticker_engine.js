@@ -524,6 +524,9 @@ function startLiveMatchday(skipInterview = false) {
 
     // 2. Nächstes eigenes Ereignis
     const ev = getNextUserEvent();
+    // v1.33: Montag = Wochenplanung, danach (Interview und) Spielvorbereitung – jeweils nur einmal je Woche bzw. Spiel
+    if (!skipInterview && !interviewState && maybeShowWeekPlan()) return;
+    if (isPrepPendingFor(ev)) skipInterview = true;           // Spielvorbereitung lief schon – kein zweites Interview
     if (!skipInterview && !interviewState && ev && (ev.type === 'league' || ev.type === 'cup')) {
         const ictx = buildPreInterviewCtx(ev);
         if (shouldTriggerInterview('pre', ictx)) {
@@ -531,6 +534,7 @@ function startLiveMatchday(skipInterview = false) {
             return;
         }
     }
+    if (maybeShowMatchPrep(ev)) return;
     if (ev && ev.type === 'catchup') {
         if (!checkLineupBeforeKickoff()) return;
         startLiveSession({ mode: 'catchup', catchUp: ev.ref });
@@ -776,6 +780,7 @@ function startLiveSessionInner(opts) {
         preTalk: null, preTalkStrBonus: 0, preTalkCardMult: 1.0, pendingKickoffText: null,
         initialMentality: GameState.tactics.mentality || 'normal',
         initialAggression: GameState.tactics.aggression || 'normal',
+        initialPressing: getPressing(),
         initialCustomCoords: Array.isArray(GameState.tactics.customCoords) ? GameState.tactics.customCoords.map(c => ({ ...c })) : null,
         initialLineup: initialLineupSnapshot,
         initialBench: initialBenchSnapshot,
@@ -953,12 +958,13 @@ function calculateLiveClubStrength(clubId, isHome) {
         }
         if (liveMatchState) str += (liveMatchState.preTalkStrBonus || 0);      // Ansprache vor dem Spiel (ganzes Spiel)
         str += userFormationMatchupBonus();                                      // v1.28: System gegen System
+        if (liveMatchState && liveMatchState.mp) str -= liveUserStaminaPenalty();  // v1.33: Müdigkeit im Spiel
         if (isHome && !(liveMatchState && liveMatchState.userMatch && liveMatchState.userMatch.neutral)) str += 0.35 + getFanHomeBonus();
         return Math.max(1.0, str);
     }
 
     const neutral = liveMatchState && liveMatchState.userMatch && liveMatchState.userMatch.neutral;
-    return calculateClubMatchStrength(clubId, isHome && !neutral) + liveAiFreshLegsBonus(clubId);
+    return calculateClubMatchStrength(clubId, isHome && !neutral) + liveAiFreshLegsBonus(clubId) - liveOppStaminaPenalty(clubId);
 }
 
 // ==========================================
@@ -1348,7 +1354,7 @@ function buildActionTickerEntry(minLabel, um, hStr, aStr) {
         own: homeAttacks ? um.homeName : um.awayName,
         opp: homeAttacks ? um.awayName : um.homeName
     };
-    if (kind === 'shot' || big) { if (homeAttacks) st.stats.homeShots++; else st.stats.awayShots++; }
+    if (kind === 'shot' || big) { if (homeAttacks) st.stats.homeShots++; else st.stats.awayShots++; liveSceneRecord('chance', homeAttacks ? 'home' : 'away'); }
     if (kind.startsWith('corner')) { if (homeAttacks) st.stats.homeCorners++; else st.stats.awayCorners++; }
     addLiveTickerEntry(minLabel, homeAttacks ? 'home' : 'away', 'info', fn(ctx));
 }
@@ -1517,8 +1523,9 @@ function tickLiveMatchday(silentRender = false) {
         const userHome = um.homeId === GameState.activeClubId;
                 const stdMult = getStandardsGoalMult() * getSetPieceGoalMult();   // Standards-Training & Freistoß-/Elfmeterspezialisten                                  // Standards-Training: eigene Torgefahr
         const aiM = liveAiCoachTick(minLabel, userHome);           // v1.31: Gegner-Trainer reagiert (Umstellung, Wechsel)
-        const pHomeGoal = Math.max(0.003, Math.min(0.062, (rates.lh * goalFactor * aiM.home * (userHome ? oppRedMult.own * stdMult : oppRedMult.opp)) / 90));
-        const pAwayGoal = Math.max(0.003, Math.min(0.059, (rates.la * goalFactor * aiM.away * (userHome ? oppRedMult.opp : oppRedMult.own * stdMult)) / 90));
+        const tm = liveTacticTick(minLabel, userHome);             // v1.33: Pressing, Live-Kondition, Ballgewinne, Druck
+        const pHomeGoal = Math.max(0.003, Math.min(0.066, (rates.lh * goalFactor * aiM.home * tm.home * (userHome ? oppRedMult.own * stdMult : oppRedMult.opp)) / 90));
+        const pAwayGoal = Math.max(0.003, Math.min(0.063, (rates.la * goalFactor * aiM.away * tm.away * (userHome ? oppRedMult.opp : oppRedMult.own * stdMult)) / 90));
 
         let highlightOccurred = false;
 
@@ -1535,6 +1542,7 @@ function tickLiveMatchday(silentRender = false) {
                 playerName: scorer ? scorer.name : "Torjäger",
                 scorerId: scorer ? scorer.id : null
             });
+            liveSceneRecord('goal', 'home');
             if (userIsHome) {
                 if (scorer) adjustPlayerMotivation(scorer, 3);
                 addLiveTickerEntry(minLabel, "home", "goal", `⚽ TOR FÜR ${um.homeName.toUpperCase()}! ${gv.text} ${um.homeGoals}:${um.awayGoals}!`);
@@ -1557,6 +1565,7 @@ function tickLiveMatchday(silentRender = false) {
                 playerName: scorer ? scorer.name : "Torjäger",
                 scorerId: scorer ? scorer.id : null
             });
+            liveSceneRecord('goal', 'away');
             if (!userIsHome) {
                 if (scorer) adjustPlayerMotivation(scorer, 3);
                 addLiveTickerEntry(minLabel, "away", "goal", `⚽ TOR FÜR ${um.awayName.toUpperCase()}! ${gv.text} ${um.homeGoals}:${um.awayGoals}!`);
@@ -2113,6 +2122,7 @@ function finalizeLiveMatchdayInner() {
         cancelled: st.userCancelled,
         highlights,
         stats: { ...st.stats },
+        analysis: buildMatchAnalysis(st),                  // v1.33: Spielanalyse
         subsUsed: st.subsUsed,
           teamTalk: st.teamTalkTitle || "",
           preTalk: st.preTalk ? st.preTalk.label : "",
@@ -2137,6 +2147,8 @@ function finalizeLiveMatchdayInner() {
     GameState.matchReports = GameState.matchReports.filter(r => r.key !== reportKey);
     GameState.matchReports.push(GameState.lastMatchReport);
     if (GameState.matchReports.length > 90) GameState.matchReports.shift();
+    // v1.34: Eingespieltheit & Vereinschronik (Rekorde, Geschichten)
+    if (um && mode !== 'intl') { chemAfterMatch(st, false); chronicleAfterMatch(st, GameState.lastMatchReport, mode); }
 
     // 7. Zeit voranschreiten lassen
     if (mode === 'league') {
@@ -2166,6 +2178,7 @@ function restoreLineupAfterLive(st, squad) {
     // Ausrichtung & Einsatz springen nach dem Spiel auf den Stand vor dem Anpfiff zurück
     if (st.initialMentality) GameState.tactics.mentality = st.initialMentality;
     if (st.initialAggression) GameState.tactics.aggression = st.initialAggression;
+    if (st.initialPressing) GameState.tactics.pressing = st.initialPressing;
     if (st.initialFormation && isValidFormation(st.initialFormation)) GameState.tactics.formation = st.initialFormation;
     UI.liveFormationEditMode = false;
     const baseLineup = Array.isArray(st.initialLineup) && st.initialLineup.length === 11 ? [...st.initialLineup] : [...GameState.tactics.lineup];

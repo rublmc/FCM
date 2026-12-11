@@ -284,6 +284,7 @@ function resetGame() {
 function switchToView(viewName) {
     if (GameState.natCtx && !['tactics', 'liveticker'].includes(viewName)) viewName = liveMatchState ? 'liveticker' : 'tactics';
     const navView = viewName;
+    UI.currentView = viewName;
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
     const targetBtn = document.querySelector(`.nav-btn[data-view="${navView}"]`);
     if (targetBtn) targetBtn.classList.add('active');
@@ -446,7 +447,7 @@ function renderHeader() {
         const desc = describeUserEvent(ev);
         if (desc) {
             dateEl.textContent = desc.short;
-            if (nextBtn) nextBtn.textContent = natLiveQueue().length ? '🌍 LÄNDERSPIEL ▶' : (ev.type === 'league' ? "SPIELTAG ▶" : `${desc.short} ▶`);
+            if (nextBtn) nextBtn.textContent = natLiveQueue().length ? '🌍 LÄNDERSPIEL ▶' : (UI.currentView === 'weekplan' ? '▶ WOCHE STARTEN' : (UI.currentView === 'matchprep' ? '▶ ZUM ANPFIFF' : (ev.type === 'league' ? "SPIELTAG ▶" : `${desc.short} ▶`)));
         } else {
             const pending = getPendingEvents().length;
             dateEl.textContent = pending > 0 ? "RESTSPIELE" : "SAISONENDE";
@@ -511,6 +512,9 @@ function renderView(viewName) {
         case 'intl': renderIntlView(viewport); break;
         case 'natlive': renderTacticsView(viewport); break;
         case 'finance': renderFinanceView(viewport); break;
+        case 'weekplan': renderWeekPlanView(viewport); break;
+        case 'chronicle': renderChronicleView(viewport); break;    // v1.34: Vereinschronik     // v1.33: Wochenplanung
+        case 'matchprep': renderMatchPrepView(viewport); break;   // v1.33: Spielvorbereitung
         default: renderMenuView(viewport);
     }
     // Titel gewonnen? Feier mit Pokalbild zeigen – liegt über einer anschließenden Pressekonferenz (erst feiern, dann Interview)

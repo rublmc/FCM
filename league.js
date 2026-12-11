@@ -151,6 +151,7 @@ function getUserTeamStrengthMods(squad) {
     s += getTrainingTeamBonus();          // Taktik & Pressing aus dem Training
     s += getSkillTeamBonus();             // Spielmacher in der Startelf
     s += getDifficulty().str;
+    s += getChemistryBonus();             // v1.34: Eingespieltheit & Eingewöhnung
     return s;
 }
 
@@ -293,7 +294,7 @@ function recoverAiFitness(oldISO, newISO) {
 }
 
 function getAiFormationStrength(clubId) {
-    return getAiLineup(clubId).str;
+    return getAiLineup(clubId).str - aiNewcomerPenalty(clubId);     // v1.34: Neuzugänge müssen sich einspielen
 }
 // v1.27: Einsätze, Zu-Null-Spiele & Form für KI-Vereine – nach der tatsächlichen Aufstellung (Formation),
 // nicht mehr einfach die 11 Stärksten (sonst bekamen verletzte Spieler oder der Ersatztorwart Einsätze).
@@ -638,6 +639,7 @@ function finishSeasonAndAdvance() {
     if (champWin) recordCareerTitle('league', `${champWin.name}-Sieger ${GameState.meta.season}`);
     recordCareerSeason(myRank, standings.length, userPromoted, userRelegated, league ? league.name : '');
     processCoachContractAtSeasonEnd(seasonEnd);
+    chronicleSeasonEnd({ rank: myRank, size: standings.length, row: standings[myRank - 1], promoted: userPromoted, relegated: userRelegated, titles, league: league ? league.name : '' });   // v1.34: Vereinschronik
 
     // Leihspieler kehren zu ihren Vereinen zurück (vor Stärkeentwicklung & Vertragsprüfung)
     const loansBack = returnLoanedPlayers();

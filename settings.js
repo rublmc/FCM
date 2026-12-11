@@ -9,6 +9,9 @@ const SETTINGS_DEFAULTS = {
     interviews: true,  // Trainer-Interviews vor/nach manchen Spielen
     preTalk: true,     // Ansprache vor dem Spiel anbieten (überspringbar)
     transferNews: true, // v1.29: Transfernews der Konkurrenz im Postfach (gebündelt pro Woche)
+    weekPlan: 'needed',  // v1.33: Wochenplanung: 'always' | 'needed' | 'co'
+    matchPrep: 'always', // v1.33: Spielvorbereitung: 'always' | 'needed' | 'co'
+    coLineup: false,     // v1.33: Co-Trainer stellt vor jedem Spiel auf (mit Rotation)
     difficulty: 'normal',  // 'easy' | 'normal' | 'hard'
     theme: 'classic',      // Erscheinungsbild: 'classic' | 'win31'
     openSections: {}       // aufgeklappte Abschnitte in den Einstellungen
@@ -201,6 +204,21 @@ function buildSettingsHtml() {
             </div>
             ${toggle('set-trnews', s.transferNews !== false)}
         </div>`;
+    const sel = (id, val, opts) => `<select id="${id}" class="bmh-select" style="margin:2px 0 0 0; font-size:0.68rem; padding:3px;">${opts.map(([v, l]) => `<option value="${v}" ${v === val ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    const coBody = `
+        <div class="setting-row" style="flex-direction:column; align-items:stretch;">
+            <div><strong>📅 Wochenplanung (montags)</strong><br><span>Termine, Training, Belastung und Rotationsvorschläge für die Woche</span></div>
+            ${sel('set-weekplan', s.weekPlan || 'needed', [['always', 'jeden Montag zeigen'], ['needed', 'nur bei Handlungsbedarf'], ['co', 'Co-Trainer übernimmt']])}
+        </div>
+        <div class="setting-row" style="flex-direction:column; align-items:stretch;">
+            <div><strong>⚽ Spielvorbereitung</strong><br><span>Gegneranalyse und eigene Lage vor jedem Pflichtspiel</span></div>
+            ${sel('set-matchprep', s.matchPrep || 'always', [['always', 'vor jedem Spiel zeigen'], ['needed', 'nur bei Handlungsbedarf'], ['co', 'überspringen']])}
+        </div>
+        <div class="setting-row">
+            <div><strong>🧑‍🏫 Co-Trainer stellt auf</strong><br><span>Vor jedem Spiel stellt der Co-Trainer die beste Elf auf und schont müde Spieler</span></div>
+            ${toggle('set-colineup', Boolean(s.coLineup))}
+        </div>
+        <p style="font-size:0.6rem; color:#555;">Das Training plant der Co-Trainer unter 🏋️ TRAINING („Co-Trainer“).</p>`;
     const themeBody = `
         <div class="theme-grid">
             ${Object.keys(THEMES).map(k => `
@@ -217,6 +235,7 @@ function buildSettingsHtml() {
             ${section('screen', '📱', 'Bildschirm', s.wakeLock ? 'bleibt an' : 'normal', screenBody)}
             ${section('difficulty', '🎚️', 'Schwierigkeit', getDifficulty().label, diffBody)}
             ${section('media', '🎙️', 'Interviews & Ansprachen', `${s.interviews ? 'Interviews an' : 'Interviews aus'} • ${s.preTalk ? 'Ansprache an' : 'Ansprache aus'}`, mediaBody)}
+            ${section('coach', '🧑‍🏫', 'Co-Trainer & Tempo', `${({ always: 'Woche: immer', needed: 'Woche: bei Bedarf', co: 'Woche: Co-Trainer' })[s.weekPlan || 'needed']}${s.coLineup ? ' • Co stellt auf' : ''}`, coBody)}
             ${section('theme', '🎨', 'Erscheinungsbild', THEMES[getTheme()].label, themeBody)}
         </div>`;
 }
@@ -236,6 +255,12 @@ function bindSettings(rerender) {
         setSetting('theme', ev.currentTarget.dataset.themeId);
         rerender();
     }));
+    const wpS = document.getElementById('set-weekplan');
+    if (wpS) wpS.addEventListener('change', (e) => { setSetting('weekPlan', e.currentTarget.value); rerender(); });
+    const mpS = document.getElementById('set-matchprep');
+    if (mpS) mpS.addEventListener('change', (e) => { setSetting('matchPrep', e.currentTarget.value); rerender(); });
+    const clS = document.getElementById('set-colineup');
+    if (clS) clS.addEventListener('click', () => { setSetting('coLineup', !getSetting('coLineup')); rerender(); });
     const tn = document.getElementById('set-trnews');
     if (tn) tn.addEventListener('click', () => { setSetting('transferNews', getSetting('transferNews') === false); rerender(); });
     const pt = document.getElementById('set-pretalk');

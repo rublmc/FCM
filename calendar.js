@@ -1254,6 +1254,7 @@ function finalizeFriendlyLive() {
     });
     learnPositionsAfterMatch(st.posMinutes || {});            // neue Positionen lernt man auch im Testspiel
     applyFatigueAfterMatch(minMap, st.dateISO);
+    chemAfterMatch(st, true);                                // v1.34: Testspiele helfen bei der Eingewöhnung
     // Noten nur für den Bericht – sie zählen nicht für Form und Notenschnitt
     const grades = getLiveGrades();
     const gradeReport = Object.keys(grades).filter(pid => typeof grades[pid] === 'number').map(pid => {
@@ -1287,7 +1288,7 @@ function finalizeFriendlyLive() {
         },
         cancelled: null,
         highlights: [...st.tickerLog].reverse().filter(e => highlightTypes.has(e.type) && e.side !== 'system').map(e => ({ min: e.minLabel, type: e.type, text: e.text })),
-        stats: { ...st.stats }, subsUsed: st.subsUsed, teamTalk: st.teamTalkTitle || '', preTalk: st.preTalk ? st.preTalk.label : '',
+        stats: { ...st.stats }, analysis: buildMatchAnalysis(st), subsUsed: st.subsUsed, teamTalk: st.teamTalkTitle || '', preTalk: st.preTalk ? st.preTalk.label : '',
         visitors: 0, ticketIncome: rev, sponsorIncome: 0, prizeIncome: 0, tvIncome: 0, merchIncome: 0, salaryCost: 0, opsCost: 0,
         bonusCost: 0, matchopsCost: 0, travelCost: 0, interestCost: 0, grades: gradeReport, netBalance: rev
     };

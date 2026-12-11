@@ -2089,3 +2089,71 @@ html[data-theme="win31"] .dash-card, html[data-theme="win31"] .dash-box { backgr
 .cv-row { display: grid; grid-template-columns: minmax(0, 1fr) 70px 18px; gap: 4px; align-items: center; font-size: 0.64rem; }
 .cv-bar { height: 7px; background: #dfe6df; display: block; } .cv-bar i { display: block; height: 100%; background: #2b8a3e; }
 .iv-followup { font-size: 0.6rem; background: #fff3bf; color: #5c4400; padding: 1px 5px; border-radius: 2px; display: inline-block; margin-bottom: 3px; font-weight: bold; }
+
+/* v1.33: Wochenplanung, Spielvorbereitung, Mini-Spielfeld, Live-Kondition, Spielanalyse */
+.wp-h { font-size: 0.78rem; color: var(--ic-green); margin-bottom: 4px; }
+.wp-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 4px; }
+.wp-day { background: #f4f8f3; border: 1px solid #8aa58f; padding: 4px 5px; font-size: 0.62rem; line-height: 1.35; min-width: 0; }
+.wp-day.match { background: #d3f9d8; border-color: #246b35; }
+.wp-day.past { opacity: 0.55; }
+.wp-dl { display: block; font-weight: bold; font-size: 0.6rem; color: #555; }
+.wp-load { display: flex; flex-wrap: wrap; gap: 3px; }
+.wp-pl { font-size: 0.6rem; background: #e9ecea; border: 1px solid #b5bab7; padding: 1px 4px; white-space: nowrap; }
+.wp-pl.mid { background: #fff3bf; border-color: #b58900; } .wp-pl.bad { background: #ffe3e3; border-color: #a82424; }
+.wp-warn { list-style: none; margin: 5px 0 0 0; padding: 0; font-size: 0.66rem; }
+.wp-warn li { padding: 2px 0; } .wp-warn li.sev3 { color: #a82424; font-weight: bold; } .wp-warn li.sev2 { color: #a85a00; }
+.wp-rot { font-size: 0.66rem; padding: 2px 0; border-bottom: 1px dotted #ccc; }
+.prep-head { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: center; font-size: 0.78rem; }
+.prep-head strong:last-child { text-align: right; } .prep-head span { font-size: 0.62rem; color: #555; }
+.prep-strength { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; font-size: 0.66rem; font-weight: bold; }
+.mini-pitch-wrap { margin-top: 5px; }
+.mini-pitch { width: 100%; height: 66px; display: block; border: 1px solid #0b1c10; }
+.mini-pitch-names, .mini-pitch-info { display: flex; justify-content: space-between; font-size: 0.56rem; color: var(--ic-sage2); margin-top: 2px; gap: 6px; }
+.mom-bar { height: 6px; background: #c92a2a; border: 1px solid #0b1c10; margin-top: 2px; overflow: hidden; }
+.mom-bar i { display: block; height: 100%; background: #69db7c; transition: width 0.4s ease; }
+.mom-bar.light { background: #ffc9c9; border-color: #888; } .mom-bar.light i { background: #2b8a3e; }
+.pitch-node-stam { position: relative; height: 9px; background: #3a1010; border-top: 1px solid rgba(255,255,255,0.2); }
+.pitch-node-stam i { position: absolute; left: 0; top: 0; bottom: 0; background: #2b8a3e; }
+.pitch-node-stam.mid i { background: #b58900; } .pitch-node-stam.low i { background: #e8590c; } .pitch-node-stam.crit i { background: #c92a2a; }
+.pitch-node-stam span { position: relative; font-size: 0.48rem; line-height: 9px; display: block; text-align: center; color: #fff; }
+.ticker-item.fatigue { background: #fff4e6; border-left: 3px solid #e8590c; }
+.ticker-item.press { background: #e6fcf5; border-left: 3px solid #0ca678; }
+.ticker-item.coach { background: #edf2ff; border-left: 3px solid #4263eb; }
+.ana-box { background: var(--ib-dark3, #0b1c10); border: 1px solid var(--ibd-green2, #246b35); padding: 6px; margin: 6px 0; color: #e9f5ea; text-align: left; }
+.ana-box.light { background: #f4f8f3; color: #111; border-color: #8aa58f; }
+.ana-title { font-size: 0.68rem; color: var(--ic-gold, #e5b822); display: block; margin-bottom: 4px; }
+.ana-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(38px, 1fr)); gap: 3px; }
+.ana-col { display: flex; flex-direction: column; align-items: center; font-size: 0.54rem; min-width: 0; }
+.ana-bars { display: flex; align-items: flex-end; gap: 2px; height: 30px; }
+.ana-bars i { display: block; width: 7px; }
+.ana-goals { font-weight: bold; font-size: 0.6rem; min-height: 0.7rem; }
+.ana-stam.low { color: #ff8787; font-weight: bold; }
+.ana-lbl { color: #99b8a1; }
+.ana-legend { font-size: 0.55rem; margin: 4px 0 2px 0; opacity: 0.9; }
+.ana-legend i { display: inline-block; width: 8px; height: 8px; vertical-align: middle; }
+.ana-reasons { list-style: none; padding: 0; margin: 4px 0 0 0; font-size: 0.64rem; line-height: 1.35; }
+.ana-reasons li { padding: 1px 0; } .ana-reasons li.neg { color: #ffc9c9; } .ana-box.light .ana-reasons li.neg { color: #a82424; }
+html[data-theme="win31"] .wp-day, html[data-theme="win31"] .ana-box.light { background: #fff; border-color: #000; }
+
+/* v1.34: Vereinschronik & Eingespieltheit */
+.chron-table td { vertical-align: top; font-size: 0.66rem; }
+.chron-sub { font-size: 0.58rem; color: #555; }
+.chron-best { font-size: 0.6rem; line-height: 1.35; }
+.chron-extra td { font-size: 0.58rem; background: #f4f8f3; color: #333; }
+.chron-h { font-size: 0.74rem; color: var(--ic-green); margin: 8px 0 3px 0; }
+.chron-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+@media (min-width: 700px) { .chron-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.chron-list { margin: 0; padding-left: 20px; font-size: 0.66rem; }
+.chron-list li { display: list-item; padding: 2px 0; border-bottom: 1px dotted #ccc; }
+.chron-list li span:first-child { display: inline-block; max-width: 72%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.chron-list li strong { float: right; }
+.chron-legends { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 4px; }
+.chron-legend { background: #fff9db; border: 1px solid #b58900; padding: 4px 6px; font-size: 0.64rem; }
+.chron-story { display: flex; gap: 6px; padding: 5px 4px; border-bottom: 1px dotted #ccc; font-size: 0.66rem; line-height: 1.4; }
+.chron-story.big { background: #fff9db; border-left: 3px solid #e5b822; }
+.chron-ic { font-size: 1rem; }
+.chem-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 0.66rem; margin-top: 4px; }
+html[data-theme="win31"] .chron-legend, html[data-theme="win31"] .chron-story.big { background: #fff; border-color: #000; }
+
+.chron-table td, .chron-rec td { white-space: normal !important; overflow: visible; text-overflow: clip; }
+.chron-rec td:first-child { width: 42%; }

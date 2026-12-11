@@ -176,6 +176,7 @@ function updateMotivationWeekly() {
         // Unzufriedenheit wegen Einsatzzeit verfolgen
         const unhappy = t.ptFactor <= -8 && p.motivation < 55;
         p.unhappyWeeks = unhappy ? (p.unhappyWeeks || 0) + 1 : Math.max(0, (p.unhappyWeeks || 0) - 1);
+        if (p.unhappyWeeks === 3) chronicleStarUnrest(p, squad);         // v1.34: Star ohne Einsatzzeit spaltet die Kabine
         if (p.unhappyWeeks === 3 && tick - (p.motMsgTick || -99) >= 6) {
             p.motMsgTick = tick;
             addInbox('😤', `${p.name} fordert mehr Einsatzzeit`, `${p.name} (${p.pos}, Stärke ${p.rating.toFixed(1)}) gilt im Kader als ${ROLE_LABELS[t.role]}, kam zuletzt aber nur auf etwa ${Math.round(t.ema * 100)}% der Spielzeit (erwartet: ${Math.round(t.expected * 100)}%). Seine Motivation ist auf ${p.motivation}% gesunken. Mehr Einsätze würden helfen – sonst droht ein Wechselwunsch.`, 'mood');

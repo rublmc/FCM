@@ -570,7 +570,7 @@ function renderTacticsView(viewport) {
                 ${GameState.tactics.formation === 'custom' ? `<button id="btn-reset-formation" type="button" class="bmh-btn small-btn" style="flex:1;">↩ ZURÜCK ZU ${GameState.tactics.lastStandardFormation || '4-4-2'}</button>` : ''}
             </div>
 
-            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;">
+            <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:6px;">
                 <div>
                     <label style="font-size:0.65rem; font-weight:bold; display:block; margin-bottom:2px;">AUSRICHTUNG</label>
                     <select id="tactic-mentality" class="bmh-select" style="margin-bottom:0; font-size:0.72rem; padding:4px;">
@@ -589,7 +589,12 @@ function renderTacticsView(viewport) {
                         <option value="hard" ${GameState.tactics.aggression === 'hard' ? 'selected' : ''}>Hart (+3%)</option>
                     </select>
                 </div>
+                <div>
+                    <label style="font-size:0.65rem; font-weight:bold; display:block; margin-bottom:2px;">PRESSING</label>
+                    <select id="tactic-pressing" class="bmh-select" style="margin-bottom:0; font-size:0.72rem; padding:4px;">${Object.keys(PRESSING_LEVELS).map(k => `<option value="${k}" ${getPressing() === k ? 'selected' : ''}>${PRESSING_LEVELS[k].icon} ${PRESSING_LEVELS[k].label}</option>`).join('')}</select>
+                </div>
             </div>
+            <p style="font-size:0.6rem; color:#444; margin-top:4px;">${PRESSING_LEVELS[getPressing()].icon} ${PRESSING_LEVELS[getPressing()].desc}. Pressing-Training: ${Math.round(getTrainingTeam().pressing)} %.</p>
         </div>
 
         ${swapBannerHtml}
@@ -615,6 +620,7 @@ function renderTacticsView(viewport) {
 
         ${buildSetPiecesHtml()}
         ${buildCaptainBoxHtml()}
+        ${buildChemistryBoxHtml()}
 
         <div class="bmh-box" style="padding:8px;">
             <div class="squad-zone-header">
@@ -689,6 +695,11 @@ function renderTacticsView(viewport) {
         setStatus("Ausrichtung gespeichert.");
     });
 
+    document.getElementById('tactic-pressing').addEventListener('change', (e) => {
+        GameState.tactics.pressing = e.target.value;
+        saveGame();
+        renderTacticsView(viewport);
+    });
     document.getElementById('tactic-aggression').addEventListener('change', (e) => {
         GameState.tactics.aggression = e.target.value;
         saveGame();

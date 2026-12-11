@@ -228,6 +228,9 @@ function movePlayerToClub(p, clubId) {
         p.clubGoals = 0;
         p.clubSince = GameState.meta.season;
     }
+    // v1.34: Eingewöhnung – Neuzugänge des eigenen Vereins starten niedrig, Abgänge verlieren den Wert
+    if (clubId === GameState.activeClubId && p.clubId !== clubId) chemOnJoin(p);
+    else if (p.clubId === GameState.activeClubId && clubId !== p.clubId) delete p.chem;
     clubIndexMove(p, p.clubId, clubId);
     p.clubId = clubId;
     p.transferListed = false;

@@ -69,8 +69,10 @@ function buildLastMatchReportHtml(rep = GameState.lastMatchReport, closeBtnId = 
                     <span>Schüsse <strong>${stats.homeShots}:${stats.awayShots}</strong></span>
                     <span>Ecken <strong>${stats.homeCorners}:${stats.awayCorners}</strong></span>
                     <span>🟨 <strong>${stats.homeYellows}:${stats.awayYellows}</strong></span>
+                    ${typeof stats.homeBallWins === 'number' ? `<span>⚡ <strong>${stats.homeBallWins}:${stats.awayBallWins}</strong></span>` : ''}
                 </div>
             ` : ''}
+            ${rep.analysis ? buildMatchAnalysisHtml(rep.analysis) : ''}
             <div class="match-events-list">
                 <strong style="color:var(--ic-gold);">BESONDERE VORKOMMNISSE</strong><br>
                 ${hl.length ? hl.map(h => `${iconFor(h.type)} <strong>${h.min}</strong> ${h.text.replace(/^[🟨🟥🚑🔄⚽]\uFE0F?\s*/u, '')}`).join('<br>') : 'Keine Karten, Verletzungen oder Wechsel.'}

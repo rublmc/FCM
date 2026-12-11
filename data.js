@@ -2,8 +2,8 @@
 // FC MANAGER 27 - MODUL: DATA & KONSTANTEN
 // ==========================================
 window.FCM_APP_STARTED = true;
-const GAME_VERSION = "1.32.1";
-const ASSET_VERSION = "42.1";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
+const GAME_VERSION = "1.34.0";
+const ASSET_VERSION = "44.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
 const GAME_BUILD_DATE = "11.12.2026";
 
 const FORMATIONS = {
@@ -464,6 +464,8 @@ function resetCareerFields(clubId) {
     GameState.sponsors = { clubId, main: null, boards: null, kit: null, offersMain: [], offersBoards: [], offersKit: [] };
     GameState.stadiumProject = null;
     GameState.captain = null;
+    GameState.chronicles = null;
+    GameState.chemistry = null;
 }
 
 // Text sicher in HTML-Attribute (title="…") einsetzen – Namen mit " & < > brechen sonst das Attribut
