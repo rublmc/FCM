@@ -1,5 +1,5 @@
 // ==========================================
-// FC MANAGER 27 - MODUL: SOUND (Web Audio, alle Klänge werden live erzeugt)
+// FC MANAGER 27 - MODUL: SOUND (Web Audio, alle Klänge werden live erzeugt) – v1.33-Klangpaket: Stereo, Hall, neuer Schiri-Pfiff
 // Stadion-Atmosphäre, Fangesänge, Torjubel, Pfiffe, Kabinen-Ansprache,
 // Verhandlungs-Reaktionen. Ein einziger Schalter: Sound an/aus.
 // ==========================================
@@ -35,6 +35,7 @@ const SoundFX = {
                     this.master.connect(this.ctx.destination);
                 }
                 this.noise = this.makeNoiseBuffer(2);
+                this.makeStadiumVerb();
             } catch (e) {
                 this.ctx = null;
                 return null;
@@ -88,6 +89,38 @@ const SoundFX = {
         if (!this.ctx) return '⏳ startet beim nächsten Tippen';
         if (this.ctx.state === 'running') return '✅ aktiv';
         return '⏳ blockiert – einmal auf den Bildschirm tippen';
+    },
+
+    // v1.33: Stadionhall für live erzeugte Klänge (Schiri-Pfiff, Fanpfiffe, Klatscher)
+    makeStadiumVerb() {
+        if (!this.ctx.createConvolver) return;
+        const R = this.ctx.sampleRate, n = Math.round(R * 2.2);
+        const ir = this.ctx.createBuffer(2, n, R);
+        for (let c = 0; c < 2; c++) {
+            const d = ir.getChannelData(c);
+            let lp = 0;
+            const pre = Math.round(R * (0.025 + c * 0.004));
+            for (let i = pre; i < n; i++) {
+                const t = (i - pre) / R;
+                lp += 0.35 * ((Math.random() * 2 - 1) - lp);           // dunkler werdender Nachhall
+                d[i] = lp * Math.exp(-t * 3.1) * (i - pre < R * 0.08 && Math.random() < 0.004 ? 4 : 1);
+            }
+        }
+        this.verb = this.ctx.createConvolver();
+        this.verb.buffer = ir;
+        this.verbIn = this.ctx.createGain();
+        this.verbIn.gain.value = 0.5;
+        this.verbIn.connect(this.verb);
+        this.verb.connect(this.master);
+    },
+    // Ein Klang-Knoten an Ausgang + Hall senden
+    toOut(node, send = 0.35) {
+        node.connect(this.master);
+        if (this.verbIn && send > 0) {
+            const s = this.ctx.createGain();
+            s.gain.value = send;
+            node.connect(s); s.connect(this.verbIn);
+        }
     },
 
     makeNoiseBuffer(seconds) {
@@ -156,24 +189,49 @@ const SoundFX = {
         src.stop(t0 + dur + release + 0.1);
     },
 
-    // Schiedsrichterpfiff (Trillerpfeife mit "Erbse")
+    // Schiedsrichterpfiff (v1.33): Trillerpfeife mit „Erbse“ – zwei leicht verstimmte Töne, schnelles Flattern
+    // durch die rotierende Kugel, Atemrauschen, kurzer Anblas-Gleiter und Hall über das ganze Stadion
     whistleTone(t, dur, vol = 0.22) {
         const ctx = this.ctx;
         const t0 = ctx.currentTime + t;
-        const osc = ctx.createOscillator();
-        osc.type = 'sine';
-        osc.frequency.value = 2850;
+        const f = 2750 + Math.random() * 120;
+        const out = ctx.createGain();
+        out.gain.setValueAtTime(0.0001, t0);
+        out.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+        out.gain.setValueAtTime(vol, t0 + Math.max(0.03, dur - 0.05));
+        out.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.03);
+        // Flattern der Erbse (Amplitude) ca. 38 Hz
+        const trem = ctx.createGain();
+        trem.gain.value = 0.62;
         const lfo = ctx.createOscillator();
-        lfo.frequency.value = 28;
-        const lfoGain = ctx.createGain();
-        lfoGain.gain.value = 140;
-        lfo.connect(lfoGain);
-        lfoGain.connect(osc.frequency);
-        const g = this.envGain(t0, 0.015, Math.max(0.01, dur - 0.05), 0.04, vol);
-        osc.connect(g);
-        g.connect(this.master);
-        osc.start(t0); lfo.start(t0);
-        osc.stop(t0 + dur + 0.1); lfo.stop(t0 + dur + 0.1);
+        lfo.frequency.setValueAtTime(34, t0);
+        lfo.frequency.linearRampToValueAtTime(40, t0 + dur);
+        const lfoG = ctx.createGain();
+        lfoG.gain.value = 0.38;
+        lfo.connect(lfoG); lfoG.connect(trem.gain);
+        const mkOsc = (freq, g, type = 'sine') => {
+            const o = ctx.createOscillator();
+            o.type = type;
+            o.frequency.setValueAtTime(freq * 0.9, t0);
+            o.frequency.exponentialRampToValueAtTime(freq, t0 + 0.035);
+            const fm = ctx.createGain(); fm.gain.value = freq * 0.018;     // Erbse verstimmt leicht
+            lfo.connect(fm); fm.connect(o.frequency);
+            const og = ctx.createGain(); og.gain.value = g;
+            o.connect(og); og.connect(trem);
+            o.start(t0); o.stop(t0 + dur + 0.1);
+        };
+        mkOsc(f, 0.75);
+        mkOsc(f * 1.012, 0.35);
+        mkOsc(f * 2, 0.06);
+        // Atem
+        const nz = this.noiseSource(true);
+        const bp = this.filter('bandpass', f, 6);
+        const ng = ctx.createGain(); ng.gain.value = 0.5;
+        nz.connect(bp); bp.connect(ng); ng.connect(trem);
+        nz.start(t0, Math.random()); nz.stop(t0 + dur + 0.1);
+        trem.connect(out);
+        this.toOut(out, 0.55);
+        lfo.start(t0); lfo.stop(t0 + dur + 0.1);
     },
 
     // Klatscher (für Fan-Rhythmus & Applaus)
@@ -242,9 +300,10 @@ const SoundFX = {
             if (!name) { this.crowdProgress = CrowdSynth.JOB_NAMES.length; return; }
             CrowdSynth.runJob(CrowdSynth.makeJob(name), (arr) => {
                 try {
-                    const buf = this.ctx.createBuffer(1, arr.length, CrowdSynth.RATE);
-                    if (buf.copyToChannel) buf.copyToChannel(arr, 0);
-                    else buf.getChannelData(0).set(arr);
+                    // v1.33: Stereo-Puffer { L, R } (ältere Form: ein Kanal)
+                    const chans = arr && arr.L ? [arr.L, arr.R] : [arr];
+                    const buf = this.ctx.createBuffer(chans.length, chans[0].length, CrowdSynth.RATE);
+                    chans.forEach((c, i) => { if (buf.copyToChannel) buf.copyToChannel(c, i); else buf.getChannelData(i).set(c); });
                     this.crowd[name] = buf;
                 } catch (e) { console.warn('Publikum ' + name + ' konnte nicht erzeugt werden', e); }
                 this.crowdProgress++;
@@ -397,22 +456,32 @@ const SoundFX = {
         }, 30000 + Math.random() * 40000);
     },
 
-    // Pfiffe aus dem Publikum (leise, hoch)
+    // Pfiffe aus dem Publikum (v1.33): Finger-Pfiffe – auf- und absteigend, irgendwo im Rund
     crowdWhistle() {
         const ctx = this.ctx;
         const t0 = ctx.currentTime;
-        const n = 2 + Math.floor(Math.random() * 3);
+        const n = 1 + Math.floor(Math.random() * 3);
         for (let i = 0; i < n; i++) {
-            const st = t0 + i * (0.05 + Math.random() * 0.15);
+            const st = t0 + i * (0.08 + Math.random() * 0.3);
+            const len = 0.45 + Math.random() * 0.5;
             const osc = ctx.createOscillator();
-            osc.type = 'triangle';
-            const f = 2000 + Math.random() * 1200;
-            osc.frequency.setValueAtTime(f, st);
-            osc.frequency.linearRampToValueAtTime(f * (0.85 + Math.random() * 0.3), st + 0.7);
-            const g = this.envGain(st, 0.08, 0.35, 0.3, 0.014);
-            osc.connect(g); g.connect(this.master);
+            osc.type = 'sine';
+            const f = 1900 + Math.random() * 1100;
+            if (Math.random() < 0.5) {
+                osc.frequency.setValueAtTime(f * 0.75, st);
+                osc.frequency.exponentialRampToValueAtTime(f * 1.25, st + len * 0.45);
+                osc.frequency.exponentialRampToValueAtTime(f * 0.7, st + len);
+            } else {
+                osc.frequency.setValueAtTime(f * 0.85, st);
+                osc.frequency.exponentialRampToValueAtTime(f * 1.1, st + len);
+            }
+            const g = this.envGain(st, 0.04, len * 0.6, len * 0.35, 0.02 + Math.random() * 0.015);
+            const lp = this.filter('lowpass', 3500, 0.7);
+            osc.connect(lp); lp.connect(g);
+            if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.random() * 2 - 1; g.connect(p); this.toOut(p, 0.7); }
+            else this.toOut(g, 0.7);
             osc.start(st);
-            osc.stop(st + 0.9);
+            osc.stop(st + len + 0.1);
         }
     },
 
@@ -443,7 +512,11 @@ const SoundFX = {
         const has = (n) => Boolean(this.crowd[n]);
         if (type === 'goal') {
             if (!this.throttle('goal', 1500)) return;
-            if (has('roar')) { this.playBuf('roar', { gain: 1 }); this.bump(1); }
+            if (has('roar')) {
+                this.playBuf('roar', { gain: 1 }); this.bump(1);
+                // Nach dem Jubel stimmt die Kurve oft ein Lied an
+                if (this.amb && Math.random() < 0.6) setTimeout(() => { if (this.amb && !this.eventsMuted) this.playChant(); }, 5200 + Math.random() * 1500);
+            }
             else this.choir({ dur: 2.4, f0: 150, f1: 235, vowel: 'a', vol: 0.5, voices: 12 });
         } else if (type === 'opp-goal') {
             if (!this.throttle('opp', 1500)) return;
@@ -452,7 +525,8 @@ const SoundFX = {
         } else if (type === 'card-red') {
             if (!this.throttle('card', 800)) return;
             this.whistleTone(0, 0.5);
-            if (has('groan')) { this.playBuf('groan', { gain: 0.8, offset: 0.1 }); this.bump(0.7); }
+            if (has('jeers')) { this.playBuf('jeers', { gain: 0.9 }); this.bump(0.7); }      // Pfeifkonzert
+            else if (has('groan')) { this.playBuf('groan', { gain: 0.8, offset: 0.1 }); this.bump(0.7); }
             this.crowdWhistle();
         } else if (type === 'card-yellow') {
             if (!this.throttle('card', 800)) return;
@@ -475,7 +549,8 @@ const SoundFX = {
         this.unlock();
         this.ensureCrowd();
         if (!this.crowdReady() && kind === 'stadium') return 'wait';
-        const map = { goal: 'roar', groan: 'groan', ooh: 'ooh', applause: 'applause', chant: null };
+        const map = { goal: 'roar', groan: 'groan', ooh: 'ooh', applause: 'applause', jeers: 'jeers', chant: null };
+        if (kind === 'whistle') { this.whistleTone(0, 0.35); this.whistleTone(0.5, 0.35); this.whistleTone(1.0, 1.1); return 'ok'; }
         if (kind === 'stadium') {
             this.previewUntil = Date.now() + 14000;
             this.stopAmbience();

@@ -256,7 +256,8 @@ function showPendingCelebration() {
     const t = GameState.pendingCelebrations[0];
     const squad = getClubPlayers();
     const best = [...squad].sort((a, b) => (hasTrait(b, 'leader') - hasTrait(a, 'leader')) || (b.clubApps || 0) - (a.clubApps || 0) || b.rating - a.rating)[0];
-    const captain = t.captain ? { id: t.captain, name: t.captain } : (String(t.clubId).startsWith('nat_') ? null : best);
+    const capP = !String(t.clubId).startsWith('nat_') && typeof getCaptain === 'function' ? getCaptain() : null;      // v1.32: echter Kapitän
+    const captain = t.captain ? { id: t.captain, name: t.captain } : (String(t.clubId).startsWith('nat_') ? null : (capP || best));
     const div = document.createElement('div');
     div.id = 'trophy-overlay';
     div.className = 'trophy-overlay';

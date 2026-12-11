@@ -156,6 +156,8 @@ function buildSettingsHtml() {
                     <button type="button" class="bmh-btn small-btn btn-prev" data-k="groan">😞 GEGENTOR<br><span style="font-weight:normal; font-size:0.56rem;">Raunen</span></button>
                     <button type="button" class="bmh-btn small-btn btn-prev" data-k="chant">🎶 GESANG<br><span style="font-weight:normal; font-size:0.56rem;">Fans</span></button>
                     <button type="button" class="bmh-btn small-btn btn-prev" data-k="applause">👏 APPLAUS<br><span style="font-weight:normal; font-size:0.56rem;">&nbsp;</span></button>
+                    <button type="button" class="bmh-btn small-btn btn-prev" data-k="jeers">📣 PFEIFKONZERT<br><span style="font-weight:normal; font-size:0.56rem;">Rote Karte</span></button>
+                    <button type="button" class="bmh-btn small-btn btn-prev" data-k="whistle">🟨 SCHIRI<br><span style="font-weight:normal; font-size:0.56rem;">Abpfiff</span></button>
                 </div>
             </div>` : ''}
         <p style="font-size:0.60rem; color:#555; margin-top:4px;">Kein Ton? Lautstärke-Taste drücken (Medienlautstärke, nicht Klingelton) und einmal auf „Ton testen“ tippen. Ab iOS 17 klingt das Spiel auch bei eingeschaltetem Stummschalter, bei älteren iPhones bitte den Stummschalter ausschalten.</p>`;

@@ -131,7 +131,7 @@ function addAgendaItem(iso, type, playerId = null) {
     if (T.cost > 0 && club.budget < T.cost) { alert(`Nicht genügend Budget (${formatMoneyShort(T.cost)} nötig).`); return false; }
     const p = playerId && T.pick !== 'staff' ? GameState.players.find(x => x.id === playerId) : null;
     const cand = T.pick === 'staff' ? (GameState.staffOffers || []).find(o => o.id === playerId) : null;
-    const who = p ? p.name : (cand ? `${cand.name} (${(STAFF_ROLES[cand.role] || {}).label || cand.role})` : '');
+    const who = p ? p.name : (cand ? `${cand.name} (${(STAFF_ROLES[cand.role] || {}).title || cand.role})` : '');
     ensureAgenda().push({ id: `ag_${Date.now().toString(36)}_${Math.floor(Math.random() * 1e4)}`, iso, type, playerId, season: GameState.meta.season, title: T.label + (who ? `: ${who}` : ''), done: false });
     ensureAgenda().sort((a, b) => a.iso.localeCompare(b.iso));
     saveGame();
@@ -227,7 +227,7 @@ function processAgenda(fromISO, toISO) {
             if (!o) { text = 'Der Kandidat hat inzwischen abgesagt.'; }
             else {
                 if (!o.interviewed) { o.salary = Math.round(o.salary * 0.9 / 10000) * 10000; o.interviewed = true; }
-                text = `${o.name} hat sich als ${(STAFF_ROLES[o.role] || {}).label || o.role} vorgestellt (${'★'.repeat(o.quality)}). Er würde jetzt für ${formatMoneyShort(o.salary)}/Jahr kommen (−10 %).`;
+                text = `${o.name} hat sich als ${(STAFF_ROLES[o.role] || {}).title || o.role} vorgestellt (${'★'.repeat(o.quality)}). Er würde jetzt für ${formatMoneyShort(o.salary)}/Jahr kommen (−10 %).`;
                 action = { type: 'agendaGo', kind: 'staff' };
             }
         } else if (a.type === 'coachtalk') {
@@ -461,7 +461,7 @@ function buildAgendaCalendarHtml() {
         const picker = (T) => {
             if (T.pick === 'own') return sel('ag-pick-own', own.map(p => `<option value="${p.id}">${escHtml(getAbbrevName(p.name))} (${p.pos}) – Vertrag bis ${p.contractUntil}</option>`).join(''));
             if (T.pick === 'market') return market.length ? sel('ag-pick-market', market.map(p => `<option value="${p.id}">${escHtml(getAbbrevName(p.name))} (${p.pos}, ${p.rating.toFixed(1)}) – ${escHtml(p.clubId === 'free' ? 'vereinslos' : getAnyClubName(p.clubId))}</option>`).join('')) + '<p style="font-size:0.58rem; color:var(--ic-mint);">Tipp: Auch auf jeder Spielerkarte kannst du ein Treffen festlegen.</p>' : '<p style="font-size:0.62rem;">Keine Spieler auf dem Transfermarkt.</p>';
-            if (T.pick === 'staff') return staff.length ? sel('ag-pick-staff', staff.map(o => `<option value="${o.id}">${escHtml(o.name)} – ${(STAFF_ROLES[o.role] || {}).label || o.role} ${'★'.repeat(o.quality)} (${formatMoneyShort(o.salary)})</option>`).join('')) : '<p style="font-size:0.62rem;">Keine Kandidaten.</p>';
+            if (T.pick === 'staff') return staff.length ? sel('ag-pick-staff', staff.map(o => `<option value="${o.id}">${escHtml(o.name)} – ${(STAFF_ROLES[o.role] || {}).title || o.role} ${'★'.repeat(o.quality)} (${formatMoneyShort(o.salary)})</option>`).join('')) : '<p style="font-size:0.62rem;">Keine Kandidaten.</p>';
             return '';
         };
         const grp = UI.agendaGroup && AGENDA_GROUPS[UI.agendaGroup] ? UI.agendaGroup : 'talks';

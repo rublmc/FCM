@@ -1969,6 +1969,7 @@ function finalizeLiveMatchdayInner() {
         });
         // Motivation 2.0: Einsatzzeit, Rolle und Ergebnis (siehe motivation.js)
         updateMotivationAfterMatch(minMap, won, draw);
+        captainAfterMatch(minMap, won, !won && !draw);                     // v1.32: Kapitän
         learnPositionsAfterMatch(st.posMinutes || {});                    // neue Positionen durch regelmäßige Einsätze
         applyFatigueAfterMatch(minMap, st.dateISO);
         // Leistungsträger reißen die Mitspieler mit

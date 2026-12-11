@@ -448,6 +448,7 @@ function renderTacticsView(viewport) {
         `;
     }
 
+    const armbandId = getArmbandId();
     const pitchNodesHtml = slots.map((slotPos, idx) => {
         const pid = GameState.tactics.lineup[idx];
         const player = squad.find(p => p.id === pid);
@@ -469,7 +470,7 @@ function renderTacticsView(viewport) {
                     <span class="pitch-node-rating">${player ? effRating.toFixed(1) : '--'}</span>
                 </div>
                 ${player ? secondPosHtml(player, slotPos) : ''}
-<div class="pitch-node-name">${player ? getShortName(player.name) + (getFitness(player) < 70 ? ' 😓' : '') : '+ FREI'}</div>
+<div class="pitch-node-name">${player ? (player.id === armbandId ? '<span class="cap-badge" title="Kapitän">C</span>' : '') + getShortName(player.name) + (getFitness(player) < 70 ? ' 😓' : '') : '+ FREI'}</div>
             </div>
         `;
     }).join('');
@@ -613,6 +614,7 @@ function renderTacticsView(viewport) {
         </div>
 
         ${buildSetPiecesHtml()}
+        ${buildCaptainBoxHtml()}
 
         <div class="bmh-box" style="padding:8px;">
             <div class="squad-zone-header">
@@ -674,6 +676,7 @@ function renderTacticsView(viewport) {
     }
 
     bindSetPieces(() => renderTacticsView(viewport));
+    bindCaptainBox(() => renderTacticsView(viewport));
 
     document.getElementById('btn-auto-lineup').addEventListener('click', () => {
         autoPickBestLineup(true);

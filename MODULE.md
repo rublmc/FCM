@@ -1,4 +1,4 @@
-## FC Manager 27 – Modulübersicht (v1.31.0)
+## FC Manager 27 – Modulübersicht (v1.32.0)
 
 Ladereihenfolge wie in `index.html`. `start.html` lädt nur `utils.js`, `storage.js`, `data.js`, `setup.js`.
 
@@ -114,3 +114,23 @@ Play-offs werden am Saisonende still berechnet; das Ergebnis steht im Postfach.
   Meldungen und Präsidiumsunruhe. `auditFinanceLedger()` prüft Kontostand gegen Buchhaltung.
 - **Lagebericht** im Hauptmenü (menu.js): Tabelle + Form, Fitness/Ausfälle, Finanzen, Verhandlungen, nächste Termine, Nachrichten.
 - **Monatskalender** (agenda.js): Umschalter 14 Tage / Monat, Blättern, Farben je Termintyp, Ergebnisse vergangener Spiele.
+
+## v1.32
+- **Kapitän** (neu: `captain.js`): Kapitän & Vize selbst bestimmen oder die Mannschaft abstimmen lassen (eine Wahl je Saisonhälfte,
+  Stimmen je Spieler nach Charakter, Alter, Vereinstreue, Stammplatz). Binde „C“ auf dem Spielfeld, kleiner Stärkebonus
+  (👑 Führungsspieler doppelt), Stimmungsfolgen bei Alleingang gegen das Votum oder beim Absetzen, Vize rückt bei Abgang nach,
+  Unmut bei Kapitän auf der Bank, echter Kapitän stemmt den Pokal. `GameState.captain`.
+- **Mega-Arena** (stadium3d.js): ab 100.000 Plätzen geschlossenes Oval mit drei Steilrängen, VIP-Glasband, Fassade in Vereinsfarben,
+  umlaufendem Dach (falls ausgebaut) und Flutlichtkranz.
+- **Interviews mit Nachfragen & Gedächtnis** (texts.js): Anschlussfragen auf bestimmte Antworten (max. 2 je Interview); die Presse merkt sich
+  Siegankündigungen, Titel-/Aufstiegsansagen, Flirts mit anderen Vereinen, Schiri-Kritik (mögliche Geldstrafe) und Kapitänsentscheidungen
+  gegen die Mannschaft und fragt später mit echten Zahlen nach. Gebrochene Versprechen kosten extra.
+- **Fehler**: Stab-Kandidaten zeigten im Kalender den internen Kürzel („co“) statt der Rolle; Startbildschirm zeigte „v1.29.0“.
+
+## v1.32.1 – Neue Stadionsounds
+- **crowd.js komplett überarbeitet**: Stimmen mit Stimmlippen-Puls statt Sägezahn (weniger „Summen“), Zittern/Hauch, gleitende Vokale,
+  **Stereo** mit Sitzplatz (links/rechts, nah/fern – ferne Stimmen dumpfer), großer Stereo-Stadionhall mit Echo der Gegentribüne,
+  Klatschen mit eigenem Takt und Klang je Person, Fan-Trommel mit Oberton (Handy-Lautsprecher), Fanpfiffe, ferner Fanblock im Stimmungs-Bett.
+  Neu: **Pfeifkonzert** (`jeers`) bei Roten Karten. Berechnung in kleinen Zeitscheiben (keine Ruckler).
+- **sound.js**: Stereo-Puffer, Hall-Bus für Live-Klänge, neuer **Schiri-Pfiff** (Erbsen-Flattern, Atem, Anblas-Gleiter), Finger-Pfiffe mit Panorama,
+  nach Toren stimmt die Kurve oft ein Lied an. Einstellungen: zusätzliche Hörproben „Pfeifkonzert“ und „Schiri“.

@@ -628,8 +628,9 @@ function renderInterviewView(viewport) {
     viewport.innerHTML = `
         <h2 class="section-title">🎙️ PRESSEKONFERENZ ${titleCtx} (${st.idx + 1}/${st.questions.length})</h2>
         <div class="bmh-box">
-            <div class="iv-reporter">📸 ${st.reporter} fragt:</div>
-            <p class="iv-question">„${q.q}“</p>
+            <div class="iv-reporter">📸 ${st.reporter} ${st.fuIds && st.fuIds.includes(st.questions[st.idx]) ? 'hakt nach:' : 'fragt:'}</div>
+            ${st.fuIds && st.fuIds.includes(st.questions[st.idx]) ? '<span class="iv-followup">↪ NACHFRAGE</span>' : (st.cbInfo && st.cbInfo[st.questions[st.idx]] ? '<span class="iv-followup">🗂️ DIE PRESSE ERINNERT SICH</span>' : '')}
+            <p class="iv-question">„${(st.dynQ && st.dynQ[st.questions[st.idx]]) || q.q}“</p>
             ${st.answers[st.idx].map((a, i) => {
                 const s = INTERVIEW_STYLES[a[0]];
                 const isPicked = picked === i;

@@ -654,3 +654,6 @@ function renderWorldChoice(viewport) {
         renderSetup();
     });
 }
+
+// v1.32: Versionsanzeige auf dem Startbildschirm immer aus data.js (nicht mehr fest im HTML)
+document.addEventListener('DOMContentLoaded', () => { const v = document.getElementById('setup-version'); if (v) v.textContent = 'v' + GAME_VERSION; });

@@ -63,6 +63,7 @@ function initGameWorld() {
     ensureTrainingInitialized();
     ensureCareerInitialized();
     ensureIntlInitialized();
+    ensureCaptain();
     syncGameClock();
     // Willkommensnachricht nur beim ersten Start bei einem Verein (nicht bei jedem Neuladen der Seite)
     if (GameState.meta.welcomedClubId !== GameState.activeClubId) {

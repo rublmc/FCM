@@ -325,3 +325,280 @@ const INJURY_TICKER_TEXTS = [
     add('seller', 'positive', ['Unser Präsident ist noch nicht ganz überzeugt. Ein bisschen mehr?', 'Wir verstehen Ihr Interesse – aber er ist uns etwas mehr wert.']);
     add('seller', 'skeptical', ['Für diesen Betrag geben wir nicht einmal den Zeugwart ab.', 'Der Sportdirektor hat gerade herzhaft gelacht.']);
 })();
+
+// ==========================================
+// v1.32: INTERVIEWS MIT GEDÄCHTNIS & NACHFRAGEN
+// • Nachfragen: Bestimmte Antworten lösen sofort eine Anschlussfrage aus (z. B. Kampfansage → „Ist ein Sieg Pflicht?“,
+//   Schiri-Kritik → „Rechnen Sie mit einer Strafe?“). Höchstens zwei Nachfragen pro Interview.
+// • Gedächtnis: Die Presse merkt sich Versprechen und Aussagen (Siegankündigung, Titel-/Aufstiegsansage, Flirt mit
+//   anderen Vereinen, Schiri-Kritik, Kapitänsentscheidung gegen die Mannschaft) und spricht dich später darauf an –
+//   mit den echten Zahlen (Gegner, Tabellenplatz, Spieltage). Gebrochene Versprechen kosten mehr.
+// ==========================================
+Object.assign(INTERVIEW_BANK, {
+    // ---- Nachfragen im selben Interview ----
+    fu_big_bold: mkQ('Sie lehnen sich weit aus dem Fenster. Was, wenn es heute schiefgeht?', [
+        ['serious', 'Dann stehe ich dafür gerade. Aber ich glaube an diese Mannschaft.'], ['funny', 'Dann lade ich Sie zum Essen ein – Sie dürfen sich das Restaurant aussuchen.'],
+        ['provocative', 'Es geht nicht schief. Schreiben Sie das ruhig groß.'], ['angry', 'Warum reden Sie die Mannschaft schon vor dem Anpfiff schlecht?'],
+        ['humble', 'Vielleicht war das etwas forsch. Wir geben jedenfalls alles.'], ['cool', 'Dann ist es eben so. Ich bereue keine Kampfansage.']]),
+    fu_win_next_sure: ynQ('Ein Sieg ist also fest eingeplant?',
+        ['Ja. Ich erwarte drei Punkte – nichts anderes.', -1, 2, 0, 2],
+        ['Nein, eingeplant ist gar nichts. Aber wir wollen ihn unbedingt.', 1, 0, 2, 0],
+        'Wir spielen auf Sieg, wie immer. Mehr sage ich nicht.'),
+    fu_goals_title: ynQ('Ist das ein Versprechen an die Fans – Platz ganz oben?',
+        ['Ja. Daran können Sie mich am Saisonende messen.', -2, 4, 0, 2],
+        ['Nein, ein Versprechen ist das nicht – ein Ziel, auf das wir hinarbeiten.', 2, -1, 2, 0],
+        'Fragen Sie mich das im Frühjahr noch einmal.'),
+    fu_future_offer: ynQ('Gibt es bereits Kontakte zu anderen Vereinen?',
+        ['Ja, es gab Anfragen. Das ist in diesem Geschäft normal.', -6, -4, 1, -3],
+        ['Nein. Das war allgemein gemeint – ich bin hier voll bei der Sache.', 2, 1, 0, 1],
+        'Kein Kommentar. Ich konzentriere mich auf meine Arbeit.'),
+    fu_ref_fine: ynQ('Rechnen Sie nach diesen Worten mit einer Strafe des Verbands?',
+        ['Ja – das nehme ich in Kauf. Gesagt ist gesagt.', -2, 3, -2, 1],
+        ['Nein. Ich habe nur meine Meinung gesagt, das muss erlaubt sein.', -1, 1, -1, 0],
+        'Darüber mache ich mir jetzt keine Gedanken.'),
+    fu_board_money: ynQ('Ist das eine Kritik am Präsidium?',
+        ['Ja. Ohne Investitionen werden wir unsere Ziele nicht erreichen.', -6, 3, 1, 0],
+        ['Nein, wir sind im engen Austausch. Das war nicht als Kritik gemeint.', 3, -1, 1, 0],
+        'Ich spreche intern mit dem Präsidium, nicht über die Presse.'),
+    fu_names: mkQ('Wen genau meinen Sie damit?', [
+        ['serious', 'Namen nenne ich nicht öffentlich. Die Betroffenen wissen Bescheid.', [1, 0, 1, 1]], ['funny', 'Wer sich angesprochen fühlt, hat schon verloren.', [0, 1, 1, -1]],
+        ['provocative', 'Die Abwehr. Die sollte sich das Spiel heute Abend noch einmal anschauen.', [-1, 1, 1, -6]], ['angry', 'Das klären wir in der Kabine – und zwar deutlich!', [-1, 0, -1, -3]],
+        ['humble', 'Eigentlich meine ich vor allem mich selbst. Ich muss die Jungs besser vorbereiten.', [1, 1, 2, 3]], ['cool', 'Der Satz steht für sich. Mehr gibt es nicht zu sagen.', [0, 0, 0, 0]]]),
+    fu_dressing: ynQ('Also gibt es doch Probleme in der Kabine?',
+        ['Ja, es gab Reibereien. Wir haben sie angesprochen und gelöst.', 1, 0, 2, -2],
+        ['Nein! Das Klima ist gut – die Gerüchte sind falsch.', 0, 0, -1, 2],
+        'Was in der Kabine passiert, bleibt in der Kabine.'),
+    fu_chair: ynQ('Ist das eine Rücktrittsdrohung?',
+        ['Ja. Wenn das Vertrauen fehlt, ziehe ich Konsequenzen.', -7, -1, 0, -2],
+        ['Nein. Ich will hier weiterarbeiten und kämpfe um jeden Punkt.', 3, 2, 2, 2],
+        'Ich habe gesagt, was ich gesagt habe.'),
+    fu_captain_doubt: ynQ('Heißt das, der Kapitän steht zur Disposition?',
+        ['Ja. Auch die Binde muss man sich jede Woche verdienen.', 0, 0, 1, -2],
+        ['Nein. Er bleibt Kapitän – ich wollte nur sagen, dass alle Leistung bringen müssen.', 0, 1, 1, 2],
+        'Personalfragen bespreche ich mit dem Spieler, nicht mit der Presse.'),
+    fu_fans_whistle: ynQ('Die Ultras kündigen Protest an. Entschuldigen Sie sich für Ihre Worte?',
+        ['Ja. Das war im Eifer des Gefechts – die Fans sind wichtig für uns.', 1, 4, 2, 0],
+        ['Nein. Ich stehe zu dem, was ich gesagt habe.', -1, -4, -1, 1],
+        'Ich suche das Gespräch mit den Fanvertretern – nicht über die Medien.'),
+    // ---- Rückgriffe auf frühere Aussagen (Fragetext wird beim Start mit echten Zahlen gefüllt) ----
+    cb_win_broken: mkQ('Vor dem Spiel haben Sie den Sieg angekündigt – jetzt diese Niederlage. Wie erklären Sie das?', [
+        ['serious', 'Ich habe mich zu weit aus dem Fenster gelehnt. Die Verantwortung liegt bei mir.'], ['funny', 'Die Kristallkugel ist offenbar kaputt. Ich lasse sie reparieren.'],
+        ['provocative', 'Ich stehe zu meinen Worten – heute hat einfach das Glück gefehlt.'], ['angry', 'Müssen Sie mir das jetzt unter die Nase reiben?!'],
+        ['humble', 'Das war ein Fehler von mir. Wir müssen erst liefern und dann reden.'], ['cool', 'Ankündigungen sind das eine. Wir lernen daraus und machen weiter.']], 'crisis'),
+    cb_win_kept: mkQ('Sie hatten den Sieg angekündigt – und Wort gehalten. Sind Sie unter die Propheten gegangen?', [
+        ['serious', 'Ich kenne meine Mannschaft. Sie hat die Vorgaben perfekt umgesetzt.'], ['funny', 'Morgen sage ich die Lottozahlen voraus – bitte nicht weitersagen.'],
+        ['provocative', 'Ich sage nur, was ich weiß. Die Konkurrenz sollte zuhören.'], ['angry', 'Ich war mir sicher – warum zweifelt hier eigentlich jeder?'],
+        ['humble', 'Ich hatte Glück, dass die Jungs mich nicht blamiert haben.'], ['cool', 'Ich mache keine leeren Versprechungen.']], 'success'),
+    cb_top_bad: mkQ('Sie wollten oben angreifen – jetzt stehen Sie auf einem Platz weit hinten. Wie passt das zusammen?', [
+        ['serious', 'Wir liegen hinter unseren Ansprüchen zurück. Daran gibt es nichts zu beschönigen.'], ['funny', 'Oben, unten – auf der Tabelle von hinten gelesen passt alles.'],
+        ['provocative', 'Die Saison ist lang. Abgerechnet wird am Schluss – nicht jetzt.'], ['angry', 'Ich habe es satt, ständig an alten Aussagen gemessen zu werden!'],
+        ['humble', 'Ich habe die Lage falsch eingeschätzt. Jetzt zählt nur noch harte Arbeit.'], ['cool', 'Ziele bleiben Ziele. Wir arbeiten in Ruhe weiter.']], 'crisis'),
+    cb_top_good: mkQ('Sie wollten oben angreifen – und stehen tatsächlich weit vorne. Bleibt es bei der Ansage?', [
+        ['serious', 'Wir bleiben fokussiert. Jede Woche zählt.'], ['funny', 'Die Höhenluft bekommt uns – noch keiner hat Nasenbluten.'],
+        ['provocative', 'Natürlich. Jetzt erst recht – die anderen müssen sich nach uns richten.'], ['angry', 'Was wollen Sie hören? Wir haben geliefert, oder?'],
+        ['humble', 'Wir freuen uns, aber es ist noch ein weiter Weg.'], ['cool', 'Ich habe es gesagt, wir machen es. Mehr nicht.']], 'success'),
+    cb_future_flirt: ynQ('Sie hatten mit einem größeren Verein kokettiert. Ist das Thema inzwischen vom Tisch?',
+        ['Ja. Ich bin hier und bleibe hier – das war unglücklich formuliert.', 3, 3, 2, 1],
+        ['Nein. Ich halte mir alle Optionen offen.', -6, -4, 0, -2],
+        'Ich habe dazu alles gesagt.'),
+    cb_ref_attack: ynQ('Nach Ihren Schiedsrichter-Aussagen: Haben Sie sich beim Verband entschuldigt?',
+        ['Ja, ich habe das Gespräch gesucht. Emotionen gehören dazu, aber Grenzen auch.', 2, 0, 3, 0],
+        ['Nein. Ich habe nichts gesagt, was nicht stimmt.', -2, 2, -3, 0],
+        'Das ist eine Sache zwischen mir und dem Verband.'),
+    cb_captain: mkQ('Sie haben den Kapitän selbst bestimmt – obwohl die Mannschaft jemand anderen gewählt hatte. Warum?', [
+        ['serious', 'Ich habe die Entscheidung nach sportlichen Kriterien getroffen und stehe dazu.', [1, 0, 2, -1]], ['funny', 'Demokratie ist toll – aber am Ende muss einer die Aufstellung schreiben.', [0, 1, 1, -1]],
+        ['provocative', 'Ich bin der Trainer. Ich entscheide, wer die Binde trägt.', [0, 0, -1, -3]], ['angry', 'Das ist eine interne Angelegenheit und geht Sie nichts an!', [-1, -1, -2, -1]],
+        ['humble', 'Ich verstehe die Enttäuschung in der Mannschaft und werde mit allen reden.', [1, 1, 2, 2]], ['cool', 'Der Kapitän hat mein Vertrauen. Mehr braucht es nicht.', [0, 0, 1, 0]]])
+});
+
+// Antwort → Nachfrage und/oder Eintrag ins Gedächtnis der Presse
+const IV_FOLLOWUP_RULES = {
+    pre_big: { provocative: { fu: 'fu_big_bold', mem: 'win' }, cool: { mem: 'win' } },
+    pre_points: { provocative: { mem: 'win' } },
+    pre_streakL: { provocative: { fu: 'fu_big_bold', mem: 'win' } },
+    yn_win_next: { yes: { fu: 'fu_win_next_sure', mem: 'win' } },
+    fu_win_next_sure: { yes: { mem: 'win' } },
+    gen_goals: { provocative: { fu: 'fu_goals_title', mem: 'top' } },
+    yn_title: { yes: { fu: 'fu_goals_title', mem: 'top' } },
+    yn_promotion: { yes: { mem: 'top' } },
+    pre_top: { provocative: { mem: 'top' } },
+    fu_goals_title: { yes: { mem: 'top' } },
+    gen_future: { provocative: { fu: 'fu_future_offer', mem: 'flirt' } },
+    yn_topclub: { yes: { fu: 'fu_future_offer', mem: 'flirt' } },
+    fu_future_offer: { yes: { mem: 'flirt' } },
+    loss_ref: { provocative: { fu: 'fu_ref_fine', mem: 'ref' }, angry: { fu: 'fu_ref_fine', mem: 'ref' } },
+    gen_transfer: { provocative: { fu: 'fu_board_money' }, angry: { fu: 'fu_board_money' } },
+    win_players: { provocative: { fu: 'fu_names' }, angry: { fu: 'fu_names' } },
+    bigwin: { angry: { fu: 'fu_names' } },
+    bigloss: { angry: { fu: 'fu_names' } },
+    loss_fans: { angry: { fu: 'fu_names' } },
+    gen_dressing: { angry: { fu: 'fu_dressing' }, provocative: { fu: 'fu_dressing' } },
+    loss_chair: { provocative: { fu: 'fu_chair' } },
+    yn_captain: { no: { fu: 'fu_captain_doubt' } },
+    gen_fans: { provocative: { fu: 'fu_fans_whistle' }, angry: { fu: 'fu_fans_whistle' } }
+};
+// Besondere Folgen einzelner Antworten
+const IV_SPECIAL = {
+    fu_captain_doubt: { yes: () => { const c = typeof getCaptain === 'function' ? getCaptain() : null; if (c) { adjustPlayerMotivation(c, -6); return `${c.name} hat das Interview gelesen (−6 % Motivation).`; } return ''; } },
+    fu_chair: { yes: () => { changeBoardMood(-3, 'Rücktrittsdrohung im Interview'); return 'Das Präsidium reagiert verstimmt auf die Rücktrittsdrohung.'; } }
+};
+
+function ensureIvMemory() {
+    ensureBoardPress();
+    const iv = GameState.interviews;
+    if (!Array.isArray(iv.memory)) iv.memory = [];
+    // alte Einträge aufräumen: andere Saison (außer Flirt) oder schon verwendet und älter als 30 Ticks
+    const tick = GameState.meta.tick || 0;
+    iv.memory = iv.memory.filter(m => (m.season === GameState.meta.season || m.type === 'flirt') && !(m.used && tick - m.tick > 30) && tick - m.tick < 60);
+    return iv.memory;
+}
+function ivUserRank() {
+    try {
+        const club = GameState.clubs[GameState.activeClubId];
+        const st = computeLeagueStandings(club.leagueId);
+        return { rank: st.findIndex(r => r.clubId === club.id) + 1, size: st.length };
+    } catch (e) { return { rank: 0, size: 0 }; }
+}
+function ivRemember(type, extra = {}) {
+    const mem = ensureIvMemory();
+    const tick = GameState.meta.tick || 0;
+    if (mem.some(m => m.type === type && !m.used && tick - m.tick < 3)) return;
+    mem.push({ type, tick, season: GameState.meta.season, md: GameState.meta.matchday || 1, date: GameState.meta.currentDate || null, used: false, ...extra });
+}
+
+// Passende Rückgriffe für dieses Interview: [{ id, text, mem }]
+function ivCallbacksFor(ctx) {
+    const mem = ensureIvMemory();
+    const tick = GameState.meta.tick || 0;
+    const out = [];
+    const md = GameState.meta.matchday || 1;
+    if (ctx.kind === 'post') {
+        const w = mem.find(m => m.type === 'win' && !m.used && tick - m.tick === 1);
+        if (w) {
+            const opp = (GameState.lastMatchReport && GameState.lastMatchReport.match) ? (GameState.lastMatchReport.match.isHome ? GameState.lastMatchReport.match.awayName : GameState.lastMatchReport.match.homeName) : 'den Gegner';
+            if (ctx.result === 'loss') out.push({ id: 'cb_win_broken', text: `Vor dem Spiel gegen ${opp} haben Sie den Sieg angekündigt – jetzt diese Niederlage. Wie erklären Sie das?`, mem: w, broken: true });
+            else if (ctx.result === 'win') out.push({ id: 'cb_win_kept', text: `Sie hatten den Sieg gegen ${opp} angekündigt – und Wort gehalten. Sind Sie unter die Propheten gegangen?`, mem: w });
+            else w.used = true;
+        }
+    }
+    const top = mem.find(m => m.type === 'top' && !m.used && md - m.md >= 6 && GameState.meta.phase === 'season');
+    if (top) {
+        const r = ivUserRank();
+        if (r.rank > 0 && r.size > 4) {
+            const ago = md - top.md;
+            if (r.rank > Math.ceil(r.size * 0.4)) out.push({ id: 'cb_top_bad', text: `Vor ${ago} Spieltagen haben Sie angekündigt, oben anzugreifen. Jetzt stehen Sie auf Platz ${r.rank} von ${r.size}. Wie passt das zusammen?`, mem: top, broken: true });
+            else if (r.rank <= Math.max(2, Math.ceil(r.size * 0.2))) out.push({ id: 'cb_top_good', text: `Vor ${ago} Spieltagen haben Sie angekündigt, oben anzugreifen – jetzt Platz ${r.rank}. Bleibt es bei der Ansage?`, mem: top });
+        }
+    }
+    const flirt = mem.find(m => m.type === 'flirt' && !m.used && tick - m.tick >= 3);
+    if (flirt) out.push({ id: 'cb_future_flirt', text: `Vor einigen Wochen haben Sie mit einem größeren Verein kokettiert. Ist das Thema inzwischen vom Tisch?`, mem: flirt });
+    const ref = mem.find(m => m.type === 'ref' && !m.used && tick - m.tick >= 2);
+    if (ref) out.push({ id: 'cb_ref_attack', text: `Nach Ihren Aussagen über den Schiedsrichter${ref.opp ? ` beim Spiel gegen ${ref.opp}` : ''}: Haben Sie sich beim Verband entschuldigt?`, mem: ref });
+    const c = GameState.captain;
+    if (c && c.overrode && !c.overrode.asked && tick - c.overrode.tick >= 1) {
+        out.push({ id: 'cb_captain', text: `Sie haben ${c.overrode.capName} zum Kapitän gemacht – obwohl die Mannschaft ${c.overrode.winnerName} gewählt hatte. Warum?`, cap: true });
+    }
+    return out;
+}
+
+// Fragen: bis zu zwei Rückgriffe an den Anfang stellen
+let ivPendingCallbacks = [];
+const _pickQuestionsV131 = pickQuestions;
+pickQuestions = function (ctx) {
+    const ids = _pickQuestionsV131(ctx);
+    ivPendingCallbacks = ivCallbacksFor(ctx).slice(0, 2);
+    if (!ivPendingCallbacks.length) return ids;
+    const rest = ids.filter(id => !ivPendingCallbacks.some(cb => cb.id === id));
+    return [...ivPendingCallbacks.map(cb => cb.id), ...rest].slice(0, Math.max(ids.length, ivPendingCallbacks.length + 3));
+};
+
+// Interviews werden wahrscheinlicher, wenn die Presse noch etwas „offen“ hat – ein gebrochenes Siegversprechen fast immer
+const _shouldTriggerV131 = shouldTriggerInterview;
+shouldTriggerInterview = function (kind, ctx) {
+    if (_shouldTriggerV131(kind, ctx)) return true;
+    if (!getSetting('interviews')) return false;
+    const cbs = ivCallbacksFor(ctx);
+    if (!cbs.length) return false;
+    const tick = GameState.meta.tick || 0;
+    const last = (GameState.interviews && GameState.interviews.lastTick) || -9;
+    if (cbs.some(cb => cb.id === 'cb_win_broken' || cb.id === 'cb_win_kept')) return Math.random() < (cbs[0].broken ? 0.8 : 0.5);
+    if (tick - last < 3) return false;
+    return Math.random() < 0.35;
+};
+
+const _startInterviewV131 = startInterview;
+startInterview = function (ctx, afterFn) {
+    _startInterviewV131(ctx, afterFn);
+    const st = interviewState;
+    if (!st) return;
+    st.dynQ = {};
+    st.cbInfo = {};
+    st.fuIds = [];
+    st.fuCount = 0;
+    st.notes = [];
+    st.newMem = [];
+    ivPendingCallbacks.forEach(cb => { st.dynQ[cb.id] = cb.text; st.cbInfo[cb.id] = cb; });
+    ivPendingCallbacks = [];
+    // Kontext für Gedächtnis-Einträge (Gegner)
+    if (ctx.kind === 'pre' && GameState.meta.phase === 'season') {
+        const ev = getNextUserEvent();
+        const oppId = ev ? getEventOpponentId(ev) : null;
+        st.oppName = oppId ? getAnyClubName(oppId) : null;
+    } else if (GameState.lastMatchReport && GameState.lastMatchReport.match) {
+        const m = GameState.lastMatchReport.match;
+        st.oppName = m.isHome ? m.awayName : m.homeName;
+    }
+    if (typeof renderInterviewView === 'function' && document.getElementById('main-viewport')) renderView('interview');
+};
+
+const _chooseAnswerV131 = chooseInterviewAnswer;
+chooseInterviewAnswer = function (ansIdx) {
+    const st = interviewState;
+    if (!st || st.picked !== null || st.done) return;
+    const qid = st.questions[st.idx];
+    const ans = st.answers[st.idx][ansIdx];
+    _chooseAnswerV131(ansIdx);
+    if (!ans || !st.dynQ) return;
+    const style = ans[0];
+    // Rückgriff beantwortet: Eintrag verbrauchen; gebrochene Versprechen kosten extra
+    const cb = st.cbInfo[qid];
+    if (cb) {
+        if (cb.mem) cb.mem.used = true;
+        if (cb.cap && GameState.captain && GameState.captain.overrode) GameState.captain.overrode.asked = true;
+        if (cb.broken && ['provocative', 'angry', 'funny', 'no'].includes(style)) {
+            changeBoardMood(-2, 'Gebrochenes Versprechen in der Presse');
+            changePressMood(-2, 'Gebrochenes Versprechen');
+            st.notes.push('Die Presse erinnert genüsslich an dein gebrochenes Versprechen (Präsidium −2, Öffentlichkeit −2).');
+        }
+    }
+    const sp = IV_SPECIAL[qid] && IV_SPECIAL[qid][style];
+    if (sp) { const t = sp(); if (t) st.notes.push(t); }
+    const rule = IV_FOLLOWUP_RULES[qid] && IV_FOLLOWUP_RULES[qid][style];
+    if (!rule) return;
+    if (rule.mem && !st.newMem.includes(rule.mem)) {
+        st.newMem.push(rule.mem);
+        ivRemember(rule.mem, { opp: st.oppName || null });
+    }
+    if (rule.fu && st.fuCount < 2 && INTERVIEW_BANK[rule.fu] && !st.questions.includes(rule.fu)) {
+        st.questions.splice(st.idx + 1, 0, rule.fu);
+        st.answers.splice(st.idx + 1, 0, pickAnswerSubset(rule.fu));
+        st.fuIds.push(rule.fu);
+        st.fuCount++;
+        st.reaction = `${st.reaction} Der Reporter hakt sofort nach …`;
+    }
+};
+
+const _finishInterviewV131 = finishInterview;
+finishInterview = function () {
+    const st = interviewState;
+    if (st && st.newMem && st.newMem.includes('ref') && Math.random() < 0.55) {
+        const club = GameState.clubs[GameState.activeClubId];
+        const tier = (club && GameState.leagues[club.leagueId] && GameState.leagues[club.leagueId].tier) || 1;
+        const fine = (tier === 1 ? 25000 : (tier === 2 ? 10000 : 5000)) * (1 + Math.floor(Math.random() * 3));
+        bookMoney('other', -fine);
+        changeBoardMood(-1, 'Geldstrafe wegen Schiri-Kritik');
+        addInbox('⚖️', `Geldstrafe: ${formatMoneyShort(fine)}`, `Der Verband hat dich wegen deiner Äußerungen über den Schiedsrichter zu einer Geldstrafe von ${formatMoneyShort(fine)} verurteilt.`, 'board');
+    }
+    if (st && st.notes && st.notes.length) addInbox('📰', 'Nachspiel zum Interview', st.notes.join('\n'), 'board');
+    _finishInterviewV131();
+};

@@ -5,6 +5,7 @@
 // • Feste Kamera: Ein kleines Stadion wirkt klein (viel Umgebung), eine große Arena füllt das Bild.
 // • Ausbaustufen: < 6.000 Haupttribüne + Stehwall • < 15.000 zwei Längsseiten + Stehwälle
 //   ≥ 15.000 vier Tribünen • ≥ 30.000 geschlossene Ecken • Ränge 1 (< 12.000) bis 4 (≥ 60.000)
+// • v1.32: ≥ 100.000 Mega-Arena (geschlossenes Oval, drei Steilränge, Fassade in Vereinsfarben, Flutlichtkranz)
 // • Dach: ohne Ausbau nur ein Teildach über der Haupttribüne; nach dem Ausbau „Komplett-Überdachung“
 //   ein umlaufendes Dach mit Stahlträgern, Dachkante in Vereinsfarbe und Lichtband.
 // • VIP-Logen, Stehplätze, Flutlicht, Vereinsfarben und laufende Baustelle werden mitgezeichnet.
@@ -133,7 +134,66 @@ function buildStadium3DScene(club, opts = {}) {
 
     const vip = st.vipLevel || 0;
     let mainTop = 8, mainDepth = 12;
-    if (tiny) {
+    // v1.32: MEGA-ARENA ab 100.000 Plätzen – geschlossenes Oval mit drei steilen Rängen, VIP-Glasband,
+    // Fassade mit Vereinsfarben, umlaufendem Dach (falls ausgebaut) und Flutlichtkranz
+    const mega = cap >= 100000;
+    const megaBowl = () => {
+        const RC = 22, AX = L + G, BY = B + G;
+        // Innenkante: abgerundetes Rechteck (Ecken mit Radius RC), Punkte + Außennormale
+        const path = [];
+        const seg = (x0, y0, x1, y1, nx, ny) => {
+            const n = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / 6));
+            for (let i = 0; i < n; i++) path.push({ x: x0 + (x1 - x0) * i / n, y: y0 + (y1 - y0) * i / n, nx, ny });
+        };
+        seg(-(AX - RC), BY, AX - RC, BY, 0, 1);            // Nordseite (Haupttribüne)
+        for (let i = 0; i < 8; i++) { const a = Math.PI / 2 - (Math.PI / 2) * i / 8; path.push({ x: AX - RC + RC * Math.cos(a), y: BY - RC + RC * Math.sin(a), nx: Math.cos(a), ny: Math.sin(a) }); }
+        seg(AX, BY - RC, AX, -(BY - RC), 1, 0);
+        for (let i = 0; i < 8; i++) { const a = -(Math.PI / 2) * i / 8; path.push({ x: AX - RC + RC * Math.cos(a), y: -(BY - RC) + RC * Math.sin(a), nx: Math.cos(a), ny: Math.sin(a) }); }
+        seg(AX - RC, -BY, -(AX - RC), -BY, 0, -1);
+        for (let i = 0; i < 8; i++) { const a = -Math.PI / 2 - (Math.PI / 2) * i / 8; path.push({ x: -(AX - RC) + RC * Math.cos(a), y: -(BY - RC) + RC * Math.sin(a), nx: Math.cos(a), ny: Math.sin(a) }); }
+        seg(-AX, -(BY - RC), -AX, BY - RC, -1, 0);
+        for (let i = 0; i < 8; i++) { const a = Math.PI - (Math.PI / 2) * i / 8; path.push({ x: -(AX - RC) + RC * Math.cos(a), y: BY - RC + RC * Math.sin(a), nx: Math.cos(a), ny: Math.sin(a) }); }
+        const N = path.length;
+        const P = (i, w, z) => { const q = path[((i % N) + N) % N]; return [q.x + q.nx * w, q.y + q.ny * w, z]; };
+        const Pm = (i, f, w, z) => { const a = P(i, w, z), b = P(i + 1, w, z); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, z]; };
+        const ring = (w0, w1, z0, z1, col, bias = 0) => { for (let i = 0; i < N; i++) add([P(i, w0, z0), P(i + 1, w0, z0), P(i + 1, w1, z1), P(i, w1, z1)], typeof col === 'function' ? col(i) : col, bias); };
+        const MTD = 18.5, MTR = 12.5, rows = 7, tiersM = 3;
+        const cols = crowdColors(false);
+        let w = 0, z = 0.9;
+        const tierTops = [];
+        for (let t = 0; t < tiersM; t++) {
+            for (let r = 0; r < rows; r++) {
+                const wa = w + MTD * r / rows, wb = w + MTD * (r + 1) / rows;
+                const za = z + MTR * r / rows, zb = z + MTR * (r + 1) / rows;
+                ring(wa, wb, za, zb, () => { const c = rng() < fillPct ? cols[Math.floor(rng() * cols.length)] : st3dShade(c1, 0.55); return r % 2 ? st3dShade(c, 0.88) : c; });
+            }
+            // Brüstung vor jedem Rang
+            ring(w, w, z - 0.01, z + 0.9, t === 0 ? '#e9ecef' : st3dShade(c1, 0.8), -0.2);
+            const top = z + MTR;
+            tierTops.push({ w: w + MTD, z: top });
+            w += MTD + 1.5;
+            z = top + (t === 0 ? (vip ? 4.2 : 2.6) : 2.2);
+            if (t === 0) ring(w - 1.5, w - 1.5, top + 0.4, z - 0.4, (i) => (vip ? (i % 2 ? '#7fd0ff' : '#bfe9ff') : '#3a3f44'), -0.3);   // VIP-Glasband / Umlauf
+        }
+        const depth = w - 1.5, top = z - 2.2;
+        mainTop = top; mainDepth = depth;
+        // Fassade: Beton mit Band in Vereinsfarben
+        ring(depth, depth, 0, top + 1.5, '#8d9399');
+        ring(depth + 0.05, depth + 0.05, top * 0.30, top * 0.38, c1, -0.1);
+        ring(depth + 0.05, depth + 0.05, top * 0.62, top * 0.68, c2, -0.1);
+        // Umlaufendes Dach (wenn Komplett-Überdachung gebaut) – sonst nur Dachkante mit Lichtband
+        const zr = top + 4.5, inner = st.roof ? depth * 0.32 : depth - 3;
+        ring(inner, depth + 1, zr, zr + 1.6, (i) => (i % 2 ? '#c9d1d8' : '#aeb7c0'), -1.5);
+        ring(inner, inner, zr - 1.4, zr, st3dShade(c1, 0.9), -1.6);
+        ring(inner, inner, zr - 1.9, zr - 1.4, '#fff6c2', -1.65);
+        // Flutlichtkranz: Scheinwerferband rund um die Dachkante
+        for (let i = 0; i < N; i += 2) add([P(i, inner - 0.2, zr - 3.1), P(i + 1, inner - 0.2, zr - 3.1), P(i + 1, inner - 0.2, zr - 2.1), P(i, inner - 0.2, zr - 2.1)], '#fff3a8', -1.7);
+        // Stützen der Dachkonstruktion außen
+        for (let i = 0; i < N; i += 3) add([Pm(i, 0.42, depth + 1, 0), Pm(i, 0.58, depth + 1, 0), Pm(i, 0.58, depth + 1, zr + 1.6), Pm(i, 0.42, depth + 1, zr + 1.6)], '#5a6066', -1.4);
+    };
+    if (mega) {
+        megaBowl();
+    } else if (tiny) {
         standBlock('N', -24, 24, 0, 9, 0.8, 5.5, false, {});
         mainTop = 5.5; mainDepth = 9;
         standBlock('W', -18, 18, 0, 6, 0.4, 2.6, true, {});
@@ -178,7 +238,9 @@ function buildStadium3DScene(club, opts = {}) {
         }
         if (full) add([S.toW(u0, win + 2, zr + 4.2), S.toW(u1, win + 2, zr + 4.2), S.toW(u1, win + 2, zr + 4.8), S.toW(u0, win + 2, zr + 4.8)], '#6c737a', -1.75);
     };
-    if (st.roof && !tiny) {
+    if (mega) {
+        // Dach & Licht sind Teil der Mega-Arena
+    } else if (st.roof && !tiny) {
         const cover = 0.62;
         const dep = four ? (tiers * (TD + 1.5) - 1.5) : mainDepth;
         const top = mainTop;
@@ -212,7 +274,7 @@ function buildStadium3DScene(club, opts = {}) {
     }
 
     // ---------- Flutlicht (nur ohne Komplettdach – dann sitzt das Licht im Dach) ----------
-    if (!st.roof && cap >= 2500) {
+    if (!mega && !st.roof && cap >= 2500) {
         const ext = four ? tiers * (TD + 1.5) + 6 : 14;
         const hgt = Math.max(26, mainTop + 22);
         [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([sx, sy]) => {
@@ -351,7 +413,8 @@ function stadiumSizeLabel(cap) {
     if (cap < 15000) return 'Kleines Stadion mit zwei Tribünen und Stehwällen';
     if (cap < 30000) return 'Mittelgroßes Stadion mit vier Tribünen';
     if (cap < 60000) return 'Großes Stadion – geschlossene Arena';
-    return 'Riesige Arena mit vier Rängen';
+    if (cap < 100000) return 'Riesige Arena mit vier Rängen';
+    return '🏟️ MEGA-ARENA – geschlossenes Oval mit drei Steilrängen und Flutlichtkranz';
 }
 
 function showStadiumView(club) {

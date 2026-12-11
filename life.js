@@ -57,7 +57,7 @@ function pickWeighted(list, weightFn) {
 function getLeaderStrengthBonus() {
     const ids = new Set(GameState.tactics.lineup.filter(Boolean));
     const n = getClubPlayers().filter(p => ids.has(p.id) && hasTrait(p, 'leader')).length;
-    return Math.min(0.15, n * 0.05);
+    return Math.min(0.15, n * 0.05) + (typeof getCaptainStrengthBonus === 'function' ? getCaptainStrengthBonus() : 0);   // v1.32: Kapitän
 }
 
 // ==========================================
