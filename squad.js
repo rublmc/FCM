@@ -116,10 +116,12 @@ function generateYouthTalent(usedNames = new Set()) {
     const minR = isTopTier ? 5.2 : 4.4;
     const maxR = isTopTier ? 6.8 : 5.9;
     const youthCoachBonus = getStaffQuality('youth') * 0.12;
-    const rating = parseFloat(Math.min(9.0, minR + Math.random() * (maxR - minR) + youthCoachBonus).toFixed(1));
+    const nlz = typeof getNlzInfo === 'function' ? getNlzInfo() : { quality: 0, potBonus: 0 };     // v1.35: NLZ-Stufe
+    const rating = parseFloat(Math.min(9.0, minR + Math.random() * (maxR - minR) + youthCoachBonus + nlz.quality).toFixed(1));
+    const potY = parseFloat(Math.min(9.4, rating + 0.35 + Math.random() * Math.random() * 1.9 + (19 - age) * 0.2 + nlz.potBonus * 0.6 + getStaffQuality('youth') * 0.05).toFixed(1));
     const fee = Math.round(((rating - 4.0) * 220000 + 120000) / 25000) * 25000;
     const salary = Math.round(((rating - 4.0) * 90000 + 120000) / 10000) * 10000;
-    const potential = rating >= (isTopTier ? 6.3 : 5.5) ? "Jahrhundert-Talent" : "Hohes Potenzial";
+    const potential = potY >= (isTopTier ? 8.6 : 7.8) ? "Jahrhundert-Talent" : (potY >= (isTopTier ? 7.7 : 6.9) ? "Hohes Potenzial" : "Entwicklungsfähig");
     return {
         id: `yth_${Date.now().toString(36)}_${Math.floor(Math.random() * 1e6)}`,
         pos,
@@ -128,7 +130,8 @@ function generateYouthTalent(usedNames = new Set()) {
         rating,
         fee: Math.max(100000, fee),
         salary: Math.max(100000, salary),
-        potential
+        potential,
+        pot: potY
     };
 }
 
@@ -139,7 +142,8 @@ function ensureYouthPool(forceRegenerate = false) {
     }
     const usedNames = new Set();
     const generated = [];
-    for (let i = 0; i < 6; i++) generated.push(generateYouthTalent(usedNames));
+    const intake = typeof getNlzInfo === 'function' ? getNlzInfo().intake : 6;       // v1.35: Jahrgangsgröße je NLZ-Stufe
+    for (let i = 0; i < intake; i++) generated.push(generateYouthTalent(usedNames));
     GameState.youthAcademy = {
         clubId: GameState.activeClubId,
         players: generated.sort((a, b) => b.rating - a.rating)
@@ -430,6 +434,8 @@ function renderSquadAndMarketView(viewport) {
         tabContentHtml = buildRosterTabHtml(mySquad);
     } else if (UI.squadSubTab === 'market' || UI.squadSubTab === 'deals') {
         tabContentHtml = buildTransferMarketTabHtml();
+    } else if (UI.squadSubTab === 'scout') {
+        tabContentHtml = buildScoutingTabHtml();          // v1.35
     } else {
         tabContentHtml = buildYouthCampTabHtml();
     }
@@ -446,6 +452,9 @@ function renderSquadAndMarketView(viewport) {
             </button>
             <button class="sub-tab-btn ${UI.squadSubTab === 'deals' ? 'active' : ''}" data-subtab="deals">
                 📁 MEINE DEALS${(() => { const n = (GameState.transferOffers || []).filter(o => o.status === 'open').length + getPendingTransfers().filter(pt => pt.dir !== 'aiLoan' && pt.dir !== 'ai').length; return n ? ` (${n})` : ''; })()}
+            </button>
+            <button class="sub-tab-btn ${UI.squadSubTab === 'scout' ? 'active' : ''}" data-subtab="scout">
+                🔭 SCOUT${ensureScouting().jobs.length ? ` (${ensureScouting().jobs.length})` : ''}
             </button>
             <button class="sub-tab-btn ${UI.squadSubTab === 'youth' ? 'active' : ''}" data-subtab="youth">
                 🌱 JUGEND
@@ -473,6 +482,8 @@ function renderSquadAndMarketView(viewport) {
             bindTransferOfferButtons(viewport, () => renderSquadAndMarketView(viewport));
             viewport.querySelectorAll('.btn-club-bid').forEach(b => b.addEventListener('click', (e) => startBidForPlayer(e.currentTarget.dataset.pid, () => renderSquadAndMarketView(viewport))));
         }
+    } else if (UI.squadSubTab === 'scout') {
+        bindScoutingTab(viewport, () => renderSquadAndMarketView(viewport));
     } else {
         bindYouthCampEvents(viewport);
     }
@@ -911,7 +922,7 @@ function buildYouthCampTabHtml() {
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px;">
                 <div>
                     <h3 style="font-size:0.84rem; color:var(--ic-green);">🌱 NACHWUCHS-CAMP</h3>
-                    <span style="font-size:0.68rem; color:#444;">Talente direkt in den Profikader holen</span>
+                    <span style="font-size:0.68rem; color:#444;">${escHtml(getNlzInfo().label)} (Stufe ${getNlzLevel()}) • Ausbau unter 💶 FINANZEN</span>
                 </div>
                 <button id="btn-scout-youth" class="bmh-btn small-btn" style="background:var(--ib-gold);">
                     🔍 SCOUTEN (250k)
@@ -937,7 +948,7 @@ function buildYouthCampTabHtml() {
                             <td><strong>${y.pos}</strong></td>
                             <td title="${escAttr(y.name)}">
                                 ${natFlagHtml(youthAsPlayer(y), 10)} <strong>${getAbbrevName(y.name)}</strong> ${skillIconsHtml(youthAsPlayer(y))}<br>
-                                <span class="youth-badge">${y.potential}</span>
+                                <span class="youth-badge">${y.potential}${typeof y.pot === 'number' ? ` • Pot. ca. ${(y.pot - 0.3).toFixed(1)}–${(y.pot + 0.3).toFixed(1)}` : ''}</span>
                             </td>
                             <td>${y.age}</td>
                             <td><strong>${y.rating.toFixed(1)}</strong></td>
@@ -1120,6 +1131,7 @@ function promoteYouthTalent(yid, years = 3, salary = null) {
         motivation: 90, talent: 5, campDevBonus: 0,
         nat: asP.nat
     };
+    if (typeof talent.pot === 'number') p.pot = Math.max(talent.pot, talent.rating);   // v1.35: Potenzial aus dem NLZ
     GameState.players.push(p);
     GameState.youthAcademy.players.splice(yIndex, 1);
     setStatus(`🌱 ${talent.name} (${talent.pos}, ${talent.rating.toFixed(1)}) unterschreibt Profivertrag!`);
@@ -1159,6 +1171,7 @@ function buildPlayerCardHtml(p) {
             </div>
             <div class="pc-status"><span class="contract-pill ${statusCls}">${status}</span>${p.tAway ? ` <span class="contract-pill medium">🏖️ Turnierurlaub bis ${formatGameDate(p.tAway)}</span>` : ''} <span style="font-size:0.66rem;">• ${role} • ${getMotivationIcon(p.motivation)} Motivation ${p.motivation || 78}%</span></div>
             <div class="pc-trait"><strong>${PLAYER_TRAITS[getPlayerTrait(p)].icon || '🙂'} Charakter: ${PLAYER_TRAITS[getPlayerTrait(p)].label}</strong><br><span>${PLAYER_TRAITS[getPlayerTrait(p)].desc}</span></div>
+            ${buildLegendPathHtml(p)}
             ${buildPositionsHtml(p, true)}
             ${buildSkillsHtml(p, true)}
             ${buildMotivationCardHtml(p)}

@@ -2148,7 +2148,7 @@ function finalizeLiveMatchdayInner() {
     GameState.matchReports.push(GameState.lastMatchReport);
     if (GameState.matchReports.length > 90) GameState.matchReports.shift();
     // v1.34: Eingespieltheit & Vereinschronik (Rekorde, Geschichten)
-    if (um && mode !== 'intl') { chemAfterMatch(st, false); chronicleAfterMatch(st, GameState.lastMatchReport, mode); }
+    if (um && mode !== 'intl') { chemAfterMatch(st, false); chronicleAfterMatch(st, GameState.lastMatchReport, mode); checkNewLegends(); }
 
     // 7. Zeit voranschreiten lassen
     if (mode === 'league') {

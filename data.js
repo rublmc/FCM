@@ -2,8 +2,8 @@
 // FC MANAGER 27 - MODUL: DATA & KONSTANTEN
 // ==========================================
 window.FCM_APP_STARTED = true;
-const GAME_VERSION = "1.34.0";
-const ASSET_VERSION = "44.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
+const GAME_VERSION = "1.35.0";
+const ASSET_VERSION = "45.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
 const GAME_BUILD_DATE = "11.12.2026";
 
 const FORMATIONS = {
@@ -466,6 +466,10 @@ function resetCareerFields(clubId) {
     GameState.captain = null;
     GameState.chronicles = null;
     GameState.chemistry = null;
+    GameState.scouting = null;      // v1.35
+    GameState.nlz = null;
+    GameState.credit = null;
+    GameState.boardBudget = null;
 }
 
 // Text sicher in HTML-Attribute (title="…") einsetzen – Namen mit " & < > brechen sonst das Attribut
@@ -799,6 +803,7 @@ const STAFF_ROLES = {
     fitness: { group: 'coach', title: "Konditionstrainer", icon: "🏃",   baseSalary: 260000, desc: "Weniger Verletzungen & bessere Saisonentwicklung" },
     gk:      { group: 'coach', title: "Torwarttrainer",    icon: "🧤",   baseSalary: 220000, desc: "Bessere Entwicklung der Torhüter" },
     physio:  { group: 'coach', title: "Physio / Teamarzt", icon: "🩺",   baseSalary: 240000, desc: "Kürzere Verletzungspausen" },
+    scout:   { group: 'coach', title: "Chefscout",         icon: "🔭",   baseSalary: 200000, desc: "Scout-Berichte schneller & genauer, mehr Aufträge gleichzeitig, bessere Suchtreffer" },
     youth:   { group: 'coach', title: "Jugendtrainer",     icon: "🌱",   baseSalary: 180000, desc: "Stärkere Talente im Nachwuchs-Camp" },
     cook:    { group: 'emp', title: "Mannschaftskoch",     icon: "👨‍🍳", baseSalary: 90000,  desc: "Gutes Essen hebt die Stimmung – ein schlechter Koch sorgt auch mal für Magenprobleme" },
     kitman:  { group: 'emp', title: "Zeugwart",            icon: "👕",   baseSalary: 70000,  desc: "Sorgt für reibungslose Abläufe – oder vergisst die Trikots" },
@@ -861,7 +866,8 @@ const FINANCE_CATEGORIES = {
     matchops:  { label: "Spieltagskosten (Ordner, Sicherheit)", icon: "🦺" },
     travel:    { label: "Reisekosten (Auswärtsspiele)", icon: "🚌" },
     agents:    { label: "Beraterhonorare", icon: "🤝" },
-    interest:  { label: "Zinsen auf Schulden", icon: "🏦" },
+    interest:  { label: "Zinsen auf Schulden & Kredite", icon: "🏦" },
+    credit:    { label: "Bankkredit (Auszahlung / Tilgung)", icon: "💳" },
     other:     { label: "Sonstiges", icon: "📎" }
 };
 

@@ -52,6 +52,7 @@ function getPotential(p) {
 
 // Unsichere Einschätzung (für fremde Spieler): ±0,3 je nach Spieler fest
 function getPotentialEstimate(p) {
+    if (typeof getScoutedPotential === 'function') { const e = getScoutedPotential(p); return { lo: e.lo, hi: e.hi }; }   // v1.35: Scouting
     const pot = getPotential(p);
     const off = (((hashString(p.id + 'pot') % 7) - 3) / 3) * 0.3;
     const mid = clampNum(pot + off, 1, 9.9);

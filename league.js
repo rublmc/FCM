@@ -518,6 +518,8 @@ function evaluatePlayerSeasonDevelopment(player, teamSuccessDelta, isUserClub, h
         }
                 const capped = Math.min(0.12, extra);
         score += capped;
+        const nb = typeof getNlzDevBonus === 'function' ? getNlzDevBonus(player) : 0;        // v1.35: NLZ fördert Eigengewächse
+        if (nb > 0) { score += nb; reasons.push(`Nachwuchszentrum: +${nb.toFixed(2)}`); }
         // Trainingsstand der Saison (siehe training.js)
         if (!half) {
             const tb = getTrainingSeasonBonus(player);
@@ -608,6 +610,7 @@ function finishSeasonAndAdvance() {
     GameState.meta.lastSeasonTitlesSeason = GameState.meta.season;
     if (titles.length > 0) changeFanMood(12, `Titel: ${titles.join(' & ')}`);
     postSeasonFinanceReport();
+    evaluateBoardBudgetAtSeasonEnd();          // v1.35: Budgetvorgabe abrechnen
 
     // 2. Auf- und Abstieg zwischen allen Spielklassen eines Landes (Wechsel ausführen, Play-offs melden)
     let promoRelMsg = "";
@@ -762,7 +765,8 @@ function finishSeasonAndAdvance() {
     GameState.meta.weatherSeason = nextSeasonLabel;
     ensureFinanceLedger();
     ensureSponsorOffersInitialized(true);
-    ensureYouthPool(true);
+    nlzSeasonIntake();                         // v1.35: neuer Jahrgang je NLZ-Stufe
+    setBoardBudgetForSeason(true);             // v1.35: neue Budgetvorgabe
     if (GameState.meta.pendingYouthExtra) {
         addYouthTalentsToAcademy(GameState.meta.pendingYouthExtra);
         GameState.meta.pendingYouthExtra = 0;

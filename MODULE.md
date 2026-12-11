@@ -1,4 +1,4 @@
-## FC Manager 27 – Modulübersicht (v1.34.0)
+## FC Manager 27 – Modulübersicht (v1.35.0)
 
 Ladereihenfolge wie in `index.html`. `start.html` lädt nur `utils.js`, `storage.js`, `data.js`, `setup.js`.
 
@@ -164,3 +164,16 @@ Play-offs werden am Saisonende still berechnet; das Ergebnis steht im Postfach.
   schneller), steigen durch Einsätze, Testspiele (×1,3) und Training (Trainingslager ×2). Eingespielte Elf (Stabilität der Startelf)
   sinkt bei starker Rotation. Stärke: Eingewöhnung nur als Abzug, Eingespieltheit −0,09…+0,06; gesamt −0,25…+0,06.
   KI: Neuzugänge der letzten ~8 Wochen in der Startelf kosten je −0,02 (max. −0,12). Anzeige unter TAKTIK, Warnung in der Spielvorbereitung.
+
+## v1.35 – Paket 3 (neu: `academy.js`)
+- **Scouting**: Wissensstand je Spieler (unbekannt / beobachtet / gescoutet / genau). Unbekannte Spieler: Talent ❔, Charakter verdeckt,
+  Potenzial-Spanne ±0,8 (Liga-Konkurrenz ±0,45, Scout-Bericht ±0,18, eigene/ehemalige Spieler exakt).
+  Einzelauftrag „Beobachten lassen“ (Spielerkarte) und Suchaufträge (Position, Alter, Ablöse, Region) unter KADER → 🔭 SCOUT.
+  Neuer Stab: 🔭 **Chefscout** (schneller, genauer, mehr Aufträge parallel). Bericht: Potenzial, Charakter, Rolle, Wechselbereitschaft, Gehalt, Empfehlung.
+- **NLZ** Stufe 1–5 (`GameState.nlz`): Ausbau mit Bauzeit, monatliche Kosten, Jahrgangsgröße 4–8, Talentqualität und Potenzial,
+  Entwicklungsbonus für Eigengewächse bis 21 J. Neuer Jahrgang zum Saisonwechsel (2 Talente unter 19 bleiben). Talente haben ein Potenzial (`pot`).
+- **Weg zur Vereinslegende** auf der Spielerkarte (Spiele/Tore, Stufen bis 👑). Neue Legenden werden gefeiert (Chronik, Fans, Motivation).
+- **KI-Kaderplanung**: Obergrenzen je Position (`AI_POS_CAP`) und für Topspieler je Mannschaftsteil, überzählige Spieler kommen eher auf die Transferliste.
+- **Bankkredit** (`GameState.credit`): Rahmen nach Liga & Stadion, Zins nach Finanzlage, 1–4 Jahre, monatliche Annuität, vorzeitige Tilgung (+1 %).
+- **Budgetvorgabe des Präsidiums** (`GameState.boardBudget`): Transferbudget netto + Gehaltsobergrenze je Saison, Warnungen,
+  Hinweis vor teuren Angeboten, Abrechnung am Saisonende (Präsidiumsstimmung).

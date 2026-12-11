@@ -64,6 +64,7 @@ function initGameWorld() {
     ensureCareerInitialized();
     ensureIntlInitialized();
     ensureCaptain();
+    ensureScouting(); ensureNlz(); ensureCredit(); setBoardBudgetForSeason(false);   // v1.35
     syncGameClock();
     // Willkommensnachricht nur beim ersten Start bei einem Verein (nicht bei jedem Neuladen der Seite)
     if (GameState.meta.welcomedClubId !== GameState.activeClubId) {

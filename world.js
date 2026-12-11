@@ -151,6 +151,7 @@ function syncGameClock() {
     if (oldISO && newISO > oldISO) processFinanceHealth(newISO);          // v1.31: Finanzlage prüfen (Transfersperre)          // v1.30: beendete Trainingslager auswerten
     if (oldISO && newISO > oldISO) processStaffApplicants(oldISO, newISO);   // v1.30: neue Bewerber für freie Stellen
     if (oldISO && newISO > oldISO) processSponsorMarket(oldISO, newISO);     // v1.30: Sponsorenangebote laufen ab / neue kommen
+    if (oldISO && newISO > oldISO) processAcademyDaily(oldISO, newISO);      // v1.35: Scouting, NLZ, Kredit, Budgetvorgabe
     if (!oldISO || newISO > oldISO) {
         GameState.meta.currentDate = newISO;
         onTransferClockAdvance(oldISO, newISO);

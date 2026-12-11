@@ -2157,3 +2157,15 @@ html[data-theme="win31"] .chron-legend, html[data-theme="win31"] .chron-story.bi
 
 .chron-table td, .chron-rec td { white-space: normal !important; overflow: visible; text-overflow: clip; }
 .chron-rec td:first-child { width: 42%; }
+
+/* v1.35: Scouting, NLZ, Legenden, Kredit, Budget */
+.scout-badge { font-size: 0.6rem; padding: 0 3px; border-radius: 2px; }
+.scout-badge.ok { background: #d3f9d8; } .scout-badge.run { background: #fff3bf; }
+.scout-block { background: #eef4fb !important; }
+.legend-path { background: #fff9db !important; }
+.lg-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 5px; align-items: center; font-size: 0.62rem; margin-top: 2px; }
+.lg-bar { display: inline-block; height: 7px; background: #e9ecef; border: 1px solid #adb5bd; position: relative; overflow: hidden; vertical-align: middle; }
+.lg-row .lg-bar { width: 100%; }
+.lg-bar i { display: block; height: 100%; background: #e5b822; }
+.lg-bar.over i { background: #c92a2a; }
+.nlz-stars { font-size: 0.7rem; color: #2b8a3e; letter-spacing: 1px; }

@@ -208,6 +208,7 @@ function aiListingWeight(p, club, core, seasonEnd) {
     else if (p.contractUntil === seasonEnd + 1) w += 0.06;
     if ((club.budget || 0) < 0) w += 0.12;                                // Geldnot
     if ((p.motivation || 78) < 55) w += 0.10;                             // unzufrieden
+    if (club && aiIsSurplus(getClubPlayers(club.id), p)) w += 0.45;      // v1.35: überzählig auf der Position
     return w;
 }
 
@@ -388,6 +389,7 @@ if (getClubPlayers().length >= MAX_SQUAD_USER) {
         return;
     }
     if (checkTransferEmbargo(target)) return;          // v1.31: Transfersperre bei kritischer Finanzlage
+    if (!confirmBoardBudgetForFee(calculateTransferFee(target), `Ablöse für ${target.name}`)) return;   // v1.35: Budgetvorgabe
     UI.viewedPlayerId = null;
     startTransferNegotiation(target);
     rerender();
@@ -423,13 +425,14 @@ function buildOtherPlayerCardHtml(p) {
                 <div class="pc-pos">${p.pos}${getSecondPositions(p).length ? `<br><span style="font-size:0.56rem;">${getSecondPositions(p).join('/')}</span>` : ''}</div>
                 <div style="flex:1; min-width:0;">
                     <div class="pc-name">${p.name} ${getFormArrow(p)} ${skillIconsHtml(p)}</div>
-                    <div class="pc-sub">${natFlagHtml(p, 14)} <strong>${natName(getPlayerNat(p))}</strong> • ${p.age} Jahre • ${club ? club.name : 'vereinslos'} • Talent ${stars}</div>
+                    <div class="pc-sub">${natFlagHtml(p, 14)} <strong>${natName(getPlayerNat(p))}</strong> • ${p.age} Jahre • ${club ? club.name : 'vereinslos'} • Talent ${isOwn ? stars : scoutTalentStarsHtml(p)} ${scoutBadgeHtml(p)}</div>
                 </div>
                 <div class="pc-rating">${p.rating.toFixed(1)}</div>
                 <button id="btn-oc-close" type="button" class="bmh-btn danger small-btn" style="padding:2px 7px; align-self:flex-start;">✕</button>
             </div>
             ${p.aiListed ? `<div class="pc-status"><span class="contract-pill medium">📋 Steht zum Verkauf</span></div>` : ''}
-            <div class="pc-trait"><strong>${trait.icon || '🙂'} Charakter: ${trait.label}</strong><br><span>${trait.desc}</span></div>
+            ${isOwn || getScoutLevel(p) >= 2 ? `<div class="pc-trait"><strong>${trait.icon || '🙂'} Charakter: ${trait.label}</strong><br><span>${trait.desc}</span></div>` : ''}
+            ${buildScoutCardBlockHtml(p)}
             ${buildPositionsHtml(p, false)}
             ${buildSkillsHtml(p, false)}
             <div class="pc-grid">
@@ -441,7 +444,7 @@ function buildOtherPlayerCardHtml(p) {
                 <div class="pc-cell"><span>MARKTWERT</span><strong>${formatMoneyShort(calculateMarketValue(p))}</strong><em>${fee === 0 ? 'ablösefrei' : 'Ablöse ca. ' + formatMoneyShort(fee)}</em></div>
                 <div class="pc-cell"><span>GEHALT / JAHR</span><strong>${formatMoneyShort(p.salary || 0)}</strong><em>marktüblich ${formatMoneyShort(calculateExpectedSalary(p))}</em></div>
                 <div class="pc-cell"><span>VERTRAG BIS</span><strong>${p.contractUntil || '–'}</strong><em>${yrsLeft <= 0 ? '⚠️ läuft aus' : 'noch ' + (yrsLeft + 1) + ' Saison' + (yrsLeft + 1 === 1 ? '' : 's')}</em></div>
-                <div class="pc-cell"><span>POTENZIAL (GESCHÄTZT)</span><strong>${(() => { const pe = getPotentialEstimate(p); return pe.lo.toFixed(1) + '–' + pe.hi.toFixed(1); })()}</strong><em>${getAgePhaseLabel(p)}</em></div>
+                <div class="pc-cell"><span>POTENZIAL (${SCOUT_LEVEL_LABEL[getScoutLevel(p)].toUpperCase()})</span><strong>${(() => { const pe = getPotentialEstimate(p); return pe.lo.toFixed(1) + '–' + pe.hi.toFixed(1); })()}</strong><em>${getAgePhaseLabel(p)}</em></div>
             </div>
             <div class="pc-actions">${actionHtml}</div>
         </div>`;
@@ -454,6 +457,7 @@ function bindOtherPlayerCard(viewport, rerender) {
     if (bid) bid.addEventListener('click', () => startBidForPlayer(UI.viewedPlayerId, rerender));
     const ln = document.getElementById('btn-oc-loan');
     if (ln) ln.addEventListener('click', () => startLoanFor(ln.dataset.pid, rerender));
+    document.querySelectorAll('.btn-scout-player').forEach(b => b.addEventListener('click', () => { if (startScoutPlayer(b.dataset.pid)) { renderHeader(); rerender(); } }));
     bindAgendaQuickPick(rerender);
 }
 
@@ -959,6 +963,7 @@ const market = GameState.players.filter(p =>p.clubId !== uid && !p.pendingMove &
             if (p.clubId === buyer.id || (p.age || 25) > 31) continue;
             if (youthMode && (p.age || 25) > 21) continue;
             if (budget < 0 && p.clubId !== 'free') continue;
+            if (!aiPositionAllows(bSquad, p, teamAvg)) continue;   // v1.35: Obergrenzen je Position (kein Horten)
             if (p.clubId !== 'free') {
                 if (squadOf(p.clubId).length <= 17) continue;
                 const fee = calculateTransferFee(p);
