@@ -2202,13 +2202,14 @@ function restoreLineupAfterLive(st, squad) {
 }
 
 function finalizeLiveMatchdayUi(st, um, currentMd) {
-    autosaveAfterRound(st.mode === 'league' ? `Spieltag ${currentMd}` : (st.shortLabel || 'Spiel'), Boolean(um));
+    const saving = autosaveAfterRound(st.mode === 'league' ? `Spieltag ${currentMd}` : (st.shortLabel || 'Spiel'), Boolean(um));
     renderHeader();
     switchToView('office');
+    saving.then(ok => { if (!ok) setStatus('⚠️ Speichern fehlgeschlagen – bitte erneut speichern.'); });
     if (um) {
-        setStatus(`${st.shortLabel}: ${um.homeName} ${um.homeGoals}:${um.awayGoals} ${um.awayName}${um.pens ? ' i.E. ' + um.pens : (um.et ? ' n.V.' : '')} • 💾 gespeichert`);
+        setStatus(`${st.shortLabel}: ${um.homeName} ${um.homeGoals}:${um.awayGoals} ${um.awayName}${um.pens ? ' i.E. ' + um.pens : (um.et ? ' n.V.' : '')} • 💾 Speicherung läuft …`);
     } else {
-        setStatus(`Spieltag ${currentMd} beendet • 💾 gespeichert`);
+        setStatus(`Spieltag ${currentMd} beendet • 💾 Speicherung läuft …`);
     }
     const ls = getLineupStatus();
     if (!ls.ok && GameState.meta.phase === 'season') {
