@@ -21,7 +21,7 @@ function startGameAfterStorage() {
         window.location.href = 'start.html';
         return;
     }
-    loadGame();
+    if (loadGame() === false) { window.location.href = 'start.html'; return; }
     if (!GameState.activeClubId || !GameState.meta.managerName) {
         window.location.href = 'start.html';
         return;
@@ -121,15 +121,20 @@ let saveWarnedFull = false;
 // Speichern wird gebündelt: Viele Aktionen kurz hintereinander lösen nur EINEN Schreibvorgang aus
 // (der Spielstand ist mit vielen Ligen über 1 MB groß – das spart auf dem iPhone spürbar Zeit).
 let saveTimer = null;
+let saveDirty = false;
+let saveRevision = 0;
+let saveInFlight = null;
 const SAVE_DEBOUNCE_MS = 600;
 
 function saveGame() {
+    saveDirty = true;
+    saveRevision++;
     if (saveTimer) clearTimeout(saveTimer);
     saveTimer = setTimeout(saveGameNow, SAVE_DEBOUNCE_MS);
 }
 
 function hasPendingSave() {
-    return Boolean(saveTimer);
+    return Boolean(saveTimer) || saveDirty;
 }
 
 // Sofort speichern (Autosave nach Spieltagen, Seitenwechsel, App geht in den Hintergrund)
@@ -142,14 +147,17 @@ function saveGameNow() {
     }
     const id = getActiveSlotId();
     if (!id) return Promise.resolve(false);
+    const revision = saveRevision;
+    saveDirty = false;
     let p;
     try {
         p = saveSlotAtomic(id, serializeGameState(), natSaveView());
     } catch (e) {
         p = Promise.resolve(false);
     }
-    return p.then(ok => {
+    const promise = p.then(ok => {
         if (!ok) {
+            if (revision === saveRevision) saveDirty = true;
             setStatus("⚠️ Speichern fehlgeschlagen – bitte Datei-Backup erstellen!");
             if (!saveWarnedFull) {
                 saveWarnedFull = true;
@@ -160,6 +168,10 @@ function saveGameNow() {
         }
         return ok;
     });
+    const flight = { revision, promise };
+    saveInFlight = flight;
+    promise.then(() => { if (saveInFlight === flight) saveInFlight = null; });
+    return promise;
 }
 
 // ==========================================
@@ -230,7 +242,10 @@ function loadGame() {
     const saved = id ? storeGet(slotKey(id)) : null;
     if (!saved) return;
     try {
-        const parsed = expandSavedState(JSON.parse(saved));
+        const raw = JSON.parse(saved);
+        const error = validateSaveObject(raw);
+        if (error) throw Error(error);
+        const parsed = expandSavedState(raw);
         GameState = { ...GameState, ...parsed };
         GameState.meta = { ...GameState.meta, ...(parsed.meta || {}) };
         GameState.meta.coreVersion = GAME_VERSION;
@@ -269,6 +284,8 @@ function loadGame() {
         setStatus("Spielstand geladen.");
     } catch (e) {
         console.error("Fehler beim Laden:", e);
+        alert('⚠️ Spielstand konnte nicht geladen werden. Die gespeicherten Daten bleiben erhalten.');
+        return false;
     }
 }
 
