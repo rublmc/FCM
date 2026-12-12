@@ -609,6 +609,7 @@ function finishSeasonAndAdvance() {
     GameState.meta.lastSeasonTitles = titles.join(' & ');
     GameState.meta.lastSeasonTitlesSeason = GameState.meta.season;
     if (titles.length > 0) changeFanMood(12, `Titel: ${titles.join(' & ')}`);
+    settleSponsorsAtSeasonEnd(seasonEnd, (titles.length || plan.promoted.includes(club.id)) ? (titles.join(' & ') || 'Aufstieg') : null);
     postSeasonFinanceReport();
     evaluateBoardBudgetAtSeasonEnd();          // v1.35: Budgetvorgabe abrechnen
 
@@ -616,6 +617,8 @@ function finishSeasonAndAdvance() {
     let promoRelMsg = "";
     let userPromoted = false;
     let userRelegated = false;
+    // Alte Saison mit alter Liga und altem Kader abrechnen.
+    settleAiSeasonFinances();
     const moves = commitPromotionRelegation(plan);
     moves.playoffs.forEach(po => addInbox('⚔️', po.title, po.lines.join('\n'), 'league'));
     if (moves.relegated.includes(club.id)) {
@@ -723,7 +726,7 @@ function finishSeasonAndAdvance() {
     };
 
     // 4. Sponsoren: Erfolgsprämien & Verlängerungen (v1.30), dann Laufzeit prüfen
-    settleSponsorsAtSeasonEnd(seasonEnd, (titles.length || userPromoted) ? (titles.join(' & ') || 'Aufstieg') : null);
+    // Sponsorenabrechnung bereits vor dem Finanzbericht erfolgt.
     if (GameState.sponsors.main && GameState.sponsors.main.untilYear <= seasonEnd) {
         GameState.sponsors.main = null;
     }
@@ -743,7 +746,6 @@ function finishSeasonAndAdvance() {
     processStaffContractsAtSeasonEnd(seasonEnd);
     aiDevelopPlayers(1);                       // KI-Vereine: Positionen & Fähigkeiten
     maintainAiSquadsAtSeasonEnd(seasonEnd);
-    settleAiSeasonFinances();
     ensureSquadsPlayable();
     // 5. Neue Saison in der SAISONVORBEREITUNG (4 Wochen) starten!
     GameState.meta.season = nextSeasonLabel;
