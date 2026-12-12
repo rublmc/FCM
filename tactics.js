@@ -554,6 +554,7 @@ function renderTacticsView(viewport) {
         </div>
     ` : '';
 
+    const expandedTactics = ["tactics-standards", "tactics-captain"].filter(id => viewport.querySelector("#" + id)?.open);
     viewport.innerHTML = `
         <h2 class="section-title">📋 AUFSTELLUNG & TAKTIK (Ø ${teamStrength})</h2>
         ${lineupWarningHtml}
@@ -618,10 +619,6 @@ function renderTacticsView(viewport) {
             ${pitchNodesHtml}
         </div>
 
-        ${buildSetPiecesHtml()}
-        ${buildCaptainBoxHtml()}
-        ${buildChemistryBoxHtml()}
-
         <div class="bmh-box" style="padding:8px;">
             <div class="squad-zone-header">
                 <span><span class="zone-badge bench">ERSATZBANK</span> (${benchSet.size}/${MAX_BENCH_SIZE})</span>
@@ -632,6 +629,16 @@ function renderTacticsView(viewport) {
             </div>
         </div>
 
+        <details id="tactics-standards" class="bmh-box" style="padding:8px;">
+            <summary style="cursor:pointer; padding:8px 0; font-weight:bold;">STANDARDSITUATIONEN</summary>
+            ${buildSetPiecesHtml()}
+        </details>
+        <details id="tactics-captain" class="bmh-box" style="padding:8px;">
+            <summary style="cursor:pointer; padding:8px 0; font-weight:bold;">KAPITÄN</summary>
+            ${buildCaptainBoxHtml()}
+        </details>
+        ${buildChemistryBoxHtml()}
+
         <div class="bmh-box" style="padding:8px;">
             <div class="squad-zone-header">
                 <span><span class="zone-badge stands">TRIBÜNE</span> (${standsPlayers.length})</span>
@@ -640,6 +647,8 @@ function renderTacticsView(viewport) {
             ${standsHtml}
         </div>
     `;
+
+    expandedTactics.forEach(id => { const panel = viewport.querySelector("#" + id); if (panel) panel.open = true; });
 
     document.getElementById('tactic-formation').addEventListener('change', (e) => {
         GameState.tactics.formation = e.target.value;
