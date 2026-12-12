@@ -2033,7 +2033,7 @@ function finalizeLiveMatchdayInner() {
         bookMoney('staff', -staffCost);
     }
     let tvMerch = { tv: 0, merch: 0, ops: 0 };
-    if (mode === 'league') tvMerch = bookLeagueMatchdayIncome(club.leagueId, totalMds);
+    if (mode === 'league') tvMerch = bookLeagueMatchdayIncome(club.leagueId, totalMds, currentMd);
     let matchCosts = { bonuses: 0, matchops: 0, travel: 0, interest: 0 };
     if (um && userResult) {
         const compType = st.cupCtx ? GameState.cups.comps[st.cupCtx.compId].type : null;
