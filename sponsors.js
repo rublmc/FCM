@@ -262,13 +262,13 @@ function settleSponsorsAtSeasonEnd(seasonEnd, success) {
         const d = GameState.sponsors[slot];
         if (!d) return;
         if (success && d.successBonus > 0) {
-            bookMoney('sponsors', d.successBonus);
+            bookMoney('sponsors', d.successBonus, GameState.activeClubId, `season-success:${slot}:${seasonEnd}`);
             paid.push(`${d.name}: +${formatMoneyShort(d.successBonus)}`);
         }
         if (d.untilYear <= seasonEnd && d.renewal) {
             const r = d.renewal;
             GameState.sponsors[slot] = { ...d, ...r, renewal: undefined };
-            if (r.signOnBonus > 0) bookMoney('sponsors', r.signOnBonus);
+            if (r.signOnBonus > 0) bookMoney('sponsors', r.signOnBonus, GameState.activeClubId, `season-renewal:${slot}:${seasonEnd}`);
             addInbox('💼', `Vertrag verlängert: ${d.name}`, `Die Verlängerung mit ${d.name} tritt in Kraft: ${formatMoneyShort(r.perMatch)} je Spiel bis ${r.untilYear}${r.signOnBonus > 0 ? `, Antrittsprämie +${formatMoneyShort(r.signOnBonus)}` : ''}.`, 'sponsor');
         }
     });
