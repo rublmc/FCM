@@ -44,10 +44,10 @@ function bookUserMatchCosts(ctx) {
     matchops = roundTo(matchops, 1000);
     travel = roundTo(travel, 5000);
     interest = roundTo(interest, 1000);
-    if (bonuses) bookMoney('bonuses', -bonuses);
-    if (matchops) bookMoney('matchops', -matchops);
-    if (travel) bookMoney('travel', -travel);
-    if (interest) bookMoney('interest', -interest);
+    if (bonuses) bookMoney('bonuses', -bonuses, GameState.activeClubId, ctx.eventKey ?? null);
+    if (matchops) bookMoney('matchops', -matchops, GameState.activeClubId, ctx.eventKey ?? null);
+    if (travel) bookMoney('travel', -travel, GameState.activeClubId, ctx.eventKey ?? null);
+    if (interest) bookMoney('interest', -interest, GameState.activeClubId, ctx.eventKey ?? null);
     return { bonuses, matchops, travel, interest };
 }
 
@@ -256,7 +256,7 @@ function movePlayerToClub(p, clubId) {
     p.joinedTick = GameState.meta.tick || 0;
 }
 
-function bookMoney(cat, amount, clubId = GameState.activeClubId) {
+function bookMoney(cat, amount, clubId = GameState.activeClubId, eventKey = null) {
     const club = GameState.clubs[clubId];
     if (!club || !Number.isFinite(amount) || !Number.isFinite(club.budget)) return false;
     const delta = Math.round(amount);
@@ -264,6 +264,8 @@ function bookMoney(cat, amount, clubId = GameState.activeClubId) {
     if (!delta) return true;
     const f = clubId === GameState.activeClubId ? ensureFinanceLedger() : null;
     const key = Object.prototype.hasOwnProperty.call(FINANCE_CATEGORIES, cat) ? cat : 'other';
+    const bookingId = eventKey === null ? null : JSON.stringify([clubId, key, eventKey]);
+    if (f && bookingId && f.bookedEvents?.[bookingId]) return true;
     if (f) {
         const gross = delta > 0 ? f.incomeItems : f.expenseItems;
         const net = (f.items[key] || 0) + delta;
@@ -271,6 +273,7 @@ function bookMoney(cat, amount, clubId = GameState.activeClubId) {
         if (!Number.isSafeInteger(net) || !Number.isSafeInteger(total)) return false;
         f.items[key] = net;
         gross[key] = total;
+        if (bookingId) { if (!f.bookedEvents) f.bookedEvents = {}; f.bookedEvents[bookingId] = true; }
     }
     club.budget += delta;
     return true;
