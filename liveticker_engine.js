@@ -1865,6 +1865,7 @@ function finalizeLiveMatchdayInner() {
     const mode = st.mode || 'league';
     const currentMd = st.matchday;
     const totalMds = st.totalMds;
+    const financeEvent = JSON.stringify([mode, st.userLeagueId, currentMd, st.cupCtx?.compId, st.cupCtx?.roundIdx, st.userMatch?.homeId, st.userMatch?.awayId]);
     if (mode === 'cup') applyLiveKoDecider();
 
     // 1. Ergebnisse übernehmen
@@ -1995,7 +1996,7 @@ function finalizeLiveMatchdayInner() {
             const forecast = calculateStadiumForecast(club, um.weather, mode === 'cup' ? st.cupCtx.compId : null);
             ticketIncome = forecast.totalMatchRevenue;
             visitors = forecast.totalVisitors;
-            bookMoney('tickets', ticketIncome);
+            bookMoney('tickets', ticketIncome, GameState.activeClubId, financeEvent);
         }
         // Sponsoren zahlen pro Ligaspiel (inkl. Nachholspiel)
         if (mode !== 'cup') {
@@ -2015,13 +2016,13 @@ function finalizeLiveMatchdayInner() {
                 sponsorIncome += GameState.sponsors.kit.perMatch || 0;
                 if (won) sponsorIncome += GameState.sponsors.kit.winBonus || 0;
             }
-            bookMoney('sponsors', sponsorIncome);
+            bookMoney('sponsors', sponsorIncome, GameState.activeClubId, financeEvent);
         } else {
             const comp = GameState.cups.comps[st.cupCtx.compId];
             const round = comp.rounds[st.cupCtx.roundIdx];
             if (comp.type === 'euro' && round.stage === 'league') {
                 prizeIncome = won ? EURO_PRIZES[comp.id].win : (draw ? EURO_PRIZES[comp.id].draw : 0);
-                bookMoney('prizes', prizeIncome);
+                bookMoney('prizes', prizeIncome, GameState.activeClubId, financeEvent);
             }
         }
     }
@@ -2029,15 +2030,15 @@ function finalizeLiveMatchdayInner() {
     if (mode === 'league') {
         salaryCost = Math.round(getUserPayroll() / Math.max(1, totalMds));
         staffCost = Math.round(getStaffAnnualCost() / Math.max(1, totalMds));
-        bookMoney('salaries', -salaryCost);
-        bookMoney('staff', -staffCost);
+        bookMoney('salaries', -salaryCost, GameState.activeClubId, financeEvent);
+        bookMoney('staff', -staffCost, GameState.activeClubId, financeEvent);
     }
     let tvMerch = { tv: 0, merch: 0, ops: 0 };
     if (mode === 'league') tvMerch = bookLeagueMatchdayIncome(club.leagueId, totalMds, currentMd);
     let matchCosts = { bonuses: 0, matchops: 0, travel: 0, interest: 0 };
     if (um && userResult) {
         const compType = st.cupCtx ? GameState.cups.comps[st.cupCtx.compId].type : null;
-        matchCosts = bookUserMatchCosts({ mode, isHome: userResult.isHome, neutral: um.neutral, won: userResult.won, draw: userResult.draw, visitors, totalMds, compType });
+        matchCosts = bookUserMatchCosts({ mode, isHome: userResult.isHome, neutral: um.neutral, won: userResult.won, draw: userResult.draw, visitors, totalMds, compType, eventKey: financeEvent });
     }
     const matchCostSum = matchCosts.bonuses + matchCosts.matchops + matchCosts.travel + matchCosts.interest;
     const netBalance = ticketIncome + sponsorIncome + prizeIncome + tvMerch.tv + tvMerch.merch - tvMerch.ops - salaryCost - staffCost - matchCostSum;
