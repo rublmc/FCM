@@ -119,14 +119,14 @@ function settleAiSeasonFinances() {
 function buildSeasonFinanceSummary() {
     const f = ensureFinanceLedger();
     const items = f.items || {};
-    const income = Object.values(items).filter(v => v > 0).reduce((s, v) => s + v, 0);
-    const expense = Object.values(items).filter(v => v < 0).reduce((s, v) => s + v, 0);
+    const income = Object.values(f.incomeItems).reduce((s, v) => s + v, 0);
+    const expense = Object.values(f.expenseItems).reduce((s, v) => s + v, 0);
     const parts = Object.keys(items)
         .filter(k => FINANCE_CATEGORIES[k])
         .map(k => ({ key: k, label: FINANCE_CATEGORIES[k].label, icon: FINANCE_CATEGORIES[k].icon, value: items[k] }));
-    const topIn = parts.filter(x => x.value > 0).sort((a, b) => b.value - a.value).slice(0, 3);
-    const topOut = parts.filter(x => x.value < 0).sort((a, b) => a.value - b.value).slice(0, 3);
-    return { income, expense, net: income + expense, topIn, topOut, season: f.season, opening: f.openingBalance };
+    const topIn = parts.map(x => ({...x, value: f.incomeItems[x.key] || 0})).filter(x => x.value > 0).sort((a, b) => b.value - a.value).slice(0, 3);
+    const topOut = parts.map(x => ({...x, value: f.expenseItems[x.key] || 0})).filter(x => x.value < 0).sort((a, b) => a.value - b.value).slice(0, 3);
+    return { income, expense, net: income + expense, topIn, topOut, season: f.season, opening: f.openingBalance, grossHistoryIncomplete: !!f.grossHistoryIncomplete };
 }
 
 function postSeasonFinanceReport() {
@@ -207,6 +207,8 @@ function ensureFinanceLedger() {
         GameState.finance = {
             season: GameState.meta.season,
             items: {},
+            incomeItems: {},
+            expenseItems: {},
             openingBalance: club ? club.budget : 0,
             lastSeason: prev ? { season: prev.season, items: prev.items, openingBalance: prev.openingBalance } : (GameState.finance?.lastSeason || null)
         };
@@ -216,7 +218,16 @@ function ensureFinanceLedger() {
         const sum = Object.values(GameState.finance.items || {}).reduce((s, v) => s + v, 0);
         GameState.finance.openingBalance = club.budget - sum;
     }
-    return GameState.finance;
+    const f = GameState.finance;
+    if (!f.incomeItems || !f.expenseItems) {
+        f.incomeItems = {}; f.expenseItems = {};
+        for (const [k,v] of Object.entries(f.items || {})) {
+            if (Number.isFinite(v) && v > 0) f.incomeItems[k] = v;
+            if (Number.isFinite(v) && v < 0) f.expenseItems[k] = v;
+        }
+        f.grossHistoryIncomplete = true;
+    }
+    return f;
 }
 
 // Vereinswechsel: Statistiken "für den Verein" zurücksetzen
@@ -247,13 +258,22 @@ function movePlayerToClub(p, clubId) {
 
 function bookMoney(cat, amount, clubId = GameState.activeClubId) {
     const club = GameState.clubs[clubId];
-    if (!club || !amount) return;
-    // Finanzbuch VOR der Budgetänderung anlegen, sonst enthält der Eröffnungssaldo die erste Buchung schon
+    if (!club || !Number.isFinite(amount) || !Number.isFinite(club.budget)) return false;
+    const delta = Math.round(amount);
+    if (!Number.isSafeInteger(delta) || !Number.isSafeInteger(club.budget + delta)) return false;
+    if (!delta) return true;
     const f = clubId === GameState.activeClubId ? ensureFinanceLedger() : null;
-    club.budget = Math.round((club.budget || 0) + amount);
-    if (!f) return;
-    const key = FINANCE_CATEGORIES[cat] ? cat : 'other';
-    f.items[key] = (f.items[key] || 0) + Math.round(amount);
+    const key = Object.prototype.hasOwnProperty.call(FINANCE_CATEGORIES, cat) ? cat : 'other';
+    if (f) {
+        const gross = delta > 0 ? f.incomeItems : f.expenseItems;
+        const net = (f.items[key] || 0) + delta;
+        const total = (gross[key] || 0) + delta;
+        if (!Number.isSafeInteger(net) || !Number.isSafeInteger(total)) return false;
+        f.items[key] = net;
+        gross[key] = total;
+    }
+    club.budget += delta;
+    return true;
 }
 
 // ==========================================
