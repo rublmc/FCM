@@ -629,6 +629,15 @@ function renderTacticsView(viewport) {
             </div>
         </div>
 
+
+        <div class="bmh-box" style="padding:8px;">
+            <div class="squad-zone-header">
+                <span><span class="zone-badge stands">TRIBÜNE</span> (${standsPlayers.length})</span>
+                <span style="font-size:0.66rem; color:#444;">Nicht nominiert</span>
+            </div>
+            ${standsHtml}
+        </div>
+
         <details id="tactics-standards" class="bmh-box" style="padding:8px;">
             <summary style="cursor:pointer; padding:8px 0; font-weight:bold;">STANDARDSITUATIONEN</summary>
             ${buildSetPiecesHtml()}
@@ -638,14 +647,6 @@ function renderTacticsView(viewport) {
             ${buildCaptainBoxHtml()}
         </details>
         ${buildChemistryBoxHtml()}
-
-        <div class="bmh-box" style="padding:8px;">
-            <div class="squad-zone-header">
-                <span><span class="zone-badge stands">TRIBÜNE</span> (${standsPlayers.length})</span>
-                <span style="font-size:0.66rem; color:#444;">Nicht nominiert</span>
-            </div>
-            ${standsHtml}
-        </div>
     `;
 
     expandedTactics.forEach(id => { const panel = viewport.querySelector("#" + id); if (panel) panel.open = true; });
