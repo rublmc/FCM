@@ -535,8 +535,7 @@ function renderSlotsPage(viewport) {
     document.getElementById('btn-slots-back').addEventListener('click', back);
 
     viewport.querySelectorAll('.btn-slot-load').forEach(btn => btn.addEventListener('click', (e) => {
-        setActiveSlotId(e.currentTarget.dataset.id);
-        storeFlush().then(() => { window.location.href = 'index.html'; });
+        setActiveSlotId(e.currentTarget.dataset.id).then(ok => { if (ok) window.location.href = 'index.html'; else setSetupStatus('⚠️ Spielstand konnte nicht aktiviert werden.'); });
     }));
     viewport.querySelectorAll('.btn-slot-backup').forEach(btn => btn.addEventListener('click', (e) => {
         exportSlotBackup(e.currentTarget.dataset.id).then(ok => setSetupStatus(ok ? '💾 Backup-Datei erstellt.' : 'ℹ️ Backup abgebrochen – es wurde keine Datei erstellt.'));
@@ -546,8 +545,8 @@ function renderSlotsPage(viewport) {
         const s = getSlotIndex().find(x => x.id === id);
         if (!s) return;
         if (!confirm(`Spielstand wirklich löschen?\n\n${s.club} (${s.manager})\n${describeSlotProgress(s)}\n\nDas kann nicht rückgängig gemacht werden.`)) return;
-        deleteSlot(id);
-        storeFlush().then(() => {
+        deleteSlot(id).then(ok => {
+            if (!ok) { setSetupStatus('⚠️ Löschen fehlgeschlagen.'); return; }
             loadGameState();
             setSetupStatus(`🗑️ Spielstand ${s.club} gelöscht.`);
             renderSlotsPage(viewport);
@@ -558,9 +557,12 @@ function renderSlotsPage(viewport) {
         const keep = getActiveSlotId() || slots[0].id;
         const others = getSlotIndex().filter(s => s.id !== keep);
         if (!confirm(`${others.length} Spielstände löschen? Nur der zuletzt gespielte bleibt erhalten.`)) return;
-        others.forEach(s => deleteSlot(s.id));
-        setActiveSlotId(keep);
-        storeFlush().then(() => { loadGameState(); setSetupStatus(`🗑️ ${others.length} Spielstände gelöscht.`); renderSlotsPage(viewport); });
+        (async () => {
+            let count = 0;
+            for (const s of others) { if (!(await deleteSlot(s.id))) break; count++; }
+            const active = await setActiveSlotId(keep);
+            loadGameState(); setSetupStatus(count === others.length && active ? `🗑️ ${count} Spielstände gelöscht.` : `⚠️ Nur ${count} Spielstände gelöscht oder Aktivierung fehlgeschlagen.`); renderSlotsPage(viewport);
+        })();
     });
     document.getElementById('slot-backup-upload').addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
@@ -570,8 +572,8 @@ function renderSlotsPage(viewport) {
             importSlotBackup(ev.target.result).then(id => {
                 e.target.value = '';
                 if (!id) { setSetupStatus('⚠️ Backup nicht importiert – der aktive Spielstand ist unverändert.'); return; }
-                setActiveSlotId(id);
-                storeFlush().then(() => {
+                setActiveSlotId(id).then(ok => {
+                    if (!ok) { setSetupStatus('⚠️ Backup importiert, Aktivierung fehlgeschlagen. Bitte in der Liste auswählen.'); renderSlotsPage(viewport); return; }
                     loadGameState();
                     setSetupStatus('📂 Backup geladen – der Spielstand steht oben in der Liste.');
                     renderSlotsPage(viewport);
