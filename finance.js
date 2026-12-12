@@ -307,16 +307,27 @@ function getAnnualMerchMoney(clubId) {
 }
 
 // Wird nach jedem eigenen Liga-Spieltag gebucht
-function bookLeagueMatchdayIncome(leagueId, totalMds) {
+function bookLeagueMatchdayIncome(leagueId, totalMds, matchday = GameState.meta.matchday) {
     const uid = GameState.activeClubId;
+    const f = ensureFinanceLedger();
+    const key = JSON.stringify([uid, leagueId, matchday]);
+    if (!f.leagueIncomeBooked) f.leagueIncomeBooked = {};
+    if (f.leagueIncomeBooked[key]) return { tv: 0, merch: 0, ops: 0 };
     const st = computeLeagueStandings(leagueId);
     const rank = Math.max(1, st.findIndex(r => r.clubId === uid) + 1);
     const tv = Math.round(getAnnualTvMoney(leagueId, rank, uid) / Math.max(1, totalMds));
     const merch = Math.round(getAnnualMerchMoney(uid) / Math.max(1, totalMds));
     const ops = Math.round(getAnnualOperatingCosts(uid) / Math.max(1, totalMds));
-    bookMoney('tv', tv);
-    bookMoney('merch', merch);
-    bookMoney('operations', -ops);
+    if (![tv, merch, ops].every(Number.isSafeInteger)) return { tv: 0, merch: 0, ops: 0 };
+    const club = GameState.clubs[uid];
+    const oldBudget = club.budget;
+    const snapshot = JSON.parse(JSON.stringify(f));
+    if (!bookMoney('tv', tv) || !bookMoney('merch', merch) || !bookMoney('operations', -ops)) {
+        club.budget = oldBudget;
+        GameState.finance = snapshot;
+        return { tv: 0, merch: 0, ops: 0 };
+    }
+    f.leagueIncomeBooked[key] = true;
     return { tv, merch, ops };
 }
 
