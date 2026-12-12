@@ -134,7 +134,10 @@ function storeSetMany(entries) {
     });
     const p = new Promise(resolve => {
         let tx;
+        let settled = false;
         const finish = ok => {
+            if (settled) return;
+            settled = true;
             if (!ok) FCMStore.failed = true;
             entries.forEach(([k, v]) => {
                 if (ok) {
