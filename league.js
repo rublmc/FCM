@@ -110,15 +110,17 @@ function getLeagueTopScorers(leagueId) {
     const clubsInLeague = new Set(
         Object.values(GameState.clubs).filter(c => c.leagueId === leagueId).map(c => c.id)
     );
-    return GameState.players
-        .filter(p => clubsInLeague.has(p.clubId) && (p.seasonGoals || 0) > 0)
-        .sort((a, b) => {
-            if ((b.seasonGoals || 0) !== (a.seasonGoals || 0)) {
-                return (b.seasonGoals || 0) - (a.seasonGoals || 0);
-            }
-            return b.rating - a.rating;
-        })
-        .slice(0, 15);
+    const compare = (a,b) => (b.seasonGoals || 0) - (a.seasonGoals || 0) || b.rating - a.rating;
+    const top = [];
+    for (const p of GameState.players) {
+        if (!clubsInLeague.has(p.clubId) || !(p.seasonGoals > 0)) continue;
+        if (top.length === 15 && compare(p,top[14]) >= 0) continue;
+        let i = top.length;
+        while (i > 0 && compare(p,top[i-1]) < 0) i--;
+        top.splice(i,0,p);
+        if (top.length > 15) top.pop();
+    }
+    return top;
 }
 
 // ==========================================
