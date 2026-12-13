@@ -1,0 +1,124 @@
+{
+  "packs": [
+    {
+      "id": "AT",
+      "name": "AT",
+      "file": "update_at_at1_at2.json",
+      "rev": "2026-27-1"
+    },
+    {
+      "id": "BE",
+      "name": "BE",
+      "file": "update_be_be1.json",
+      "rev": "2026-27-1"
+    },
+    {
+      "id": "BR",
+      "name": "BR",
+      "file": "update_br_br1_br2.json",
+      "rev": "2026-27-1"
+    },
+    {
+      "id": "CH",
+      "name": "CH",
+      "file": "update_ch_ch1.json",
+      "rev": "2026-27-1"
+    },
+    {
+      "id": "CZ",
+      "name": "CZ",
+      "file": "update_cz_cz1.json",
+      "rev": "2026-27-1"
+    },
+    {
+      "id": "DE",
+      "name": "DE",
+      "file": "update_de_bl1_bl2_bl3.json",
+      "rev": "2026-27-1"
+    },
+    {
+      "id": "EN",
+      "name": "EN",
+      "file": "update_en_en1_en2_en3.json",
+      "rev": "2026-27-1"
+    },
+    {
+      "id": "ES",
+      "name": "ES",
+      "file": "update_es_es1_es2_es3.json",
+      "rev": "2026-27-1"
+    },
+    {
+      "id": "FR",
+      "name": "FR",
+      "file": "update_fr_fr1_fr2.json",
+      "rev": "2026-27-1"
+    },
+    {
+      "id": "GR",
+      "name": "GR",
+      "file": "update_gr_gr1.json",
+      "rev": "2026-27-1"
+    },
+    {
+      "id": "IT",
+      "name": "IT",
+      "file": "update_it_it1_it2_it3.json",
+      "rev": "2026-27-1"
+    },
+    {
+      "id": "NL",
+      "name": "NL",
+      "file": "update_nl_nl1_nl2.json",
+      "rev": "2026-27-1"
+    },
+    {
+      "id": "NO",
+      "name": "NO",
+      "file": "update_no_no1.json",
+      "rev": "2026-27-1"
+    },
+    {
+      "id": "PT",
+      "name": "PT",
+      "file": "update_pt_pt1_pt2.json",
+      "rev": "2026-27-1"
+    },
+    {
+      "id": "RU",
+      "name": "RU",
+      "file": "update_ru_ru1.json",
+      "rev": "2026-27-1"
+    },
+    {
+      "id": "SA",
+      "name": "SA",
+      "file": "update_sa_sa1.json",
+      "rev": "2026-27-1"
+    },
+    {
+      "id": "SK",
+      "name": "SK",
+      "file": "update_sk_sk1.json",
+      "rev": "2026-27-1"
+    },
+    {
+      "id": "TR",
+      "name": "TR",
+      "file": "update_tr_tr1.json",
+      "rev": "2026-27-1"
+    },
+    {
+      "id": "UA",
+      "name": "UA",
+      "file": "update_ua_ua1.json",
+      "rev": "2026-27-1"
+    },
+    {
+      "id": "US",
+      "name": "US",
+      "file": "update_us_us1.json",
+      "rev": "2026-27-1"
+    }
+  ]
+}
