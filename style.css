@@ -2221,3 +2221,7 @@ html[data-theme="modern"] :is(button,input,select,summary):focus-visible {outlin
 html[data-theme="modern"] .header-logo {object-fit:contain;}
 html[data-theme="modern"] .bmh-table :is(td,th) {padding:7px 4px;}
 @media(max-width:480px){html[data-theme="modern"] .bmh-panel{padding:8px;}html[data-theme="modern"] .modern-hero>div{padding:7px;}html[data-theme="modern"] .modern-hero strong{font-size:.8rem;}}
+
+.club-crest-inline{display:inline-block;vertical-align:middle;object-fit:contain;margin-right:5px;width:22px;height:24px;}
+html[data-theme="modern"]{--ib-pale:#202c3d;--ibd-green2:#52647a;--ic-green:#e8bd62;}
+html[data-theme="modern"] .open-window-banner{background:#202c3d;color:#e7edf5;border-color:#52647a;border-radius:10px;}
