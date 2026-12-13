@@ -59,15 +59,9 @@ const SETTINGS_DEFAULTS = {
     coLineup: false,     // v1.33: Co-Trainer stellt vor jedem Spiel auf (mit Rotation)
     dramaSlow: true,     // v1.36: knappe Schlussphase im Ticker langsamer
     difficulty: 'normal',  // 'easy' | 'normal' | 'hard'
-    theme: 'modern',      // Erscheinungsbild: 'classic' | 'win31'
     openSections: {}       // aufgeklappte Abschnitte in den Einstellungen
 };
 
-// Erscheinungsbilder (Umsetzung per CSS: html[data-theme="…"])
-const THEMES = {
-    modern: { label: 'Modern', icon: '🟨', desc: 'Anthrazit und dezentes Grün im modernen App-Stil.' },
-    win31:   { label: 'Windows 3.1', icon: '🟦', desc: 'Blaue Titelleisten, graue Fenster und Schaltflächen wie 1992.' }
-};
 
 // Schwierigkeitsstufen: str = Stärke-Zu-/Abschlag für DEIN Team, rev = Einnahmen-Faktor,
 // nego = Aufschlag auf die Forderungen der Verhandlungspartner, inj = Verletzungsrisiko
@@ -80,16 +74,14 @@ const DIFFICULTY_LEVELS = {
 function getSettings() {
     let s = {};
     try { s = JSON.parse(storeGet(SETTINGS_KEY) || '{}') || {}; } catch (e) { s = {}; }
+    delete s.theme;
     return { ...SETTINGS_DEFAULTS, ...s };
 }
 
 function getSetting(key) {
     return getSettings()[key];
 }
-function getTheme() {
-    const t = getSetting('theme');
-    return Object.prototype.hasOwnProperty.call(THEMES, t) ? t : 'modern';
-}
+function getTheme() { return 'win31'; }
 function applyTheme() {
     const t = getTheme();
     try { document.documentElement.setAttribute('data-theme', t); } catch (e) { /* ignorieren */ }
@@ -104,7 +96,6 @@ function setSetting(key, value) {
     s[key] = value;
     storeSet(SETTINGS_KEY, JSON.stringify(s));
     if (key === 'wakeLock') applyWakeLock();
-    if (key === 'theme') applyTheme();
     if (key === 'sound') SoundFX.onSettingChanged(value);
 }
 
@@ -269,15 +260,7 @@ function buildSettingsHtml() {
             ${toggle('set-dramaslow', s.dramaSlow !== false)}
         </div>
         <p style="font-size:0.6rem; color:#555;">Das Training plant der Co-Trainer unter 🏋️ TRAINING („Co-Trainer“).</p>`;
-    const themeBody = `
-        <div class="theme-grid">
-            ${Object.keys(THEMES).map(k => `
-                <button type="button" class="theme-card btn-theme ${getTheme() === k ? 'on' : ''}" data-theme-id="${k}" aria-pressed="${getTheme() === k}">
-                    <span class="theme-sw sw-${k}"></span>
-                    <strong>${THEMES[k].icon} ${THEMES[k].label}${getTheme() === k ? ' ✓' : ''}</strong>
-                    <span class="theme-desc">${THEMES[k].desc}</span>
-                </button>`).join('')}
-        </div><div class="setting-row"><div><strong>Vereinswappen</strong><br><span>Lokales JSON-Paket (version: 1, crests: Vereins-ID → Bild-Data-URL). Nur Bilder mit Nutzungsrecht.</span></div></div><input id="crest-import" type="file" accept=".json,application/json" class="bmh-input"><button id="crest-clear" class="bmh-btn">Eigene Wappen entfernen</button>`;
+    const crestBody = `<div class="setting-row"><div><strong>Vereinswappen</strong><br><span>Lokales JSON-Paket (version: 1, crests: Vereins-ID → Bild-Data-URL). Nur Bilder mit Nutzungsrecht.</span></div></div><input id="crest-import" type="file" accept=".json,application/json" class="bmh-input"><button id="crest-clear" class="bmh-btn">Eigene Wappen entfernen</button>`;
     return `
         <div class="bmh-box settings-box">
             <h3 style="font-size:0.84rem; color:var(--ic-green); margin-bottom:4px;">⚙️ EINSTELLUNGEN</h3>
@@ -286,7 +269,7 @@ function buildSettingsHtml() {
             ${section('difficulty', '🎚️', 'Schwierigkeit', getDifficulty().label, diffBody)}
             ${section('media', '🎙️', 'Interviews & Ansprachen', `${s.interviews ? 'Interviews an' : 'Interviews aus'} • ${s.preTalk ? 'Ansprache an' : 'Ansprache aus'}`, mediaBody)}
             ${section('coach', '🧑‍🏫', 'Co-Trainer & Tempo', `${({ always: 'Woche: immer', needed: 'Woche: bei Bedarf', co: 'Woche: Co-Trainer' })[s.weekPlan || 'needed']}${s.coLineup ? ' • Co stellt auf' : ''}`, coBody)}
-            ${section('theme', '🎨', 'Erscheinungsbild', THEMES[getTheme()].label, themeBody)}
+            ${section('crests', '🛡️', 'Vereinswappen', '', crestBody)}
         </div>`;
 }
 function bindSettings(rerender) {
@@ -310,10 +293,6 @@ function bindSettings(rerender) {
         head.addEventListener('click', flip);
         head.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); flip(); } });
     });
-    document.querySelectorAll('.btn-theme').forEach(btn => btn.addEventListener('click', (ev) => {
-        setSetting('theme', ev.currentTarget.dataset.themeId);
-        rerender();
-    }));
     const wpS = document.getElementById('set-weekplan');
     if (wpS) wpS.addEventListener('change', (e) => { setSetting('weekPlan', e.currentTarget.value); rerender(); });
     const mpS = document.getElementById('set-matchprep');
