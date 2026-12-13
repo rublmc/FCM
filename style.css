@@ -2212,3 +2212,12 @@ html[data-theme="modern"] .modern-hero > div {background:#202c3d;border:1px soli
 html[data-theme="modern"] .modern-hero small {display:block;color:#b4c0d0;font-size:.68rem;}
 html[data-theme="modern"] .modern-hero strong {display:block;color:#e8bd62;font-size:.95rem;overflow-wrap:anywhere;}
 html:not([data-theme="modern"]) .modern-hero {display:none;}
+
+/* Modern shared module surfaces; explicit status colors remain intact. */
+html[data-theme="modern"] :is(.settings-box,.theme-card,.setting-row,.action-box,.action-row,.action-head,.action-more,.dashboard-box,.dash-card) {background:#202c3d;color:#e7edf5;border-color:#344054;border-radius:8px;}
+html[data-theme="modern"] :is(.theme-desc,.setting-row span,.ai-tx,.action-count) {color:#c5d0df;}
+html[data-theme="modern"] .theme-card.on {border-color:#e8bd62;}
+html[data-theme="modern"] :is(button,input,select,summary):focus-visible {outline:2px solid #e8bd62;outline-offset:2px;}
+html[data-theme="modern"] .header-logo {object-fit:contain;}
+html[data-theme="modern"] .bmh-table :is(td,th) {padding:7px 4px;}
+@media(max-width:480px){html[data-theme="modern"] .bmh-panel{padding:8px;}html[data-theme="modern"] .modern-hero>div{padding:7px;}html[data-theme="modern"] .modern-hero strong{font-size:.8rem;}}
