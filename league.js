@@ -567,8 +567,20 @@ let seasonAdvanceRunning = false;
 function finishSeasonAndAdvance() {
     if (seasonAdvanceRunning || GameState.meta.phase === 'preseason') return false;
     seasonAdvanceRunning = true;
-    try { return finishSeasonAndAdvanceInner(); }
-    finally { seasonAdvanceRunning = false; }
+    let snapshot;
+    try {
+        snapshot = JSON.stringify(GameState);
+        return finishSeasonAndAdvanceInner();
+    } catch (error) {
+        if (snapshot) {
+            const restored = JSON.parse(snapshot);
+            for (const key of Object.keys(GameState)) delete GameState[key];
+            Object.assign(GameState, restored);
+        }
+        console.error('Saisonwechsel fehlgeschlagen', error);
+        setStatus('⚠️ Saisonwechsel fehlgeschlagen. Bitte Spielstand neu laden.');
+        return false;
+    } finally { seasonAdvanceRunning = false; }
 }
 function finishSeasonAndAdvanceInner() {
     const club = GameState.clubs[GameState.activeClubId];
