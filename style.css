@@ -2268,3 +2268,26 @@ html[data-theme="modern"] .dash-row{border-color:#52665a;white-space:normal;over
 html[data-theme="modern"] .dash-sub{white-space:normal;overflow-wrap:anywhere;}
 html[data-theme="modern"] .dash-form.U{background:#62674e;}
 html[data-theme="modern"] .modern-form .dash-form{width:auto;height:auto;min-width:24px;line-height:1.3;}
+
+/* Compact Modern layout and legacy detail contrast. */
+html[data-theme="modern"] :is(.bmh-table,.player-card,.pc-cell,.pc-contract,.pc-trait,.pc-offer,.match-detail-wrap,.conf-detail,.kpi-card){background:#273129;color:#f5f7f4;border-color:#52665a;}
+html[data-theme="modern"] :is(.pc-sub,.pc-cell span,.pc-cell em,.pc-trait span,.kpi-label){color:#c3d2c5;}
+html[data-theme="modern"] :is(.pc-rating,.pc-cell strong){color:#e0eee2;}
+html[data-theme="modern"] :is(.roster-row,.club-row,.club-player-row,.mkt-row):hover td{background:#344a39;color:#fff;}
+html[data-theme="modern"] .bmh-table :is(td,th){padding:4px 3px;}
+html[data-theme="modern"] .bmh-table td{color:#f5f7f4;}
+html[data-theme="modern"] :is(.bmh-panel,.modern-more){padding:6px;}
+html[data-theme="modern"] :is(.modern-club-card,.modern-match){padding:10px;margin-bottom:6px;border-radius:12px;}
+html[data-theme="modern"] .modern-club-card h2{margin:4px 0 7px;}
+html[data-theme="modern"] .modern-form{margin-top:7px;}
+html[data-theme="modern"] .modern-versus{margin:8px 0;gap:6px;}
+html[data-theme="modern"] .modern-versus img{width:48px;height:52px;margin-bottom:4px;}
+html[data-theme="modern"] .modern-quick{gap:4px;margin:6px 0;}
+html[data-theme="modern"] .modern-quick .menu-tile{min-height:60px;padding:6px 3px;}
+html[data-theme="modern"] :is(.dash-card,.dash-box,.action-box){padding:6px;margin-bottom:4px;}
+html[data-theme="modern"] .action-row{min-height:32px;}
+html[data-theme="modern"] .bmh-box{margin-bottom:6px;}
+html[data-theme="modern"] :is([style*="color:#444"],[style*="color:#555"],[style*="color:#333"],[style*="color:#777"],[style*="color:#111;"]){color:#c3d2c5!important;}
+html[data-theme="modern"] :is([style*="color:#a82424"],[style*="color: #a82424"]){color:#ffaaaa!important;}
+html[data-theme="modern"] :is([style*="background:#ffe3e3"],[style*="background:#e7f5ff"],[style*="background:#fff9db"],[style*="background:#fff3bf"]){background:#344039!important;color:#f5f7f4;}
+html[data-theme="modern"]{--ib-mint:#304237;--ib-light:#344039;--ic-sage:#c3d2c5;--ic-sage2:#d5e0d6;--ic-gold:#e0d5a5;--ib-gold:#416c49;}
