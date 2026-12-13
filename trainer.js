@@ -299,7 +299,7 @@ function buildCareerHtml() {
             <div class="career-station ${s.to ? '' : 'current'}">
                 <div class="career-head">
                     <span class="career-kit" style="background:linear-gradient(90deg, ${c1} 0 50%, ${c2} 50% 100%);"></span>
-                    <div style="flex:1; min-width:0;"><strong>${s.club}</strong><br><span>${s.league} • ${s.from} – ${s.to || 'heute'}</span></div>
+                    <div style="flex:1; min-width:0;"><strong>${careerEscape(s.club)}</strong><br><span>${careerEscape(s.league)} • ${careerEscape(s.from)} – ${careerEscape(s.to || 'heute')}${s.departure ? ' • '+careerEscape(s.departure):''}</span></div>
                     ${s.to ? '' : '<span class="sponsor-tag">AKTUELL</span>'}
                 </div>
                 <div class="career-stats">
@@ -362,6 +362,7 @@ function renderTrainerView(viewport) {
     if (UI.trainerSubTab === 'titles') body = buildTitlesHtml();
     else if (UI.trainerSubTab === 'contract') body = buildCoachTabHtml();
     else if (UI.trainerSubTab === 'market') body = buildCareerMarketHtml();
+    else if (UI.trainerSubTab === 'world') body = buildCareerWorldHtml();
     else body = buildCareerHtml();
     viewport.innerHTML = `
         <h2 class="section-title">🎓 TRAINER • ${GameState.meta.managerName || ''}</h2>
@@ -370,6 +371,7 @@ function renderTrainerView(viewport) {
             <button type="button" class="sub-tab-btn ${UI.trainerSubTab === 'titles' ? 'active' : ''}" data-trtab="titles">🏆 ERFOLGE</button>
             <button type="button" class="sub-tab-btn ${UI.trainerSubTab === 'contract' ? 'active' : ''}" data-trtab="contract">✍️ VERTRAG</button>
             <button type="button" class="sub-tab-btn ${UI.trainerSubTab === 'market' ? 'active' : ''}" data-trtab="market">💼 TRAINERBÖRSE</button>
+            <button type="button" class="sub-tab-btn ${UI.trainerSubTab === 'world' ? 'active' : ''}" data-trtab="world">🗞️ FUSSBALLWELT</button>
         </div>
         ${body}`;
     const rerender = () => renderTrainerView(viewport);
@@ -382,6 +384,7 @@ function renderTrainerView(viewport) {
         showPendingCelebration();
     }));
     if (UI.trainerSubTab === 'contract') bindCoachTabEvents(viewport, rerender);
+    if (UI.trainerSubTab === 'world') viewport.querySelectorAll('[data-team-choice]').forEach(b=>b.addEventListener('click',()=>{resolveCareerTeamDecision(b.dataset.teamChoice);rerender();}));
     if (UI.trainerSubTab === 'market') {
         const offers=getCareerContractOffers();
         viewport.querySelectorAll('.career-accept').forEach(b=>b.addEventListener('click',async ()=>{
@@ -422,7 +425,7 @@ function careerProfile(career) {
     return {rep,label,games,wins,draws,ppg,seasons:completed.length,bestRank:completed.length?Math.min(...completed.map(s=>s.rank)):null,clubs:new Set(stations.map(s=>s.clubId).filter(Boolean)).size,goals:sum('gf'),against:sum('ga')};
 }
 
-function getCareerMarketCandidates(profile = careerProfile(ensureCareerInitialized())) {
+function getCareerMarketCandidates(profile = careerProfile(ensureCareerInitialized()), sameCountry = false) {
     const own = GameState.clubs[GameState.activeClubId];
     if (!own || GameState.natCtx) return [];
     const ownTier = GameState.leagues[own.leagueId]?.tier || 1;
@@ -432,6 +435,7 @@ function getCareerMarketCandidates(profile = careerProfile(ensureCareerInitializ
     const candidates = [];
     for (const club of Object.values(GameState.clubs)) {
         if (club.id===own.id || club.reserve || !GameState.leagues[club.leagueId] || String(club.id).startsWith('NAT_')) continue;
+        if (sameCountry && getLeagueCountry(club.leagueId)!==country) continue;
         if (typeof isPlayableCountry === 'function' && !isPlayableCountry(getLeagueCountry(club.leagueId))) continue;
         const tier = GameState.leagues[club.leagueId].tier || 1;
         const rating = getClubTop11Strength(club.id);
@@ -458,7 +462,7 @@ const CAREER_CLUB_FIELDS = ['finance','fans','seasonEvents','board','coach','tra
     'staffOffersSeason','negoBlocks','tactics','youthAcademy','sponsors','stadiumProject','captain','chemistry',
     'scouting','nlz','credit','boardBudget','agenda','playerCommits','inbox'];
 const CAREER_CLUB_META = ['welcomedClubId','lastSeasonTitles','lastSeasonTitlesSeason','lastDayRun','finStatus',
-    'finLastWeekly','lastStaffApplicantMsg','pendingYouthExtra','worldNewsLast','worldRumorLast','worldTeamLast'];
+    'finLastWeekly','lastStaffApplicantMsg','pendingYouthExtra','worldNewsLast','worldRumorLast','worldTeamLast','worldCoachRumorLast'];
 
 function careerSwitchBlockReason() {
     const s = GameState;
@@ -478,13 +482,16 @@ function careerSwitchBlockReason() {
 }
 
 function getCareerContractOffers() {
+    return withClubIndex(getCareerContractOffersInner);
+}
+function getCareerContractOffersInner() {
     const own = GameState.clubs[GameState.activeClubId];
     if (!own || GameState.natCtx) return [];
     const profile = careerProfile(ensureCareerInitialized());
     const country = getLeagueCountry(own.leagueId);
     // Initial implementation changes jobs within the same country, avoiding cross-country
     // competition reconstruction and preserving the common season calendar.
-    const options = getCareerMarketCandidates(profile).filter(x=>getLeagueCountry(GameState.clubs[x.clubId].leagueId)===country);
+    const options = getCareerMarketCandidates(profile,true);
     const dismissed = GameState.career?.dismissal?.clubId === own.id;
     if (dismissed && !options.length) {
         Object.values(GameState.clubs).filter(c=>c.id!==own.id && !c.reserve && GameState.leagues[c.leagueId] &&
@@ -531,6 +538,9 @@ async function acceptCareerOffer(clubId) {
     if (typeof getActiveSlotId==='function' && !getActiveSlotId()) return {ok:false,error:'Kein aktiver Spielstand.'};
     careerSwitchRunning=true;
     const original=GameState;
+    const body=typeof document!=='undefined'?document.body:null;
+    const wasInert=body?.inert;
+    if(body) body.inert=true;
     try {
         // A confirmed save of the existing club is required before modifying the working copy.
         if (typeof saveGameNow==='function' && !(await saveGameNow())) throw Error('Sichern des bisherigen Spielstands fehlgeschlagen.');
@@ -564,7 +574,7 @@ async function acceptCareerOffer(clubId) {
             if (returning.youthAcademy?.players) gs.youthAcademy.players=returning.youthAcademy.players.map(p=>({...p,age:(p.age||17)+years})).filter(p=>p.age<=19);
         }
         CAREER_CLUB_META.forEach(k=>delete gs.meta[k]);
-        c.lastSwitchSeason=season;c.dismissal=null;
+        c.lastSwitchSeason=season;c.dismissal=null;c.worldDecision=null;
         // League schedules, past standings, cup winners, national career and world transfers stay untouched.
         // The current unplayed cup calendar is built for the new league's slots.
         gs.cups=null;
@@ -579,5 +589,5 @@ async function acceptCareerOffer(clubId) {
         try { await saveGameNow(); } catch (_) {}
         console.error('Trainerwechsel abgebrochen:',e);
         return {ok:false,error:String(e.message||e)};
-    } finally {careerSwitchRunning=false;}
+    } finally {if(body) body.inert=Boolean(wasInert);careerSwitchRunning=false;}
 }

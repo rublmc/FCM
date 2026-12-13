@@ -425,7 +425,7 @@ function resetCareerFields(clubId) {
     Object.assign(GameState.meta, {
         season: "2026/27", phase: "preseason", preseasonWeek: 1, matchday: 1,
         currentDate: null, tick: 0, harshWinter: false, weatherSeason: null,
-        natVer: 0, welcomedClubId: undefined, worldNewsLast: undefined, worldRumorLast: undefined, worldTeamLast: undefined
+        natVer: 0, welcomedClubId: undefined, worldNewsLast: undefined, worldRumorLast: undefined, worldTeamLast: undefined, worldCoachRumorLast: undefined
     });
     GameState.schedule = {};
     GameState.catchUps = [];

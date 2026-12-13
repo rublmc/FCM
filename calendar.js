@@ -248,11 +248,8 @@ function autoPlanPreseason() {
 function advanceBreakWeek() {
     if (GameState.meta.phase==='preseason' && (GameState.meta.preseasonWeek||1)===1 &&
         GameState.career?.dismissal?.clubId===GameState.activeClubId && !careerSwitchBlockReason() && getCareerContractOffers().length) {
-        if (!confirm('Das Präsidium hat einen Trainerwechsel angekündigt. Möchtest du die Trainerbörse öffnen? Abbrechen: Übergangsmandat fortsetzen.')) {
-            GameState.career.dismissal=null;
-        } else {
-            UI.trainerSubTab='market';switchToView('trainer');return;
-        }
+        alert('Dein Vertrag wurde nicht regulär verlängert. Wähle in der Trainerbörse einen neuen Verein. Deine Karriere wird fortgesetzt.');
+        UI.trainerSubTab='market';switchToView('trainer');return;
     }
     const club = GameState.clubs[GameState.activeClubId];
     if (!club) return;

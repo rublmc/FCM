@@ -531,6 +531,7 @@ function generateRoutineEvents() {
     coachReminders();
     publishLeagueWorldNews();
     publishWorldRumour();
+    publishCoachRumour();
     processCareerTeamEvent();
     generatePrivateLifeEvent();
     processEmployeeEvents();
