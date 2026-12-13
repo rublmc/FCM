@@ -529,6 +529,7 @@ function generateRoutineEvents() {
     driftBoardPressWeekly();
     loanReminders();
     coachReminders();
+    publishLeagueWorldNews();
     generatePrivateLifeEvent();
     processEmployeeEvents();
     updateFansWeekly();

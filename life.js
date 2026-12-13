@@ -463,3 +463,34 @@ function ensureLifeInitialized() {
         });
     }
 }
+
+
+// v1.44: Spieltagszeitung auf Basis tatsächlicher Ergebnisse der eigenen Liga.
+// Nur ein Artikel je zuletzt abgeschlossenem Spieltag; keine erfundenen Transfermeldungen.
+function publishLeagueWorldNews() {
+    if (GameState.meta.phase !== 'season' || GameState.natCtx) return false;
+    const uid = GameState.activeClubId;
+    const club = GameState.clubs[uid];
+    if (!club) return false;
+    const lid = club.leagueId;
+    const schedule = GameState.schedule?.[lid];
+    const played = (schedule?.matchdays || []).filter(md=>md.played && Number.isInteger(md.matchday));
+    if (!played.length) return false;
+    const md = played.reduce((a,b)=>a.matchday>b.matchday?a:b);
+    const key = GameState.meta.season+':'+lid+':'+md.matchday;
+    if (GameState.meta.worldNewsLast === key) return false;
+    const valid = (md.matches || []).filter(m=>m.homeId!==uid && m.awayId!==uid && GameState.clubs[m.homeId] && GameState.clubs[m.awayId] && Number.isInteger(m.homeGoals) && Number.isInteger(m.awayGoals) && m.homeGoals>=0 && m.awayGoals>=0);
+    if (!valid.length) return false;
+    const match = [...valid].sort((a,b)=>Math.abs(b.homeGoals-b.awayGoals)-Math.abs(a.homeGoals-a.awayGoals) || b.homeGoals+b.awayGoals-a.homeGoals-a.awayGoals)[0];
+    const home = GameState.clubs[match.homeId].name, away = GameState.clubs[match.awayId].name;
+    const table = computeLeagueStandings(lid);
+    const leader = table[0] && GameState.clubs[table[0].clubId];
+    const derby = isDerby(match.homeId,match.awayId);
+    const paper = NEWSPAPER_NAMES[getLeagueCountry(lid)] || 'SPORT-KURIER';
+    const headline = home+' '+match.homeGoals+':'+match.awayGoals+' '+away;
+    const body = 'Am '+md.matchday+'. Spieltag der '+(GameState.leagues[lid]?.name || 'Liga')+' endete die Begegnung '+headline+'.'+(leader?' Aktuell führt '+leader.name+' die Tabelle an.':'');
+    const kicker = derby?'DERBY-BERICHT':Math.abs(match.homeGoals-match.awayGoals)>=3?'KLARER SIEG':'LIGA-RUNDSCHAU';
+    GameState.meta.worldNewsLast = key;
+    addInbox('🗞️',paper+': '+kicker,body,'newspaper',null,{type:'newspaper',paper:careerEscape(paper),kicker,headline:careerEscape(headline),body:careerEscape(body),quote:'Ergebnisse aus deiner laufenden Spielwelt.',price:'1,50 €'});
+    return true;
+}
