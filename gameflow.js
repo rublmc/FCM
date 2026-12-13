@@ -228,11 +228,11 @@ function buildNextEventBannerHtmlInner(showUpcoming = true) {
     const upcoming = showUpcoming ? getUpcomingUserFixtures(4).filter(u => !d || u.date !== d.date).slice(0, 3) : [];
     const englishWeek = upcoming.length > 0 && d && (fromISODate(upcoming[0].date) - fromISODate(d.date)) / 86400000 <= 4;
     const opponent = d && d.opp ? Object.values(GameState.clubs).find(c => c.name === d.opp) : null;
-    if (typeof getTheme === 'function' && getTheme()==='modern' && d && d.opp && !showUpcoming) {
+    if (d && d.opp && !showUpcoming) {
         const own=GameState.clubs[GameState.activeClubId];
         const rival=opponent || {id:d.opp,name:d.opp};
         const teams=d.isHome===false?[rival,own]:[own,rival];
-        return `<section class="modern-match"><small>NÄCHSTES SPIEL · ${escHtml(formatGameDate(d.date))}</small><div class="modern-versus">${teams.map(c=>`<div><img alt="" src="${clubCrestSource(c)}"><strong>${escHtml(c?.name||'–')}</strong></div>`).join('<b>VS</b>')}</div><button id="btn-banner-play" type="button" class="bmh-btn primary">Spiel vorbereiten</button></section>`;
+        return `<section class="retro-match"><small>NÄCHSTES SPIEL · ${escHtml(formatGameDate(d.date))} · ${escHtml(d.title||'')}</small><div class="retro-versus">${teams.map(c=>`<div><img alt="" src="${clubCrestSource(c)}"><strong>${escHtml(c?.name||'–')}</strong></div>`).join('<b>VS</b>')}</div><button id="btn-banner-play" type="button" class="bmh-btn primary">⚽ SPIELEN</button></section>`;
     }
     const mainHtml = d ? `
         <div style="font-size:0.75rem;">
