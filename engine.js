@@ -432,6 +432,8 @@ function setupNavigation() {
 
 function renderHeader() {
     const club = GameState.clubs[GameState.activeClubId];
+    const crest = document.querySelector('.header-logo');
+    if (crest && typeof clubCrestSource === 'function') { crest.src = clubCrestSource(club); crest.alt = club ? club.name : 'FC Manager'; }
     const clubNameEl = document.getElementById('header-club-name');
     const leagueInfoEl = document.getElementById('header-league-info');
     const budgetEl = document.getElementById('header-budget');
