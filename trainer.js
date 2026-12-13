@@ -477,6 +477,7 @@ function careerSwitchBlockReason() {
     if (s.credit?.active || s.stadiumProject || s.nlz?.build) return 'Ein laufender Kredit oder Ausbau muss zunächst abgeschlossen sein.';
     if ((s.pendingTransfers || []).length || (s.players || []).some(p=>p.loanFrom && (p.clubId===s.activeClubId || p.loanFrom===s.activeClubId))) return 'Zuerst vereinbarte Transfers und Leihen abschließen.';
     if ((s.pendingCelebrations || []).length) return 'Zuerst die ausstehenden Titelfeiern ansehen.';
+    if (s.cups?.season !== s.meta.season) return 'Der Pokalspielplan muss zuerst initialisiert werden.';
     if ((s.catchUps || []).length || Object.values(s.schedule || {}).some(l=>(l.matchdays || []).some(m=>m.played))) return 'Der Spielbetrieb der neuen Saison hat bereits begonnen.';
     if (Object.values(s.cups?.comps || {}).some(c=>(c.rounds || []).some(r=>(r.matches || []).some(m=>m.played)))) return 'Der Pokalspielbetrieb hat bereits begonnen.';
     return '';
@@ -576,13 +577,18 @@ async function acceptCareerOffer(clubId) {
         }
         CAREER_CLUB_META.forEach(k=>delete gs.meta[k]);
         c.lastSwitchSeason=season;c.dismissal=null;c.worldDecision=null;c.expectation=null;
-        // League schedules, past standings, cup winners, national career and world transfers stay untouched.
-        // The current unplayed cup calendar is built for the new league's slots.
-        gs.cups=null;
+        // Keep the existing cup qualification, draws and already awarded entry premiums.
+        // A coaching change must not redraw the world or pay participation money twice.
+        if (gs.cups?.season !== season) throw Error('Der Pokalspielplan ist noch nicht initialisiert.');
+        const oldLeague=gs.clubs[old].leagueId, newLeague=gs.clubs[clubId].leagueId;
+        if (oldLeague !== newLeague) rescheduleCareerCupCalendar();
         ensureCareerInitialized();
-        // Initialize the new employer's ledger before any world initializer can book money.
         ensureFinanceLedger();
         initGameWorld();
+        const ledger=ensureFinanceLedger();
+        const balance=gs.clubs[clubId].budget;
+        const booked=Object.values(ledger.items || {}).reduce((sum,v)=>sum+v,0);
+        if (ledger.openingBalance + booked !== balance) throw Error('Finanzbuchhaltung des neuen Vereins ist nicht ausgeglichen.');
         addInbox('🤝','Trainervertrag unterschrieben','Du übernimmst '+gs.clubs[clubId].name+'. Deine bisherige Karriere bleibt erhalten.','board');
         if (!(await saveGameNow())) throw Error('Der neue Vertrag konnte nicht gespeichert werden.');
         return {ok:true,clubId};
