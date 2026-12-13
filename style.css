@@ -2298,3 +2298,30 @@ html[data-theme="modern"] .bmh-table tr.roster-row[style*="#ffe3e3"]{background:
 html[data-theme="modern"] .bmh-table tr.roster-row td{background:transparent;}
 html[data-theme="modern"] .bmh-table tr:hover td{background:#344a39!important;}
 html[data-theme="modern"] :is([style*="color: #444"],[style*="color: #333"],[style*="color: #555"],[style*="color: #777"]){color:#c3d2c5!important;}
+
+/* v1.41.2: shared modern surfaces and semantic contrast. Win31 untouched. */
+html[data-theme="modern"] {
+ --ic-green2:#a8c9ae;--ic-mint:#d3f9d8;--ic-lime:#9ee6ad;--ic-yellow:#ffe09a;
+ --ibd-green2:#52665a;--accent-red:#ffaaaa;
+}
+html[data-theme="modern"] :is(.sponsor-card,.calendar-week-card,.slot-card,.world-check,.fanev-row,.br-tie,.iv-answer,.iv-feedback,.iv-meter,.sound-preview,.ticker-item,.finance-table .fin-head td,.finance-table .fin-total td,.venue-badge.away,.venue-badge.neutral){background:#273129;color:#f5f7f4;border-color:#52665a;}
+html[data-theme="modern"] :is(.sponsor-card.active-deal,.calendar-week-card.booked-week,.slot-card.active,.world-check.on,.fanev-row.booked,.br-team.win,.iv-meter.pos,.fixture-row.user-match){background:#304237;color:#f5f7f4;}
+html[data-theme="modern"] :is(.calendar-week-card.current-week,.cal-open,.iv-answer.picked,.br-tie.user-tie,.ticker-item.card-yellow,.sound-warn){background:#403923!important;color:#ffe09a;border-color:#a99555;}
+html[data-theme="modern"] :is(.iv-meter.neg,.ticker-item.card-red){background:#492e30;color:#ffaaaa;}
+html[data-theme="modern"] .ticker-item.sub{background:#263c49;color:#d4edff;}
+html[data-theme="modern"] :is(.calendar-week-card.done-week,.fixture-score.unplayed){background:#303a32;color:#c3d2c5;}
+html[data-theme="modern"] :is(.bmh-box,.bmh-table,.slot-card,.sponsor-card,.calendar-week-card) :is(input,select,textarea){background:#25342a;color:#f5f7f4;border-color:#52665a;max-width:100%;}
+html[data-theme="modern"] :is(.chron-sub,.pc-sub,.sub-info){color:#c3d2c5;}
+html[data-theme="modern"] :is([style*="color:#7c5800"],[style*="color: #7c5800"],[style*="color:#5c4400"],[style*="color: #5c4400"]){color:#ffe09a!important;}
+html[data-theme="modern"] :is([style*="background:#fff;"],[style*="background: #fff;"],[style*="background:#ffffff"],[style*="background: #ffffff"],[style*="background:#e9ecea"],[style*="background: #e9ecea"]){background:#273129!important;color:#f5f7f4;}
+html[data-theme="modern"] :is([style*="background:#fff0e0"],[style*="background: #fff0e0"],[style*="background:#f5efd6"]){background:#403923!important;color:#f5f7f4;}
+html[data-theme="modern"] :is([style*="background:#ffe3e3"],[style*="background: #ffe3e3"]){background:#492e30!important;color:#f5f7f4;}
+html[data-theme="modern"] :is([style*="background:#fff9db"],[style*="background: #fff9db"],[style*="background:#fff3bf"]){background:#403923!important;color:#f5f7f4;}
+html[data-theme="modern"] :is([style*="background:#d3f9d8"],[style*="background: #d3f9d8"],[style*="background:#d7eadc"]){background:#304237!important;color:#f5f7f4;}
+html[data-theme="modern"] .bmh-table tr.roster-row[style*="#fff0e0"]{background:#403923!important;}
+html[data-theme="modern"] .bmh-table tr.roster-row[style*="var(--ib-pale)"]{background:#304237!important;}
+html[data-theme="modern"] .bmh-table tr.roster-row[style*="#f5efd6"]{background:#403923!important;}
+html[data-theme="modern"] .g-top{background:#246b35;color:#fff;}
+html[data-theme="modern"] .g-bad{background:#a82424;color:#fff;}
+html[data-theme="modern"] .bmh-btn.danger{background:#a82424;color:#fff;}
+@media(max-width:480px){html[data-theme="modern"] :is(.bmh-box,.slot-card,.sponsor-card,.calendar-week-card){min-width:0;max-width:100%;}html[data-theme="modern"] :is(.bmh-box,.slot-card) p{overflow-wrap:anywhere;}}
