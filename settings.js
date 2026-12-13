@@ -14,14 +14,13 @@ const SETTINGS_DEFAULTS = {
     coLineup: false,     // v1.33: Co-Trainer stellt vor jedem Spiel auf (mit Rotation)
     dramaSlow: true,     // v1.36: knappe Schlussphase im Ticker langsamer
     difficulty: 'normal',  // 'easy' | 'normal' | 'hard'
-    theme: 'classic',      // Erscheinungsbild: 'classic' | 'win31'
+    theme: 'modern',      // Erscheinungsbild: 'classic' | 'win31'
     openSections: {}       // aufgeklappte Abschnitte in den Einstellungen
 };
 
 // Erscheinungsbilder (Umsetzung per CSS: html[data-theme="…"])
 const THEMES = {
     modern: { label: 'Modern', icon: '🟨', desc: 'Dunkelblau und Gold mit moderner Navigation.' },
-    classic: { label: 'Klassisch', icon: '🟩', desc: 'Der gewohnte Retro-Look in Grün und Gold.' },
     win31:   { label: 'Windows 3.1', icon: '🟦', desc: 'Blaue Titelleisten, graue Fenster und Schaltflächen wie 1992.' }
 };
 
@@ -44,7 +43,7 @@ function getSetting(key) {
 }
 function getTheme() {
     const t = getSetting('theme');
-    return THEMES[t] ? t : 'classic';
+    return Object.prototype.hasOwnProperty.call(THEMES, t) ? t : 'modern';
 }
 function applyTheme() {
     const t = getTheme();
