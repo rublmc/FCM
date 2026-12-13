@@ -229,6 +229,7 @@ function renderMenuView(viewport) {
         </button>`;
     viewport.innerHTML = `
         <h2 class="section-title">🏠 ${club ? club.name.toUpperCase() : 'HAUPTMENÜ'}</h2>
+        <div class="modern-hero"><div><small>SAISON</small><strong>${escHtml(String(GameState.meta.season))}</strong></div><div><small>KONTOSTAND</small><strong>${club ? formatMoneyShort(club.budget) : '–'}</strong></div><div><small>TEAMSTÄRKE</small><strong>${calculateTeamStrength()}</strong></div></div>
         ${buildNextEventBannerHtml(false)}
         ${buildDashboardHtml()}
         ${buildActionBoxHtml(5)}
