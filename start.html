@@ -60,5 +60,6 @@
     <script src="storage.js?v=46.0"></script>
     <script src="data.js?v=46.0"></script>
     <script src="setup.js?v=46.0"></script>
+<script>if('serviceWorker' in navigator && location.protocol==='https:') window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(console.warn));</script>
 </body>
 </html>
