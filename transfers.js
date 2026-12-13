@@ -941,7 +941,7 @@ const market = GameState.players.filter(p =>p.clubId !== uid && !p.pendingMove &
     for (let a = 0; a < attempts; a++) {
         const buyer = aiClubs[Math.floor(Math.random() * aiClubs.length)];
         const bSquad = squadOf(buyer.id);
-        if (bSquad.length >= MAX_SQUAD_SIZE + 1) continue;
+        if (bSquad.length >= MAX_SQUAD_SIZE) continue;
         const teamAvg = avgOf(buyer.id);
         const budget = buyer.budget || 0;
         const thin = bSquad.length < 18;                  // v1.31: zu kleiner Kader → dringend auffüllen
@@ -969,6 +969,7 @@ const market = GameState.players.filter(p =>p.clubId !== uid && !p.pendingMove &
 
         const cands = [];
         for (const p of market) {
+            if (p.lastMoveSeason === GameState.meta.season + windowKey || p.pendingMove || p.loanFrom) continue;
             if (POS_GROUP_OF[p.pos] !== need.g || p.rating < minR || p.rating > maxR) continue;
             if (p.clubId === buyer.id || (p.age || 25) > 31) continue;
             if (youthMode && (p.age || 25) > 21) continue;
@@ -999,7 +1000,7 @@ const market = GameState.players.filter(p =>p.clubId !== uid && !p.pendingMove &
             const acceptChance = target.aiListed ? 0.95 : (rank <= 3 ? 0.4 : (rank <= 6 ? 0.6 : 0.85));
             if (Math.random() > acceptChance) continue;
             fee = Math.round(calculateTransferFee(target) * (0.95 + Math.random() * 0.3) / 50000) * 50000;
-            if (fee > budget) continue;
+            if (!Number.isFinite(fee) || fee < 0 || fee > maxFee || fee > budget) continue;
             buyer.budget = budget - fee;
             seller.budget = (seller.budget || 0) + fee;
         }
