@@ -2258,3 +2258,13 @@ html[data-theme="modern"] .inbox-item :is(.inbox-title,.inbox-text){color:#f5f7f
 html[data-theme="modern"] .inbox-date{color:#c3d2c5;}
 html[data-theme="modern"] .sort-btn{background:#273129;color:#f5f7f4;border:1px solid #52665a;border-radius:6px;}
 html[data-theme="modern"] .sort-btn.active{background:#416c49;color:#fff;}
+
+/* Modern dashboard accessible contrast, scoped to this theme. */
+html[data-theme="modern"] .dash-card,html[data-theme="modern"] .dash-box{background:#273129;color:#f5f7f4;border:1px solid #52665a;border-radius:10px;padding:10px;}
+html[data-theme="modern"] .dash-card.warn{background:#392b2b;border-color:#d58d86;}
+html[data-theme="modern"] :is(.dash-label,.dash-sub,.dash-date){color:#c3d2c5;}
+html[data-theme="modern"] :is(.dash-value,.dash-row,.dash-box strong,.dash-line){color:#f5f7f4;}
+html[data-theme="modern"] .dash-row{border-color:#52665a;white-space:normal;overflow-wrap:anywhere;padding:5px 0;}
+html[data-theme="modern"] .dash-sub{white-space:normal;overflow-wrap:anywhere;}
+html[data-theme="modern"] .dash-form.U{background:#62674e;}
+html[data-theme="modern"] .modern-form .dash-form{width:auto;height:auto;min-width:24px;line-height:1.3;}
