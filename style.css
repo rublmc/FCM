@@ -2250,3 +2250,11 @@ html[data-theme="modern"] .modern-more summary{cursor:pointer;padding:8px;}
 html[data-theme="modern"] .action-box{border:0;border-radius:16px;padding:10px;}
 html[data-theme="modern"] .action-row{min-height:40px;}
 html[data-theme="modern"] #btn-next-day{min-height:44px;}
+
+/* Modern inbox contrast: never inherit light text on legacy paper colors. */
+html[data-theme="modern"] .inbox-item,html[data-theme="modern"] .inbox-item.open{background:#273129;color:#f5f7f4;border:1px solid #52665a;border-radius:8px;}
+html[data-theme="modern"] .inbox-item.unread{background:#304237;color:#fff;border-left:4px solid #a8c9ae;}
+html[data-theme="modern"] .inbox-item :is(.inbox-title,.inbox-text){color:#f5f7f4;}
+html[data-theme="modern"] .inbox-date{color:#c3d2c5;}
+html[data-theme="modern"] .sort-btn{background:#273129;color:#f5f7f4;border:1px solid #52665a;border-radius:6px;}
+html[data-theme="modern"] .sort-btn.active{background:#416c49;color:#fff;}
