@@ -127,7 +127,8 @@ function getLeagueTopScorers(leagueId) {
 // diff = Stärke Heim (inkl. Heimvorteil) - Stärke Gast
 // ==========================================
 function getGoalRates(diff) {
-    const d = 2.8 * Math.tanh(diff / 2.8);
+    const safeDiff = Number.isFinite(diff) ? diff : 0;
+    const d = 2.8 * Math.tanh(safeDiff / 2.8);
     return { lh: 1.42 * Math.exp(0.32 * d), la: 1.15 * Math.exp(-0.32 * d) };
 }
 
