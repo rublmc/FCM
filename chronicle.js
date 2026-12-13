@@ -244,6 +244,10 @@ function renderChronicleView(viewport) {
                 <td class="chron-best">${s.scorer ? `⚽ ${escHtml(getShortName(s.scorer.n))} (${s.scorer.g})<br>` : ''}${s.best ? `⭐ ${escHtml(getShortName(s.best.n))} (Ø ${gradeAvgLabel(s.best.gr)})` : ''}${s.cap ? `<br>©️ ${escHtml(getShortName(s.cap))}` : ''}</td>
             </tr>${s.titles.length || s.cups.length ? `<tr class="chron-extra"><td colspan="4">${s.titles.map(t => `🏆 ${escHtml(t)}`).join(' • ')}${s.titles.length && s.cups.length ? ' • ' : ''}${s.cups.map(escHtml).join(' • ')}</td></tr>` : ''}`).join('')}
             </tbody></table>`;
+        if (c.seasons.length) {
+            const totals = careerArchiveTotals(c.seasons);
+            body = `<div class="bmh-box"><strong>KARRIEREBILANZ • VEREIN</strong><p>${totals.seasons} Saisons • ${totals.titles} Titel • ${totals.promotions} Aufstiege • ${totals.relegations} Abstiege</p><p>${totals.points} Punkte • ${totals.goalsFor}:${totals.goalsAgainst} Ligatore</p></div>` + body;
+        }
     } else if (tab === 'records') {
         const R = c.records;
         const fmtRes = (r) => r ? `<strong>${r.gf}:${r.ga}</strong> ${r.home ? 'gegen' : 'bei'} ${escHtml(r.opp)} (${formatGameDate(r.date)})` : '–';
@@ -378,4 +382,8 @@ function buildChemistryBoxHtml() {
             ${newbies.length ? `<p style="font-size:0.64rem; margin-top:4px;">🆕 Noch nicht eingewöhnt: ${newbies.slice(0, 6).map(p => `${escHtml(getShortName(p.name))} <strong>${Math.round(getPlayerChem(p))} %</strong>`).join(' • ')}</p>` : ''}
             <p style="font-size:0.58rem; color:#555; margin-top:3px;">Wer oft mit derselben Elf spielt, harmoniert besser – starke Rotation kostet Eingespieltheit, schont aber die Kräfte. Neuzugänge gewöhnen sich durch Einsätze, Testspiele und Training ein (im Trainingslager schneller).</p>
         </div>`;
+}
+
+function careerArchiveTotals(seasons) {
+    return seasons.reduce((a,s)=>{a.seasons++;a.titles+=Array.isArray(s.titles)?s.titles.length:0;a.promotions+=s.up?1:0;a.relegations+=s.down?1:0;for(const [k,v] of [['points',s.pts],['goalsFor',s.gf],['goalsAgainst',s.ga]])if(Number.isFinite(v))a[k]+=v;return a;},{seasons:0,titles:0,promotions:0,relegations:0,points:0,goalsFor:0,goalsAgainst:0});
 }
