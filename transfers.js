@@ -143,7 +143,14 @@ function finalizePlayerSale(p, buyerId, fee) {
 // ==========================================
 // AUSSTEHENDE TRANSFERS AUSFÜHREN (bei Fensterstart)
 // ==========================================
+let pendingTransfersRunning = false;
 function executePendingTransfers() {
+    if (pendingTransfersRunning) return;
+    pendingTransfersRunning = true;
+    try { return executePendingTransfersInner(); }
+    finally { pendingTransfersRunning = false; }
+}
+function executePendingTransfersInner() {
     ensureTransferState();
     if (GameState.pendingTransfers.length === 0) return;
     const iso = getTransferDateISO();
@@ -151,7 +158,10 @@ function executePendingTransfers() {
     const due = GameState.pendingTransfers.filter(pt => !pt.executeFrom || iso >= pt.executeFrom);
     if (due.length === 0) return;
     const uid = GameState.activeClubId;
+    const processedIds = new Set();
     due.forEach(pt => {
+        if (pt.id && processedIds.has(pt.id)) return;
+        if (pt.id) processedIds.add(pt.id);
         const p = GameState.players.find(x => x.id === pt.playerId);
         if (p) p.pendingMove = false;
         if (!p) return;
