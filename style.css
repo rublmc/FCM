@@ -2181,3 +2181,29 @@ html[data-theme="win31"] .chron-legend, html[data-theme="win31"] .chron-story.bi
 
 
 .club-crest-inline{display:inline-block;vertical-align:middle;object-fit:contain;margin-right:5px;width:22px;height:24px;}
+
+/* Compact shared layout, retaining Win31 palette and borders */
+html[data-theme="win31"] .bmh-panel{padding:6px;}
+html[data-theme="win31"] .bmh-box{padding:7px;margin-bottom:6px;min-width:0;}
+html[data-theme="win31"] .section-title{margin-bottom:6px;}
+html[data-theme="win31"] .bmh-table :is(td,th){padding:4px 3px;}
+html[data-theme="win31"] :is(.dash-card,.dash-box,.action-box,.player-card,.pc-cell,.pc-contract,.pc-trait,.kpi-card,.sponsor-card,.calendar-week-card,.slot-card,.world-check,.fanev-row,.match-detail-wrap,.conf-detail){padding:6px;min-width:0;max-width:100%;}
+html[data-theme="win31"] :is(.dash-row,.dash-sub,.setting-row){overflow-wrap:anywhere;white-space:normal;}
+html[data-theme="win31"] :is(.retro-club-card,.retro-match,.retro-more){background:#c0c0c0;color:#000;border:1px solid #000;box-shadow:inset 1px 1px #fff,inset -1px -1px #808080,2px 2px #000;padding:8px;margin:0 3px 7px 0;}
+.retro-club-card h2{font-size:1.15rem;margin:4px 0 7px;}
+.retro-club-card small,.retro-match small{display:block;font-size:.7rem;}
+.retro-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+.retro-metrics>div{background:#fff;border:1px solid #808080;padding:5px;min-width:0;}
+.retro-metrics strong{display:block;font-size:1rem;overflow-wrap:anywhere;}
+.retro-form{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:6px;}
+.retro-versus{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;text-align:center;margin:8px 0;}
+.retro-versus img{width:48px;height:52px;object-fit:contain;display:block;margin:0 auto 4px;}
+.retro-versus strong{font-size:.8rem;overflow-wrap:anywhere;}
+.retro-match button{width:100%;min-height:36px;}
+.retro-quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px 3px 8px 0;}
+.retro-quick .menu-tile{min-width:0;min-height:60px;padding:5px 3px;}
+.menu-icon svg{width:24px;height:24px;}
+.retro-quick .menu-title{font-size:.75rem;overflow-wrap:anywhere;}
+.retro-more summary{cursor:pointer;padding:5px;background:#000080;color:#fff;margin-bottom:6px;}
+html[data-theme="win31"] .action-row{min-height:32px;}
+@media(max-width:480px){html[data-theme="win31"] .menu-grid.compact.cols4{grid-template-columns:repeat(2,minmax(0,1fr));}html[data-theme="win31"] :is(.bmh-input,.bmh-select){max-width:100%;} }
