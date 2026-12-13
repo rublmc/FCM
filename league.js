@@ -189,7 +189,7 @@ function getAiLineup(clubId) {
     const cKey = vsKey ? clubId + '|' + vsKey.join(',') : clubId;
     if (aiStrCache.has(cKey)) return aiStrCache.get(cKey);
     const avail = getClubPlayers(clubId).filter(p => !isPlayerUnavailable(p));
-    if (avail.length === 0) { const empty = { str: 6.5, formation: '4-4-2', xi: [], bench: [] }; aiStrCache.set(cKey, empty); return empty; }
+    if (avail.length === 0) { const empty = { str: 1.0, formation: '4-4-2', xi: [], bench: [] }; aiStrCache.set(cKey, empty); return empty; }
     // v1.31: Rotation – müde Spieler (Englische Wochen) werden bei der AUSWAHL zurückgestellt;
     // die Spielstärke wird danach mit der echten Fitness berechnet (kein künstlicher Stärkeverlust).
     const prep = prepLineupSquad(avail, p => p.rating - fitnessPenalty(p) - aiRotationPenalty(p));
@@ -545,7 +545,7 @@ function evaluatePlayerSeasonDevelopment(player, teamSuccessDelta, isUserClub, h
     let delta = Math.round(score * 10) / 10;
     let newRating = clampNum(oldRating + delta, 1.0, 10.0);
     // über das Potenzial hinaus wächst niemand deutlich
-    if (delta > 0 && newRating > pot + 0.15 && oldRating <= pot + 0.15) newRating = Math.max(oldRating, pot + 0.15);
+    if (delta > 0) newRating = Math.min(newRating, Math.max(oldRating, Math.floor((pot + 0.15 + 1e-8) * 10) / 10));
     newRating = parseFloat(newRating.toFixed(1));
     const actualDelta = parseFloat((newRating - oldRating).toFixed(1));
     return {
