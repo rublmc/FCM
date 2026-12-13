@@ -1,0 +1,16 @@
+{
+  "name": "FC MANAGER 27",
+  "short_name": "FC Manager",
+  "start_url": "./start.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121713",
+  "theme_color": "#233529",
+  "icons": [
+    {
+      "src": "logo.png",
+      "sizes": "any",
+      "type": "image/png"
+    }
+  ]
+}
