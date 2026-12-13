@@ -20,7 +20,11 @@ function ensureLeagueSchedule(leagueId, forceRegenerate = false) {
     const clubsInLeague = Object.values(GameState.clubs).filter(c => c.leagueId === leagueId);
     if (clubsInLeague.length < 2) return;
 
-    const teamIds = clubsInLeague.map(c => c.id).sort(() => Math.random() - 0.5);
+    const teamIds = clubsInLeague.map(c => c.id);
+    for (let i = teamIds.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [teamIds[i], teamIds[j]] = [teamIds[j], teamIds[i]];
+    }
     if (teamIds.length % 2 !== 0) {
         teamIds.push("BYE");
     }
