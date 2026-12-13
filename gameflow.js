@@ -227,9 +227,10 @@ function buildNextEventBannerHtmlInner(showUpcoming = true) {
     const d = describeUserEvent(ev);
     const upcoming = showUpcoming ? getUpcomingUserFixtures(4).filter(u => !d || u.date !== d.date).slice(0, 3) : [];
     const englishWeek = upcoming.length > 0 && d && (fromISODate(upcoming[0].date) - fromISODate(d.date)) / 86400000 <= 4;
+    const opponent = d && d.opp ? Object.values(GameState.clubs).find(c => c.name === d.opp) : null;
     const mainHtml = d ? `
         <div style="font-size:0.75rem;">
-            <span style="font-size:0.64rem; font-weight:bold; color:var(--ic-green);">NÄCHSTES SPIEL • ${formatGameDate(d.date)}${englishWeek ? ' • 🔁 ENGLISCHE WOCHE' : ''}</span><br>
+            ${typeof clubCrestHtml === "function" ? clubCrestHtml(opponent) : ""}<span style="font-size:0.64rem; font-weight:bold; color:var(--ic-green);">NÄCHSTES SPIEL • ${formatGameDate(d.date)}${englishWeek ? ' • 🔁 ENGLISCHE WOCHE' : ''}</span><br>
             <strong>${d.icon ? d.icon + ' ' : ''}${d.title}</strong><br>
             ${d.opp ? `${d.isHome === null ? '🏟️ NEUTRAL' : (d.isHome ? '🏟️ HEIM' : '🚌 AUSWÄRTS')} vs. <strong>${d.opp}</strong>` : 'spielfrei'}
         </div>
