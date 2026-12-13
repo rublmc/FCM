@@ -1217,3 +1217,24 @@ function getUserCupCalendarEntries() {
     return out;
 }
 
+
+
+// Trainerwechsel: nur Spieltermine an die neue Ligagröße anpassen,
+// niemals Teilnehmer, Paarungen, Austragungsorte oder Prämien neu erzeugen.
+function rescheduleCareerCupCalendar() {
+    const cups=GameState.cups;
+    if (!cups || cups.season!==GameState.meta.season) throw Error('Pokalspielplan fehlt.');
+    const slots=allocateCupSlots();
+    for (const comp of Object.values(cups.comps || {})) {
+        for (let i=0;i<comp.rounds.length;i++) {
+            const round=comp.rounds[i];
+            if (round.played || (round.matches || []).some(m=>m.played)) throw Error('Pokalrunde bereits gespielt.');
+            const national=comp.type==='national';
+            const slot=national ? slots.nat[i] : slots.euro[i<comp.lpRounds?i:8+i-comp.lpRounds];
+            const weekday=round.stage==='final' ? (national || comp.id==='cl'?0:comp.id==='el'?-3:-4) : comp.weekday;
+            if (!Number.isInteger(slot)) throw Error('Ungültiger Pokaltermin.');
+            round.slot=slot;
+            round.date=getSlotDate(slot,weekday);
+        }
+    }
+}

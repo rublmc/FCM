@@ -307,9 +307,19 @@ function ensureSquadsPlayable() {
     const seasonEnd = getCurrentSeasonEndYear();
     let userFilled = 0;
     Object.values(GameState.clubs).forEach(club => {
-        const sq = getClubPlayers(club.id);
+        let sq = getClubPlayers(club.id);
         const isUser = club.id === GameState.activeClubId;
         if (isUser && sq.length >= 11) return;
+        if (!isUser && !sq.some(p => p.pos === 'TW')) {
+            const avg = getClubAverageRating(club.id);
+            if (sq.length >= MAX_SQUAD_SIZE) {
+                const surplus = [...sq].filter(p => !p.loanFrom && !p.pendingMove).sort((a,b) => a.rating - b.rating)[0];
+                if (surplus) movePlayerToClub(surplus, 'free');
+            }
+            // Wenn kein sicherer Abgang möglich ist, hat Spielbarkeit Vorrang.
+            GameState.players.push(createGeneratedPlayer(club.id, 'TW', avg, seasonEnd));
+            sq = getClubPlayers(club.id);
+        }
         if (!isUser && sq.length >= 16) return;
         const avg = getClubAverageRating(club.id);
         computeSquadNeeds(sq).forEach(pos => {
@@ -519,6 +529,10 @@ function generateRoutineEvents() {
     driftBoardPressWeekly();
     loanReminders();
     coachReminders();
+    publishLeagueWorldNews();
+    publishWorldRumour();
+    publishCoachRumour();
+    processCareerTeamEvent();
     generatePrivateLifeEvent();
     processEmployeeEvents();
     updateFansWeekly();
@@ -535,8 +549,9 @@ let generatedPlayerCounter = 0;
 function createGeneratedPlayer(clubId, pos, avgRating, seasonEnd, isYouth = false) {
     const country = clubId && GameState.clubs[clubId] ? getLeagueCountry(GameState.clubs[clubId].leagueId) : 'DE';
     const age = isYouth ? 17 + Math.floor(Math.random() * 3) : 18 + Math.floor(Math.random() * 13);
-    const youthPenalty = isYouth ? 1.1 : (age <= 21 ? 0.4 : 0);
-    const rating = parseFloat(Math.max(3.5, Math.min(9.0, avgRating - 0.7 + Math.random() * 1.0 - youthPenalty)).toFixed(1));
+    const aiClub = Boolean(GameState.clubs[clubId]) && clubId !== GameState.activeClubId;
+    const youthPenalty = isYouth ? (aiClub ? 0.92 : 1.1) : (age <= 21 ? 0.4 : 0);
+    const rating = parseFloat(Math.max(3.5, Math.min(9.0, avgRating - (aiClub ? 0.58 : 0.7) + Math.random() * 1.0 - youthPenalty)).toFixed(1));
     const id = `gen_${Date.now().toString(36)}_${(generatedPlayerCounter++).toString(36)}_${Math.floor(Math.random() * 1e4)}`;
     const p = {
         id, clubId, pos,

@@ -246,6 +246,11 @@ function autoPlanPreseason() {
 
 // Eine Woche der aktuellen Pause (Vorbereitung ODER Winterpause) durchführen
 function advanceBreakWeek() {
+    if (GameState.meta.phase==='preseason' && (GameState.meta.preseasonWeek||1)===1 &&
+        GameState.career?.dismissal?.clubId===GameState.activeClubId && !careerSwitchBlockReason() && getCareerContractOffers().length) {
+        alert('Dein Vertrag wurde nicht regulär verlängert. Wähle in der Trainerbörse einen neuen Verein. Deine Karriere wird fortgesetzt.');
+        UI.trainerSubTab='market';switchToView('trainer');return;
+    }
     const club = GameState.clubs[GameState.activeClubId];
     if (!club) return;
     const brk = getActiveBreak();

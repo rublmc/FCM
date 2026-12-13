@@ -463,3 +463,131 @@ function ensureLifeInitialized() {
         });
     }
 }
+
+
+// v1.44: Spieltagszeitung auf Basis tatsächlicher Ergebnisse der eigenen Liga.
+// Nur ein Artikel je zuletzt abgeschlossenem Spieltag; keine erfundenen Transfermeldungen.
+function publishLeagueWorldNews() {
+    if (GameState.meta.phase !== 'season' || GameState.natCtx) return false;
+    const uid = GameState.activeClubId;
+    const club = GameState.clubs[uid];
+    if (!club) return false;
+    const lid = club.leagueId;
+    const schedule = GameState.schedule?.[lid];
+    const played = (schedule?.matchdays || []).filter(md=>md.played && Number.isInteger(md.matchday));
+    if (!played.length) return false;
+    const md = played.reduce((a,b)=>a.matchday>b.matchday?a:b);
+    const key = GameState.meta.season+':'+lid+':'+md.matchday;
+    if (GameState.meta.worldNewsLast === key) return false;
+    const valid = (md.matches || []).filter(m=>m.homeId!==uid && m.awayId!==uid && GameState.clubs[m.homeId] && GameState.clubs[m.awayId] && Number.isInteger(m.homeGoals) && Number.isInteger(m.awayGoals) && m.homeGoals>=0 && m.awayGoals>=0);
+    if (!valid.length) return false;
+    const match = [...valid].sort((a,b)=>Math.abs(b.homeGoals-b.awayGoals)-Math.abs(a.homeGoals-a.awayGoals) || b.homeGoals+b.awayGoals-a.homeGoals-a.awayGoals)[0];
+    const home = GameState.clubs[match.homeId].name, away = GameState.clubs[match.awayId].name;
+    const table = computeLeagueStandings(lid);
+    const leader = table[0] && GameState.clubs[table[0].clubId];
+    const derby = isDerby(match.homeId,match.awayId);
+    const paper = NEWSPAPER_NAMES[getLeagueCountry(lid)] || 'SPORT-KURIER';
+    const headline = home+' '+match.homeGoals+':'+match.awayGoals+' '+away;
+    const body = 'Am '+md.matchday+'. Spieltag der '+(GameState.leagues[lid]?.name || 'Liga')+' endete die Begegnung '+headline+'.'+(leader?' Aktuell führt '+leader.name+' die Tabelle an.':'');
+    const kicker = derby?'DERBY-BERICHT':Math.abs(match.homeGoals-match.awayGoals)>=3?'KLARER SIEG':'LIGA-RUNDSCHAU';
+    GameState.meta.worldNewsLast = key;
+    addInbox('🗞️',paper+': '+kicker,body,'newspaper',null,{type:'newspaper',paper:careerEscape(paper),kicker,headline:careerEscape(headline),body:careerEscape(body),quote:'Ergebnisse aus deiner laufenden Spielwelt.',price:'1,50 €'});
+    return true;
+}
+
+
+// Rumours are clearly labelled as fictional speculation, not completed transfers.
+function publishWorldRumour() {
+    const gs=GameState, own=gs.clubs[gs.activeClubId];
+    if (!own || gs.natCtx || gs.meta.phase!=='season') return false;
+    const tick=Number(gs.meta.tick)||0;
+    if (gs.meta.worldRumorLast===gs.meta.season+':'+Math.floor(tick/4)) return false;
+    const market=gs.players.filter(p=>p.clubId!==own.id && gs.clubs[p.clubId] && p.aiListed && !p.pendingMove && !p.loanFrom);
+    if (!market.length) return false;
+    const p=market[hashSeed32(gs.meta.season+':'+tick+':rumour')%market.length];
+    const from=gs.clubs[p.clubId];
+    const buyers=withClubIndex(()=>Object.values(gs.clubs).filter(c=>c.id!==from.id && !c.reserve && c.budget>0 &&
+        getLeagueCountry(c.leagueId)===getLeagueCountry(from.leagueId) && getClubPlayers(c.id).length<MAX_SQUAD_SIZE));
+    if(!buyers.length)return false;
+    const target=buyers[hashSeed32(p.id+':'+tick)%buyers.length];
+    gs.meta.worldRumorLast=gs.meta.season+':'+Math.floor(tick/4);
+    const headline='Gerücht: '+p.name+' bei '+target.name+' im Gespräch';
+    const body='Der Sport-Kurier spekuliert über einen möglichen Wechsel von '+from.name+'. Es gibt keine bestätigte Verhandlung oder Vereinbarung.';
+    addInbox('🗞️','Transfergerücht',headline+'\n'+body,'newspaper',null,{type:'newspaper',paper:NEWSPAPER_NAMES[getLeagueCountry(own.leagueId)]||'SPORT-KURIER',kicker:'UNBESTÄTIGTES GERÜCHT',headline:careerEscape(headline),body:careerEscape(body),quote:'Spekulation – kein vollzogener Transfer.',price:'1,50 €'});
+    return true;
+}
+
+// Small, deterministic locker-room events only when a clear trigger exists.
+function processCareerTeamEvent() {
+    const gs=GameState;
+    if(gs.natCtx || gs.meta.phase!=='season')return false;
+    const tick=Number(gs.meta.tick)||0, key=gs.meta.season+':'+Math.floor(tick/3);
+    if(gs.meta.worldTeamLast===key)return false;
+    const squad=getClubPlayers();
+    const leader=squad.find(p=>hasTrait(p,'leader')&&(p.motivation??78)>=75);
+    const unhappy=squad.filter(p=>p.id!==leader?.id && (p.unhappyWeeks||0)>=2 && (p.motivation??78)<55);
+    if(!unhappy.length)return false;
+    const c=ensureCareerInitialized();
+    if(getActiveCareerTeamDecision())return false;
+    gs.meta.worldTeamLast=key;
+    if(leader && unhappy.length===1) {
+        adjustPlayerMotivation(unhappy[0],2);
+        addInbox('🤝','Führungsspieler vermittelt',leader.name+' hat mit einem unzufriedenen Mitspieler gesprochen. Der Betroffene gewinnt 2 Motivationspunkte.','mood');
+    } else {
+        c.worldDecision={clubId:gs.activeClubId,season:gs.meta.season,tick,players:unhappy.slice(0,3).map(p=>p.id)};
+        addInbox('⚠️','Unruhe in der Kabine','Mehrere Reservisten oder ein unzufriedener Spieler suchen das Gespräch. Unter TRAINER → FUSSBALLWELT kannst du reagieren.','mood');
+    }
+    return true;
+}
+
+
+function publishCoachRumour() {
+    const gs=GameState;
+    if(gs.natCtx || gs.meta.phase!=='season' || !gs.clubs[gs.activeClubId])return false;
+    const c=ensureCareerInitialized(), profile=careerProfile(c), mood=gs.board?.mood??70;
+    const tick=Number(gs.meta.tick)||0, key=gs.meta.season+':'+Math.floor(tick/6);
+    if(gs.meta.worldCoachRumorLast===key || (profile.rep<60 && mood>=30))return false;
+    const own=gs.clubs[gs.activeClubId], name=gs.meta.managerName||'Der Trainer';
+    let headline,body;
+    if(mood<30){
+        headline='Trainerfrage bei '+own.name;
+        body='Die Medien spekulieren über die Zukunft von '+name+'. Das Präsidium hat keinen Trainerwechsel bestätigt.';
+    }else{
+        const target=withClubIndex(()=>getCareerMarketCandidates(profile,true))[0];
+        if(!target)return false;
+        headline=name+' im Gespräch bei '+target.name;
+        body='Aufgrund der bisherigen sportlichen Bilanz wird über einen Vereinswechsel spekuliert. Ein konkretes Angebot ist nicht bestätigt.';
+    }
+    gs.meta.worldCoachRumorLast=key;
+    addInbox('🗞️','Trainergerücht',headline+'\n'+body,'newspaper',null,{type:'newspaper',paper:NEWSPAPER_NAMES[getLeagueCountry(own.leagueId)]||'SPORT-KURIER',kicker:'UNBESTÄTIGTE SPEKULATION',headline:careerEscape(headline),body:careerEscape(body),quote:'Fiktiver Medienbericht aus der Spielwelt.',price:'1,50 €'});
+    return true;
+}
+
+function getActiveCareerTeamDecision() {
+    const d=GameState.career?.worldDecision;
+    if(!d || d.clubId!==GameState.activeClubId || d.season!==GameState.meta.season ||
+        (GameState.meta.tick||0)-d.tick>3 || d.resolved || GameState.natCtx)return null;
+    if(!Array.isArray(d.players))return null;
+    const ids=new Set(d.players);
+    const players=getClubPlayers().filter(p=>ids.has(p.id));
+    return players.length?{...d,players}:null;
+}
+function resolveCareerTeamDecision(choice) {
+    const d=getActiveCareerTeamDecision();
+    if(!d || !['talk','discipline'].includes(choice))return false;
+    GameState.career.worldDecision.resolved=choice;
+    d.players.forEach(p=>adjustPlayerMotivation(p,choice==='talk'?4:-1));
+    if(choice==='discipline'){
+        getClubPlayers().filter(p=>!d.players.some(q=>q.id===p.id) && hasTrait(p,'pro')).slice(0,3).forEach(p=>adjustPlayerMotivation(p,2));
+    }
+    addInbox('🤝','Kabinenentscheidung',choice==='talk'?'Du hast Einzelgespräche geführt. Die betroffenen Spieler gewinnen 4 Motivationspunkte.':'Du forderst Leistung ein. Betroffene verlieren einen Motivationspunkt; bis zu drei Musterprofis gewinnen zwei.','mood');
+    saveGame();
+    return true;
+}
+function buildCareerWorldHtml() {
+    const d=getActiveCareerTeamDecision();
+    const news=(GameState.inbox||[]).filter(m=>m.action?.type==='newspaper').slice(0,8);
+    const decision=d?'<div class="bmh-box"><h3>⚠️ KABINENENTSCHEIDUNG</h3><p>'+d.players.map(p=>careerEscape(p.name)).join(', ')+' möchten mehr Einsatzzeit.</p><p style="font-size:.7rem">Einzelgespräche stärken die Motivation (+4). Eine klare Leistungsansage kann Musterprofis motivieren, belastet aber die Betroffenen (−1).</p><button class="bmh-btn" type="button" data-team-choice="talk">EINZELGESPRÄCHE</button> <button class="bmh-btn" type="button" data-team-choice="discipline">LEISTUNG EINFORDERN</button></div>':'<div class="bmh-box"><h3>KABINE</h3><p>Keine offene Mannschaftsentscheidung.</p></div>';
+    return decision+'<div class="bmh-box"><h3>SPORTPRESSE</h3><p>Nachrichten und ausdrücklich gekennzeichnete Gerüchte aus deiner simulierten Fußballwelt.</p></div>'+
+        (news.length?news.map(m=>'<div class="bmh-box">'+buildNewspaperHtml(m.action,m.date)+'</div>').join(''):'<div class="bmh-box">Noch keine Zeitungsberichte.</div>');
+}

@@ -385,7 +385,9 @@ function evaluateBoardAfterSeason(rank, size, promoted, relegated, titles, isTop
     const lid = club.leagueId;
     const strength = Object.values(GameState.clubs).filter(c => c.leagueId === lid)
         .map(c => ({ id: c.id, s: getClubTop11Strength(c.id) })).sort((a, b) => b.s - a.s);
-    const expected = Math.max(1, strength.findIndex(x => x.id === club.id) + 1);
+    const snapshot = GameState.career?.expectation;
+    const expected = snapshot?.clubId === club.id && snapshot.season === GameState.meta.season && Number.isFinite(snapshot.rank)
+        ? Math.max(1, Math.min(size, snapshot.rank)) : Math.max(1, strength.findIndex(x => x.id === club.id) + 1);
     let delta = (expected - rank) * 1.4;
     const lines = [`Platz ${rank} (Erwartung: Platz ${expected})`];
     if (promoted) { delta += 8; lines.push('Aufstieg'); }

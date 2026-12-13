@@ -242,6 +242,11 @@ function processCoachContractAtSeasonEnd(seasonEnd) {
         addInbox('⚠️', 'Vertrag nur mit Gehaltskürzung verlängert', `Das Präsidium (${Math.round(mood)}%) hat dich nur noch um ein Jahr bis ${c.untilYear} gehalten – mit 15 % weniger Gehalt (${formatMoneyShort(c.salary)}/J.). Liefere Ergebnisse, sonst wird es eng.`, 'board');
         changeBoardMood(-2, 'Vertrag nur mit Abschlägen verlängert');
     } else {
+        if (mood < 12 && typeof ensureCareerInitialized === 'function') {
+            const career=ensureCareerInitialized();
+            career.dismissal={clubId:GameState.activeClubId,season:GameState.meta.season,mood:Math.round(mood)};
+            addInbox('📋','Präsidium plant Trainerwechsel','Dein Vertrag endet mit einem Übergangsmandat. Zum Beginn der Vorbereitung kannst du über die Trainerbörse einen anderen Verein übernehmen. Wenn offene Verpflichtungen einen Wechsel verhindern, bleibt das Übergangsmandat bestehen.','board');
+        }
         c.untilYear = seasonEnd + 1;
         c.salary = Math.round(c.salary * 0.70 / 10000) * 10000;
         c.goal = 'upper';

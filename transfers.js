@@ -896,7 +896,7 @@ function runAiTransferRound(windowKey, intensity = 0.08) {
     // Markt: alle Spieler bei KI-Vereinen + Vereinslose (nicht vom eigenen Verein, nicht frisch gewechselt)
 const market = GameState.players.filter(p =>p.clubId !== uid && !p.pendingMove && !p.loanFrom && (p.clubId === 'free' || GameState.clubs[p.clubId]) && p.lastMoveSeason !== GameState.meta.season + windowKey);
     const done = [];
-    const attempts = Math.max(1, Math.round(aiClubs.length * intensity));
+    const attempts = Math.max(1, Math.round(aiClubs.length * intensity * 1.5));
 
     // v1.31: Tabellenlage je Liga (einmal je Runde) – erfolgreiche Vereine investieren mehr, Krisenklubs sparen
     const rankCache = new Map();
@@ -921,7 +921,7 @@ const market = GameState.players.filter(p =>p.clubId !== uid && !p.pendingMove &
         if ((seller.budget || 0) >= limit || Math.random() > 0.35) return;
         const sq = squadOf(seller.id);
         if (sq.length <= 18) return;
-        const p = [...sq].filter(x => !x.pendingMove && !x.loanFrom && x.lastMoveSeason !== GameState.meta.season + windowKey)
+        const p = [...sq].filter(x => !x.pendingMove && !x.loanFrom && x.lastMoveSeason !== GameState.meta.season + windowKey && (x.pos !== 'TW' || sq.filter(q => q.pos === 'TW').length > 1))
             .sort((x, y) => calculateMarketValue(y) - calculateMarketValue(x))[0];
         if (!p) return;
         const fee = Math.round(calculateTransferFee(p) * (0.8 + Math.random() * 0.15) / 50000) * 50000;
@@ -976,7 +976,7 @@ const market = GameState.players.filter(p =>p.clubId !== uid && !p.pendingMove &
             if (budget < 0 && p.clubId !== 'free') continue;
             if (!aiPositionAllows(bSquad, p, teamAvg)) continue;   // v1.35: Obergrenzen je Position (kein Horten)
             if (p.clubId !== 'free') {
-                if (squadOf(p.clubId).length <= 17) continue;
+                if (squadOf(p.clubId).length <= 17 || (p.pos === 'TW' && squadOf(p.clubId).filter(q => q.pos === 'TW').length <= 1)) continue;
                 const fee = calculateTransferFee(p);
                 if (fee > maxFee) continue;
                 const sameCountry = getLeagueCountry(GameState.clubs[p.clubId].leagueId) === buyerCountry;

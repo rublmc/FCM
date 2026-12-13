@@ -2,9 +2,9 @@
 // FC MANAGER 27 - MODUL: DATA & KONSTANTEN
 // ==========================================
 window.FCM_APP_STARTED = true;
-const GAME_VERSION = "1.42.0";
-const ASSET_VERSION = "46.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
-const GAME_BUILD_DATE = "11.12.2026";
+const GAME_VERSION = "1.44.0";
+const ASSET_VERSION = "48.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
+const GAME_BUILD_DATE = "13.12.2026";
 
 const FORMATIONS = {
     "4-4-2":   ["TW", "LV", "IV", "IV", "RV", "LM", "ZM", "ZM", "RM", "ST", "ST"],
@@ -425,7 +425,7 @@ function resetCareerFields(clubId) {
     Object.assign(GameState.meta, {
         season: "2026/27", phase: "preseason", preseasonWeek: 1, matchday: 1,
         currentDate: null, tick: 0, harshWinter: false, weatherSeason: null,
-        natVer: 0, welcomedClubId: undefined
+        natVer: 0, welcomedClubId: undefined, worldNewsLast: undefined, worldRumorLast: undefined, worldTeamLast: undefined, worldCoachRumorLast: undefined
     });
     GameState.schedule = {};
     GameState.catchUps = [];

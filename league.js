@@ -626,6 +626,7 @@ function finishSeasonAndAdvanceInner() {
 
     // Saisonabschluss-/Meisterfeier (falls gebucht)
     // v1.26: Auf-/Abstieg inkl. Play-offs jetzt vorab berechnen (die Wechsel selbst folgen weiter unten)
+    ensureCareerSeasonExpectation();
     const plan = planPromotionRelegation();
     const hasChampPlayoff = typeof getLeagueRule(club.leagueId, 'champPlayoff') === 'number';
     const champWin = plan.champions.find(c => c.clubId === club.id) || null;
@@ -726,6 +727,7 @@ function finishSeasonAndAdvanceInner() {
                     const extendChance = (p.age || 25) <= 31 ? 0.7 : 0.4;
                     if (Math.random() < extendChance) {
                         p.contractUntil = seasonEnd + 1 + Math.floor(Math.random() * 3);
+                        p.salary = calculateAiRenewalSalary(p);
                     } else {
                         clubIndexMove(p, p.clubId, "free");
                         p.clubId = "free";
@@ -799,6 +801,7 @@ function finishSeasonAndAdvanceInner() {
     ensureSponsorOffersInitialized(true);
     nlzSeasonIntake();                         // v1.35: neuer Jahrgang je NLZ-Stufe
     setBoardBudgetForSeason(true);             // v1.35: neue Budgetvorgabe
+    ensureCareerSeasonExpectation();
     if (GameState.meta.pendingYouthExtra) {
         addYouthTalentsToAcademy(GameState.meta.pendingYouthExtra);
         GameState.meta.pendingYouthExtra = 0;

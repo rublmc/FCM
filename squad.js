@@ -1322,3 +1322,11 @@ function buildMyTransferListHtml() {
         </div>`;
 }
 
+
+// KI-Vertragsverlängerung: marktübliches Gehalt mit begrenzter Änderung.
+function calculateAiRenewalSalary(p) {
+    const expected = calculateExpectedSalary(p);
+    const old = p.salary;
+    if (!(Number.isFinite(old) && old > 0)) return expected;
+    return Math.round(Math.max(old * 0.85, Math.min(old * 1.20, expected)) / 10000) * 10000;
+}
