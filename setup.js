@@ -59,7 +59,7 @@ function startPackSync() {
         packSync.done = true;
         packSync.result = res;
         if (!res.ok) {
-            packSync.text = '⚠️ Länderpakete konnten nicht automatisch geladen werden (offline?)';
+            packSync.text = `⚠️ Länderpakete: ${res.error || 'Unbekannter Fehler'}`;
         } else if (res.missing.length > 0) {
             packSync.text = `⚠️ Nicht gefunden: ${res.missing.join(', ')}`;
         }
@@ -373,7 +373,7 @@ function renderSetup() {
                 <button id="btn-setup-demo" class="bmh-btn" style="width:100%; margin-top:4px;">📦 Mini-Demo (4 Vereine) laden</button>
             </div>
             <div class="bmh-box" style="font-size:0.74rem;">
-                <p><strong>🌍 Automatische Länderpakete:</strong> ${packSync.running ? packSync.text : (packSync.result && packSync.result.ok ? `✅ verbunden – ${packSync.result.total} Pakete verfügbar${packSync.result.missing.length ? ` (fehlend: ${packSync.result.missing.join(', ')})` : ''}` : '⚠️ nicht erreichbar (offline oder Datei direkt geöffnet) – bitte manuell einspielen')}</p>
+                <p><strong>🌍 Automatische Länderpakete:</strong> ${packSync.running ? packSync.text : (packSync.result && packSync.result.ok ? `✅ verbunden – ${packSync.result.total} Pakete verfügbar${packSync.result.missing.length ? ` (fehlend: ${packSync.result.missing.join(', ')})` : ''}` : `⚠️ ${String(packSync.result?.error || 'Noch nicht geladen').replace(/[<>&]/g, '')}`)}</p>
                 <button id="btn-resync-packs" type="button" class="bmh-btn small-btn" style="width:100%; margin-top:6px;" ${packSync.running ? 'disabled' : ''}>🔄 LÄNDERPAKETE ERNEUT LADEN</button>
             </div>
             <div class="bmh-box" style="font-size:0.8rem;">
