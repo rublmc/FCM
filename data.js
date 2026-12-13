@@ -664,7 +664,7 @@ function applyPackageToDatabaseSnapshot(pkg) {
 // LÄNDERPAKETE VOM SERVER (GitHub: Ordner data/)
 // Damit stehen alle Länder auf jedem Gerät zur Verfügung – ohne manuellen Import.
 // ==========================================
-const SERVER_PACK_DIR = 'data/';
+const SERVER_PACK_DIR = 'Data/';
 const TOP_COUNTRIES = ['DE', 'EN', 'ES', 'IT', 'FR'];
 
 async function fetchPackManifest() {
