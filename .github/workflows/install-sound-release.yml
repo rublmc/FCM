@@ -1,0 +1,61 @@
+name: Install approved sound release
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/install-sound-release.yml']
+permissions:
+  contents: write
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Retrieve approved files from test deployment
+        run: |
+          mkdir -p approved-audio
+          for f in stadium.mp3 home-goal.mp3 conceded-goal.mp3 chance.mp3 reaction.mp3 whistle-long.mp3 whistle-short.mp3 card-yellow.mp3 card-red.mp3 LICENSE-stadium.txt README.txt source-commit.txt; do
+            curl --fail --retry 3 -L "https://rublmc.github.io/FCM-TEST/audio/$f" -o "approved-audio/$f"
+          done
+      - name: Integrate approved sound previews
+        run: |
+          mkdir -p audio
+          cp approved-audio/* audio/
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('sound.js')
+          s=p.read_text()
+          mapping={'ambience':'stadium','roar':'home-goal','groan':'conceded-goal','ooh':'chance','jeers':'conceded-goal','applause':'reaction','chantClap':'reaction','chantOle':'reaction','yellow':'card-yellow','red':'card-red','short':'whistle-short','long':'whistle-long'}
+          s,n=re.subn(r'REAL_SFX: \{.*?\n    \},','REAL_SFX: {\n'+',\n'.join("        "+k+": 'audio/"+v+".mp3'" for k,v in mapping.items())+'\n    },',s,count=1,flags=re.S)
+          assert n==1
+          s=s.replace("typeof Audio !== 'undefined' && typeof navigator !== 'undefined' && navigator.onLine !== false","typeof Audio !== 'undefined'")
+          s=s.replace('Boolean(this.crowd[n])','Boolean(this.REAL_SFX[n] || this.crowd[n])')
+          s=s.replace("this.whistleTone(0, 0.5);","if (this.playRemoteSfx('red')) { this.bump(0.75); return; }")
+          s=s.replace("this.whistleTone(0, 0.28);","if (this.playRemoteSfx('yellow')) { this.bump(0.45); return; }")
+          s=s.replace("this.whistleTone(0, 0.22);","this.playRemoteSfx('short');")
+          s=s.replace("if (!buf || !this.crowd[buf]) return 'wait';","if (!buf || !(this.REAL_SFX[buf] || this.crowd[buf])) return 'wait';")
+          s=s.replace("this.whistleTone(0, 0.35);\n            this.whistleTone(0.5, 0.35);\n            this.whistleTone(1.0, 1.1, 0.24, true);","this.playWhistle('fulltime');")
+          start=s.index('    playWhistle(kind) {')
+          end=s.index('\n    // ---------- Kabinen',start)
+          s=s[:start]+"""    playWhistle(kind) {
+                  if (!this.ensure()) return;
+                  const play = name => { if (this.enabled() && !this.eventsMuted) this.playRemoteSfx(name); };
+                  if (kind === 'kickoff') play('long');
+                  else if (kind === 'halftime') { play('short'); setTimeout(() => play('long'), 650); }
+                  else if (kind === 'fulltime') { play('short'); setTimeout(() => play('short'), 650); setTimeout(() => play('long'), 1300); }
+              },
+          """+s[end:]
+          p.write_text(s)
+          p=Path('data.js'); s=p.read_text(); assert '1.41.4' in s; p.write_text(s.replace('1.41.4','1.42.0'))
+          p=Path('sw.js'); p.write_text(p.read_text().replace('1414','1420').replace('1.41.4','1.42.0'))
+          for v in mapping.values(): assert (Path('audio')/(v+'.mp3')).stat().st_size>0
+          PY
+          node --check sound.js
+          node --check data.js
+      - name: Commit release
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audio sound.js data.js sw.js
+          git commit -m "Release v1.42.0 approved stadium sounds"
+          git push
