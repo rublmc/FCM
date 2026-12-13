@@ -81,7 +81,7 @@ function flushAllPendingEvents() {
     let guard = 0;
     while (guard++ < 500) {
         const evs = getPendingEvents();
-        if (evs.length === 0) break;
+        if (evs.length === 0) return true;
         const ev = evs[0];
         if (ev.type === 'catchup') resolveCatchUpSilently(ev.ref);
         else {
@@ -90,6 +90,7 @@ function flushAllPendingEvents() {
             completeCupRoundIfDone(comp, ev.roundIdx);
         }
     }
+    return getPendingEvents().length === 0;
 }
 
 // Ist ein Verein in einem Slot (Woche) durch Pokal/Europapokal belegt?
