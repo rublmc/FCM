@@ -559,7 +559,14 @@ function evaluatePlayerSeasonDevelopment(player, teamSuccessDelta, isUserClub, h
     };
 }
 
+let seasonAdvanceRunning = false;
 function finishSeasonAndAdvance() {
+    if (seasonAdvanceRunning || GameState.meta.phase === 'preseason') return false;
+    seasonAdvanceRunning = true;
+    try { return finishSeasonAndAdvanceInner(); }
+    finally { seasonAdvanceRunning = false; }
+}
+function finishSeasonAndAdvanceInner() {
     const club = GameState.clubs[GameState.activeClubId];
     if (!club) return;
     // Restliche Länderspiele & EM/WM vor dem Saisonwechsel (bei eigenem Turnier: Frage, ob man selbst spielen will)
@@ -567,7 +574,10 @@ function finishSeasonAndAdvance() {
 
     ensurePlayerStatsInitialized();
     cleanupExpiredNegoBlocks();
-    flushAllPendingEvents();
+    if (!flushAllPendingEvents()) {
+        setStatus('⚠️ Saisonwechsel gestoppt: offene Wettbewerbe.');
+        return false;
+    }
     flushRemainingLeagueMatchdays();
     const seasonEnd = getCurrentSeasonEndYear();
     const finishedSeasonLabel = GameState.meta.season;
