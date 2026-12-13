@@ -2,6 +2,47 @@
 // FC MANAGER 27 - MODUL: EINSTELLUNGEN, BILDSCHIRMSPERRE & ADMIN-ANSICHT
 // Einstellungen gelten für alle Spielstände und liegen im Browser-Speicher.
 // ==========================================
+
+const CREST_KEY = 'fcm_crests_v1';
+function readCrests() {
+    try { return JSON.parse(storeGet(CREST_KEY) || '{}') || {}; } catch (_) { return {}; }
+}
+function validateCrestPack(pack) {
+    if (!pack || pack.version !== 1 || !pack.crests || typeof pack.crests !== 'object' || Array.isArray(pack.crests)) throw Error('Ungültiges Wappenpaket');
+    const entries = Object.entries(pack.crests);
+    if (entries.length > 2000) throw Error('Zu viele Wappen');
+    const result = Object.create(null);
+    let bytes = 0;
+    for (const [id, src] of entries) {
+        if (!/^[a-zA-Z0-9_.:-]{1,100}$/.test(id) || ['__proto__','constructor','prototype'].includes(id)) throw Error('Ungültige Vereins-ID');
+        if (typeof src !== 'string' || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(src) || src.length > 150000) throw Error('Nur PNG, JPEG oder WebP bis 150 KB je Wappen');
+        bytes += src.length;
+        if (bytes > 8000000) throw Error('Wappenpaket zu groß');
+        result[id] = src;
+    }
+    return result;
+}
+function clubCrestSource(club) {
+    if (!club) return 'logo.png';
+    const custom = readCrests();
+    if (Object.prototype.hasOwnProperty.call(custom, club.id)) {
+        const src = custom[club.id];
+        if (typeof src === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(src)) return src;
+    }
+    const label = String(club.name || 'FC').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9 ]/g,'').trim().split(/ +/).map(x=>x[0]).join('').slice(0,3).toUpperCase() || 'FC';
+    const hue = Array.from(String(club.id || club.name)).reduce((a,c)=>(a*31+c.charCodeAt(0))%360,0);
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 72"><path d="M5 5H59V38Q59 57 32 68Q5 57 5 38Z" fill="hsl('+hue+',45%,28%)" stroke="#e8bd62" stroke-width="3"/><text x="32" y="39" text-anchor="middle" fill="white" font-family="sans-serif" font-size="17" font-weight="bold">'+label+'</text><path d="M19 48H45" stroke="#e8bd62" stroke-width="3"/></svg>';
+    return 'data:image/svg+xml,'+encodeURIComponent(svg);
+}
+async function importCrestFile(file) {
+    if (!file || file.size > 8500000) throw Error('Datei zu groß oder fehlt');
+    const validated = validateCrestPack(JSON.parse(await file.text()));
+    const merged = {...readCrests(),...validated};
+    if (JSON.stringify(merged).length > 8500000) throw Error('Gesamtes Wappenarchiv zu groß');
+    if (!(await storeSet(CREST_KEY, JSON.stringify(merged)))) throw Error('Wappen konnten nicht gespeichert werden');
+    return Object.keys(validated).length;
+}
+
 const SETTINGS_KEY = 'fcm_settings';
 const SETTINGS_DEFAULTS = {
     sound: true,       // Sounds an/aus
@@ -232,7 +273,7 @@ function buildSettingsHtml() {
                     <strong>${THEMES[k].icon} ${THEMES[k].label}${getTheme() === k ? ' ✓' : ''}</strong>
                     <span class="theme-desc">${THEMES[k].desc}</span>
                 </button>`).join('')}
-        </div>`;
+        </div><div class="setting-row"><div><strong>Vereinswappen</strong><br><span>Lokales JSON-Paket (version: 1, crests: Vereins-ID → Bild-Data-URL). Nur Bilder mit Nutzungsrecht.</span></div></div><input id="crest-import" type="file" accept=".json,application/json" class="bmh-input"><button id="crest-clear" class="bmh-btn">Eigene Wappen entfernen</button>`;
     return `
         <div class="bmh-box settings-box">
             <h3 style="font-size:0.84rem; color:var(--ic-green); margin-bottom:4px;">⚙️ EINSTELLUNGEN</h3>
@@ -245,6 +286,15 @@ function buildSettingsHtml() {
         </div>`;
 }
 function bindSettings(rerender) {
+    const crestInput = document.getElementById('crest-import');
+    if (crestInput) crestInput.addEventListener('change', async () => {
+        try { const n = await importCrestFile(crestInput.files[0]); renderHeader(); rerender(); setStatus(n+' Wappen importiert'); }
+        catch(e) { alert(e.message); }
+    });
+    const crestClear = document.getElementById('crest-clear');
+    if (crestClear) crestClear.addEventListener('click', async () => {
+        if (confirm('Alle lokal importierten Wappen entfernen?') && await storeRemove(CREST_KEY)) { renderHeader(); rerender(); }
+    });
     // Abschnitte auf- und zuklappen (Zustand bleibt gespeichert)
     document.querySelectorAll('.set-head').forEach(head => {
         const flip = () => {
