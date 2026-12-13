@@ -530,6 +530,8 @@ function generateRoutineEvents() {
     loanReminders();
     coachReminders();
     publishLeagueWorldNews();
+    publishWorldRumour();
+    processCareerTeamEvent();
     generatePrivateLifeEvent();
     processEmployeeEvents();
     updateFansWeekly();

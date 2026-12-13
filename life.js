@@ -494,3 +494,41 @@ function publishLeagueWorldNews() {
     addInbox('🗞️',paper+': '+kicker,body,'newspaper',null,{type:'newspaper',paper:careerEscape(paper),kicker,headline:careerEscape(headline),body:careerEscape(body),quote:'Ergebnisse aus deiner laufenden Spielwelt.',price:'1,50 €'});
     return true;
 }
+
+
+// Rumours are clearly labelled as fictional speculation, not completed transfers.
+function publishWorldRumour() {
+    const gs=GameState, own=gs.clubs[gs.activeClubId];
+    if (!own || gs.natCtx || gs.meta.phase!=='season') return false;
+    const tick=Number(gs.meta.tick)||0;
+    if (gs.meta.worldRumorLast===gs.meta.season+':'+Math.floor(tick/4)) return false;
+    const market=gs.players.filter(p=>p.clubId!==own.id && gs.clubs[p.clubId] && p.aiListed && !p.pendingMove && !p.loanFrom);
+    if (!market.length) return false;
+    const p=market[hashSeed32(gs.meta.season+':'+tick+':rumour')%market.length];
+    const from=gs.clubs[p.clubId];
+    const buyers=Object.values(gs.clubs).filter(c=>c.id!==from.id && !c.reserve && c.budget>0 &&
+        getLeagueCountry(c.leagueId)===getLeagueCountry(from.leagueId) && getClubPlayers(c.id).length<MAX_SQUAD_SIZE);
+    if(!buyers.length)return false;
+    const target=buyers[hashSeed32(p.id+':'+tick)%buyers.length];
+    gs.meta.worldRumorLast=gs.meta.season+':'+Math.floor(tick/4);
+    const headline='Gerücht: '+p.name+' bei '+target.name+' im Gespräch';
+    const body='Der Sport-Kurier spekuliert über einen möglichen Wechsel von '+from.name+'. Es gibt keine bestätigte Verhandlung oder Vereinbarung.';
+    addInbox('🗞️','Transfergerücht',headline+'\n'+body,'newspaper',null,{type:'newspaper',paper:NEWSPAPER_NAMES[getLeagueCountry(own.leagueId)]||'SPORT-KURIER',kicker:'UNBESTÄTIGTES GERÜCHT',headline:careerEscape(headline),body:careerEscape(body),quote:'Spekulation – kein vollzogener Transfer.',price:'1,50 €'});
+    return true;
+}
+
+// Small, deterministic locker-room events only when a clear trigger exists.
+function processCareerTeamEvent() {
+    const gs=GameState;
+    if(gs.natCtx || gs.meta.phase!=='season')return false;
+    const tick=Number(gs.meta.tick)||0, key=gs.meta.season+':'+Math.floor(tick/3);
+    if(gs.meta.worldTeamLast===key)return false;
+    const squad=getClubPlayers();
+    const leader=squad.find(p=>hasTrait(p,'leader')&&(p.motivation??78)>=75);
+    const unhappy=squad.filter(p=>p.id!==leader?.id && (p.unhappyWeeks||0)>=2 && (p.motivation??78)<55);
+    if(!leader || !unhappy.length)return false;
+    gs.meta.worldTeamLast=key;
+    unhappy.slice(0,2).forEach(p=>adjustPlayerMotivation(p,2));
+    addInbox('🤝','Führungsspieler vermittelt',leader.name+' hat mit unzufriedenen Mitspielern gesprochen. Die Betroffenen gewinnen 2 Motivationspunkte.','mood');
+    return true;
+}
