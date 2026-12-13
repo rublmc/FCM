@@ -34,6 +34,10 @@ function clubCrestSource(club) {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 72"><path d="M5 5H59V38Q59 57 32 68Q5 57 5 38Z" fill="hsl('+hue+',45%,28%)" stroke="#e8bd62" stroke-width="3"/><text x="32" y="39" text-anchor="middle" fill="white" font-family="sans-serif" font-size="17" font-weight="bold">'+label+'</text><path d="M19 48H45" stroke="#e8bd62" stroke-width="3"/></svg>';
     return 'data:image/svg+xml,'+encodeURIComponent(svg);
 }
+function clubCrestHtml(club) {
+    if (!club) return '';
+    return '<img class="club-crest-inline" alt="" loading="lazy" width="22" height="24" src="'+clubCrestSource(club)+'">';
+}
 async function importCrestFile(file) {
     if (!file || file.size > 8500000) throw Error('Datei zu groß oder fehlt');
     const validated = validateCrestPack(JSON.parse(await file.text()));
