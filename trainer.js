@@ -580,6 +580,8 @@ async function acceptCareerOffer(clubId) {
         // The current unplayed cup calendar is built for the new league's slots.
         gs.cups=null;
         ensureCareerInitialized();
+        // Initialize the new employer's ledger before any world initializer can book money.
+        ensureFinanceLedger();
         initGameWorld();
         addInbox('🤝','Trainervertrag unterschrieben','Du übernimmst '+gs.clubs[clubId].name+'. Deine bisherige Karriere bleibt erhalten.','board');
         if (!(await saveGameNow())) throw Error('Der neue Vertrag konnte nicht gespeichert werden.');
