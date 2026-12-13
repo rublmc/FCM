@@ -210,7 +210,7 @@ function ensureFinanceLedger() {
             incomeItems: {},
             expenseItems: {},
             openingBalance: club ? club.budget : 0,
-            lastSeason: prev ? { season: prev.season, items: prev.items, openingBalance: prev.openingBalance } : (GameState.finance?.lastSeason || null)
+            lastSeason: prev ? { season: prev.season, items: prev.items, incomeItems: prev.incomeItems, expenseItems: prev.expenseItems, grossHistoryIncomplete: prev.grossHistoryIncomplete, openingBalance: prev.openingBalance } : (GameState.finance?.lastSeason || null)
         };
     }
     // Ältere Spielstände: Anfangsbestand aus aktuellem Kontostand zurückrechnen
