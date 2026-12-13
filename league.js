@@ -1284,7 +1284,7 @@ function buildStandingsTableHtml(leagueId) {
                         return `
                           <tr class="club-row ${isUser ? 'table-row-user' : ''}" data-clubid="${row.clubId}" style="cursor:pointer;" title="Kader anzeigen">
                               <td><span class="rank-badge ${badgeClass}">${rank}</span></td>
-                              <td title="${row.name}">${row.name} <span style="font-size:0.6rem; color:#777;">›</span></td>
+                              <td title="${escHtml(row.name)}">${typeof clubCrestHtml === "function" ? clubCrestHtml(GameState.clubs[row.clubId]) : ""}${escHtml(row.name)} <span style="font-size:0.6rem; color:#777;">›</span></td>
                             <td>${row.played}</td>
                             <td style="font-size:0.68rem;">${row.won}-${row.drawn}-${row.lost}</td>
                             <td style="font-size:0.68rem;">${row.gf}:${row.ga}</td>
