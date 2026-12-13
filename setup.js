@@ -42,8 +42,8 @@ function startSetupAfterStorage() {
         setupStep = 99;
         renderSetup();
     });
-    renderSetup();
     startPackSync();
+    renderSetup();
 }
 
 // Länderpakete im Hintergrund vom Server laden (GitHub-Ordner data/)
@@ -171,6 +171,7 @@ function renderSetup() {
         });
 
         document.getElementById('btn-new-game').addEventListener('click', () => {
+            if (packSync.running) return;
             setupNewGame = true;
             if (!hasLeagues && !loadDatabaseSnapshot()) {
                 setupNewGame = false;
@@ -179,7 +180,6 @@ function renderSetup() {
                 renderSetup();
                 return;
             }
-            if (packSync.running) return;
             // Neues Spiel: frischer Spielstand + Datenbank im Original-Zustand (gespeichert wird erst bei der Vereinswahl)
             const prev = GameState;
             GameState = JSON.parse(SETUP_EMPTY_STATE);
