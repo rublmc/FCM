@@ -19,14 +19,18 @@ const SoundFX = {
     // Freie CC0-SFX von SFXMint (Hotlink ausdrücklich erlaubt).
     // Diese Clips sind KI-generierte/prozedurale Soundeffekte, keine Live-Mitschnitte.
     REAL_SFX: {
-        ambience: 'https://sfxmint.com/dl/stadium-crowd-03.mp3',
-        roar: 'https://sfxmint.com/dl/stadium-crowd-02.mp3',
-        groan: 'https://sfxmint.com/dl/stadium-crowd-07.mp3',
-        ooh: 'https://sfxmint.com/dl/stadium-crowd-06.mp3',
-        jeers: 'https://sfxmint.com/dl/stadium-crowd-01.mp3',
-        applause: 'https://sfxmint.com/dl/stadium-crowd-05.mp3',
-        chantClap: 'https://sfxmint.com/dl/stadium-crowd-10.mp3',
-        chantOle: 'https://sfxmint.com/dl/stadium-crowd-08.mp3'
+        ambience: 'audio/stadium.mp3',
+        roar: 'audio/home-goal.mp3',
+        groan: 'audio/conceded-goal.mp3',
+        ooh: 'audio/chance.mp3',
+        jeers: 'audio/conceded-goal.mp3',
+        applause: 'audio/reaction.mp3',
+        chantClap: 'audio/reaction.mp3',
+        chantOle: 'audio/reaction.mp3',
+        yellow: 'audio/card-yellow.mp3',
+        red: 'audio/card-red.mp3',
+        short: 'audio/whistle-short.mp3',
+        long: 'audio/whistle-long.mp3'
     },
 
     enabled() {
@@ -958,7 +962,7 @@ const SoundFX = {
     },
 
     _remoteAudioAvailable() {
-        return typeof Audio !== 'undefined' && typeof navigator !== 'undefined' && navigator.onLine !== false;
+        return typeof Audio !== 'undefined';
     },
 
     playRemoteSfx(name, { gain = 1, rate = 1, loop = false } = {}) {
@@ -1231,7 +1235,7 @@ const SoundFX = {
     playTickerEvent(type, text = '') {
         if (!this.enabled() || this.eventsMuted || !this.ensure()) return;
         this.ensureCrowd();
-        const has = (n) => Boolean(this.crowd[n]);
+        const has = (n) => Boolean(this.REAL_SFX[n] || this.crowd[n]);
         if (type === 'goal') {
             if (!this.throttle('goal', 1500)) return;
             if (has('roar')) {
@@ -1254,7 +1258,7 @@ const SoundFX = {
             }
         } else if (type === 'card-red') {
             if (!this.throttle('card', 800)) return;
-            this.whistleTone(0, 0.5);
+            if (this.playRemoteSfx('red')) { this.bump(0.75); return; }
             if (has('jeers')) {
                 this.playBuf('jeers', { gain: 0.92 });
                 this.bump(0.75);
@@ -1265,12 +1269,12 @@ const SoundFX = {
             this.crowdWhistle();
         } else if (type === 'card-yellow') {
             if (!this.throttle('card', 800)) return;
-            this.whistleTone(0, 0.28);
+            if (this.playRemoteSfx('yellow')) { this.bump(0.45); return; }
             if (has('groan')) this.playBuf('groan', { gain: 0.45, rate: 1.08 });
             this.bump(0.45);
         } else if (type === 'injury') {
             if (!this.throttle('inj', 800)) return;
-            this.whistleTone(0, 0.22);
+            this.playRemoteSfx('short');
             if (has('applause')) this.playBuf('applause', { gain: 0.55 });
         } else if (type === 'info' && /pfosten|latte|knapp|gefährlich|rettet|pariert/i.test(text)) {
             if (!this.throttle('chance', 2500)) return;
@@ -1296,9 +1300,7 @@ const SoundFX = {
         if (!this.crowdReady() && kind === 'stadium' && !this._remoteAudioAvailable()) return 'wait';
         const map = { goal: 'roar', groan: 'groan', ooh: 'ooh', applause: 'applause', jeers: 'jeers', post: 'post', chant: null };
         if (kind === 'whistle') {
-            this.whistleTone(0, 0.35);
-            this.whistleTone(0.5, 0.35);
-            this.whistleTone(1.0, 1.1, 0.24, true);
+            this.playWhistle('fulltime');
             return 'ok';
         }
         if (kind === 'stadium') {
@@ -1336,7 +1338,7 @@ const SoundFX = {
             return 'ok';
         }
         const buf = map[kind];
-        if (!buf || !this.crowd[buf]) return 'wait';
+        if (!buf || !(this.REAL_SFX[buf] || this.crowd[buf])) return 'wait';
         this.playBuf(buf, { gain: 1 });
         return 'ok';
     },
@@ -1344,21 +1346,10 @@ const SoundFX = {
     // Pfiffe: Anpfiff (1 lang), Halbzeit (2), Abpfiff (3, der letzte lang mit abfallender Luft)
     playWhistle(kind) {
         if (!this.ensure()) return;
-        if (kind === 'kickoff') {
-            this.whistleTone(0, 0.72);
-        } else if (kind === 'halftime') {
-            this.whistleTone(0, 0.35);
-            this.whistleTone(0.5, 0.62, 0.24, true);
-        } else if (kind === 'fulltime') {
-            this.whistleTone(0, 0.3);
-            this.whistleTone(0.45, 0.3);
-            this.whistleTone(0.9, 1.05, 0.25, true);
-            if (this.crowd.applause) {
-                setTimeout(() => this.playBuf('applause', { gain: 0.45 }), 1150);
-            } else {
-                this.crowdBurst({ t: 1.2, dur: 2.0, attack: 0.4, release: 2.0, peak: 0.22, f0: 700, f1: 900 });
-            }
-        }
+        const play = name => { if (this.enabled() && !this.eventsMuted) this.playRemoteSfx(name); };
+        if (kind === 'kickoff') play('long');
+        else if (kind === 'halftime') { play('short'); setTimeout(() => play('long'), 650); }
+        else if (kind === 'fulltime') { play('short'); setTimeout(() => play('short'), 650); setTimeout(() => play('long'), 1300); }
     },
 
     // ---------- Kabinen-Ansprache (v2.1: Formant-Stimme + Kabinenhall + Foley) ----------
