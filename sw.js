@@ -1,4 +1,4 @@
-const CACHE='fcm-shell-'+self.registration.scope+'-1413';
+const CACHE='fcm-shell-'+self.registration.scope+'-1414';
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);for(const p of ['start.html','index.html','style.css','logo.png','manifest.webmanifest']) await c.add(p);})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('fcm-shell-'+self.registration.scope+'-')&&k!==CACHE)await caches.delete(k);await self.clients.claim();})()));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||!u.href.startsWith(self.registration.scope))return;e.respondWith((async()=>{const c=await caches.open(CACHE);try{const r=await fetch(e.request);if(r.ok){try{await c.put(e.request,r.clone());}catch(cacheError){console.warn('Offline cache unavailable',cacheError);}}return r;}catch(err){const hit=await c.match(e.request);if(hit)return hit;throw err;}})());});
