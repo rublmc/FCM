@@ -506,8 +506,8 @@ function publishWorldRumour() {
     if (!market.length) return false;
     const p=market[hashSeed32(gs.meta.season+':'+tick+':rumour')%market.length];
     const from=gs.clubs[p.clubId];
-    const buyers=Object.values(gs.clubs).filter(c=>c.id!==from.id && !c.reserve && c.budget>0 &&
-        getLeagueCountry(c.leagueId)===getLeagueCountry(from.leagueId) && getClubPlayers(c.id).length<MAX_SQUAD_SIZE);
+    const buyers=withClubIndex(()=>Object.values(gs.clubs).filter(c=>c.id!==from.id && !c.reserve && c.budget>0 &&
+        getLeagueCountry(c.leagueId)===getLeagueCountry(from.leagueId) && getClubPlayers(c.id).length<MAX_SQUAD_SIZE));
     if(!buyers.length)return false;
     const target=buyers[hashSeed32(p.id+':'+tick)%buyers.length];
     gs.meta.worldRumorLast=gs.meta.season+':'+Math.floor(tick/4);
@@ -567,6 +567,7 @@ function getActiveCareerTeamDecision() {
     const d=GameState.career?.worldDecision;
     if(!d || d.clubId!==GameState.activeClubId || d.season!==GameState.meta.season ||
         (GameState.meta.tick||0)-d.tick>3 || d.resolved || GameState.natCtx)return null;
+    if(!Array.isArray(d.players))return null;
     const ids=new Set(d.players);
     const players=getClubPlayers().filter(p=>ids.has(p.id));
     return players.length?{...d,players}:null;

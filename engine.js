@@ -62,6 +62,7 @@ function initGameWorld() {
     ensureCoachInitialized();
     ensureTrainingInitialized();
     ensureCareerInitialized();
+    ensureCareerSeasonExpectation();
     ensureIntlInitialized();
     ensureCaptain();
     ensureScouting(); ensureNlz(); ensureCredit(); setBoardBudgetForSeason(false);   // v1.35

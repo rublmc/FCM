@@ -288,6 +288,7 @@ function buildCareerHtml() {
     const c = ensureCareerInitialized();
     const coach = ensureCoachInitialized();
     const profile = careerProfile(c);
+    const expectation = ensureCareerSeasonExpectation();
     const tot = c.stations.reduce((a, s) => ({ g: a.g + s.games, w: a.w + s.w, d: a.d + s.d, l: a.l + s.l, gf: a.gf + s.gf, ga: a.ga + s.ga }), { g: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 });
     const ppg = tot.g ? ((tot.w * 3 + tot.d) / tot.g).toFixed(2).replace('.', ',') : '–';
     const majors = c.titles.filter(t => t.type !== 'promo').length;
@@ -323,7 +324,7 @@ function buildCareerHtml() {
                 <div class="kpi-card"><span class="kpi-label">PFLICHTSPIELE</span><span class="kpi-value">${tot.g} (${tot.w}-${tot.d}-${tot.l})</span></div>
                 <div class="kpi-card"><span class="kpi-label">PUNKTE / SPIEL • TORE</span><span class="kpi-value">${ppg} • ${tot.gf}:${tot.ga}</span></div>
             </div>
-            <p style="font-size:0.66rem; color:#333;">Vertrag bis <strong>${coach.untilYear}</strong> • ${formatMoneyShort(coach.salary)}/J. • Präsidium ${getBoardMoodInfo().icon} ${Math.round(GameState.board.mood)}%</p>
+            <p style="font-size:0.66rem; color:#333;">${expectation ? `Vorstandsziel: <strong>Platz ${expectation.rank} oder besser</strong> • ` : ""}Vertrag bis <strong>${coach.untilYear}</strong> • ${formatMoneyShort(coach.salary)}/J. • Präsidium ${getBoardMoodInfo().icon} ${Math.round(GameState.board.mood)}%</p>
         </div>
         <div class="bmh-box" style="padding:8px;">
             <h3 style="font-size:0.80rem; color:var(--ic-green); margin-bottom:6px;">🧭 STATIONEN</h3>
@@ -574,7 +575,7 @@ async function acceptCareerOffer(clubId) {
             if (returning.youthAcademy?.players) gs.youthAcademy.players=returning.youthAcademy.players.map(p=>({...p,age:(p.age||17)+years})).filter(p=>p.age<=19);
         }
         CAREER_CLUB_META.forEach(k=>delete gs.meta[k]);
-        c.lastSwitchSeason=season;c.dismissal=null;c.worldDecision=null;
+        c.lastSwitchSeason=season;c.dismissal=null;c.worldDecision=null;c.expectation=null;
         // League schedules, past standings, cup winners, national career and world transfers stay untouched.
         // The current unplayed cup calendar is built for the new league's slots.
         gs.cups=null;
@@ -590,4 +591,21 @@ async function acceptCareerOffer(clubId) {
         console.error('Trainerwechsel abgebrochen:',e);
         return {ok:false,error:String(e.message||e)};
     } finally {if(body) body.inert=Boolean(wasInert);careerSwitchRunning=false;}
+}
+
+
+// Save a season-opening board expectation so promotion does not retroactively alter the target.
+function ensureCareerSeasonExpectation() {
+    const club=GameState.clubs[GameState.activeClubId];
+    if(!club || GameState.natCtx)return null;
+    const c=ensureCareerInitialized(), existing=c.expectation;
+    if(existing?.season===GameState.meta.season && existing.clubId===club.id)return existing;
+    const ranked=withClubIndex(()=>Object.values(GameState.clubs).filter(x=>x.leagueId===club.leagueId)
+        .map(x=>({id:x.id,rating:getClubTop11Strength(x.id)}))
+        .sort((a,b)=>b.rating-a.rating||String(a.id).localeCompare(String(b.id))));
+    const expected=Math.max(1,ranked.findIndex(x=>x.id===club.id)+1);
+    const mood=GameState.board?.mood??70;
+    const rank=Math.min(ranked.length||1,Math.max(1,expected+(mood>=85?-1:mood<35?1:0)));
+    c.expectation={season:GameState.meta.season,clubId:club.id,leagueId:club.leagueId,rank,size:ranked.length};
+    return c.expectation;
 }
