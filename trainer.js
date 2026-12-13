@@ -419,7 +419,7 @@ function getCareerMarketCandidates(profile = careerProfile(ensureCareerInitializ
     const candidates = [];
     for (const club of Object.values(GameState.clubs)) {
         if (club.id===own.id || club.reserve || !GameState.leagues[club.leagueId] || String(club.id).startsWith('NAT_')) continue;
-        if (typeof isCountryPlayable === 'function' && !isCountryPlayable(getLeagueCountry(club.leagueId))) continue;
+        if (typeof isPlayableCountry === 'function' && !isPlayableCountry(getLeagueCountry(club.leagueId))) continue;
         const tier = GameState.leagues[club.leagueId].tier || 1;
         const rating = getClubTop11Strength(club.id);
         if (!Number.isFinite(rating) || rating <= 0) continue;
