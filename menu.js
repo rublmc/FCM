@@ -212,6 +212,16 @@ const MENU_GROUPS = [
     { label: 'TERMINE & WETTBEWERBE', views: ['calendar', 'league', 'cups', 'intl'] },
     { label: 'VEREIN & KARRIERE', views: ['office', 'contracts', 'finance', 'sponsors', 'stadium', 'trainer', 'chronicle'] }
 ];
+function modernMenuIcon(view) {
+    const paths = {squad:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-2a4 4 0 0 0-3-4',tactics:'M8 4H5v17h14V4h-3 M8 2h8v5H8z M8 11h8 M8 15h8',training:'M3 9v6 M6 6v12 M18 6v12 M21 9v6 M6 12h12',deals:'M3 7h17l-4-4 M21 17H4l4 4',finance:'M3 5h17v14H3z M20 9h-6v6h6',office:'M3 21V5h10v16 M13 10h8v11 M6 9h4 M6 13h4',calendar:'M3 5h18v16H3z M3 10h18 M8 2v6 M16 2v6',league:'M4 20V12h4v8 M10 20V7h4v13 M16 20V3h4v17'};
+    return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+(paths[view]||'M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h8')+'"/></svg>';
+}
+function buildModernClubCard(club) {
+    if (!club) return '';
+    const rank = computeLeagueStandings(club.leagueId).findIndex(r=>r.clubId===club.id)+1;
+    const form = getRecentFormList(5);
+    return `<section class="modern-hero modern-club-card"><small>SAISON ${escHtml(GameState.meta.season)} · ${GameState.meta.phase==='season' ? GameState.meta.matchday+'. SPIELTAG' : 'VORBEREITUNG / PAUSE'}</small><h2>${escHtml(club.name)}</h2><div class="modern-metrics"><div><small>Tabellenplatz</small><strong>${rank && GameState.meta.phase!=='preseason'?rank+'.':'–'}</strong></div><div><small>Kontostand</small><strong>${formatMoneyShort(club.budget)}</strong></div></div><div class="modern-form">Form ${form.map(f=>`<span class="dash-form ${f.res}">${f.res}</span>`).join('') || '–'}</div></section>`;
+}
 function renderMenuView(viewport) {
     ensureCompetitionsInitialized();
     const club = GameState.clubs[GameState.activeClubId];
@@ -220,24 +230,26 @@ function renderMenuView(viewport) {
     const total = Object.values(f.items || {}).reduce((a, b) => a + b, 0);
     tiles.push({ view: 'finance', icon: '💶', title: 'FINANZEN', sub: `${total >= 0 ? '+' : ''}${formatMoneyShort(total)} Saison`, warn: club && club.budget < 0 });
     const byView = new Map(tiles.map(t => [t.view, t]));
+    const modern = getTheme() === "modern";
     const tileHtml = (tl) => `
         <button type="button" class="menu-tile ${tl.warn ? 'warn' : ''}" data-mview="${tl.view}">
             ${tl.badge ? `<span class="menu-badge">${tl.badge > 9 ? '9+' : tl.badge}</span>` : ''}
-            <span class="menu-icon">${tl.icon}</span>
+            <span class="menu-icon">${modern ? modernMenuIcon(tl.view) : tl.icon}</span>
             <span class="menu-title">${tl.title}</span>
             <span class="menu-sub">${tl.sub}</span>
         </button>`;
-    viewport.innerHTML = `
-        <h2 class="section-title">🏠 ${club ? club.name.toUpperCase() : 'HAUPTMENÜ'}</h2>
-        <div class="modern-hero"><div><small>SAISON</small><strong>${escHtml(String(GameState.meta.season))}</strong></div><div><small>KONTOSTAND</small><strong>${club ? formatMoneyShort(club.budget) : '–'}</strong></div><div><small>TEAMSTÄRKE</small><strong>${calculateTeamStrength()}</strong></div></div>
+    const groups = MENU_GROUPS.map(g => `<div class="menu-group-label">${g.label}</div><div class="menu-grid compact ${g.views.length === 4 ? 'cols4' : ''}">${g.views.map(v => byView.get(v)).filter(Boolean).map(tileHtml).join('')}</div>`).join('');
+    viewport.innerHTML = modern ? `
+        ${buildModernClubCard(club)}
         ${buildNextEventBannerHtml(false)}
-        ${buildDashboardHtml()}
         ${buildActionBoxHtml(5)}
-        ${MENU_GROUPS.map(g => `<div class="menu-group-label">${g.label}</div><div class="menu-grid compact ${g.views.length === 4 ? 'cols4' : ''}">${g.views.map(v => byView.get(v)).filter(Boolean).map(tileHtml).join('')}</div>`).join('')}`;
+        <div class="modern-quick">${['squad','tactics','training','deals','finance','office'].map(v=>tileHtml(v==='deals'?{view:v,title:'Transfers',sub:''}: {...byView.get(v),title:v==='office'?'Verein':byView.get(v).title,sub:''})).join('')}</div>
+        <details class="modern-more"><summary>Weitere Bereiche und Statistiken</summary>${buildDashboardHtml()}${groups}</details>`
+        : `<h2 class="section-title">🏠 ${club ? club.name.toUpperCase() : 'HAUPTMENÜ'}</h2>${buildNextEventBannerHtml(false)}${buildDashboardHtml()}${buildActionBoxHtml(5)}${groups}`;
     bindNextEventBanner();
     bindDashboard();
     bindActionBox(() => renderMenuView(viewport));
-    viewport.querySelectorAll('.menu-tile').forEach(b => b.addEventListener('click', (e) => switchToView(e.currentTarget.dataset.mview)));
+    viewport.querySelectorAll('.menu-tile').forEach(b => b.addEventListener('click', (e) => { const v=e.currentTarget.dataset.mview; if(v==='deals'){UI.squadSubTab='deals';switchToView('squad');}else switchToView(v); }));
 }
 
 // „TERMIN PLANEN“-Knöpfe (Stab, Trainer, Sponsoren …) öffnen den Termin-Dialog im Kalender
