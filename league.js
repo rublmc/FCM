@@ -726,6 +726,7 @@ function finishSeasonAndAdvanceInner() {
                     const extendChance = (p.age || 25) <= 31 ? 0.7 : 0.4;
                     if (Math.random() < extendChance) {
                         p.contractUntil = seasonEnd + 1 + Math.floor(Math.random() * 3);
+                        p.salary = calculateAiRenewalSalary(p);
                     } else {
                         clubIndexMove(p, p.clubId, "free");
                         p.clubId = "free";

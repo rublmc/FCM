@@ -97,7 +97,15 @@ function settleAiSeasonFinances() {
             const revenue = estimateClubSeasonRevenue(c, i + 1);
             const costs = estimateClubSeasonCosts(c, payrollByClub.get(cid) || 0);
             const noise = 1 + (Math.random() * 0.10 - 0.05);
-            const net = Math.round((revenue * 1.04 * noise - costs) / 100000) * 100000;
+            // KI-Nachwuchs, Verwaltung und Infrastruktur: Rücklagen bestimmen den Spielraum.
+            const reserveRatio = Math.max(0, Math.min(1, (c.budget || 0) / Math.max(1, costs * 0.5)));
+            const developmentCosts = revenue * (0.025 + 0.05 * reserveRatio);
+            const availableReserves = Math.max(0, (c.budget || 0) - costs * 0.5);
+            const capitalInvestment = Math.min(revenue * 0.10, availableReserves * 0.10);
+            // Untere Ligen: begrenzte zusätzliche Verbands-/Solidaritätsmittel.
+            const tier = lg.tier || 1;
+            const solidarity = tier === 2 ? Math.min(350000, revenue * 0.025) : tier >= 3 ? Math.min(450000, revenue * 0.07) : 0;
+            const net = Math.round((revenue * noise + solidarity - costs - developmentCosts - capitalInvestment) / 100000) * 100000;
             c.budget = Math.round((c.budget || 0) + net);
             stats.clubs++;
             if (net < 0) stats.losses++;
