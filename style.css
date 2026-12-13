@@ -2291,3 +2291,10 @@ html[data-theme="modern"] :is([style*="color:#444"],[style*="color:#555"],[style
 html[data-theme="modern"] :is([style*="color:#a82424"],[style*="color: #a82424"]){color:#ffaaaa!important;}
 html[data-theme="modern"] :is([style*="background:#ffe3e3"],[style*="background:#e7f5ff"],[style*="background:#fff9db"],[style*="background:#fff3bf"]){background:#344039!important;color:#f5f7f4;}
 html[data-theme="modern"]{--ib-mint:#304237;--ib-light:#344039;--ic-sage:#c3d2c5;--ic-sage2:#d5e0d6;--ic-gold:#e0d5a5;--ib-gold:#416c49;}
+
+html[data-theme="modern"] .bmh-table tr.table-row-user,html[data-theme="modern"] .bmh-table tr.table-row-user td{background:#344e3a!important;color:#fff;}
+html[data-theme="modern"] .bmh-table tr.roster-row[style*="background"]{background:#383b2d!important;}
+html[data-theme="modern"] .bmh-table tr.roster-row[style*="#ffe3e3"]{background:#492e30!important;}
+html[data-theme="modern"] .bmh-table tr.roster-row td{background:transparent;}
+html[data-theme="modern"] .bmh-table tr:hover td{background:#344a39!important;}
+html[data-theme="modern"] :is([style*="color: #444"],[style*="color: #333"],[style*="color: #555"],[style*="color: #777"]){color:#c3d2c5!important;}
