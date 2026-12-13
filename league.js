@@ -129,7 +129,8 @@ function getLeagueTopScorers(leagueId) {
 function getGoalRates(diff) {
     const safeDiff = Number.isFinite(diff) ? diff : 0;
     const d = 2.8 * Math.tanh(safeDiff / 2.8);
-    return { lh: 1.42 * Math.exp(0.32 * d), la: 1.15 * Math.exp(-0.32 * d) };
+    // Moderate strength sensitivity; home advantage is also applied in club strength.
+    return { lh: 1.40 * Math.exp(0.28 * d), la: 1.18 * Math.exp(-0.28 * d) };
 }
 
 // ==========================================
@@ -162,16 +163,16 @@ function getUserTeamStrengthMods(squad) {
 
 function calculateClubMatchStrength(clubId, isHome) {
     const ext = getExtClub(clubId);
-    if (ext) return Math.max(1.0, ext.strength + (isHome ? 0.35 : 0));
+    if (ext) return Math.max(1.0, ext.strength + (isHome ? 0.25 : 0));
     if (clubId === GameState.activeClubId) {
         ensureValidSquadAssignment();
         let str = parseFloat(calculateTeamStrength()) || 6.5;
         str += getUserTeamStrengthMods(getClubPlayers(clubId));
-        if (isHome) str += 0.35 + getFanHomeBonus();
+        if (isHome) str += 0.25 + getFanHomeBonus();
         return Math.max(1.0, str);
     }
     let avg = getAiFormationStrength(clubId);
-    if (isHome) avg += 0.35;
+    if (isHome) avg += 0.25;
     return Math.max(1.0, avg);
 }
 
