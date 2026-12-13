@@ -20,6 +20,7 @@ const SETTINGS_DEFAULTS = {
 
 // Erscheinungsbilder (Umsetzung per CSS: html[data-theme="…"])
 const THEMES = {
+    modern: { label: 'Modern', icon: '🟨', desc: 'Dunkelblau und Gold mit moderner Navigation.' },
     classic: { label: 'Klassisch', icon: '🟩', desc: 'Der gewohnte Retro-Look in Grün und Gold.' },
     win31:   { label: 'Windows 3.1', icon: '🟦', desc: 'Blaue Titelleisten, graue Fenster und Schaltflächen wie 1992.' }
 };
