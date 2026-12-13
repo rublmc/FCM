@@ -582,8 +582,7 @@ function loadDatabaseSnapshot() {
 function saveDatabaseSnapshot(db) {
     try {
         const compact = { ...db, players: (db.players || []).map(p => SNAP_FIELDS.map(k => p[k])) };
-        storeSet(DB_STORAGE_KEY, JSON.stringify(compact));
-        return true;
+        return storeSet(DB_STORAGE_KEY, JSON.stringify(compact));
     } catch (e) {
         alert("Speicher voll: Die Original-Datenbank konnte nicht gesichert werden. Tipp: Weniger Länderpakete gleichzeitig laden.");
         return false;
@@ -680,7 +679,7 @@ async function syncServerPacks(onProgress = () => {}) {
     try {
         manifest = await fetchPackManifest();
     } catch (e) {
-        return { ok: false, loaded: 0, missing: [], total: 0, error: 'offline' };
+        return { ok: false, loaded: 0, missing: [], total: 0, error: String(e.message || e) };
     }
     const packs = (manifest && manifest.packs) || [];
     const db = loadDatabaseSnapshot() || { leagues: {}, clubs: {}, players: [], updates: [] };
@@ -704,7 +703,7 @@ async function syncServerPacks(onProgress = () => {}) {
             missing.push(p.name);
         }
     }
-    if (loaded > 0) saveDatabaseSnapshot(db);
+    if (loaded > 0 && !(await saveDatabaseSnapshot(db))) return { ok: false, loaded: 0, missing, total: packs.length, error: 'Datenbank konnte nicht gespeichert werden' };
     onProgress(loaded > 0 ? `✅ ${loaded} Länderpakete geladen` : '✅ Alle Länder aktuell', todo.length, todo.length);
     return { ok: true, loaded, missing, total: packs.length };
 }
