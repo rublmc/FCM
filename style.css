@@ -2207,3 +2207,107 @@ html[data-theme="win31"] :is(.retro-club-card,.retro-match,.retro-more){backgrou
 .retro-more summary{cursor:pointer;padding:5px;background:#000080;color:#fff;margin-bottom:6px;}
 html[data-theme="win31"] .action-row{min-height:32px;}
 @media(max-width:480px){html[data-theme="win31"] .menu-grid.compact.cols4{grid-template-columns:repeat(2,minmax(0,1fr));}html[data-theme="win31"] :is(.bmh-input,.bmh-select){max-width:100%;} }
+
+
+/* v1.47.0 – Retro Modern: shared tile surfaces, preserving semantic colors.
+   The current game uses Win31; the classic palette remains supported by CSS.
+   Presentation only: no game state, handlers or save format changes. */
+:root {
+    --rm-radius: 5px;
+    --rm-edge: #87918a;
+    --rm-lift: 0 2px 3px rgba(20,35,25,.16), inset 0 1px 0 rgba(255,255,255,.72);
+    --rm-press: inset 0 2px 3px rgba(20,35,25,.26);
+    --rm-neutral: #dce1dd;
+    --rm-ink: #184d25;
+}
+html[data-theme="win31"] {
+    --rm-edge: #858990;
+    --rm-lift: 0 2px 3px rgba(0,0,45,.20), inset 0 1px 0 rgba(255,255,255,.9);
+    --rm-press: inset 0 2px 3px rgba(0,0,50,.28);
+    --rm-neutral: #e1e3e7;
+    --rm-ink: #000080;
+}
+
+/* Same silhouette and restrained raised edge as the menu, without making
+   informational panels look like buttons or changing their state colors. */
+html :is(.menu-tile,.bmh-box,.kpi-card,.dash-card,.dash-box,.player-card,
+    .pc-cell,.pc-contract,.pc-trait,.sponsor-card,.calendar-week-card,.slot-card,
+    .world-check,.theme-card,.train-mode-btn,.career-station,.intl-group-card,
+    .intl-cal-box,.action-box,.inbox-item,.fanev-row,.camp-card,.retro-club-card,
+    .retro-match,.retro-more,.retro-metrics>div,.settings-box,.conf-detail,.match-detail-wrap) {
+    border-radius: var(--rm-radius);
+    min-width: 0;
+    max-width: 100%;
+    box-shadow: var(--rm-lift);
+}
+html[data-theme="win31"] :is(.menu-tile,.bmh-box,.kpi-card,.dash-card,.dash-box,
+    .player-card,.pc-cell,.pc-contract,.pc-trait,.sponsor-card,.calendar-week-card,
+    .slot-card,.world-check,.theme-card,.train-mode-btn,.career-station,
+    .intl-group-card,.intl-cal-box,.action-box,.inbox-item,.fanev-row,.camp-card,
+    .retro-club-card,.retro-match,.retro-more,.retro-metrics>div,.settings-box,
+    .conf-detail,.match-detail-wrap) {
+    border-radius: var(--rm-radius);
+    box-shadow: var(--rm-lift);
+}
+/* Neutral cards only. Active deals, selected stations, bookings and warnings
+   keep their individual backgrounds and colored borders. */
+html :is(.menu-tile,.kpi-card,.dash-card,.dash-box,.retro-metrics>div) {
+    background-image: linear-gradient(155deg,rgba(255,255,255,.30),rgba(255,255,255,0) 65%);
+}
+html[data-theme="win31"] .menu-tile:not(:active):not(.warn),
+html[data-theme="win31"] .kpi-card:not(.warn),
+html[data-theme="win31"] .dash-card:not(.warn),
+html[data-theme="win31"] .dash-box:not(.warn),
+html[data-theme="win31"] .retro-metrics>div {
+    background-color: var(--rm-neutral);
+    background-image: linear-gradient(155deg,rgba(255,255,255,.72),rgba(255,255,255,0) 80%);
+    border-color: var(--rm-edge);
+}
+html[data-theme="win31"] .bmh-box { width:100%; }
+html :is(.menu-grid,.dash-grid,.kpi-grid,.retro-metrics,.retro-quick,.train-mode-grid,
+    .theme-grid,.world-grid,.intl-groups-grid) { gap:8px; }
+html .retro-quick { margin-right:0; }
+html .menu-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+@media(min-width:560px){ html .menu-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(min-width:860px){ html .menu-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+html .menu-grid.compact {grid-template-columns:repeat(3,minmax(0,1fr));}
+html .menu-grid.compact.cols4 {grid-template-columns:repeat(4,minmax(0,1fr));}
+html .kpi-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+html :is(.menu-title,.dash-label,.kpi-label) { letter-spacing:.25px; }
+html :is(.menu-title,.dash-value,.kpi-value,.retro-metrics strong) { overflow-wrap:anywhere; }
+html .dash-value {font-size:1.04rem;line-height:1.2;}
+html .kpi-value {font-size:.92rem;line-height:1.25;}
+html .kpi-label {line-height:1.3;}
+html .section-title {border-radius:3px;letter-spacing:.25px;}
+html .retro-more summary {border-radius:3px;}
+html :is(.bmh-btn,.sub-tab-btn,.sort-btn,.filter-btn,.mini-action-btn,
+    .speed-btn,.teamtalk-btn,.bmh-input,.bmh-select) {border-radius:4px;}
+html[data-theme="win31"] :is(.bmh-btn,.sub-tab-btn,.sort-btn,.filter-btn,
+    .mini-action-btn,.speed-btn,.teamtalk-btn,.bmh-input,.bmh-select) {border-radius:4px;}
+/* Press feedback only for actionable surfaces, not data cards. */
+html :is(button.menu-tile,button.dash-card,.dash-box,.clickable,.train-mode-btn,
+    .theme-card,.bmh-btn,.sub-tab-btn,.sort-btn,.filter-btn,.mini-action-btn) {
+    -webkit-tap-highlight-color:rgba(80,100,100,.12);
+}
+html :is(button.menu-tile,button.dash-card,.dash-box,.train-mode-btn,
+    .theme-card,.bmh-btn,.sub-tab-btn,.sort-btn,.filter-btn,.mini-action-btn):not(:disabled):active {
+    box-shadow:var(--rm-press);
+}
+html :is(button.menu-tile,button.dash-card,.dash-box,.train-mode-btn,
+    .theme-card,.bmh-btn,.sub-tab-btn,.sort-btn,.filter-btn,.mini-action-btn):focus-visible {
+    outline:2px solid var(--accent-gold);
+    outline-offset:1px;
+}
+html[data-theme="win31"] .menu-tile:active .menu-sub {color:#fff;}
+@media (hover:hover) and (pointer:fine) {
+    html :is(button.menu-tile,button.dash-card,.dash-box,.train-mode-btn,.theme-card,
+        .bmh-btn):not(:disabled):not(:active):hover {filter:brightness(1.035);}
+}
+@media (max-width:480px) {
+    html .menu-grid.compact.cols4 {grid-template-columns:repeat(2,minmax(0,1fr));}
+    html :is(.menu-grid,.dash-grid,.kpi-grid,.retro-metrics,.retro-quick) {gap:6px;}
+}
+@media (max-width:350px) {
+    html .retro-quick {grid-template-columns:repeat(2,minmax(0,1fr));}
+    html .menu-grid.compact {grid-template-columns:repeat(2,minmax(0,1fr));}
+}
