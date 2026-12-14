@@ -79,7 +79,40 @@ function estimateClubSeasonCosts(club, payroll) {
     return payroll * 1.10 + staff + getAnnualOperatingCosts(club.id) + matchCosts;
 }
 
-// Am Saisonende: Einnahmen & Ausgaben der Computervereine verbuchen – nicht jeder macht Gewinn
+// v1.46: KI-Vereine halten angemessene Rücklagen und investieren
+// überschüssige Mittel in Infrastruktur, Nachwuchs und sonstige Betriebsausgaben.
+// Keine Änderung an Einnahmen oder Buchungen des menschlich geführten Vereins.
+function calculateAiSeasonBalance(budget, revenue, costs, tier, noise = 1) {
+    budget = Number.isFinite(budget) ? budget : 0;
+    revenue = Math.max(0, revenue);
+    costs = Math.max(0, costs);
+    const lowerTier = tier >= 2;
+    const reserveRatio = Math.max(0, Math.min(1, budget / Math.max(1, costs * 0.5)));
+    const developmentCosts = revenue * (0.025 + 0.05 * reserveRatio);
+    const operatingNet = revenue * noise - costs - developmentCosts;
+    // Unterklassige Vereine benötigen einen größeren Liquiditätspuffer:
+    // Auf-/Abstieg und kleinere Transfermärkte machen ihre Einnahmen volatiler.
+    const reserveTarget = Math.max(costs * (lowerTier ? 1.25 : 0.75), revenue * (lowerTier ? 0.75 : 0.5));
+    const surplus = Math.max(0, operatingNet - revenue * 0.05);
+    const excess = Math.max(0, budget - reserveTarget);
+    const available = Math.max(0, budget + operatingNet - reserveTarget);
+    const capitalInvestment = operatingNet > 0 ? Math.min(available, revenue * (lowerTier ? 0.20 : 0.35),
+        surplus * (lowerTier ? 0.35 : 0.60) + excess * (lowerTier ? 0.12 : 0.20)) : 0;
+    const beforeSupport = operatingNet - capitalInvestment;
+    // Gezielt begrenzte Verbands-/Solidaritätsmittel. Keine Förderung bei
+    // gesunden Rücklagen, keine pauschale Schuldentilgung oder Gewinngarantie.
+    const liquidity = budget + beforeSupport;
+    const solidarityLimit = tier === 2 ? Math.min(1500000, revenue * 0.12) :
+        tier >= 3 ? Math.min(1000000, revenue * 0.22) : 0;
+    const deficitAid = Math.max(0, -beforeSupport) * 0.90;
+    const recoveryAid = Math.max(0, -budget) * 0.35;
+    const solidarity = lowerTier && liquidity < costs * 0.15 ?
+        Math.min(solidarityLimit, deficitAid + recoveryAid, Math.max(0, costs * 0.15 - liquidity)) : 0;
+    const net = Math.round((beforeSupport + solidarity) / 100000) * 100000;
+    return { net, capitalInvestment, solidarity, developmentCosts };
+}
+
+// Am Saisonende: Einnahmen & Ausgaben der Computervereine verbuchen.
 function settleAiSeasonFinances() {
     const uid = GameState.activeClubId;
     const payrollByClub = new Map();
@@ -87,7 +120,7 @@ function settleAiSeasonFinances() {
         if (!p.clubId || p.clubId === 'free') return;
         payrollByClub.set(p.clubId, (payrollByClub.get(p.clubId) || 0) + (p.salary || 0));
     });
-    const stats = { clubs: 0, losses: 0, bailouts: 0 };
+    const stats = { clubs: 0, losses: 0, bailouts: 0, investment: 0, solidarity: 0, bailoutAmount: 0, capReduction: 0, net: 0 };
     Object.values(GameState.leagues).forEach(lg => {
         const order = (GameState.prevStandings && GameState.prevStandings[lg.id]) || [];
         order.forEach((cid, i) => {
@@ -97,25 +130,25 @@ function settleAiSeasonFinances() {
             const revenue = estimateClubSeasonRevenue(c, i + 1);
             const costs = estimateClubSeasonCosts(c, payrollByClub.get(cid) || 0);
             const noise = 1 + (Math.random() * 0.10 - 0.05);
-            // KI-Nachwuchs, Verwaltung und Infrastruktur: Rücklagen bestimmen den Spielraum.
-            const reserveRatio = Math.max(0, Math.min(1, (c.budget || 0) / Math.max(1, costs * 0.5)));
-            const developmentCosts = revenue * (0.025 + 0.05 * reserveRatio);
-            const availableReserves = Math.max(0, (c.budget || 0) - costs * 0.5);
-            const capitalInvestment = Math.min(revenue * 0.10, availableReserves * 0.10);
-            // Untere Ligen: begrenzte zusätzliche Verbands-/Solidaritätsmittel.
             const tier = lg.tier || 1;
-            const solidarity = tier === 2 ? Math.min(350000, revenue * 0.025) : tier >= 3 ? Math.min(450000, revenue * 0.07) : 0;
-            const net = Math.round((revenue * noise + solidarity - costs - developmentCosts - capitalInvestment) / 100000) * 100000;
+            const {net, capitalInvestment, solidarity} = calculateAiSeasonBalance(c.budget, revenue, costs, tier, noise);
             c.budget = Math.round((c.budget || 0) + net);
             stats.clubs++;
+            stats.net += net;
+            stats.investment += Math.round(capitalInvestment);
+            stats.solidarity += Math.round(solidarity);
             if (net < 0) stats.losses++;
-            // Gesellschafter / Mäzene fangen extreme Defizite auf
-            const floor = (lg.tier || 1) === 1 ? -45000000 : -9000000;
+            // Bestehende Sicherungsgrenzen bleiben erhalten, Eingriffe werden messbar.
+            const floor = tier === 1 ? -45000000 : -9000000;
             if (c.budget < floor) {
+                stats.bailoutAmount += floor - c.budget;
                 c.budget = floor;
                 stats.bailouts++;
             }
-            c.budget = Math.min(c.budget, 400000000);
+            if (c.budget > 400000000) {
+                stats.capReduction += c.budget - 400000000;
+                c.budget = 400000000;
+            }
         });
     });
     return stats;
