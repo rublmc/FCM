@@ -138,16 +138,37 @@ function getGoalRates(diff) {
 // ==========================================
 // GEMEINSAME ZU-/ABSCHLÄGE FÜR DEIN TEAM (Simulation & Live-Ticker)
 // ==========================================
-const MENTALITY_STR_BONUS = { all_out: 0.25, offensive: 0.12, defensive: -0.08, ultra_def: -0.15 };
+// v1.48: Mentalität ändert Chancen und Risiko, nicht die Qualität der Elf.
 const MENTALITY_GOAL_MULT = { all_out: 1.32, offensive: 1.15, defensive: 0.85, ultra_def: 0.72 };
 
 function getMentalityGoalMult() {
     return MENTALITY_GOAL_MULT[GameState.tactics.mentality] || 1;
 }
 
-// Mentalität, Motivation der Startelf, Co-Trainer, Führungsspieler, Training, Spielmacher, Schwierigkeit
+// v1.48: Chancen und Risiko getrennt statt ein gemeinsamer Torfaktor.
+function matchMentalityFactors(mentality, userHome) {
+    const pair = {
+        ultra_def: [0.70, 0.65], defensive: [0.88, 0.82],
+        normal: [1, 1], offensive: [1.15, 1.18], all_out: [1.30, 1.47]
+    }[mentality] || [1, 1];
+    return userHome ? { home: pair[0], away: pair[1] } : { home: pair[1], away: pair[0] };
+}
+function matchUserMentalityFactors(homeId, awayId) {
+    const uid = GameState.activeClubId;
+    if (homeId !== uid && awayId !== uid) return { home: 1, away: 1 };
+    return matchMentalityFactors(GameState.tactics.mentality, homeId === uid);
+}
+
+// Gemeinsame Torerwartung für Live-, Schnell-, Pokal- und Play-off-Spiele.
+function getTacticalGoalRates(diff, homeId, awayId) {
+    const rates = getGoalRates(diff);
+    const m = matchUserMentalityFactors(homeId, awayId);
+    return { lh: rates.lh * m.home, la: rates.la * m.away };
+}
+
+// Motivation der Startelf, Co-Trainer, Führungsspieler, Training, Spielmacher, Schwierigkeit
 function getUserTeamStrengthMods(squad) {
-    let s = MENTALITY_STR_BONUS[GameState.tactics.mentality] || 0;
+    let s = 0;
     const lineupIds = new Set(GameState.tactics.lineup.filter(Boolean));
     const starters = squad.filter(p => lineupIds.has(p.id));
     if (starters.length > 0) {
@@ -377,11 +398,8 @@ function simulateSingleMatch(match, isOfficialLeagueMatch = true) {
     const awayStr = calculateClubMatchStrength(match.awayId, false);
     const diff = homeStr - awayStr + gaussRandom() * 0.38;       // Tagesform
 
-    let goalFactor = match.weather ? getWeather(match.weather).goalMult : 1.0;
-    if (match.homeId === GameState.activeClubId || match.awayId === GameState.activeClubId) {
-        goalFactor *= getMentalityGoalMult();
-    }
-    const rates = getGoalRates(diff);
+    const goalFactor = match.weather ? getWeather(match.weather).goalMult : 1.0;
+    const rates = getTacticalGoalRates(diff, match.homeId, match.awayId);
     const expectedHome = Math.max(0.25, Math.min(4.6, rates.lh * goalFactor));
     const expectedAway = Math.max(0.20, Math.min(4.3, rates.la * goalFactor));
 
@@ -891,7 +909,7 @@ function getRelegCount(leagueId) {
 function playoffTie(aId, bId, neutral = false) {
     const hs = calculateClubMatchStrength(aId, !neutral);
     const as = calculateClubMatchStrength(bId, false);
-    const rt = getGoalRates(hs - as + gaussRandom() * 0.38);
+    const rt = getTacticalGoalRates(hs - as + gaussRandom() * 0.38, aId, bId);
     let hg = poissonSample(rt.lh), ag = poissonSample(rt.la), et = false, pens = null, winnerId;
     if (hg === ag) {
         et = true;

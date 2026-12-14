@@ -144,6 +144,8 @@ function liveTacticTick(minLabel, userHome) {
     mp.oppStam = Math.max(25, mp.oppStam - LIVE_STAM_BASE * styleDrain * (t.mood > 0 ? 1.15 : (t.mood < 0 ? 0.92 : 1)) * heat * et * (0.85 + Math.random() * 0.3));
     const aiSubs = t.subs || 0;
     while (mp.lastAiSubs < aiSubs) { mp.oppStam += (100 - mp.oppStam) / 10; mp.lastAiSubs++; }
+    // v1.48: Hinweise erklären die Situation, ohne automatisch umzustellen.
+    liveContextCoachTick(minLabel,st,mp,userHome);
     // 3. Pressing: Wirkung hängt von Kraft und Pressing-Training ab
     const rel = getUserRelStamina();
     const eff = clampNum((rel - 55) / 30, 0, 1);
@@ -196,6 +198,42 @@ function liveTacticTick(minLabel, userHome) {
     mp.mom = clampNum(mp.mom * 0.82 + target * 0.18 + (Math.random() * 16 - 8), -100, 100);
     mp.ballY = clampNum(mp.ballY + (Math.random() * 30 - 15), 12, 88);
     return userHome ? { home: own, away: opp } : { home: opp, away: own };
+}
+
+// v1.48: Kontextbezogene Hinweise mit Abstand, höchstens drei pro Partie.
+function chooseLiveContextHint(ctx) {
+    const {remaining,lead,mentality,opponentMood,subsLeft,stamina,benchReady,pressing}=ctx;
+    const high = mentality==='offensive'||mentality==='all_out';
+    const low = mentality==='defensive'||mentality==='ultra_def';
+    if(remaining<=25 && lead>0 && high) return {key:'protect',text:'Wir führen – mit dieser offensiven Ausrichtung öffnen wir unnötige Räume. Eine defensivere Mentalität könnte den Vorsprung sichern.'};
+    if(remaining<=20 && lead<0 && low) return {key:'chase',text:'Wir brauchen ein Tor. Aus der tiefen Grundordnung kommen wir seltener zu Abschlüssen – offensiver spielen, wenn du mehr Risiko eingehen willst.'};
+    if(remaining<=35 && stamina<62 && benchReady && subsLeft>0 && pressing!=='high') return {key:'fresh',text:'Die Kondition sinkt. Ein frischer Feldspieler könnte die Mannschaft in der Schlussphase entlasten.'};
+    if(opponentMood>0 && lead>=0 && remaining<=30 && !high) return {key:'counter',text:'Der Gegner schiebt nach vorne. Kompakt bleiben – die freien Räume bieten Möglichkeiten zum Umschalten.'};
+    if(remaining<=20 && lead===0 && mentality==='all_out') return {key:'risk',text:'Alles nach vorne erhöht unsere Chancen, aber auch die Gefahr eines Gegentors. Entscheide, ob du den Punkt riskieren willst.'};
+    return null;
+}
+function liveContextCoachTick(minLabel,st,mp,userHome) {
+    if(st.phase!=='SECOND_HALF'||st.penState||!st.userMatch)return;
+    const min=st.minute||0;
+    if(min<55)return;
+    const seen=mp.contextHints||(mp.contextHints=[]);
+    if(seen.length>=3 || min-(mp.lastContextHint??-99)<12)return;
+    const um=st.userMatch;
+    let lead=userHome?um.homeGoals-um.awayGoals:um.awayGoals-um.homeGoals;
+    const cup=st.cupCtx;
+    if(cup&&!cup.decided){
+        const comp=!cup.intl&&GameState.cups&&GameState.cups.comps[cup.compId];
+        const round=comp&&comp.rounds[cup.roundIdx];
+        if(cup.intl||(round&&isDecisiveRound(round))){
+            const agg=liveKoAggregate();lead=userHome?agg.hg-agg.ag:agg.ag-agg.hg;
+        }
+    }
+    const benchReady=GameState.tactics.bench.some(id=>id&&getClubPlayers().some(p=>p.id===id&&p.pos!=='TW'&&!isPlayerUnavailable(p)&&!(st.subbedOutIds||[]).includes(id)));
+    const hint=chooseLiveContextHint({remaining:(st.etStage?120:90)-min,lead,mentality:GameState.tactics.mentality,
+        opponentMood:st.aiTac?.mood||0,subsLeft:(st.maxSubs||5)-(st.subsUsed||0),stamina:getUserAbsStamina(),benchReady,pressing:getPressing()});
+    if(!hint||seen.includes(hint.key))return;
+    seen.push(hint.key);mp.lastContextHint=min;
+    addLiveTickerEntry(minLabel,'system','coach',`🧑‍🏫 Co-Trainer: „${hint.text}“`);
 }
 
 // Szene für das Mini-Spielfeld merken (Chance oder Tor). side = 'home' | 'away'
@@ -327,7 +365,7 @@ function buildMatchAnalysis(st) {
     }
     // Umstellungen des Gegners
     const oppTac = (st.tickerLog || []).filter(e => e.type === 'opp-tactic').reverse();
-    if (oppTac.length) reasons.push({ ic: '🧠', t: `Der Gegner reagierte: ${oppTac.map(e => `${e.minLabel} ${/nach vorne|Offensive|Risiko/i.test(e.text) ? 'Offensive' : (/zurück|verteidigt|Abwehr/i.test(e.text) ? 'Abwehr' : 'Grundordnung')}`).join(', ')}.`, neg: false });
+    if (oppTac.length) reasons.push({ ic: '🧠', t: `Der Gegner reagierte: ${oppTac.map(e => `${e.minLabel} ${/erhöht das Risiko|nach vorne|sucht den Anschluss|Offensive/i.test(e.text) ? 'Offensive' : (/verteidigt|Abwehr|kurze Abstände/i.test(e.text) ? 'Abwehr' : 'Grundordnung')}`).join(', ')}.`, neg: false });
     // Chancenverwertung
     if (sf >= 6 && gf <= 1 && sf > sa) reasons.push({ ic: '🎯', t: `${sf} Torschüsse, nur ${gf} Tor${gf === 1 ? '' : 'e'} – die Chancenverwertung war das Problem.`, neg: true });
     if (sa >= sf + 5) reasons.push({ ic: '🛡️', t: `Der Gegner kam auf ${sa} Torschüsse (du ${sf}) – die Defensive stand zu oft offen.`, neg: true });

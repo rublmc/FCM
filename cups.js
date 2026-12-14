@@ -742,7 +742,7 @@ function decideKoMatch(comp, roundIdx, m, scorerFn = null) {
         lines.push({ min: "105'", text: "⏱️ VERLÄNGERUNG! Es geht in die Extrazeit." });
         const hs = getMatchStrength(m.homeId, true, m.neutral);
         const as = getMatchStrength(m.awayId, false, m.neutral);
-          const rt = getGoalRates(hs - as);
+          const rt = getTacticalGoalRates(hs - as, m.homeId, m.awayId);
           const gh = poissonSample(Math.max(0.1, rt.lh * 0.28));
           const ga = poissonSample(Math.max(0.1, rt.la * 0.28));
         const addGoal = (side) => {
@@ -772,7 +772,7 @@ function decideKoMatch(comp, roundIdx, m, scorerFn = null) {
 function simulateCupMatchSilently(comp, roundIdx, m) {
     const hs = getMatchStrength(m.homeId, true, m.neutral);
     const as = getMatchStrength(m.awayId, false, m.neutral);
-    const rt = getGoalRates(hs - as + gaussRandom() * 0.38);
+    const rt = getTacticalGoalRates(hs - as + gaussRandom() * 0.38, m.homeId, m.awayId);
     m.homeGoals = poissonSample(rt.lh);
     m.awayGoals = poissonSample(rt.la);
     m.events = [];

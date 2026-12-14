@@ -571,7 +571,7 @@ function quickSimLiveMatch(lm) {
     const hs = calculateClubMatchStrength(lm.homeId, !lm.neutral);
     const as = calculateClubMatchStrength(lm.awayId, false);
     const diff = (hs - as + gaussRandom() * 0.38) * w.diffMult;
-    const rates = getGoalRates(diff);
+    const rates = getTacticalGoalRates(diff, lm.homeId, lm.awayId);
     lm.homeGoals = poissonSample(rates.lh * w.goalMult);
     lm.awayGoals = poissonSample(rates.la * w.goalMult);
     const add = (id, n, side) => {
@@ -993,7 +993,23 @@ function ensureLiveAiTac() {
 function liveAiFreshLegsBonus(clubId) {
     const st = liveMatchState;
     if (!st || !st.aiTac || st.aiTac.oppId !== clubId) return 0;
-    return st.minute >= 60 ? Math.min(0.08, st.aiTac.fresh) : 0;
+    return (st.aiTac.strDelta || 0) + (st.minute >= 60 ? Math.min(0.08, st.aiTac.fresh) : 0);
+}
+
+// v1.48: Spielstand, Trainerphilosophie und verbleibende Zeit entscheiden.
+function chooseLiveAiMood({ minute, lead, style, decisive, fatigue, endMinute = 90 }) {
+    const remaining = endMinute - minute;
+    if (lead < 0) {
+        if (remaining <= 15 || (lead <= -2 && remaining <= 40) || (style === 'offensiv' && remaining <= 35)) return 1;
+        return 0;
+    }
+    if (lead > 0) {
+        if (remaining <= (style === 'defensiv' ? 35 : 22) || (fatigue < 55 && remaining <= 30)) return -1;
+        return 0;
+    }
+    // Nach Ausgleich wird eine überholte Brechstange/Abwehrhaltung zurückgenommen.
+    if (!decisive && style === 'offensiv' && remaining <= 10 && fatigue >= 60) return 1;
+    return 0;
 }
 
 function liveAiSubstitute(t, oppName, minLabel, reason, preferPos) {
@@ -1002,35 +1018,42 @@ function liveAiSubstitute(t, oppName, minLabel, reason, preferPos) {
     const xi = st.xiCache && st.xiCache[t.oppId];
     if (!xi || !xi.length) return false;
     const sent = st.oppSentOff || [];
-    let outIdx = -1;
-    if (reason === 'injury') outIdx = xi.findIndex(x => x.name === preferPos);
-    if (outIdx < 0) {
-        const cands = xi.map((x, i) => ({ x, i })).filter(o => o.x.pos !== 'TW' && !sent.includes(o.x.name) && !o.x.subIn);
-        if (!cands.length) return false;
-        const want = preferPos === 'att' ? ['IV', 'DM', 'LV', 'RV'] : (preferPos === 'def' ? ['ST', 'LA', 'RA', 'OM'] : null);
-        const pick = (want && cands.find(o => want.includes(o.x.pos))) || cands[Math.floor(Math.random() * cands.length)];
-        outIdx = pick.i;
-    }
-    const out = xi[outIdx];
-    if (!out || sent.includes(out.name)) return false;
     const benchIds = (st.oppBench && st.oppBench[t.oppId]) || [];
-    let inName, inId = null, inPos = out.pos;
-    const benchPlayers = benchIds.map(id => GameState.players.find(p => p.id === id)).filter(p => p && p.pos !== 'TW');
-    if (benchPlayers.length) {
-        const wantPos = preferPos === 'att' ? ['ST', 'LA', 'RA', 'OM'] : (preferPos === 'def' ? ['IV', 'DM', 'LV', 'RV'] : null);
-        const bp = (wantPos && benchPlayers.find(p => wantPos.includes(p.pos))) || benchPlayers.find(p => p.pos === out.pos) || benchPlayers[0];
-        inName = bp.name; inId = bp.id;
-        if (wantPos && wantPos.includes(bp.pos)) inPos = bp.pos;
-        st.oppBench[t.oppId] = benchIds.filter(id => id !== bp.id);
-    } else {
-        inName = randomForeignScorerName();
+    const activeIds = new Set(xi.map(x => x.id).filter(Boolean));
+    const bench = benchIds.map(id => GameState.players.find(p => p.id === id))
+        .filter(p => p && p.clubId === t.oppId && !activeIds.has(p.id) && !isPlayerUnavailable(p) && !sent.includes(p.name));
+    // Ohne modellierte Ersatzbank gibt es keinen erfundenen Einwechselspieler.
+    if (!bench.length) return false;
+    const att = ['ST','LA','RA','OM'], def = ['IV','DM','LV','RV'];
+    const desired = preferPos === 'att' ? att : preferPos === 'def' ? def : null;
+    const outgoing = xi.map((x, i) => ({x,i})).filter(({x}) =>
+        !sent.includes(x.name) && (reason === 'injury' ? x.name === preferPos : x.pos !== 'TW' && !x.subIn));
+    let best = null;
+    for (const {x,i} of outgoing) {
+        const p = GameState.players.find(p => p.id === x.id);
+        const elapsed = x.subIn ? Math.max(0, st.minute - (x.subMinute || st.minute)) : st.minute;
+        const fatigue = Math.max(0, 100 - (p ? getFitness(p) : 90)) + elapsed * 0.28;
+        for (const bp of bench) {
+            if ((x.pos === 'TW') !== (bp.pos === 'TW')) continue;
+            const eff = applyPositionPenalty(bp.rating - fitnessPenalty(bp), bp, x.pos);
+            // Positionsgerechte Einwechslung, bevorzugt für müde Stammspieler.
+            const oldEff = p ? applyPositionPenalty(p.rating - fitnessPenalty(p), p, x.pos) : (x.eff || 5.5);
+            const fitGain = getFitness(bp) - (100 - fatigue);
+            const tactical = desired && desired.includes(bp.pos) ? 0.5 : 0;
+            const score = eff - oldEff + fitGain * 0.035 + tactical + (bp.pos === x.pos ? 0.4 : 0);
+            if (!best || score > best.score) best = {i,x,bp,eff,oldEff,score};
+        }
     }
-    xi[outIdx] = { id: inId, name: inName, pos: inPos, natPos: inPos, slot: out.slot, subIn: true };
+    if (!best) return false;
+    const {i,x,bp,eff,oldEff} = best;
+    st.oppBench[t.oppId] = benchIds.filter(id => id !== bp.id);
+    xi[i] = {id:bp.id,name:bp.name,pos:x.pos,natPos:bp.pos,slot:x.slot,eff,subIn:true,subMinute:st.minute};
     t.subs++;
     t.fresh += reason === 'injury' ? 0 : 0.02;
-    t.subbedNames.push(out.name);
-    const why = reason === 'injury' ? ' (verletzt)' : (preferPos === 'att' ? ' – mehr Offensive' : (preferPos === 'def' ? ' – zur Absicherung' : ''));
-    addLiveTickerEntry(minLabel, 'system', 'opp-sub', `🔄 Wechsel bei ${oppName}: ${getTickerShortName(inName)} kommt für ${getTickerShortName(out.name)}${why}.`);
+    t.strDelta = Math.max(-0.35,Math.min(0.35,(t.strDelta || 0)+(eff-oldEff)/11));
+    t.subbedNames.push(x.name);
+    const why = reason === 'injury' ? ' (verletzt)' : (preferPos === 'att' ? ' – offensiver Impuls' : preferPos === 'def' ? ' – zur Absicherung' : ' – frische Beine');
+    addLiveTickerEntry(minLabel,'system','opp-sub',`🔄 Wechsel bei ${oppName}: ${getTickerShortName(bp.name)} kommt für ${getTickerShortName(x.name)}${why}.`);
     return true;
 }
 
@@ -1041,29 +1064,56 @@ function liveAiCoachTick(minLabel, userHome) {
     if (!t) return { home: 1, away: 1 };
     const um = st.userMatch;
     const oppName = userHome ? um.awayName : um.homeName;
+    getLiveSideXI(t.oppId); // Bank und Startelf auch ohne vorherige Tickerszene initialisieren.
     const style = getAiCoachStyleInfo(t.oppId) || { goalsFor: 1, goalsAgainst: 1, key: 'none' };
     const min = st.minute || 0;
+    // Das zusätzliche Kontingent gilt schon bei der ersten Entscheidung in
+    // der Verlängerung. Ein noch ungenutzter Wechsel wird bei Bedarf eingeplant.
+    if (st.etStage && st.mode !== 'friendly') {
+        t.maxSubs = Math.max(t.maxSubs, 6);
+        if (!t.etPlanAdded) {
+            t.etPlanAdded = true;
+            t.plan = t.plan.filter(m => m > 90);
+            t.plan.push(96, 108);
+        }
+    }
     const oppGoals = userHome ? um.awayGoals : um.homeGoals;
     const myGoals = userHome ? um.homeGoals : um.awayGoals;
     const lead = oppGoals - myGoals;                     // aus Sicht des Gegners
-    // 1. Taktische Umstellung (frühestens ab der 55., danach höchstens alle 12 Minuten)
-    if (st.phase === 'SECOND_HALF' && !st.penState && min >= 55 && min - t.lastChange >= 12) {
-        let newMood = t.mood;
-        if (lead < 0) newMood = (lead <= -2 && min >= 70) || min >= 75 || style.key === 'offensiv' ? 1 : t.mood;
-        else if (lead > 0 && min >= 68) newMood = style.key === 'offensiv' && lead === 1 && min < 80 ? 0 : -1;
-        else if (lead === 0 && min >= 78 && (style.key === 'offensiv' || st.cupCtx)) newMood = 1;
-        if (lead < 0 && min >= 60 && newMood === t.mood && t.mood < 1) newMood = 1;
-        if (newMood !== t.mood) {
-            t.mood = newMood;
-            t.lastChange = min;
-            addLiveTickerEntry(minLabel, 'system', 'opp-tactic', newMood > 0
-                ? `🧠 ${oppName} stellt um: alles nach vorne! Mehr Risiko – aber auch mehr Räume für Konter.`
-                : (newMood < 0 ? `🧱 ${oppName} zieht sich zurück und verteidigt die Führung mit einer Abwehrkette mehr.` : `⚖️ ${oppName} kehrt zur gewohnten Ordnung zurück.`));
-            if (t.subs < t.maxSubs && Math.random() < 0.75) liveAiSubstitute(t, oppName, minLabel, 'tactic', newMood > 0 ? 'att' : (newMood < 0 ? 'def' : null));
+    // Im Rückspiel zählt der Gesamtstand, nicht nur das aktuelle Ergebnis.
+    let matchLead = lead, decisive = false;
+    if (st.cupCtx && !st.cupCtx.decided) {
+        const comp = !st.cupCtx.intl && GameState.cups && GameState.cups.comps[st.cupCtx.compId];
+        const round = comp && comp.rounds[st.cupCtx.roundIdx];
+        decisive = Boolean(st.cupCtx.intl || (round && isDecisiveRound(round)));
+        if (decisive) {
+            const agg = liveKoAggregate();
+            matchLead = userHome ? agg.ag - agg.hg : agg.hg - agg.ag;
+        }
+    }
+    if (st.phase === 'SECOND_HALF' && !st.penState && min >= 46) {
+        const mood = chooseLiveAiMood({minute:min,lead:matchLead,style:style.key,decisive,
+            fatigue:st.mp ? st.mp.oppStam : 90,endMinute:st.etStage ? 120 : 90});
+        // Rückkehr zur Grundordnung nach einem Ausgleich schneller zulassen.
+        const cooldown = mood === 0 ? 5 : 12;
+        if (mood !== t.mood && min - t.lastChange >= cooldown) {
+            t.mood = mood; t.lastChange = min;
+            const lines = mood > 0 ? [
+                `🧠 ${oppName} erhöht das Risiko und schiebt die Mannschaft weiter nach vorne.`,
+                `⚔️ ${oppName} sucht den Anschluss – dafür öffnen sich Räume für Gegenstöße.`
+            ] : mood < 0 ? [
+                `🧱 ${oppName} verteidigt kompakter und sichert den Vorsprung ab.`,
+                `🛡️ ${oppName} setzt auf kurze Abstände zwischen den Mannschaftsteilen.`
+            ] : [
+                `⚖️ ${oppName} kehrt zur gewohnten Ordnung zurück.`,
+                `🧠 Der Trainer von ${oppName} passt die Risikobereitschaft dem neuen Spielstand an.`
+            ];
+            addLiveTickerEntry(minLabel,'system','opp-tactic',pickFrom(lines));
+            if (mood !== 0 && t.subs < t.maxSubs && Math.random() < 0.75) liveAiSubstitute(t,oppName,minLabel,'tactic',mood > 0 ? 'att' : 'def');
         }
     }
     // 2. Geplante Wechsel (frische Beine)
-    if ((st.phase === 'SECOND_HALF' || (st.phase === 'FIRST_HALF' && false)) && !st.penState) {
+    if (st.phase === 'SECOND_HALF' && !st.penState) {
         while (t.plan.length && t.plan[0] <= min && t.subs < t.maxSubs) {
             t.plan.shift();
             liveAiSubstitute(t, oppName, minLabel, 'fresh', t.mood > 0 ? 'att' : (t.mood < 0 ? 'def' : null));
@@ -1080,7 +1130,7 @@ function liveAiCoachTick(minLabel, userHome) {
             if (!liveAiSubstitute(t, oppName, minLabel, 'injury', v.name)) {
                 st.oppSentOff = sent.concat([v.name]);           // kein Wechsel mehr: Gegner in Unterzahl
                 st.oppReds = (st.oppReds || 0) + 0.5;
-                addLiveTickerEntry(minLabel, 'system', 'opp-injury', `⚠️ ${oppName} hat kein Wechselkontingent mehr und spielt in Unterzahl weiter.`);
+                addLiveTickerEntry(minLabel, 'system', 'opp-injury', `⚠️ ${oppName} kann nicht mehr passend wechseln und spielt in Unterzahl weiter.`);
             }
         }
     }
@@ -1306,8 +1356,42 @@ const ACTION_LIB = [
     [2, 'play', false, c => `${c.gk} fängt eine Flanke von ${c.a} sicher ab.`],
     [2, 'play', false, c => `Zweikampf zwischen ${c.a} und ${c.d} – der Schiedsrichter lässt weiterlaufen.`],
     [1, 'play', false, c => `Kurze Behandlungspause: ${c.d} bleibt nach einem Zusammenprall mit ${c.a} liegen, kann aber weitermachen.`],
-    [1, 'play', false, c => `Der Schiedsrichter gibt Vorteil für ${c.a} – der Angriff läuft weiter, endet aber im Abseits.`]
+    [1, 'play', false, c => `Der Schiedsrichter gibt Vorteil für ${c.a} – der Angriff läuft weiter, endet aber im Abseits.`],
+    [2, 'shot', true, c => `Nach einem schnellen Umschaltmoment steckt ${c.b} auf ${c.a} durch – ${c.gk} macht sich groß und pariert!`, 'counter'],
+    [2, 'play', false, c => `${c.a} schaltet nach Ballgewinn sofort um. Der Pass in die Tiefe wird von ${c.d} abgefangen.`, 'counter'],
+    [2, 'shot', true, c => `${c.b} zieht zwei Verteidiger auf sich, legt zurück auf ${c.a} – knapp am langen Eck vorbei!`, 'attack'],
+    [2, 'shot', false, c => `${c.a} versucht es nach einer flachen Hereingabe von ${c.b}; ${c.d} blockt den Schuss.`, 'attack'],
+    [2, 'play', false, c => `${c.a} und ${c.b} kombinieren sich durch die Mitte, doch die Abwehr bleibt kompakt.`, 'possession'],
+    [2, 'play', false, c => `${c.a} verlagert das Spiel mit einem langen Diagonalball; ${c.b} nimmt ihn an, die Hereingabe wird geklärt.`, 'possession'],
+    [2, 'shot', true, c => `Nach einem frühen Ballgewinn kommt ${c.a} frei zum Schuss – ${c.gk} rettet mit einer Fußabwehr!`, 'press'],
+    [2, 'play', false, c => `${c.a} setzt den Gegner unter Druck, ${c.b} nimmt den zweiten Ball auf – der letzte Pass ist zu ungenau.`, 'press'],
+    [2, 'shot', true, c => `Die Zeit drängt: ${c.a} nimmt den Abpraller direkt, doch ${c.gk} lenkt ihn am Tor vorbei!`, 'late'],
+    [2, 'play', false, c => `${c.a} hält die Kugel am Flügel und gewinnt wertvolle Sekunden; ${c.d} kann schließlich klären.`, 'protect']
 ];
+
+// v1.48: Auswahl nach sichtbarer Spielweise, ohne zusätzliche Tormodifikatoren.
+function liveSceneWeight(entry, context) {
+    const [weight,,,,tag] = entry;
+    if (!tag) return weight;
+    const active = {
+        counter: context.counter,
+        attack: context.attack,
+        possession: context.possession,
+        press: context.press,
+        late: context.late && context.trailing,
+        protect: context.late && context.leading
+    }[tag];
+    return active ? weight * 3 : (tag === 'late' || tag === 'protect' ? 0 : weight * 0.35);
+}
+function pickLiveSceneIndex(context, recent, draw) {
+    const excluded = new Set(recent || []);
+    let pool = ACTION_LIB.map((entry,i)=>({i,w:excluded.has(i)?0:liveSceneWeight(entry,context)}));
+    let total = pool.reduce((sum,p)=>sum+p.w,0);
+    if (!total) {pool=ACTION_LIB.map((entry,i)=>({i,w:liveSceneWeight(entry,context)}));total=pool.reduce((sum,p)=>sum+p.w,0);}
+    let roll = Math.max(0,Math.min(0.999999999,draw))*total;
+    for(const p of pool){if(p.w<=0)continue;roll-=p.w;if(roll<0)return p.i;}
+    return pool.find(p=>p.w>0).i;
+}
 
 // Kurzname eines Vereins für den Ticker ("Borussia Dortmund" -> "Dortmund")
 function getTickerShortName(name) {
@@ -1329,14 +1413,22 @@ function buildActionTickerEntry(minLabel, um, hStr, aStr) {
     const attXI = getLiveSideXI(attId);
     const defXI = getLiveSideXI(defId);
     if (attXI.outfield.length < 2 || defXI.all.length === 0) return;
-    // nicht dieselbe Szene zweimal hintereinander
-    let idx, guard = 0;
-    const tot = ACTION_LIB.reduce((s, x) => s + x[0], 0);
-    do {
-        let r = Math.random() * tot;
-        idx = 0;
-        for (let i = 0; i < ACTION_LIB.length; i++) { r -= ACTION_LIB[i][0]; if (r <= 0) { idx = i; break; } }
-    } while (idx === st.lastActionIdx && guard++ < 6);
+    const mine = attId === uid;
+    const mentality = GameState.tactics.mentality || 'normal';
+    const style = mine ? null : getAiCoachStyleInfo(attId);
+    const mood = mine ? (['offensive','all_out'].includes(mentality)?1:['defensive','ultra_def'].includes(mentality)?-1:0) : (st.aiTac?.mood || 0);
+    const lead = homeAttacks ? um.homeGoals-um.awayGoals : um.awayGoals-um.homeGoals;
+    const context = {
+        counter: mood < 0 || style?.key === 'konter',
+        attack: mood > 0 || style?.key === 'offensiv',
+        possession: (homeAttacks?st.stats.homePossession:100-st.stats.homePossession)>=55 || style?.key === 'ballbesitz',
+        press: mine && getPressing()==='high',
+        late: st.minute >= (st.etStage?110:75),
+        trailing: lead < 0, leading: lead > 0
+    };
+    const recent = st.recentActionIndices || [];
+    const idx = pickLiveSceneIndex(context,recent,Math.random());
+    st.recentActionIndices = [...recent,idx].slice(-3);
     st.lastActionIdx = idx;
     const [, kind, big, fn] = ACTION_LIB[idx];
     let a = pickAttackerName(attXI);
@@ -1517,9 +1609,8 @@ function tickLiveMatchday(silentRender = false) {
         const targetPoss = Math.max(30, Math.min(70, Math.round(50 + diff * 6 + (userIsHome ? -possShift : possShift) + (Math.random() * 4 - 2))));
         liveMatchState.stats.homePossession = Math.round((liveMatchState.stats.homePossession * 4 + targetPoss) / 5);
 
-        const goalFactor = wx.goalMult * getMentalityGoalMult();
-
-        const rates = getGoalRates(diff);
+        const goalFactor = wx.goalMult;
+        const rates = getTacticalGoalRates(diff, um.homeId, um.awayId);
         // Rote Karte gegen den Gegner: er wird schwächer, du stärker
         const oppRedMult = (liveMatchState.oppReds || 0) > 0 ? { own: 1 + 0.18 * liveMatchState.oppReds, opp: Math.pow(0.82, liveMatchState.oppReds) } : { own: 1, opp: 1 };
         const userHome = um.homeId === GameState.activeClubId;
@@ -1530,9 +1621,10 @@ function tickLiveMatchday(silentRender = false) {
         const pAwayGoal = Math.max(0.003, Math.min(0.063, (rates.la * goalFactor * aiM.away * tm.away * (userHome ? oppRedMult.opp : oppRedMult.own * stdMult)) / 90));
 
         let highlightOccurred = false;
+        const goalDraw = Math.random();
 
         // Tor Heim
-        if (Math.random() < pHomeGoal) {
+        if (goalDraw < pHomeGoal) {
             um.homeGoals++;
             liveMatchState.stats.homeShots++;
             const gv = buildGoalVariant(um.homeId, userIsHome, um, minLabel);
@@ -1556,7 +1648,7 @@ function tickLiveMatchday(silentRender = false) {
         }
 
         // Tor Gast
-        if (!highlightOccurred && Math.random() < pAwayGoal) {
+        if (!highlightOccurred && goalDraw < pHomeGoal + pAwayGoal) {
             um.awayGoals++;
             liveMatchState.stats.awayShots++;
             const gv = buildGoalVariant(um.awayId, !userIsHome, um, minLabel);
