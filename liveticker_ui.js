@@ -66,8 +66,8 @@ function updateLiveClockOnly() {
     pill.className = 'live-minute-pill ' + c.pillClass;
     const sc = vp.querySelector('.live-score-digits');
     if (sc && st.userMatch) sc.textContent = `${st.userMatch.homeGoals} : ${st.userMatch.awayGoals}`;
-    const mps = vp.querySelector('#mini-pitch-slot');            // v1.33: Mini-Spielfeld & Druckleiste jede Minute
-    if (mps && st.userMatch) mps.innerHTML = buildLiveMiniPitchHtml(st);
+    const mps = vp.querySelector('#live-pressure-slot');            // v1.33: Kompakte Druckleiste jede Minute
+    if (mps && st.userMatch) mps.innerHTML = buildLivePressureHtml(st);
 }
 
 function renderLiveAfterTick(logBefore) {
@@ -121,7 +121,7 @@ function renderLiveTickerView(viewport) {
                     <span>📅 ${formatGameDate(st.dateISO, true)}</span>
                     <span>${getWeather(um.weather).icon} ${getWeather(um.weather).label}</span>
                 </div>
-                <div id="mini-pitch-slot">${buildLiveMiniPitchHtml(st)}</div>
+                <div id="live-pressure-slot">${buildLivePressureHtml(st)}</div>
             ` : ''}
             ${st.userCancelled ? `
                 <div style="background:#4a0d0d; border:1px solid #ff6b6b; padding:6px; margin-top:4px; font-size:0.70rem;">

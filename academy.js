@@ -45,7 +45,30 @@ function ensureScouting() {
     if (!Array.isArray(s.jobs)) s.jobs = [];
     if (!s.reports || typeof s.reports !== 'object') s.reports = {};
     if (!Array.isArray(s.results)) s.results = [];
+    if (!s.shortlists || typeof s.shortlists!=='object' || Array.isArray(s.shortlists)) s.shortlists={};
     return s;
+}
+// v1.49: Merkliste je betreutem Verein, alte Spielstände erhalten leere Listen.
+function getScoutShortlist() {
+    const s=ensureScouting(),uid=GameState.activeClubId;
+    if(!Array.isArray(s.shortlists[uid]))s.shortlists[uid]=[];
+    const valid=new Set(GameState.players.filter(p=>p.clubId!==uid&&!p.virtual).map(p=>p.id));
+    s.shortlists[uid]=[...new Set(s.shortlists[uid])].filter(id=>valid.has(id)).slice(0,30);
+    return s.shortlists[uid];
+}
+function toggleScoutShortlist(pid) {
+    const list=getScoutShortlist(),i=list.indexOf(pid);
+    if(i>=0){list.splice(i,1);return true;}
+    const p=GameState.players.find(x=>x.id===pid);
+    if(!p||p.clubId===GameState.activeClubId||p.virtual||list.length>=30)return false;
+    list.push(pid);return true;
+}
+function scoutSquadFit(p,squad=getClubPlayers()) {
+    const group=POS_GROUP_OF[p.pos]||'MID',need=GROUP_STARTERS[group]||2;
+    const groupPlayers=squad.filter(x=>(POS_GROUP_OF[x.pos]||'MID')===group).sort((a,b)=>b.rating-a.rating);
+    const bar=groupPlayers[need-1]?.rating;
+    const missing=Math.max(0,need+1-groupPlayers.length);
+    return Math.max(-1,Math.min(1.5,(bar===undefined?0.5:(p.rating-bar)*0.35)+missing*0.35));
 }
 // Wissensstand über einen Spieler: 0 unbekannt • 1 beobachtet • 2 gescoutet • 3 genau (eigene/ehemalige Spieler)
 function getScoutLevel(p) {
@@ -162,6 +185,7 @@ function buildScoutReport(p) {
     else if (tierMe < tierHim || avgMe > avgHim + 0.3) will = 'würde gern zu einem größeren Verein wechseln';
     else if (tierMe > tierHim || avgMe < avgHim - 0.4) will = 'Wechsel wäre ein Rückschritt – schwer zu überzeugen';
     const fee = calculateTransferFee(p);
+    const outlook=getTransferOutlook(p,uid),priority=getTransferPriority(p);
     return {
         date: GameState.meta.currentDate || null,
         lines: [
@@ -169,6 +193,8 @@ function buildScoutReport(p) {
             `${trait.icon || '🙂'} Charakter: ${trait.label || 'normal'}${trait.desc ? ' – ' + trait.desc : ''}`,
             `🧩 Rolle bei uns: ${fit}`,
             `🤝 Wechselbereitschaft: ${will}`,
+            `🎯 Wechselpriorität: ${priority.label} • ${outlook.playtime>0?'gute Chancen auf Einsatzzeiten':outlook.playtime<0?'starke Konkurrenz auf der Position':'offene Rollenverteilung'}`,
+            `💼 Budget: ${getSigningTotalCost(fee,0)<=club.budget?'Ablöse inkl. Beraterhonorar derzeit finanzierbar':'Ablöse inkl. Beraterhonorar über aktuellem Budget'} (Gehalt separat)`,
             `💶 Gehaltsforderung ca. ${formatMoneyShort(calculateExpectedSalary(p))}/J.${fee > 0 ? ` • Ablöse ca. ${formatMoneyShort(fee)}` : ''}`
         ],
         rec: p.rating > starterBar + 0.1 || (pe.hi > starterBar + 0.4 && (p.age || 25) <= 22) ? 'Empfehlung: verpflichten' : (getPlayerTrait(p) === 'lazy' || getPlayerTrait(p) === 'diva' ? 'Vorsicht: schwieriger Charakter' : 'Beobachten')
@@ -179,7 +205,7 @@ function runScoutSearch(job) {
     const c = job.crit;
     const uid = GameState.activeClubId;
     const q = scoutQuality();
-    const cands = [];
+    const cands = [],squad=getClubPlayers(uid);
     GameState.players.forEach(p => {
         if (!p.clubId || p.clubId === uid || p.virtual || p.pendingMove || p.loanFrom) return;
         if (c.pos !== 'ALL' && p.pos !== c.pos) return;
@@ -192,7 +218,7 @@ function runScoutSearch(job) {
         const fee = calculateTransferFee(p);
         if (c.maxFee > 0 && fee > c.maxFee) return;
         // Bewertung: echtes Potenzial + aktuelle Stärke – je schlechter der Scout, desto mehr Zufall
-        const score = getPotential(p) * 0.65 + p.rating * 0.35 + gaussRandom() * (0.55 - q * 0.08) - fee / 60000000;
+        const score = getPotential(p) * 0.55 + p.rating * 0.35 + scoutSquadFit(p,squad)*0.35 + gaussRandom() * (0.55 - q * 0.08) - fee / 60000000;
         cands.push({ p, score, fee });
     });
     cands.sort((a, b) => b.score - a.score);
@@ -247,6 +273,7 @@ function buildScoutingTabHtml() {
             <td>${fee ? formatMoneyShort(fee) : 'FREI'}</td></tr>`;
     };
     const latest = s.results.slice(0, 4);
+    const shortlist=getScoutShortlist().map(id=>GameState.players.find(p=>p.id===id)).filter(Boolean);
     const reported = Object.keys(s.reports).map(id => GameState.players.find(p => p.id === id)).filter(p => p && p.clubId !== GameState.activeClubId).slice(-10).reverse();
     return `
         <div class="bmh-box" style="padding:8px;">
@@ -266,6 +293,8 @@ function buildScoutingTabHtml() {
             ${s.jobs.length ? `<div style="margin-top:6px; font-size:0.66rem;"><strong>⏳ LAUFENDE AUFTRÄGE</strong>${s.jobs.map(j => `<div class="wp-rot">${j.type === 'player' ? `👤 ${escHtml(j.name)}` : `🎯 ${escHtml(describeScoutCrit(j.crit))}`} • fertig am ${formatGameDate(j.doneISO)}</div>`).join('')}</div>` : ''}
         </div>
         ${UI.viewedPlayerId && GameState.players.some(p => p.id === UI.viewedPlayerId) ? buildOtherPlayerCardHtml(GameState.players.find(p => p.id === UI.viewedPlayerId)) : ''}
+        <div class="bmh-box" style="padding:6px;"><strong style="font-size:0.72rem;">⭐ MERKLISTE (${shortlist.length}/30)</strong>
+        ${shortlist.length?shortlist.map(p=>`<div class="fixture-row" style="font-size:0.68rem;gap:4px;"><button type="button" class="mini-action-btn scout-short-open" data-pid="${escAttr(p.id)}" style="flex:1;text-align:left;">${escHtml(p.name)} • ${p.pos} • ${p.rating.toFixed(1)}</button><button type="button" class="mini-action-btn btn-scout-shortlist" data-pid="${escAttr(p.id)}" style="width:auto;">✕</button></div>`).join(''):'<p style="font-size:0.66rem;">Merke interessante Spieler auf ihrer Spielerkarte.</p>'}</div>
         ${latest.map(r => {
             const ps = r.ids.map(id => GameState.players.find(p => p.id === id)).filter(Boolean);
             return `<div class="bmh-box" style="padding:6px;">
@@ -290,6 +319,7 @@ function bindScoutingTab(viewport, rerender) {
         rerender();
         document.getElementById('main-viewport').scrollTop = 0;
     }));
+    viewport.querySelectorAll('.scout-short-open').forEach(btn=>btn.addEventListener('click',()=>{UI.viewedPlayerId=btn.dataset.pid;rerender();}));
     bindOtherPlayerCard(viewport, rerender);
 }
 
@@ -303,6 +333,7 @@ function buildScoutCardBlockHtml(p) {
     const traitLine = lvl >= 2 ? '' : '<br><span style="font-size:0.62rem;">Charakter: ❔ unbekannt – erst ein Scout-Bericht zeigt, wie der Spieler tickt.</span>';
     return `<div class="pc-trait scout-block">
         <strong>🔭 Wissensstand: ${SCOUT_LEVEL_LABEL[lvl]}</strong>${traitLine}
+        <button type="button" class="bmh-btn small-btn btn-scout-shortlist" data-pid="${escAttr(p.id)}" style="width:100%;margin-top:4px;">${getScoutShortlist().includes(p.id)?'★ VON MERKLISTE ENTFERNEN':'☆ AUF MERKLISTE'}</button>
         ${rep ? `<div style="font-size:0.64rem; margin-top:3px; line-height:1.4;">${rep.lines.map(l => escHtml(l)).join('<br>')}<br><strong>➡️ ${escHtml(rep.rec)}</strong> <span style="color:#666;">(${rep.date ? formatGameDate(rep.date) : ''})</span></div>` : ''}
         ${lvl < 2 ? (running ? `<p style="font-size:0.64rem; margin-top:3px;">⏳ Scout ist unterwegs – Bericht am ${formatGameDate(running.doneISO)}.</p>` : `<button type="button" class="bmh-btn small-btn btn-scout-player" data-pid="${p.id}" style="width:100%; margin-top:4px;">🔭 BEOBACHTEN LASSEN (${formatMoneyShort(scoutPlayerCost(p))}, ca. ${scoutPlayerDays(p)} Tage)</button>`) : ''}
     </div>`;

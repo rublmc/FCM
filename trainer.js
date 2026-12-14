@@ -385,6 +385,7 @@ function renderTrainerView(viewport) {
         showPendingCelebration();
     }));
     if (UI.trainerSubTab === 'contract') bindCoachTabEvents(viewport, rerender);
+    if (UI.trainerSubTab === 'world') viewport.querySelectorAll('[data-board-meeting]').forEach(b=>b.addEventListener('click',()=>{if(startBoardMeeting(b.dataset.boardMeeting))rerender();}));
     if (UI.trainerSubTab === 'world') viewport.querySelectorAll('[data-team-choice]').forEach(b=>b.addEventListener('click',()=>{resolveCareerTeamDecision(b.dataset.teamChoice);rerender();}));
     if (UI.trainerSubTab === 'market') {
         const offers=getCareerContractOffers();
@@ -449,7 +450,7 @@ function getCareerMarketCandidates(profile = careerProfile(ensureCareerInitializ
         const pressure = rank>=0 && order.length>1 ? rank/(order.length-1) : .5;
         const local = getLeagueCountry(club.leagueId)===country;
         const variation = (hashSeed32(season+':market:'+club.id)%100)/100;
-        const score = Math.round(Math.max(0,Math.min(100, 34+profile.rep*.45+pressure*12-gap*12+(local?7:0)+variation*6)));
+        const score = Math.round(Math.max(0,Math.min(100, 34+profile.rep*.45+pressure*12-gap*12+(local?7:0)+variation*6+Math.max(-5,Math.min(5,(profile.rep-getClubReputation(club.id))*.12)))));
         if (score<48) continue;
         candidates.push({clubId:club.id,name:club.name,league:GameState.leagues[club.leagueId].name,score,reason:pressure>.7?'Sportlicher Neustart denkbar':gap>.2?'Ambitionierter nächster Schritt':'Passendes sportliches Profil'});
     }

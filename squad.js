@@ -187,6 +187,7 @@ function computePlayerReservation(player, kind) {
         const myAvg = getClubAverageRating(GameState.activeClubId);
         if (player.rating > myAvg + 0.8) r += 0.06;
         if (player.clubId === 'free') r -= 0.03;
+        r += getTransferOutlook(player).adjustment; // v1.49: sportliche Perspektive und Bindung
         if ((player.talkPrepUntil || -1) >= (GameState.meta.tick || 0)) r -= 0.05;     // v1.29: Transfergespräch (Termin)
     }
     if (hasTrait(player, 'diva')) r += 0.05;
@@ -1175,6 +1176,7 @@ function buildPlayerCardHtml(p) {
             ${buildPositionsHtml(p, true)}
             ${buildSkillsHtml(p, true)}
             ${buildMotivationCardHtml(p)}
+            ${buildPlayerTalkHtml(p)}
             ${p.lifeEvent ? `<div class="pc-trait" style="background:${p.lifeEvent.mot >= 0 ? 'var(--ib-mint)' : '#ffe3e3'};"><strong>${p.lifeEvent.icon} Privat:</strong> ${p.name} ${p.lifeEvent.title}${p.lifeEvent.date ? ` (${formatGameDate(p.lifeEvent.date)})` : ''} • Motivation ${p.lifeEvent.mot > 0 ? '+' : ''}${p.lifeEvent.mot}%</div>` : ''}
             <div class="pc-grid">
                 <div class="pc-cell"><span>LÄNDERSPIELE</span><strong>${natFlagHtml(p, 10)} ${p.caps || 0}</strong><em>${p.intlGoals || 0} Tore${isPlayerCalledUp(p) ? ' • 🌍 nominiert' : ''}</em></div>
@@ -1230,6 +1232,7 @@ function buildPlayerCardHtml(p) {
 }
 
 function bindPlayerCard(viewport, p, rerender) {
+    bindPlayerTalk(viewport,p,rerender);
     bindLoanButtons(viewport, rerender);
     const loanOutBtn = document.getElementById('btn-card-loanout');
     if (loanOutBtn) loanOutBtn.addEventListener('click', () => {

@@ -9,6 +9,7 @@ function ensureAllSchedulesInitialized(forceRegenerate = false) {
         ensureLeagueSchedule(leagueId, forceRegenerate);
         ensureScheduleDates(leagueId);
     });
+    ensureAiCoachWorld();
 }
 
 function ensureLeagueSchedule(leagueId, forceRegenerate = false) {
@@ -280,6 +281,8 @@ function userFormationMatchupBonus() {
 // ==========================================
 function getAiCoachStyle(clubId) {
     if (!clubId || clubId === GameState.activeClubId) return null;
+    const coach=getAiCareerCoach(clubId);
+    if(coach&&AI_COACH_STYLES[coach.style])return coach.style;
     const keys = Object.keys(AI_COACH_STYLES);
     // Ein Trainerwechsel (neue Saison) kann die Philosophie ändern – etwa jeder fünfte Verein pro Saison
     const season = GameState.meta.season || '';
@@ -646,6 +649,7 @@ function finishSeasonAndAdvanceInner() {
     // v1.26: Auf-/Abstieg inkl. Play-offs jetzt vorab berechnen (die Wechsel selbst folgen weiter unten)
     ensureCareerSeasonExpectation();
     const plan = planPromotionRelegation();
+    reviewAiCoachSeason(plan,nextSeasonLabel);
     const hasChampPlayoff = typeof getLeagueRule(club.leagueId, 'champPlayoff') === 'number';
     const champWin = plan.champions.find(c => c.clubId === club.id) || null;
     const titles = [];

@@ -261,36 +261,18 @@ function liveSceneRecord(kind, side) {
     mp.mom = clampNum(mp.mom + (mine ? 1 : -1) * (kind === 'goal' ? 35 : 18), -100, 100);
 }
 
-function buildLiveMiniPitchHtml(st) {
+function buildLivePressureHtml(st) {
     if (!st || !st.userMatch || st.phase === 'PREMATCH') return '';
     const mp = ensureLiveMp(st);
     const um = st.userMatch;
     const userHome = um.homeId === GameState.activeClubId;
     const myName = userHome ? um.homeName : um.awayName, oppName = userHome ? um.awayName : um.homeName;
-    const fresh = mp.scene && (st.minute - mp.scene.minute) <= 2;
-    const bx = fresh ? mp.scene.pts[mp.scene.pts.length - 1][0] : clampNum(50 + mp.mom * 0.42, 8, 92);
-    const by = fresh ? mp.scene.pts[mp.scene.pts.length - 1][1] : mp.ballY;
-    const path = fresh ? `<polyline points="${mp.scene.pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="${mp.scene.mine ? '#ffe066' : '#ff8787'}" stroke-width="1.2" stroke-dasharray="2.5,1.5" marker-end="url(#mpArrow)"/>` : '';
-    const label = fresh ? `<text x="${mp.scene.mine ? 72 : 28}" y="9" text-anchor="middle" font-size="6.5" font-weight="bold" fill="${mp.scene.mine ? '#ffe066' : '#ff8787'}">${mp.scene.kind === 'goal' ? 'TOR!' : 'CHANCE'}</text>` : '';
     const momPct = Math.round(50 + mp.mom / 2);
     const rel = getUserAbsStamina();
     const press = PRESSING_LEVELS[getPressing()];
     return `
         <div class="mini-pitch-wrap">
             ${buildGoalFlashHtml(st)}
-            <svg class="mini-pitch" viewBox="0 0 100 60" preserveAspectRatio="none" aria-label="Mini-Spielfeld">
-                <defs><marker id="mpArrow" markerWidth="5" markerHeight="5" refX="3" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5 z" fill="${fresh && !mp.scene.mine ? '#ff8787' : '#ffe066'}"/></marker></defs>
-                <rect x="0" y="0" width="100" height="60" fill="#2f7d3c"/>
-                ${[0, 1, 2, 3, 4].map(i => `<rect x="${i * 20}" y="0" width="10" height="60" fill="#348a42"/>`).join('')}
-                <rect x="1" y="1" width="98" height="58" fill="none" stroke="#e9f5ea" stroke-width="0.6"/>
-                <line x1="50" y1="1" x2="50" y2="59" stroke="#e9f5ea" stroke-width="0.6"/>
-                <circle cx="50" cy="30" r="7" fill="none" stroke="#e9f5ea" stroke-width="0.6"/>
-                <rect x="1" y="18" width="13" height="24" fill="none" stroke="#e9f5ea" stroke-width="0.6"/>
-                <rect x="86" y="18" width="13" height="24" fill="none" stroke="#e9f5ea" stroke-width="0.6"/>
-                <rect x="0" y="26" width="1.5" height="8" fill="#fff"/><rect x="98.5" y="26" width="1.5" height="8" fill="#fff"/>
-                ${path}${label}
-                <circle cx="${bx.toFixed(1)}" cy="${(by * 0.6).toFixed(1)}" r="1.9" fill="#fff" stroke="#111" stroke-width="0.4"/>
-            </svg>
             <div class="mini-pitch-names"><span>${escHtml(getTickerShortName(myName))} ➜</span><span>⬅ ${escHtml(getTickerShortName(oppName))}</span></div>
             <div class="mom-bar" title="Wer drückt gerade?"><i style="width:${momPct}%;"></i></div>
             <div class="mini-pitch-info"><span>DRUCK ${momPct >= 58 ? '➡️ ' + escHtml(getTickerShortName(myName)) : (momPct <= 42 ? '⬅️ ' + escHtml(getTickerShortName(oppName)) : '⚖️ offen')}</span><span>${press.icon} ${press.short} • 🔋 Ø ${Math.round(rel)} %</span></div>

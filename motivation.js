@@ -88,7 +88,7 @@ function currentMotivationFloat(p) {
 }
 
 // ---------- Zielmotivation ----------
-function getMotivationTarget(p, roles = null) {
+function getMotivationTarget(p, roles = null, climate = null) {
     const rinfo = roles || getSquadRoleInfo();
     const r = rinfo.get(p.id) || { role: 'backup', expected: 0.05 };
     const tick = GameState.meta.tick || 0;
@@ -133,6 +133,9 @@ function getMotivationTarget(p, roles = null) {
     const seasonEnd = getCurrentSeasonEndYear();
     const ct = (p.contractUntil || seasonEnd + 1) <= seasonEnd ? -3 : 0;
     factors.push({ k: 'contract', label: ct ? 'Vertrag läuft aus – Zukunft ungewiss' : 'Vertrag gesichert', d: ct });
+    // Klima beeinflusst den Zielwert moderat, nicht die Spielstärke direkt.
+    const cf=getDressingRoomTargetFactor(climate||getDressingRoomClimate());
+    factors.push({k:'climate',label:cf<0?'Angespannte Kabine':cf>0?'Gutes Kabinenklima':'Neutrales Kabinenklima',d:cf});
     const sum = factors.reduce((s, f) => s + f.d, 0);
     return { target: motClamp(MOT_BASE + sum, 30, 95), factors, role: r.role, expected: r.expected, ema, gap, ptFactor: pt };
 }
@@ -169,8 +172,9 @@ function updateMotivationWeekly() {
     if (squad.length === 0) return;
     const roles = getSquadRoleInfo(squad);
     const tick = GameState.meta.tick || 0;
+    const climate=getDressingRoomClimate(squad);
     squad.forEach(p => {
-        const t = getMotivationTarget(p, roles);
+        const t = getMotivationTarget(p, roles,climate);
         const cur = currentMotivationFloat(p);
         adjustPlayerMotivation(p, (t.target - cur) * MOT_DECAY);
         // Unzufriedenheit wegen Einsatzzeit verfolgen

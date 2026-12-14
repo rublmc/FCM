@@ -147,7 +147,7 @@ function updateFansAfterMatch(st, um, mode) {
     const won = um.winnerId ? um.winnerId === club.id : my > opp;
     const lost = um.winnerId ? um.winnerId !== club.id : my < opp;
     // Ergebnis -> Präsidium, Fans & Öffentlichkeit (erwartungsabhängig, siehe interview.js)
-    const compType = st && st.cupCtx && GameState.cups ? GameState.cups.comps[st.cupCtx.compId].type : null;
+    const compType = st?.cupCtx ? GameState.cups?.comps?.[st.cupCtx.compId]?.type||null : null;
     const rep = applyResultReputation(um, mode, compType, st);
     if (GameState.lastMatchReport) GameState.lastMatchReport.repDelta = rep;
     if (isHome && !um.neutral) {
@@ -452,6 +452,206 @@ function getLatestUnreadNewspaper() {
 // ==========================================
 // 7. INITIALISIERUNG
 // ==========================================
+// v1.49: persönliche Gespräche, begrenzt je Spieler und je Verein.
+const PLAYER_TALK_COOLDOWN=4;
+const PLAYER_TALK_WINDOW=4;
+const PLAYER_TALK_LIMIT=3;
+function getPlayerTalkHistory(){
+    const c=ensureChronicle();
+    if(!Array.isArray(c.playerTalks))c.playerTalks=[];
+    return c.playerTalks;
+}
+function playerTalkStatus(p){
+    if(!p||p.clubId!==GameState.activeClubId||p.pendingMove)return {ok:false,reason:'Spieler nicht verfügbar.'};
+    if(typeof liveMatchState!=='undefined'&&liveMatchState||GameState.natCtx)return {ok:false,reason:'Während eines Spiels nicht möglich.'};
+    const tick=Number(GameState.meta.tick)||0;
+    const history=getPlayerTalkHistory(),recent=history.filter(e=>e.tick>tick-PLAYER_TALK_WINDOW&&e.tick<=tick);
+    const last=history.find(e=>e.pid===p.id&&e.tick<=tick);
+    if(last&&tick-last.tick<PLAYER_TALK_COOLDOWN)return {ok:false,reason:'Nächstes Gespräch in '+(PLAYER_TALK_COOLDOWN-(tick-last.tick))+' Runden.',last};
+    if(recent.length>=PLAYER_TALK_LIMIT)return {ok:false,reason:'Gesprächsbudget ausgeschöpft (3 in 4 Runden).',last};
+    return {ok:true,left:PLAYER_TALK_LIMIT-recent.length,last};
+}
+function getPlayerTalkChoices(p){
+    const t=getMotivationTarget(p),trait=getPlayerTrait(p),unhappy=t.gap < -0.12&&!isPlayerUnavailable(p);
+    const current=currentMotivationFloat(p);
+    return [
+        {key:'listen',label:'Zuhören & unterstützen',delta:current<65?3:1,text:current<65?'Danke, dass du meine Situation ernst nimmst.':'Gut, dass wir im Austausch bleiben.'},
+        {key:'praise',label:'Leistung anerkennen',delta:(t.ema>=t.expected-0.1&&current>=60)?3:-1,text:(t.ema>=t.expected-0.1&&current>=60)?'Das Lob motiviert mich.':'Ich brauche eher eine ehrliche Perspektive als Lob.'},
+        {key:'role',label:'Rolle ehrlich besprechen',delta:unhappy?(trait==='pro'||trait==='loyal'?1:-2):2,text:unhappy?'Ich verstehe deine Sicht, will aber mehr spielen.':'Ich weiß, woran ich bin. Das hilft mir.'}
+    ];
+}
+function resolvePlayerTalk(pid,key){
+    const p=getClubPlayers().find(x=>x.id===pid);
+    const status=playerTalkStatus(p);
+    if(!status.ok)return {ok:false,reason:status.reason};
+    const choice=getPlayerTalkChoices(p).find(x=>x.key===key);
+    if(!choice)return {ok:false,reason:'Ungültiges Gespräch.'};
+    const before=currentMotivationFloat(p);
+    adjustPlayerMotivation(p,choice.delta);
+    const result={pid,key,tick:Number(GameState.meta.tick)||0,date:GameState.meta.currentDate||null,
+        delta:Math.round((currentMotivationFloat(p)-before)*100)/100,text:choice.text};
+    const history=getPlayerTalkHistory();history.unshift(result);if(history.length>80)history.length=80;
+    // Keine erfundenen Einsatzversprechen und kein sofortiges Löschen von Wechselwünschen.
+    return {ok:true,...result};
+}
+function buildPlayerTalkHtml(p){
+    const st=playerTalkStatus(p),last=st.last;
+    return `<div class="pc-trait"><strong>💬 PERSÖNLICHES GESPRÄCH</strong>
+    ${last?`<p style="font-size:0.66rem;">Letztes Gespräch: ${escHtml(last.text)} (${last.delta>0?'+':''}${last.delta} Motivation)</p>`:''}
+    ${st.ok?`<p style="font-size:0.66rem;">Noch ${st.left} Gespräche in diesem Zeitraum. Keine Einsatzgarantie.</p><div style="display:grid;gap:4px;">${getPlayerTalkChoices(p).map(c=>`<button type="button" class="bmh-btn small-btn btn-player-talk" data-choice="${c.key}">${escHtml(c.label)}</button>`).join('')}</div>`:`<p style="font-size:0.66rem;">${escHtml(st.reason)}</p>`}</div>`;
+}
+function bindPlayerTalk(viewport,p,rerender){
+    viewport.querySelectorAll('.btn-player-talk').forEach(b=>b.addEventListener('click',()=>{
+        const res=resolvePlayerTalk(p.id,b.dataset.choice);
+        if(!res.ok){setStatus(res.reason);rerender();return;}
+        saveGame();setStatus('💬 '+p.name+': '+res.text);rerender();
+    }));
+}
+
+// v1.49: Kabinenklima und Hierarchie ergänzen den bestehenden Kapitän.
+function getDressingRoomHierarchy(squad=getClubPlayers()) {
+    const cap=GameState.captain?.captainId,vice=GameState.captain?.viceId;
+    const eligible=squad.filter(p=>!p.pendingMove);
+    const ranked=eligible.slice().sort((a,b)=>captainCandidateScore(b)-captainCandidateScore(a)||String(a.id).localeCompare(String(b.id)));
+    const lead=ranked.filter(p=>!p.loanFrom);
+    const leaders=[...new Set([cap,vice,...lead.map(p=>p.id)])].filter(id=>eligible.some(p=>p.id===id)).slice(0,Math.min(3,eligible.length));
+    return eligible.map(p=>({p,role:p.id===cap?'captain':p.id===vice?'vice':leaders.includes(p.id)?'leader':(p.age||25)<=21?'talent':(p.age||25)>=29?'veteran':'member',influence:leaders.includes(p.id)?3:1}));
+}
+function getDressingRoomClimate(squad=getClubPlayers()){
+    const hierarchy=getDressingRoomHierarchy(squad);
+    const total=hierarchy.reduce((s,x)=>s+x.influence,0);
+    const mood=total?hierarchy.reduce((s,x)=>s+currentMotivationFloat(x.p)*x.influence,0)/total:78;
+    const unrest=hierarchy.filter(x=>x.p.wantsOut||(x.p.unhappyWeeks||0)>=3&&currentMotivationFloat(x.p)<55);
+    const score=Math.round(Math.max(0,Math.min(100,mood-Math.min(12,unrest.reduce((s,x)=>s+x.influence*2,0)))));
+    return {score,hierarchy,unrest,leaders:hierarchy.filter(x=>x.influence===3)};
+}
+function getDressingRoomTargetFactor(climate){
+    return Math.max(-3,Math.min(2,Math.round((climate.score-70)/12)));
+}
+function buildDressingRoomHtml(){
+    const d=getDressingRoomClimate(),names={captain:'Kapitän',vice:'Vizekapitän',leader:'Führungskreis',talent:'Talent',veteran:'Routinier',member:'Mannschaft'};
+    return `<div class="bmh-box" style="padding:8px;"><h3 style="font-size:.78rem;">🤝 KABINENHIERARCHIE</h3>
+    <p style="font-size:.7rem;">Klima: <strong>${d.score}%</strong> • ${d.unrest.length} unzufriedene Spieler • Motivation-Zielwert ${getDressingRoomTargetFactor(d)>=0?'+':''}${getDressingRoomTargetFactor(d)}</p>
+    <p style="font-size:.66rem;">Der Führungskreis hat größeres Gewicht. Die bestehende Kapitänswahl bleibt unverändert.</p>
+    ${d.hierarchy.slice().sort((a,b)=>b.influence-a.influence).map(x=>`<div class="fixture-row" style="font-size:.65rem;gap:4px;"><span style="flex:1;">${escHtml(x.p.name)}</span><strong>${names[x.role]}</strong><span>${Math.round(currentMotivationFloat(x.p))}%${d.unrest.includes(x)?' ⚠️':''}</span></div>`).join('')}</div>`;
+}
+
+// v1.49: Vereinsprofil basiert auf der simulierten Saisonerwartung und der eigenen Historie.
+function getClubIdentityProfile(){
+    const club=GameState.clubs[GameState.activeClubId];
+    if(!club)return null;
+    const c=ensureChronicle();
+    if(!c)return null;
+    // In der Vorbereitung die offizielle Saisonerwartung nicht vorzeitig festschreiben.
+    const existing=GameState.career?.expectation;
+    const exp=existing?.season===GameState.meta.season&&existing.clubId===club.id?existing:
+        GameState.meta.phase==='season'?ensureCareerSeasonExpectation():withClubIndex(()=>{
+            const ranked=Object.values(GameState.clubs).filter(x=>x.leagueId===club.leagueId)
+                .map(x=>({id:x.id,rating:getClubTop11Strength(x.id)}))
+                .sort((a,b)=>b.rating-a.rating||String(a.id).localeCompare(String(b.id)));
+            return {rank:Math.max(1,ranked.findIndex(x=>x.id===club.id)+1),size:ranked.length};
+        });
+    const tier=GameState.leagues[club.leagueId]?.tier||1;
+    const rank=exp?.rank||1,size=Math.max(1,exp?.size||1),frac=rank/size;
+    const key=frac<=.22?'ambition':frac>=.72?'survival':'stability';
+    const squad=getClubPlayers(),homegrown=squad.filter(p=>p.isYouthProduct).length;
+    const seasons=Array.isArray(c.seasons)?c.seasons.length:0;
+    return {key,label:{ambition:'Spitzenanspruch',survival:'Klassenerhalt',stability:'Solide Entwicklung'}[key],rank,size,tier,homegrown,seasons,fanSensitivity:key==='ambition'?1.12:key==='survival'?.90:1};
+}
+function getIdentityFanReaction(delta,profile,derby=false){
+    const multiplier=delta<0?(profile?.fanSensitivity||1):1;
+    return delta*multiplier*(derby?1.12:1);
+}
+function getBoardMeetingState(){
+    const c=ensureChronicle();
+    if(!c.boardMeetings||typeof c.boardMeetings!=='object')c.boardMeetings={active:null,history:[],lastTick:null};
+    const m=c.boardMeetings;
+    if(!Array.isArray(m.history))m.history=[];
+    return m;
+}
+function boardMeetingMatches(){
+    const uid=GameState.activeClubId,club=GameState.clubs[uid];
+    const out=[];
+    for(const md of GameState.schedule?.[club?.leagueId]?.matchdays||[]){
+        for(const m of md.matches||[]){
+            if(m.homeId!==uid&&m.awayId!==uid)continue;
+            if(!Number.isInteger(m.homeGoals)||!Number.isInteger(m.awayGoals)||m.homeGoals<0||m.awayGoals<0)continue;
+            const key=String(md.matchday)+':'+m.homeId+':'+m.awayId;
+            const h=m.homeId===uid,gf=h?m.homeGoals:m.awayGoals,ga=h?m.awayGoals:m.homeGoals;
+            out.push({key,points:gf>ga?3:gf===ga?1:0});
+        }
+    }
+    return out;
+}
+function getBoardMeetingOptions(){
+    const identity=getClubIdentityProfile(),club=GameState.clubs[GameState.activeClubId];
+    const target=identity?.key==='ambition'?6:identity?.key==='survival'?3:4;
+    const floor=Math.min(club.budget||0,Math.max(0,Math.round((club.budget||0)*.75)));
+    return [{key:'sport',target,label:'Sportlicher Kurs: '+target+' Punkte aus 3 neuen Ligaspielen'},
+        {key:'finance',target:floor,label:'Finanzkurs: Kontostand nach 4 Runden mindestens '+formatMoneyShort(floor)},
+        {key:'youth',target:180,label:'Nachwuchs fördern: 180 zusätzliche Saisonminuten für U21 im aktuellen Kader'}];
+}
+function startBoardMeeting(choice){
+    if(GameState.natCtx||liveMatchState||GameState.meta.phase!=='season')return false;
+    const m=getBoardMeetingState(),tick=Number(GameState.meta.tick)||0;
+    if(m.active||m.lastTick!==null&&tick-m.lastTick<8)return false;
+    const opt=getBoardMeetingOptions().find(o=>o.key===choice);
+    if(!opt)return false;
+    const youth=getClubPlayers().filter(p=>(p.age||25)<=21);
+    if(choice==='youth'&&!youth.length)return false;
+    m.active={choice,target:opt.target,label:opt.label,clubId:GameState.activeClubId,season:GameState.meta.season,tick,
+        seen:boardMeetingMatches().map(x=>x.key),youth:youth.map(p=>({id:p.id,minutes:p.seasonMinutes||0}))};
+    m.lastTick=tick;
+    addInbox('🤝','Präsidium: Kurs vereinbart',opt.label+'. Nach vier Runden wird die Zusage überprüft; der sportliche Kurs benötigt drei neue Ligaspiele, spätestens nach acht Runden.','board');
+    saveGame();return true;
+}
+function reviewBoardMeeting(){
+    if(GameState.natCtx||!GameState.clubs[GameState.activeClubId])return null;
+    const m=getBoardMeetingState(),a=m.active,tick=Number(GameState.meta.tick)||0;
+    if(!a)return null;
+    let value=null,success=null;
+    if(a.clubId!==GameState.activeClubId||a.season!==GameState.meta.season){
+        // Saisonwechsel: keine Bewertung mit zurückgesetzten Statistiken.
+    }else{
+        if(tick-a.tick<4)return null;
+        if(a.choice==='sport'){
+            const seen=new Set(a.seen),games=boardMeetingMatches().filter(x=>!seen.has(x.key));
+            if(games.length<3&&tick-a.tick<8)return null;
+            if(games.length>=3)value=games.slice(0,3).reduce((s,x)=>s+x.points,0);
+        }else if(a.choice==='finance')value=GameState.clubs[a.clubId].budget||0;
+        else if(a.choice==='youth'){
+            const players=new Map(getClubPlayers().map(p=>[p.id,p]));
+            value=a.youth.reduce((sum,y)=>sum+Math.max(0,(players.get(y.id)?.seasonMinutes??y.minutes)-y.minutes),0);
+        }
+        if(value!==null)success=value>=a.target;
+    }
+    const result={choice:a.choice,label:a.label,target:a.target,value,success,season:a.season,tick};
+    m.active=null;m.history.unshift(result);m.history=m.history.slice(0,12);
+    if(success!==null){
+        changeBoardMood(success?3:-3,success?'Präsidiumszusage erfüllt':'Präsidiumszusage verfehlt');
+        addInbox(success?'✅':'⚠️','Präsidium: Zwischenbilanz',a.label+'. Zusage '+(success?'erfüllt':'verfehlt')+'. Vertrauen '+(success?'+3':'−3')+'.','board');
+    }else addInbox('📋','Präsidium: Zwischenbilanz',a.label+'. Nicht bewertbar, keine Änderung des Vertrauens.','board');
+    if(success!==null){
+        const club=GameState.clubs[a.clubId],headline='Zwischenbilanz bei '+club.name;
+        const measured=a.choice==='finance'?formatMoneyShort(value):String(value)+(a.choice==='sport'?' Punkte':' Minuten');
+        const target=a.choice==='finance'?formatMoneyShort(a.target):String(a.target)+(a.choice==='sport'?' Punkte':' Minuten');
+        const body='Das Präsidium hat die vereinbarte Ausrichtung überprüft. Ziel: '+target+'. Erreicht: '+measured+'. Die Zusage wurde '+(success?'erfüllt':'verfehlt')+'.';
+        addInbox('🗞️','Sportpresse: '+headline,body,'newspaper',null,{type:'newspaper',paper:NEWSPAPER_NAMES[getLeagueCountry(club.leagueId)]||'SPORT-KURIER',kicker:'VEREINSBILANZ',headline:careerEscape(headline),body:careerEscape(body),quote:'Bericht aus der simulierten Fußballwelt.',price:'1,50 €'});
+    }
+    return result;
+}
+function buildBoardMeetingHtml(){
+    const p=getClubIdentityProfile(),m=getBoardMeetingState(),tick=Number(GameState.meta.tick)||0;
+    const available=!m.active&&(m.lastTick===null||tick-m.lastTick>=8)&&GameState.meta.phase==='season'&&!GameState.natCtx;
+    const last=m.history[0];
+    return `<div class="bmh-box" style="padding:8px;"><h3 style="font-size:.78rem;">🏛️ PRÄSIDIUM & VEREINSIDENTITÄT</h3>
+    <p style="font-size:.7rem;">Fan-Erwartung: <strong>${escHtml(p?.label||'–')}</strong> • Saisonerwartung Platz ${p?.rank||'–'}/${p?.size||'–'} • Eigengewächse: ${p?.homegrown||0} • dokumentierte Saisons: ${p?.seasons||0}</p>
+    <p style="font-size:.62rem;">Das Profil entsteht aus der Spielwelt; es behauptet keine echten historischen Vereinstraditionen. Derbys und hohe Ansprüche beeinflussen die Fanreaktion.</p>
+    <p style="font-size:.68rem;">${m.active?'Vereinbart: '+escHtml(m.active.label):available?'Lege einen überprüfbaren Kurs mit dem Präsidium fest.':'Keine neue Sitzung möglich – frühestens nach acht Runden in der Saison.'}</p>
+    ${available?getBoardMeetingOptions().map(o=>`<button type="button" class="bmh-btn small-btn" style="width:100%;margin:2px 0;" data-board-meeting="${o.key}" ${o.key==='youth'&&!getClubPlayers().some(p=>(p.age||25)<=21)?'disabled':''}>${escHtml(o.label)}</button>`).join(''):''}
+    ${last?`<p style="font-size:.66rem;">Letzte Bilanz: ${escHtml(last.label)} – ${last.success===null?'nicht bewertbar':last.success?'erfüllt':'verfehlt'}</p>`:''}</div>`;
+}
+
 function ensureLifeInitialized() {
     ensureFans();
     ensureSeasonEvents();
@@ -588,6 +788,6 @@ function buildCareerWorldHtml() {
     const d=getActiveCareerTeamDecision();
     const news=(GameState.inbox||[]).filter(m=>m.action?.type==='newspaper').slice(0,8);
     const decision=d?'<div class="bmh-box"><h3>⚠️ KABINENENTSCHEIDUNG</h3><p>'+d.players.map(p=>careerEscape(p.name)).join(', ')+' möchten mehr Einsatzzeit.</p><p style="font-size:.7rem">Einzelgespräche stärken die Motivation (+4). Eine klare Leistungsansage kann Musterprofis motivieren, belastet aber die Betroffenen (−1).</p><button class="bmh-btn" type="button" data-team-choice="talk">EINZELGESPRÄCHE</button> <button class="bmh-btn" type="button" data-team-choice="discipline">LEISTUNG EINFORDERN</button></div>':'<div class="bmh-box"><h3>KABINE</h3><p>Keine offene Mannschaftsentscheidung.</p></div>';
-    return decision+'<div class="bmh-box"><h3>SPORTPRESSE</h3><p>Nachrichten und ausdrücklich gekennzeichnete Gerüchte aus deiner simulierten Fußballwelt.</p></div>'+
+    return buildBoardMeetingHtml()+buildDressingRoomHtml()+decision+buildClubReputationHtml()+buildAiCoachWorldHtml()+'<div class="bmh-box"><h3>SPORTPRESSE</h3><p>Nachrichten und ausdrücklich gekennzeichnete Gerüchte aus deiner simulierten Fußballwelt.</p></div>'+
         (news.length?news.map(m=>'<div class="bmh-box">'+buildNewspaperHtml(m.action,m.date)+'</div>').join(''):'<div class="bmh-box">Noch keine Zeitungsberichte.</div>');
 }

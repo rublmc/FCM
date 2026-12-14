@@ -723,6 +723,7 @@ function applyResultReputation(um, mode, compType, st = null) {
     else if (rp.length >= 5 && rp.slice(-5).every(v => v === 0)) { b -= 1.0; f -= 1.2; notes.push('5 Spiele ohne Sieg'); }
     if (mode === 'cup' && um.winnerId && lost) { b -= 1.4; f -= 2.0; p -= 0.8; notes.push('Pokal-Aus'); }
     b = Math.round(b * 10) / 10;
+    f=getIdentityFanReaction(f,getClubIdentityProfile(),isDerby(uid,oppId));
     f = Math.round(f * 10) / 10;
     p = Math.round(p * 10) / 10;
     const tail = um.pens ? ' n. E.' : (um.et ? ' n. V.' : '');
@@ -737,6 +738,7 @@ function applyResultReputation(um, mode, compType, st = null) {
 // (ohne Dauer-Erfolge bzw. -Misserfolge verblasst die Stimmung)
 function driftBoardPressWeekly() {
     ensureBoardPress();
+    reviewBoardMeeting();
     const b = GameState.board, p = GameState.press;
     const db = (65 - b.mood) * 0.02;
     const dp = (60 - p.mood) * 0.03;

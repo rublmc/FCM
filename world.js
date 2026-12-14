@@ -695,3 +695,178 @@ addInbox('📰', 'Transfer-Ticker der Konkurrenz', `Sommerpause bei der Konkurre
     }
 }
 
+
+// ==========================================
+// v1.49 — Persistente, fiktive KI-Trainerkarrieren
+// ==========================================
+function aiCareerClubList(){
+    return Object.values(GameState.clubs).filter(c=>!c.reserve&&GameState.leagues[c.leagueId]&&!String(c.id).startsWith('NAT_')).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+}
+function aiCareerClamp(v,min,max){return Math.max(min,Math.min(max,v));}
+function aiCareerNewCoach(w,club,season){
+    const id='ai-coach-'+(++w.serial);
+    const seed=hashSeed32(id+':'+club.id+':'+season);
+    const first=['Alex','Daniel','Marco','Robin','Sam','Chris','Nico','Martin','Luca','Thomas','Jan','André'];
+    const last=['Berger','Keller','Winter','Meyer','Brandt','Voss','Weber','Stein','Fischer','Beck','König','Hofmann'];
+    const keys=Object.keys(AI_COACH_STYLES);
+    const coach={id,name:first[seed%first.length]+' '+last[Math.floor(seed/first.length)%last.length]+' ('+w.serial+')',
+        country:getLeagueCountry(club.leagueId),style:keys[seed%keys.length],rep:45+seed%16,
+        clubId:club.id,since:season,lastClub:null,history:[]};
+    w.coaches[id]=coach;w.jobs[club.id]=id;
+    return coach;
+}
+function ensureAiCoachWorld(){
+    if(GameState.natCtx||!GameState.activeClubId)return null;
+    const w=GameState.aiWorld||(GameState.aiWorld={serial:0,jobs:{},coaches:{},expect:{},season:null,news:[],lastReview:null});
+    const clubs=aiCareerClubList(),ids=new Set(clubs.map(c=>c.id)),uid=GameState.activeClubId,season=GameState.meta.season;
+    if(!w.reputation||typeof w.reputation!=='object')w.reputation={};
+    const missingRep=clubs.filter(c=>!Number.isFinite(w.reputation[c.id]?.value));
+    if(missingRep.length)withClubIndex(()=>{for(const c of missingRep)w.reputation[c.id]={value:clubReputationInitial(GameState.leagues[c.leagueId]?.tier||1,getClubTop11Strength(c.id)),history:[]};});
+    for(const [cid,id] of Object.entries(w.jobs)){
+        if(cid!==uid&&ids.has(cid)&&w.coaches[id]?.clubId===cid)continue;
+        if(w.coaches[id]?.clubId===cid){w.coaches[id].clubId=null;w.coaches[id].lastClub=cid;}
+        delete w.jobs[cid];
+    }
+    for(const club of clubs){
+        if(club.id===uid||w.jobs[club.id])continue;
+        aiCareerNewCoach(w,club,season);
+    }
+    if(w.season!==season||clubs.some(c=>!w.expect[c.id])){
+        const groups={};
+        for(const c of Object.values(GameState.clubs).filter(c=>GameState.leagues[c.leagueId]))(groups[c.leagueId]||(groups[c.leagueId]=[])).push(c);
+        const snapshot=withClubIndex(()=>Object.fromEntries(Object.values(groups).flatMap(cs=>{
+            const ordered=cs.map(c=>({id:c.id,rating:getClubTop11Strength(c.id)})).sort((a,b)=>b.rating-a.rating||String(a.id).localeCompare(String(b.id)));
+            return ordered.map((c,i)=>[c.id,{rank:i+1,size:ordered.length}]);
+        })));
+        if(w.season!==season)w.expect=snapshot;
+        else for(const [cid,x] of Object.entries(snapshot))if(!w.expect[cid])w.expect[cid]=x;
+        w.season=season;
+    }
+    return w;
+}
+function getAiCareerCoach(cid){
+    const w=GameState.aiWorld;
+    const p=w?.coaches?.[w.jobs?.[cid]];
+    return cid!==GameState.activeClubId&&p?.clubId===cid?p:null;
+}
+function aiCareerAssessment(rank,expected,size,promoted,relegated){
+    const diff=(expected-rank)/Math.max(1,size-1);
+    const performance=diff+(promoted?.22:0)-(relegated?.22:0);
+    return {delta:Math.round(aiCareerClamp(performance*15,-8,8)),
+        dismiss:performance<-.24&&(rank>size*.6||relegated),
+        successful:performance>.18||promoted};
+}
+function aiCareerRecordEvent(w,e){
+    w.news.unshift(e);w.news=w.news.slice(0,100);
+}
+function reviewAiCoachSeason(plan,nextSeason){
+    const w=ensureAiCoachWorld(),season=GameState.meta.season;
+    if(!w||w.lastReview===season)return [];
+    const clubs=aiCareerClubList().filter(c=>c.id!==GameState.activeClubId);
+    const promoted=new Set(plan?.promoted||[]),relegated=new Set(plan?.relegated||[]);
+    reviewClubReputations(w,plan);
+    const vacancies=[],events=[],successful=[];
+    const emit=e=>{events.push(e);aiCareerRecordEvent(w,e);};
+    for(const club of clubs){
+        const p=getAiCareerCoach(club.id);
+        const order=GameState.prevStandings?.[club.leagueId]||[],rank=order.indexOf(club.id)+1;
+        const exp=w.expect[club.id];
+        if(!p||rank<=0||!exp||order.length<2)continue;
+        const assessment=aiCareerAssessment(rank,exp.rank,Math.max(exp.size,order.length),promoted.has(club.id),relegated.has(club.id));
+        p.rep=aiCareerClamp(p.rep+assessment.delta,20,95);
+        p.history.unshift({season,clubId:club.id,rank,expected:exp.rank,size:order.length,rep:p.rep});p.history=p.history.slice(0,8);
+        if(assessment.dismiss){
+            delete w.jobs[club.id];p.clubId=null;p.lastClub=club.id;p.availableAfter=nextSeason;
+            vacancies.push(club);
+            emit({type:'dismissal',season,clubId:club.id,coachId:p.id,coach:p.name,rank,expected:exp.rank});
+        }else if(assessment.successful)successful.push({p,club,rank,expected:exp.rank});
+    }
+    // A successful coach can be recruited by a vacant, stronger club in the same country.
+    const filled=new Set(),moved=new Set();
+    const strength=withClubIndex(()=>Object.fromEntries(clubs.map(c=>[c.id,getClubTop11Strength(c.id)])));
+    const tier=c=>GameState.leagues[c.leagueId]?.tier||1;
+    const better=(a,b)=>tier(a)<tier(b)||tier(a)===tier(b)&&(strength[a.id]>strength[b.id]+.35||getClubReputation(a.id)>getClubReputation(b.id)+12);
+    for(const club of vacancies.slice().sort((a,b)=>tier(a)-tier(b)||strength[b.id]-strength[a.id])){
+        const candidate=successful.filter(x=>!moved.has(x.p.id)&&x.p.clubId===x.club.id&&getLeagueCountry(x.club.leagueId)===getLeagueCountry(club.leagueId)&&better(club,x.club))
+            .sort((a,b)=>b.p.rep-a.p.rep||String(a.p.id).localeCompare(String(b.p.id)))[0];
+        if(!candidate)continue;
+        const {p,club:from}=candidate;delete w.jobs[from.id];
+        p.clubId=club.id;p.lastClub=from.id;p.since=nextSeason;w.jobs[club.id]=p.id;
+        moved.add(p.id);filled.add(club.id);vacancies.push(from);
+        emit({type:'move',season,clubId:club.id,fromId:from.id,coachId:p.id,coach:p.name});
+    }
+    for(const club of vacancies){
+        if(filled.has(club.id)||w.jobs[club.id])continue;
+        // Never instantly rehire a just-dismissed coach at the same club.
+        const candidate=Object.values(w.coaches).filter(p=>!p.clubId&&p.lastClub!==club.id&&p.country===getLeagueCountry(club.leagueId)&&p.availableAfter!==nextSeason)
+            .sort((a,b)=>b.rep-a.rep||String(a.id).localeCompare(String(b.id)))[0];
+        const p=candidate||aiCareerNewCoach(w,club,nextSeason);
+        if(candidate){p.clubId=club.id;p.since=nextSeason;w.jobs[club.id]=p.id;}
+        emit({type:'hire',season,clubId:club.id,coachId:p.id,coach:p.name,fromId:p.lastClub||null});
+    }
+    const free=Object.values(w.coaches).filter(p=>!p.clubId).sort((a,b)=>b.rep-a.rep||String(a.id).localeCompare(String(b.id)));
+    for(const p of free.slice(clubs.length))delete w.coaches[p.id];
+    w.lastReview=season;
+    aiStrCache.clear();aiFormationPick.clear();
+    const local=events.filter(e=>getLeagueCountry(GameState.clubs[e.clubId]?.leagueId)===getLeagueCountry(GameState.clubs[GameState.activeClubId]?.leagueId));
+    if(GameState.clubs[GameState.activeClubId]&&local.length)addInbox('🗞️','Trainerkarussell '+season,local.slice(0,12).map(e=>e.coach+' – '+getAnyClubName(e.clubId)+': '+(e.type==='dismissal'?'entlassen (Platz '+e.rank+', Ziel '+e.expected+')':e.type==='move'?'wechselt von '+getAnyClubName(e.fromId):'übernimmt')).join('\n'),'press');
+    return events;
+}
+function buildAiCoachWorldHtml(){
+    const w=ensureAiCoachWorld();
+    if(!w)return '';
+    const own=GameState.clubs[GameState.activeClubId],local=aiCareerClubList().filter(c=>c.leagueId===own.leagueId&&c.id!==own.id);
+    const rows=local.map(c=>{const p=getAiCareerCoach(c.id);return p?`<div class="fixture-row" style="font-size:.65rem;"><span style="flex:1;"><strong>${escHtml(c.name)}</strong><br>${escHtml(p.name)} • seit ${escHtml(p.since)}</span><span>${escHtml(AI_COACH_STYLES[p.style]?.label||p.style)}<br>Ruf ${p.rep}/100</span></div>`:'';}).join('');
+    const news=w.news.slice(0,8).map(e=>`<p style="font-size:.66rem;">${escHtml(e.season)} • ${escHtml(e.coach)}: ${escHtml(getAnyClubName(e.clubId))} – ${e.type==='dismissal'?'entlassen':e.type==='move'?'Vereinswechsel':'verpflichtet'}</p>`).join('');
+    return `<div class="bmh-box" style="padding:8px;"><h3 style="font-size:.78rem;">🎓 KI-TRAINERKARRIEREN</h3><p style="font-size:.62rem;">Fiktive Trainerprofile der simulierten Fußballwelt. Trainer behalten ihre Philosophie auch bei einem Vereinswechsel.</p>${rows}<strong style="font-size:.7rem;">TRAINERKARUSSELL</strong>${news||'<p style="font-size:.66rem;">Noch keine Trainerwechsel.</p>'}</div>`;
+}
+
+ // v1.49: Ruf beruht auf langfristiger sportlicher Leistung; kein direktes Geld oder Stärke-Boost.
+function clubReputationInitial(tier,rating){
+    return Math.round(aiCareerClamp(50+(Number(rating)-6.5)*15-(Math.max(1,tier)-1)*8,20,85));
+}
+function getClubReputation(cid){
+    const value=GameState.aiWorld?.reputation?.[cid]?.value;
+    return Number.isFinite(value)?aiCareerClamp(value,15,95):50;
+}
+function clubReputationSeasonDelta(rank,size,expected,tier,promoted,relegated,champion,cupWins=0){
+    const share=1-(rank-1)/Math.max(1,size-1);
+    const surprise=(expected-rank)/Math.max(1,size-1);
+    return Math.round(aiCareerClamp((share-.5)*4+surprise*5+(promoted?4:0)-(relegated?5:0)+(champion?(tier===1?4:2):0)+Math.min(3,cupWins*2),-9,9));
+}
+function reviewClubReputations(w,plan){
+    const season=GameState.meta.season;
+    if(w.lastRepReview===season)return;
+    const promoted=new Set(plan?.promoted||[]),relegated=new Set(plan?.relegated||[]);
+    const champions=new Set((plan?.champions||[]).map(x=>x.clubId));
+    const cupWins={};
+    for(const c of Object.values(GameState.cups?.comps||{})){
+        if(c.winner&&(c.type==='euro'||c.type==='national'||c.id==='national'))cupWins[c.winner]=(cupWins[c.winner]||0)+1;
+    }
+    for(const c of aiCareerClubList()){
+        const order=GameState.prevStandings?.[c.leagueId]||[],rank=order.indexOf(c.id)+1;
+        const exp=w.expect[c.id],r=w.reputation[c.id];
+        if(rank<1||order.length<2||!r||!exp)continue;
+        const tier=GameState.leagues[c.leagueId]?.tier||1;
+        const champ=champions.has(c.id)||rank===1&&typeof getLeagueRule(c.leagueId,'champPlayoff')!=='number';
+        const before=r.value;
+        const raw=clubReputationSeasonDelta(rank,order.length,exp.rank,tier,promoted.has(c.id),relegated.has(c.id),champ,cupWins[c.id]||0);
+        // Long-term reputation is sticky, and lower tiers have a softer ceiling.
+        const ceiling=tier===1?95:tier===2?83:72;
+        const change=raw-(before>ceiling?Math.min(3,before-ceiling):0);
+        r.value=aiCareerClamp(before+change,15,95);
+        r.history.unshift({season,rank,tier,delta:r.value-before,value:r.value});
+        r.history=r.history.slice(0,10);
+    }
+    w.lastRepReview=season;
+}
+function buildClubReputationHtml(){
+    const w=ensureAiCoachWorld();
+    if(!w||!GameState.clubs[GameState.activeClubId])return '';
+    const own=GameState.clubs[GameState.activeClubId];
+    const list=aiCareerClubList().filter(c=>c.leagueId===own.leagueId).sort((a,b)=>getClubReputation(b.id)-getClubReputation(a.id)||String(a.id).localeCompare(String(b.id)));
+    const rising=aiCareerClubList().filter(c=>(w.reputation[c.id]?.history?.length||0)>=2).map(c=>({c,delta:w.reputation[c.id].history.slice(0,3).reduce((s,h)=>s+h.delta,0)})).filter(x=>x.delta>0).sort((a,b)=>b.delta-a.delta).slice(0,5);
+    return `<div class="bmh-box" style="padding:8px;"><h3 style="font-size:.78rem;">🌍 VEREINSREPUTATION</h3><p style="font-size:.66rem;">Ruf deines Vereins: <strong>${getClubReputation(own.id)}/100</strong>. Sportliche Erfolge und Aufstiege steigern langfristig die Attraktivität; Misserfolge kosten Ansehen.</p>
+    ${list.map(c=>`<div class="fixture-row" style="font-size:.65rem;"><span style="flex:1;">${escHtml(c.name)}</span><strong>${getClubReputation(c.id)}/100</strong></div>`).join('')}
+    <strong style="font-size:.7rem;">AUFSTREBENDE VEREINE (ALLE GELADENEN LIGEN)</strong>${rising.length?rising.map(x=>`<p style="font-size:.65rem;">${escHtml(x.c.name)}: +${x.delta} Rufpunkte</p>`).join(''):'<p style="font-size:.65rem;">Nach mindestens zwei Spielzeiten sichtbar.</p>'}</div>`;
+}
