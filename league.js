@@ -622,6 +622,7 @@ function finishSeasonAndAdvanceInner() {
     flushRemainingLeagueMatchdays();
     const seasonEnd = getCurrentSeasonEndYear();
     const finishedSeasonLabel = GameState.meta.season;
+    advanceYouthLeague(`${seasonEnd}-06-30`);
     // Abschlusstabellen & Pokalsieger für die Europapokal-Qualifikation merken
     GameState.prevStandings = {};
     Object.keys(GameState.leagues).forEach(lid => {

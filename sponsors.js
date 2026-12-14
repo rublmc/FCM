@@ -320,10 +320,10 @@ function ensureNamingOffers() {
 }
 
 const KIT_SHARE_STEPS = [
-    { value: 0.10, label: '10% Fanartikel-Beteiligung (+20% Fanartikel-Erlös)' },
-    { value: 0.15, label: '15% Fanartikel-Beteiligung (+30% Fanartikel-Erlös)' },
-    { value: 0.20, label: '20% Fanartikel-Beteiligung (+40% Fanartikel-Erlös)' },
-    { value: 0.25, label: '25% Fanartikel-Beteiligung (+50% Fanartikel-Erlös)' }
+    { value: 0.10, label: '10% Fanartikel-Erlösanteil (+20% Fanartikel-Erlös)' },
+    { value: 0.15, label: '15% Fanartikel-Erlösanteil (+30% Fanartikel-Erlös)' },
+    { value: 0.20, label: '20% Fanartikel-Erlösanteil (+40% Fanartikel-Erlös)' },
+    { value: 0.25, label: '25% Fanartikel-Erlösanteil (+50% Fanartikel-Erlös)' }
 ];
 
 function ensureClubStadiumInitialized() {
@@ -357,43 +357,54 @@ function ensureClubStadiumInitialized() {
     if (typeof club.stadium.baseCapacity !== 'number') club.stadium.baseCapacity = club.stadium.capacity;
 }
 
-// weatherKey: Wetter am Spieltag • compId: Pokal/Europapokal (mehr Nachfrage, höhere Preise)
-function calculateStadiumForecast(club, weatherKey = null, compId = null) {
-    ensureClubStadiumInitialized();
-    const st = club.stadium;
-    const league = GameState.leagues[club.leagueId];
-    const isTopTier = !league || (league.tier || 1) === 1;
-    const idealPrice = isTopTier ? 28 : 19;
-    const fanOcc = club.id === GameState.activeClubId ? getFanOccupancyBonus() : 0;
-    const priceDiff = (st.ticketPrice || idealPrice) - idealPrice;
-    const eventFanBoost = GameState.preseason?.fanBonus || 0;
+const SPONSOR_MATCH_SLOTS = ['main', 'boards', 'kit', 'naming'];
 
-    let occupancy = (isTopTier ? 0.88 : 0.76) + eventFanBoost + fanOcc;
-    if (st.roof) occupancy += 0.06;
-    if (st.vipLevel > 0) occupancy += st.vipLevel * 0.015;
-    occupancy -= priceDiff * 0.018;
-    if (weatherKey) occupancy += getWeather(weatherKey).crowd * (st.roof ? 0.4 : 1.0);
+function getSponsorDealForSeason(slot, seasonEnd = null) {
+    const deal = GameState.sponsors?.[slot];
+    if (!deal || seasonEnd === null || !deal.untilYear || deal.untilYear >= seasonEnd) return deal;
+    const renewal = deal.renewal;
+    return renewal?.untilYear >= seasonEnd ? { ...deal, ...renewal } : null;
+}
+
+function getSponsorMatchIncome(isHome, won, seasonEnd = null) {
+    return SPONSOR_MATCH_SLOTS.reduce((sum, slot) => {
+        if (!isHome && (slot === 'boards' || slot === 'naming')) return sum;
+        const deal = getSponsorDealForSeason(slot, seasonEnd);
+        return sum + (deal?.perMatch || 0) + (won ? (deal?.winBonus || 0) * won : 0);
+    }, 0);
+}
+
+// Die gleiche Nachfrageberechnung gilt für Stadionansicht, Planung und Heimspiele.
+function calculateStadiumForecast(club, weatherKey = null, compId = null, opponentId = null, demandFactor = 1) {
+    const st = club.stadium || {};
+    const tier = GameState.leagues[club.leagueId]?.tier || 1;
+    const idealPrice = getIdealTicketPrice(club);
+    const price = Math.max(10, Math.min(70, Number.isFinite(st.ticketPrice) ? st.ticketPrice : idealPrice));
+    const capacity = Math.max(0, st.capacity ?? 18000);
+    const standing = Math.max(0, Math.min(capacity, st.standing ?? Math.round(capacity * 0.35)));
+    const ownClub = club.id === GameState.activeClubId;
+    const fanOcc = ownClub ? getFanOccupancyBonus() + (GameState.preseason?.fanBonus || 0) : 0;
+    const opponent = GameState.clubs[opponentId];
+    const opposition = opponent ? Math.max(-0.06, Math.min(0.06,
+        (getClubAverageRating(opponent.id) - getClubAverageRating(club.id)) * 0.05)) : 0;
     const compBoost = { cl: 0.12, el: 0.06, ecl: 0.03, national: 0.05 }[compId] || 0;
-    occupancy += compBoost;
-    occupancy = Math.max(0.25, Math.min(1.0, occupancy));
-
-    const expectedStanding = Math.round((st.standing || 0) * occupancy);
-    const expectedSeated = Math.round((st.seated || 0) * occupancy);
+    const weather = weatherKey ? getWeather(weatherKey).crowd * (st.roof ? 0.4 : 1) : 0;
+    const baseDemand = (tier === 1 ? 0.86 : tier === 2 ? 0.74 : 0.68) +
+        fanOcc + opposition + compBoost + weather + (st.roof ? 0.04 : 0);
+    const priceRatio = price / idealPrice;
+    const occupancy = elasticity => Math.max(0.05, Math.min(1,
+        baseDemand * demandFactor * Math.pow(priceRatio, -elasticity)));
+    const expectedStanding = Math.round(standing * occupancy(1.7));
+    const expectedSeated = Math.round((capacity - standing) * occupancy(1.45));
     const totalVisitors = expectedStanding + expectedSeated;
-
-    const basePrice = (st.ticketPrice || 24) * ({ cl: 1.6, el: 1.3, ecl: 1.15, national: 1.1 }[compId] || 1);
+    const basePrice = price * ({ cl: 1.6, el: 1.3, ecl: 1.15, national: 1.1 }[compId] || 1);
     const vipMult = 1 + (st.vipLevel || 0) * 0.15;
-    const standingRev = expectedStanding * (basePrice * 0.65);
-    const seatedRev = expectedSeated * (basePrice * 1.30 * vipMult);
-    // Catering, Parken & Fanartikel am Spieltag
-    const cateringRev = totalVisitors * (isTopTier ? 9 : 6);
-    const totalMatchRevenue = Math.round(((standingRev + seatedRev + cateringRev) * getRevCalib(club.id)) / 1000) * 1000;
+    const standingRev = expectedStanding * basePrice * 0.65;
+    const seatedRev = expectedSeated * basePrice * 1.30 * vipMult;
+    const cateringRev = totalVisitors * (tier === 1 ? 9 : 6);
+    const totalMatchRevenue = roundTo((standingRev + seatedRev + cateringRev) * getRevCalib(club.id), 1000);
 
-    return {
-        occupancyPct: Math.round(occupancy * 100),
-        totalVisitors,
-        totalMatchRevenue
-    };
+    return { occupancyPct: capacity ? Math.round(totalVisitors / capacity * 100) : 0, totalVisitors, totalMatchRevenue };
 }
 
 // ==========================================
@@ -454,7 +465,7 @@ function renderSponsorsView(viewport) {
                         ${negoSelectHtml('nego-sp-demand', 'DEINE FORDERUNG', SPONSOR_DEMAND_STEPS, n.sel.demand ?? 1.0)}
                         ${negoSelectHtml('nego-sp-years', 'LAUFZEIT', yearOpts, n.sel.years ?? 2)}
                     </div>
-                    ${offer.slot === 'kit' ? `<div style="margin-top:6px;">${negoSelectHtml('nego-sp-share', 'FANARTIKEL-BETEILIGUNG', KIT_SHARE_STEPS, n.sel.share ?? 0.10)}</div>` : ''}`,
+                    ${offer.slot === 'kit' ? `<div style="margin-top:6px;">${negoSelectHtml('nego-sp-share', 'FANARTIKEL-ERLÖSANTEIL', KIT_SHARE_STEPS, n.sel.share ?? 0.10)}</div>` : ''}`,
                 submitLabel: 'FORDERUNG STELLEN',
                 successText: `Vertrag mit ${offer.name} unterschrieben!`,
                 abortText: `${offer.name} hat das Angebot zurückgezogen.`
@@ -481,7 +492,7 @@ function renderSponsorsView(viewport) {
                         <div class="sponsor-card-header"><strong>✅ ${activeDeal.name}</strong><span class="sponsor-tag">BIS ${activeDeal.untilYear}</span></div>
                         <p style="font-size:0.72rem; color:#333;">Branche: ${activeDeal.sector} (${activeDeal.years} J. Laufzeit)</p>
                         ${activeDeal.stadiumName ? `<p style="font-size:0.72rem;">🏟️ Stadionname: <strong>${escHtml(activeDeal.stadiumName)}</strong></p>` : ''}
-                        <p style="font-size:0.75rem; margin-top:4px;">Fixum: <strong>${formatMoneyShort(activeDeal.perMatch)}/${unitLabel}</strong> • Siegprämie: <strong>+${formatMoneyShort(activeDeal.winBonus)}</strong>${typeof activeDeal.share === 'number' ? ` • 👕 Fanartikel-Beteiligung <strong>${Math.round(activeDeal.share * 100)}%</strong>` : ''}${activeDeal.successBonus ? ` • 🏆 Erfolg +${formatMoneyShort(activeDeal.successBonus)}` : ''}</p>
+                        <p style="font-size:0.75rem; margin-top:4px;">Fixum: <strong>${formatMoneyShort(activeDeal.perMatch)}/${unitLabel}</strong> • Siegprämie: <strong>+${formatMoneyShort(activeDeal.winBonus)}</strong>${typeof activeDeal.share === 'number' ? ` • 👕 Fanartikel-Erlösanteil <strong>${Math.round(activeDeal.share * 100)}%</strong>` : ''}${activeDeal.successBonus ? ` • 🏆 Erfolg +${formatMoneyShort(activeDeal.successBonus)}` : ''}</p>
                         ${activeDeal.renewal ? `<p style="font-size:0.68rem; color:var(--ic-green); margin-top:3px;">🔁 Verlängert bis ${activeDeal.renewal.untilYear}: ${formatMoneyShort(activeDeal.renewal.perMatch)}/${unitLabel} ab nächster Saison</p>` : ''}
                         <div style="display:flex; gap:4px; margin-top:5px;">
                             ${activeDeal.untilYear <= seasonEnd && !activeDeal.renewal ? `<button type="button" class="bmh-btn primary small-btn btn-sp-renew" data-slot="${slotKey}" style="flex:1;">🔁 VERLÄNGERUNG VERHANDELN</button>` : ''}
@@ -595,7 +606,7 @@ function renderSponsorsView(viewport) {
                 const n = negoSubmit(sponsorScore(demand * shareFactor, years), `${Math.round(demand * 100)}% • ${years} J.${share !== null ? ` • ${Math.round(share * 100)}% Fanartikel` : ''}`, (res, mood) => {
                     if (mood === 'angry') return '';
                     const step = findMaxAcceptableStep(SPONSOR_DEMAND_STEPS, v => sponsorScore(v * shareFactor, years), res);
-                    if (!step && share !== null && share > 0.10) return 'Bei dieser Fanartikel-Beteiligung sind wir raus – bitte weniger Beteiligung fordern.';
+                    if (!step && share !== null && share > 0.10) return 'Bei dieser Fanartikel-Erlösanteil sind wir raus – bitte weniger Beteiligung fordern.';
                     return step ? `Bei ${years} J. Laufzeit${share !== null ? ` und ${Math.round(share * 100)}% Beteiligung` : ''} ist höchstens „${step.label}“ drin.` : '';
                 });
                 if (n.status === 'accepted' && offer.renewalOf && GameState.sponsors[slot]) {
@@ -629,7 +640,7 @@ function renderSponsorsView(viewport) {
                     };
                     GameState.sponsors[poolKey] = GameState.sponsors[poolKey].filter(o => o.id !== offer.id);
                     if (slot === 'naming') changeFanMood(-6, `Stadion wird umbenannt in „${offer.stadiumName}“`);
-                    addInbox('💼', `Sponsorvertrag: ${offer.name}`, `${offer.name} ist neuer ${slot === 'main' ? 'Trikotsponsor' : (slot === 'kit' ? 'Ausrüster' : (slot === 'naming' ? `Namenssponsor – das Stadion heißt ab sofort „${offer.stadiumName}“. Viele Fans sind wenig begeistert (−6 Fan-Stimmung)` : 'Bandenpartner'))} bis ${seasonEnd + years - 1}. Antrittsprämie: +${formatMoneyShort(finalSignOn)}.${share !== null ? ` Fanartikel-Beteiligung: ${Math.round(share * 100)}%.` : ''}`, 'sponsor');
+                    addInbox('💼', `Sponsorvertrag: ${offer.name}`, `${offer.name} ist neuer ${slot === 'main' ? 'Trikotsponsor' : (slot === 'kit' ? 'Ausrüster' : (slot === 'naming' ? `Namenssponsor – das Stadion heißt ab sofort „${offer.stadiumName}“. Viele Fans sind wenig begeistert (−6 Fan-Stimmung)` : 'Bandenpartner'))} bis ${seasonEnd + years - 1}. Antrittsprämie: +${formatMoneyShort(finalSignOn)}.${share !== null ? ` Fanartikel-Erlösanteil: ${Math.round(share * 100)}%.` : ''}`, 'sponsor');
                     setStatus(`💼 Vertrag mit ${offer.name} unterschrieben (+${formatMoneyShort(finalSignOn)} Antritt)!`);
                 } else if (n.status === 'aborted') {
                     GameState.sponsors[poolKey] = GameState.sponsors[poolKey].filter(o => o.id !== offer.id);

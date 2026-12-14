@@ -163,15 +163,6 @@ function buildFinanceDetailHtml() {
         const cat = FINANCE_CATEGORIES[k];
         return `<tr><td>${cat.icon} ${cat.label}</td><td style="text-align:right; color:${v >= 0 ? 'var(--ic-green)' : '#a82424'}; font-weight:bold;">${v >= 0 ? '+' : ''}${formatMoneyShort(v)}</td></tr>`;
     };
-    const squad = getClubPlayers();
-    const mds = getLeagueTotalMatchdays(club.leagueId);
-    const salaryYear = getUserPayroll() + getStaffAnnualCost();
-    const homeGames = Math.ceil(mds / 2);
-    const forecast = calculateStadiumForecast(club);
-    const sp = (GameState.sponsors.main ? GameState.sponsors.main.perMatch * mds : 0) + (GameState.sponsors.boards ? GameState.sponsors.boards.perMatch * homeGames : 0) + (GameState.sponsors.kit ? GameState.sponsors.kit.perMatch * mds : 0);
-    const rank = Math.max(1, computeLeagueStandings(club.leagueId).findIndex(r => r.clubId === club.id) + 1);
-    const extraCosts = estimateUserSeasonMatchCosts(salaryYear - getStaffAnnualCost(), forecast.totalVisitors);
-    const projected = homeGames * forecast.totalMatchRevenue + sp + getAnnualTvMoney(club.leagueId, rank, club.id) + getAnnualMerchMoney(club.id) - salaryYear - getAnnualOperatingCosts(club.id) - extraCosts;
     const prev = f.lastSeason;
     return `
         <div class="bmh-box" style="padding:8px;">
@@ -190,10 +181,6 @@ function buildFinanceDetailHtml() {
                 </tbody>
             </table>
             ${club.budget < 0 ? '<p style="font-size:0.66rem; color:#a82424; margin-top:4px;"><strong>⚠️ Konto im Minus!</strong> Verkaufe Spieler oder senke Kosten.</p>' : ''}
-            <p style="font-size:0.66rem; color:#333; margin-top:6px;"><strong>Prognose ganze Saison (Liga, ohne Transfers & Prämien):</strong> ${projected >= 0 ? '+' : ''}${formatMoneyShort(projected)}<br>
-                🎟️ ${homeGames} Heimspiele × ${formatMoneyShort(forecast.totalMatchRevenue)} • 💼 Sponsoren-Fixum ${formatMoneyShort(sp)} • 📺 TV ${formatMoneyShort(getAnnualTvMoney(club.leagueId, rank, club.id))} (Platz ${rank}) • 👕 Vermarktung ${formatMoneyShort(getAnnualMerchMoney(club.id))}<br>
-💶 Gehälter −${formatMoneyShort(salaryYear)} • 🏢 Betriebskosten −${formatMoneyShort(getAnnualOperatingCosts(club.id))} • 🏅🦺🚌 Prämien, Spieltags- & Reisekosten ca. −${formatMoneyShort(extraCosts)}
-            </p>
             ${prev ? `<p style="font-size:0.62rem; color:#555; margin-top:4px;">Vorsaison ${prev.season}: Saldo ${sumFinanceItems(prev.items) >= 0 ? '+' : ''}${formatMoneyShort(sumFinanceItems(prev.items))}</p>` : ''}
         </div>
     `;
@@ -425,6 +412,32 @@ window.FCM_APP_LOADED = true;
 // ==========================================
 // v1.29: FINANZEN als eigene Ansicht (vorher im Büro versteckt)
 // ==========================================
+function buildFinancePlanHtml() {
+    const [base, cautious] = buildClubFinancePlan();
+    return `
+        <div class="bmh-box" style="padding:8px;">
+            <h3 style="font-size:0.80rem; color:var(--ic-green);">Finanzplanung über drei Spielzeiten</h3>
+            <p style="font-size:0.70rem;">Prognose ab heute bei gleicher Liga und heutigen Kader- und Stabskosten.
+                Pokalspiele, Transfers, Ausbau und unbestätigte Sponsorverträge sind nicht eingerechnet.
+                Das vorsichtige Szenario kalkuliert mit 10 % weniger Stadionnachfrage, drei Plätzen weniger beim TV-Geld und 30 % Siegen statt 40 %.</p>
+            ${base.map((row, i) => `
+                <details style="margin-top:7px;">
+                    <summary>${row.end - 1}/${String(row.end).slice(-2)} · <strong>${formatMoneyShort(row.cash)}</strong> · vorsichtig ${formatMoneyShort(cautious[i].cash)}</summary>
+                    <table class="bmh-table finance-table">
+                        <tbody>
+                            <tr><td>Stadion · ${row.home} von ${row.games} Ligaspielen</td><td>${formatMoneyShort(row.tickets)}</td></tr>
+                            <tr><td>Sponsoren · Fixum und geschätzte Siegprämien</td><td>${formatMoneyShort(row.sponsors)}</td></tr>
+                            <tr><td>TV und Fanartikel · Platz ${row.seasonRank}</td><td>${formatMoneyShort(row.tvAndMerch)}</td></tr>
+                            <tr><td>Gehälter, Betrieb und NLZ</td><td>${formatMoneyShort(-row.fixed)}</td></tr>
+                            <tr><td>Spieltag, Reise und Prämien</td><td>${formatMoneyShort(-row.matchCosts)}</td></tr>
+                            <tr><td>Kreditraten und geschätzte Zinsen</td><td>${formatMoneyShort(-row.debtService)}</td></tr>
+                            <tr class="fin-sum"><td>Erwarteter Saldo</td><td>${formatMoneyShort(row.net)}</td></tr>
+                        </tbody>
+                    </table>
+                </details>`).join('')}
+        </div>`;
+}
+
 function renderFinanceView(viewport) {
     const club = GameState.clubs[GameState.activeClubId];
     const f = ensureFinanceLedger();
@@ -442,6 +455,7 @@ function renderFinanceView(viewport) {
         ${(() => { const fs = getFinanceStatus(); return `<div class="bmh-box fin-status ${fs.key}" style="font-size:0.72rem;">${fs.icon} <strong>Finanzlage: ${fs.label}</strong>${fs.lim ? `<br><span style="font-size:0.64rem;">Angespannt unter ${formatMoneyShort(fs.lim.warn)} • Transfersperre unter ${formatMoneyShort(fs.lim.embargo)}${club.budget < 0 ? ' • Im Minus fallen Zinsen an (8 % p. a.)' : ''}</span>` : ''}</div>`; })()}
         ${buildBoardBudgetHtml()}
         ${buildFinanceDetailHtml()}
+        ${buildFinancePlanHtml()}
         ${buildNlzBoxHtml()}
         ${buildCreditBoxHtml()}
         <div class="bmh-box" style="font-size:0.74rem;">

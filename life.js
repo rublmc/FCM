@@ -134,7 +134,8 @@ function changeFanMood(delta, reason) {
 
 function getIdealTicketPrice(club) {
     const lg = GameState.leagues[club?.leagueId];
-    return (!lg || (lg.tier || 1) === 1) ? 28 : 19;
+    const tier = lg?.tier || 1;
+    return tier === 1 ? 28 : tier === 2 ? 19 : 15;
 }
 
 // Nach jedem eigenen Pflichtspiel

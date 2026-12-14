@@ -210,10 +210,9 @@ function processAgenda(fromISO, toISO) {
             changePressMood(4, 'Pressetag');
             text = 'Offene Runde mit den Journalisten – die Berichterstattung wird freundlicher.';
         } else if (a.type === 'scouting') {
-            const used = new Set((GameState.youthAcademy.players || []).map(y => y.name));
-            const y = generateYouthTalent(used);
-            GameState.youthAcademy.players.push(y);
-            text = `Beim Sichtungstag ist ${y.name} (${y.pos}, ${y.age} J., Stärke ${y.rating.toFixed(1)}, ${y.potential}) aufgefallen. Er ist jetzt im Nachwuchs-Camp.`;
+            const [y] = addYouthTalentsToAcademy(1);
+            text = y ? `Beim Sichtungstag ist ${y.name} (${y.pos}, ${y.age} J., Stärke ${y.rating.toFixed(1)}) aufgefallen. Er ergänzt die U19.` :
+                'Der U19-Kader ist voll. Beim Sichtungstag wurde kein weiteres Talent aufgenommen.';
         } else if (a.type === 'transfertalk') {
             const p = GameState.players.find(x => x.id === a.playerId);
             if (!p || p.clubId === GameState.activeClubId) { a.result = 'Spieler nicht mehr verfügbar'; text = `Das Treffen mit ${p ? p.name : 'dem Spieler'} entfällt – er ist schon bei uns oder nicht mehr zu haben.`; }

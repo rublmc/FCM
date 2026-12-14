@@ -88,7 +88,11 @@ function calculateAiSeasonBalance(budget, revenue, costs, tier, noise = 1) {
     costs = Math.max(0, costs);
     const lowerTier = tier >= 2;
     const reserveRatio = Math.max(0, Math.min(1, budget / Math.max(1, costs * 0.5)));
-    const developmentCosts = revenue * (0.025 + 0.05 * reserveRatio);
+    const plannedDevelopment = revenue * (0.025 + 0.05 * reserveRatio);
+    const operatingMargin = revenue * noise - costs;
+    // Bei knapper Kasse nur den finanzierbaren Teil der freiwilligen Entwicklungsausgaben tätigen.
+    const affordableDevelopment = Math.max(0, operatingMargin + budget - costs * 0.25);
+    const developmentCosts = Math.min(plannedDevelopment, affordableDevelopment);
     const operatingNet = revenue * noise - costs - developmentCosts;
     // Unterklassige Vereine benötigen einen größeren Liquiditätspuffer:
     // Auf-/Abstieg und kleinere Transfermärkte machen ihre Einnahmen volatiler.
@@ -112,6 +116,21 @@ function calculateAiSeasonBalance(budget, revenue, costs, tier, noise = 1) {
     return { net, capitalInvestment, solidarity, developmentCosts };
 }
 
+// v1.50: KI-Transferplanung schützt einen kleinen Betriebspuffer.
+// Kein neues Geld: nur der frei verfügbare Teil des vorhandenen Kontostands.
+function aiTransferLiquidity(budget,payroll,tier,lastNet=0){
+    const cash=Number.isFinite(budget)?budget:0;
+    const wages=Math.max(0,Number.isFinite(payroll)?payroll:0);
+    const loss=Math.max(0,-(Number.isFinite(lastNet)?lastNet:0));
+    const reserve=Math.ceil(wages*(tier>=2?0.10:0.075)+loss*0.25);
+    return {reserve,available:Math.max(0,Math.floor(cash-reserve))};
+}
+function getAiTransferLiquidity(club, squad = getClubPlayers(club.id)) {
+    const payroll=squad.reduce((sum,p)=>sum+Math.max(0,Number.isFinite(p.salary)?p.salary:0),0);
+    const tier=GameState.leagues[club.leagueId]?.tier||1;
+    return aiTransferLiquidity(club.budget,payroll,tier,club.aiFinanceHistory?.[0]?.net);
+}
+
 // Am Saisonende: Einnahmen & Ausgaben der Computervereine verbuchen.
 function settleAiSeasonFinances() {
     const uid = GameState.activeClubId;
@@ -131,8 +150,9 @@ function settleAiSeasonFinances() {
             const costs = estimateClubSeasonCosts(c, payrollByClub.get(cid) || 0);
             const noise = 1 + (Math.random() * 0.10 - 0.05);
             const tier = lg.tier || 1;
-            const {net, capitalInvestment, solidarity} = calculateAiSeasonBalance(c.budget, revenue, costs, tier, noise);
-            c.budget = Math.round((c.budget || 0) + net);
+            const opening=c.budget||0;
+            const {net, capitalInvestment, solidarity, developmentCosts} = calculateAiSeasonBalance(opening, revenue, costs, tier, noise);
+            c.budget = Math.round(opening + net);
             stats.clubs++;
             stats.net += net;
             stats.investment += Math.round(capitalInvestment);
@@ -149,6 +169,13 @@ function settleAiSeasonFinances() {
                 stats.capReduction += c.budget - 400000000;
                 c.budget = 400000000;
             }
+            // Saisonrechnung mit begrenzter Historie; alte Spielstände erhalten sie bei der nächsten Abrechnung.
+            const history=Array.isArray(c.aiFinanceHistory)?c.aiFinanceHistory:[];
+            c.aiFinanceHistory=[{season:GameState.meta.season,leagueId:lg.id,rank:i+1,
+                opening,revenue:Math.round(revenue*noise),costs:Math.round(costs),
+                development:Math.round(developmentCosts),investment:Math.round(capitalInvestment),
+                solidarity:Math.round(solidarity),net,closing:c.budget,adjustment:c.budget-opening-net},
+                ...history.filter(x=>x.season!==GameState.meta.season)].slice(0,6);
         });
     });
     return stats;
@@ -227,15 +254,65 @@ function computeRevenueCalibrationInner() {
 }
 
 // Grobe Saisonprognose für Prämien, Spieltags- und Reisekosten (Anzeige im Finanzbericht)
-function estimateUserSeasonMatchCosts(playerPayroll, visitors) {
+function estimateUserSeasonMatchCosts(playerPayroll, visitors, mds, home, winRate = 0.40, drawRate = 0.25) {
     const club = GameState.clubs[GameState.activeClubId];
     const tier = GameState.leagues[club.leagueId]?.tier || 1;
-    const mds = getLeagueTotalMatchdays(club.leagueId);
-    const home = Math.ceil(mds / 2);
-    const bonuses = playerPayroll * (0.0085 * mds * 0.40 + 0.0028 * mds * 0.25);
+    const bonuses = playerPayroll * (0.0085 * mds * winRate + 0.0028 * mds * drawRate);
     const ops = home * ((tier === 1 ? 50000 : (tier === 2 ? 22000 : 10000)) + (visitors || 0) * 3.8);
     const travel = (mds - home) * (tier === 1 ? 80000 : (tier === 2 ? 40000 : 15000));
     return Math.round(bonuses + ops + travel);
+}
+
+// Drei Spielzeiten ab aktuellem Kontostand. Die Buchhaltung bleibt unverändert.
+function buildClubFinancePlan() {
+    const club = GameState.clubs[GameState.activeClubId];
+    const currentEnd = getCurrentSeasonEndYear();
+    const standings = computeLeagueStandings(club.leagueId);
+    const rank = (GameState.meta.matchday || 1) > 3 ?
+        Math.max(1, standings.findIndex(r => r.clubId === club.id) + 1) : Math.ceil(standings.length / 2);
+    const mds = getLeagueTotalMatchdays(club.leagueId);
+    const matches = (GameState.schedule[club.leagueId]?.matchdays || []).flatMap(md => md.matches)
+        .filter(m => (m.homeId === club.id || m.awayId === club.id) &&
+            m.homeId !== 'BYE' && m.awayId !== 'BYE');
+    const today = GameState.meta.currentDate || getCurrentGameDate();
+    const [year, month] = today.split('-').map(Number);
+    const monthsLeft = Math.max(0, Math.min(12, (currentEnd - year) * 12 + 6 - month));
+    const payroll = getUserPayroll();
+    const staff = getStaffAnnualCost();
+    const operations = getAnnualOperatingCosts(club.id);
+    const nlz = getNlzInfo().monthly;
+    const credit = GameState.credit?.active;
+    const remaining = credit ? Math.max(0, credit.months - credit.paidMonths) : 0;
+    const ticketForecasts = [calculateStadiumForecast(club), calculateStadiumForecast(club, null, null, null, 0.90)];
+
+    return ticketForecasts.map((gate, scenario) => {
+        let cash = club.budget;
+        let ratesLeft = remaining;
+        return Array.from({ length: 3 }, (_, offset) => {
+            const end = currentEnd + offset;
+            const fixtures = offset ? matches : matches.filter(m => m.homeGoals == null && m.awayGoals == null);
+            const home = fixtures.filter(m => m.homeId === club.id).length;
+            const games = fixtures.length;
+            const share = games / Math.max(1, mds);
+            const months = offset ? 12 : monthsLeft;
+            const rates = Math.min(months, ratesLeft);
+            ratesLeft -= rates;
+            const seasonRank = Math.min(standings.length, rank + scenario * 3);
+            const winRate = scenario ? 0.30 : 0.40;
+            const drawRate = 0.25;
+            const tickets = home * gate.totalMatchRevenue;
+            const sponsors = home * getSponsorMatchIncome(true, winRate, end) +
+                (games - home) * getSponsorMatchIncome(false, winRate, end);
+            const tvAndMerch = (getAnnualTvMoney(club.leagueId, seasonRank, club.id) +
+                getAnnualMerchMoney(club.id, end)) * share;
+            const fixed = (payroll + staff + operations) * share + nlz * months;
+            const matchCosts = estimateUserSeasonMatchCosts(payroll, gate.totalVisitors, games, home, winRate, drawRate);
+            const debtService = rates * (credit?.inst || 0) + Math.max(0, -cash) * 0.08 * share;
+            const net = Math.round(tickets + sponsors + tvAndMerch - fixed - matchCosts - debtService);
+            cash += net;
+            return { end, home, games, seasonRank, tickets, sponsors, tvAndMerch, fixed, matchCosts, debtService, net, cash };
+        });
+    });
 }
 
 // ==========================================
@@ -336,7 +413,7 @@ function getRawTvMoney(leagueId, rank) {
     return 2500000 + 3000000 * pos;
 }
 
-function getAnnualMerchMoney(clubId) {
+function getAnnualMerchMoney(clubId, seasonEnd = null) {
     const club = GameState.clubs[clubId];
     const tier = GameState.leagues[club?.leagueId]?.tier || 1;
     const avg = getClubAverageRating(clubId);
@@ -344,8 +421,8 @@ function getAnnualMerchMoney(clubId) {
     let v = base * Math.pow(avg / 7.0, 6);
     if (clubId === GameState.activeClubId) {
         v *= getFanMerchMult() * getPressMerchMult();
-        const kit = GameState.sponsors && GameState.sponsors.kit;
-        if (kit && typeof kit.share === 'number') v *= (1 + kit.share * 2);   // Fanartikel-Beteiligung des Ausrüsters
+        const kit = getSponsorDealForSeason('kit', seasonEnd);
+        if (Number.isFinite(kit?.share)) v *= 1 + Math.max(0, Math.min(0.30, kit.share));
     }
     return v * getRevCalib(clubId);
 }

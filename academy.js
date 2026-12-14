@@ -393,18 +393,28 @@ function processNlz(oldISO, newISO) {
         bookMoney('youth', -getNlzInfo().monthly);
     });
 }
-// Jahrgang zur neuen Saison (ersetzt das alte Camp, gute Talente bleiben)
+// Alle weiterhin spielberechtigten Jahrgänge bleiben im Verein.
 function nlzSeasonIntake() {
+    ensureYouthPool();
+    const academy = GameState.youthAcademy;
+    if (academy.intakeSeason === GameState.meta.season) return;
     const info = getNlzInfo();
-    const keep = (GameState.youthAcademy && GameState.youthAcademy.clubId === GameState.activeClubId ? GameState.youthAcademy.players : [])
-        .filter(y => (y.age || 17) < 19).sort((a, b) => (b.pot || b.rating) - (a.pot || a.rating)).slice(0, 2);
-    keep.forEach(y => { y.age = (y.age || 17) + 1; });
-    const used = new Set(keep.map(y => y.name));
-    const fresh = [];
-    for (let i = 0; i < info.intake; i++) fresh.push(generateYouthTalent(used));
-    GameState.youthAcademy = { clubId: GameState.activeClubId, players: [...keep, ...fresh].sort((a, b) => (b.pot || b.rating) - (a.pot || a.rating)) };
-    const best = GameState.youthAcademy.players[0];
-    addInbox('🌱', `Neuer Jahrgang im ${info.label}`, `${fresh.length} neue Talente sind in die Akademie gekommen${keep.length ? `, ${keep.length} bleiben ein weiteres Jahr` : ''}.${best ? ` Größte Hoffnung: ${best.name} (${best.pos}, ${best.age} J., Stärke ${best.rating.toFixed(1)}, Potenzial ca. ${(best.pot || best.rating).toFixed(1)}).` : ''}\nZu finden unter 👥 KADER → 🌱 JUGEND.`, 'youth');
+    const previous = academy.league?.season;
+    const previousPlace = previous ? getYouthStandings(academy.league).findIndex(r => r.clubId === academy.clubId) + 1 : 0;
+    const graduates = academy.players.filter(y => y.age >= 19);
+    academy.players = academy.players.filter(y => y.age < 19);
+    academy.players.forEach(y => {
+        if (previous) y.history = [...y.history, { season: previous, rating: y.rating, apps: y.apps, minutes: y.minutes }].slice(-3);
+        y.age++;
+        y.apps = 0;
+        y.minutes = 0;
+        y.startRating = y.rating;
+    });
+    const fresh = populateYouthRoster(Math.max(info.intake, YOUTH_TEAM_MIN - academy.players.length), 16);
+    const previousResult = previousPlace ? ` Die U19 beendete ${previous} auf Platz ${previousPlace}.` : '';
+    academy.league = null;
+    academy.intakeSeason = GameState.meta.season;
+    addInbox('🌱', `Neuer Jahrgang im ${info.label}`, `${fresh.length} neue Talente verstärken die U19. ${graduates.length} haben die Altersgrenze erreicht.${previousResult} Kader und Förderpläne findest du unter Kader → Jugend.`, 'youth');
 }
 // Entwicklungsbonus der Eigengewächse (Saisonende) – NLZ-Stufe
 function getNlzDevBonus(p) {
@@ -720,6 +730,173 @@ function processAcademyDaily(oldISO, newISO) {
     if (!GameState.activeClubId) return;
     processScoutJobs(newISO);
     processNlz(oldISO, newISO);
+    advanceYouthLeague(newISO, oldISO);
     processCredit(oldISO, newISO);
     if (GameState.meta.phase === 'season' || GameState.meta.phase === 'winter') processBoardBudget(newISO);
+}
+
+// Nachwuchsliga des geführten Vereins. Gegner werden als Mannschaften simuliert,
+// damit in großen Welten nur der eigene Nachwuchskader Spielerobjekte benötigt.
+const YOUTH_TEAM_MIN = 16;
+const YOUTH_TEAM_MAX = 20;
+const YOUTH_PLAN_LABELS = {
+    team: 'Mannschaftstraining',
+    minutes: 'Mehr Spielpraxis',
+    firstTeam: 'Anschluss an die Profis'
+};
+
+function prepareYouthProspect(y) {
+    y.pot = Math.max(y.rating, Number.isFinite(y.pot) ? y.pot : Math.min(9.4, y.rating + 0.6));
+    if (!Object.hasOwn(YOUTH_PLAN_LABELS, y.plan)) y.plan = 'team';
+    if (!Array.isArray(y.history)) y.history = [];
+    if (!Number.isFinite(y.minutes)) y.minutes = 0;
+    if (!Number.isFinite(y.apps)) y.apps = 0;
+    if (!Number.isFinite(y.startRating)) y.startRating = y.rating;
+    return y;
+}
+
+function ensureYouthLeague(today = GameState.meta.currentDate || getCurrentGameDate()) {
+    const academy = GameState.youthAcademy;
+    const uid = GameState.activeClubId;
+    if (academy.league?.season === GameState.meta.season) return academy.league;
+    const club = GameState.clubs[uid];
+    const country = getLeagueCountry(club.leagueId);
+    const tier = GameState.leagues[club.leagueId]?.tier || 1;
+    const candidates = Object.values(GameState.clubs).filter(c => c.id !== uid);
+    const proximity = c => (getLeagueCountry(c.leagueId) === country ? 0 : 10) +
+        Math.abs((GameState.leagues[c.leagueId]?.tier || 1) - tier);
+    candidates.sort((a, b) => proximity(a) - proximity(b) || a.id.localeCompare(b.id));
+    const opponents = candidates.slice(0, 7);
+    const teams = [club, ...opponents];
+    const ratings = Object.fromEntries(opponents.map(c => [
+        c.id, Math.max(4.0, Math.min(6.7, getClubTop11Strength(c.id) - 0.9))
+    ]));
+    const rotation = teams.map(c => c.id);
+    if (rotation.length % 2) rotation.push(null);
+    const rounds = [];
+    for (let i = 0; i < rotation.length - 1; i++) {
+        const games = [];
+        for (let j = 0; j < rotation.length / 2; j++) {
+            const a = rotation[j], b = rotation[rotation.length - 1 - j];
+            if (a && b) games.push({ home: i % 2 ? b : a, away: i % 2 ? a : b });
+        }
+        rounds.push(games);
+        rotation.splice(1, 0, rotation.pop());
+    }
+    const start = fromISODate(`${getCurrentSeasonEndYear() - 1}-08-15`);
+    const matchdays = [...rounds, ...rounds.map(games => games.map(m => ({ home: m.away, away: m.home })))]
+        .map((games, i) => ({ date: toISODate(addDaysDate(start, i * 14)), games }));
+    academy.league = { season: GameState.meta.season, country, teams: teams.map(c => c.id), ratings, matchdays, played: 0, developmentFrom: today };
+    return academy.league;
+}
+
+function getYouthMatchSelection(players) {
+    const priority = y => y.rating - y.apps * 0.17 + (y.plan === 'minutes' ? 0.50 : 0);
+    const ordered = [...players].sort((a, b) => priority(b) - priority(a) || a.id.localeCompare(b.id));
+    const starters = [];
+    const positions = [['TW', 1], ['DEF', 4], ['MID', 4], ['FWD', 2]];
+    positions.forEach(([group, count]) => {
+        starters.push(...ordered.filter(y => (POS_GROUP_OF[y.pos] || 'MID') === group).slice(0, count));
+    });
+    starters.push(...ordered.filter(y => !starters.includes(y)).slice(0, 11 - starters.length));
+    const bench = ordered.filter(y => !starters.includes(y) && y.pos !== 'TW').slice(0, 4);
+    return { starters, bench };
+}
+
+function advanceYouthLeague(today, startDate = today) {
+    const uid = GameState.activeClubId;
+    if (!uid || !today) return;
+    const league = ensureYouthLeague(startDate);
+    const roster = GameState.youthAcademy.players;
+    while (league.played < league.matchdays.length && league.matchdays[league.played].date <= today) {
+        const round = league.matchdays[league.played];
+        const userMatch = round.games.some(m => m.home === uid || m.away === uid);
+        const { starters, bench } = getYouthMatchSelection(roster);
+        const userRating = starters.reduce((sum, p) => sum + p.rating, 0) / Math.max(1, starters.length) -
+            Math.max(0, 11 - starters.length) * 0.35 - (starters.some(y => y.pos === 'TW') ? 0 : 0.30);
+        const seed = `${league.season}|${uid}|${round.date}`.split('').reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) | 0, 0);
+        const rng = seededRng(seed >>> 0);
+        const goals = (attack, defence, home) => {
+            const chance = Math.max(0.06, Math.min(0.52, 0.19 + (attack - defence) * 0.083 + (home ? 0.035 : 0)));
+            return Array.from({ length: 8 }, () => rng() < chance ? 1 : 0).reduce((a, b) => a + b, 0);
+        };
+        round.games.forEach(match => {
+            const home = match.home === uid ? userRating : league.ratings[match.home];
+            const away = match.away === uid ? userRating : league.ratings[match.away];
+            match.hg = goals(home, away, true);
+            match.ag = goals(away, home, false);
+        });
+        if (userMatch && round.date >= league.developmentFrom) {
+            const quality = getStaffQuality('youth');
+            const development = getNlzInfo().dev;
+            const professionals = getClubPlayers();
+            const substitutes = [...starters].reverse().filter(y => y.pos !== 'TW').slice(0, bench.length);
+            roster.forEach(y => {
+                const minutes = bench.includes(y) ? 25 : substitutes.includes(y) ? 65 : starters.includes(y) ? 90 : 0;
+                y.minutes += minutes;
+                y.apps += Number(minutes > 0);
+                const mentor = y.plan === 'firstTeam' && professionals.some(p => p.pos === y.pos && p.age >= 26);
+                const growth = (0.008 + quality * 0.004 + development * 0.15 + minutes / 5000 + (mentor ? 0.007 : 0)) *
+                    (y.age <= 17 ? 1.1 : 1);
+                y.rating = Math.min(y.pot, Math.round((y.rating + growth) * 1000) / 1000);
+            });
+        }
+        league.played++;
+    }
+}
+
+function getYouthStandings(league) {
+    const table = Object.fromEntries(league.teams.map(id => [id, newTableRow(id, getAnyClubName(id))]));
+    league.matchdays.slice(0, league.played).forEach(round => {
+        round.games.forEach(m => tableAddResult(table, m.home, m.away, m.hg, m.ag));
+    });
+    return finishTable(table);
+}
+
+function buildYouthLeagueHtml() {
+    const league = ensureYouthLeague();
+    const uid = GameState.activeClubId;
+    const next = league.matchdays.slice(league.played).find(r => r.games.some(m => m.home === uid || m.away === uid));
+    const last = league.matchdays.slice(0, league.played).reverse().find(r => r.games.some(m => m.home === uid || m.away === uid));
+    const ownGame = r => r.games.find(m => m.home === uid || m.away === uid);
+    const opponent = r => {
+        const match = ownGame(r);
+        return escHtml(getAnyClubName(match.home === uid ? match.away : match.home));
+    };
+    const game = last && ownGame(last);
+    const staff = GameState.staff?.youth;
+    return `
+        <details class="bmh-box" style="padding:8px; margin-bottom:8px;" open>
+            <summary><strong>U19-Nachwuchsliga • ${league.played}/${league.matchdays.length} Spieltage</strong></summary>
+            <p style="font-size:0.72rem;">${next ? `Nächstes Spiel ${formatGameDate(next.date)} gegen ${opponent(next)}` : 'Die Saison ist abgeschlossen.'}
+                ${last ? `<br>Letztes Spiel gegen ${opponent(last)}: ${game.home === uid ? game.hg : game.ag}:${game.home === uid ? game.ag : game.hg}` : ''}
+                <br>Jugendtrainer: ${staff ? escHtml(staff.name) : 'unbesetzt'} • NLZ: ${formatMoneyShort(getNlzInfo().monthly)}/Monat</p>
+            <table class="bmh-table">
+                <thead><tr><th>MANNSCHAFT</th><th>SP</th><th>TORE</th><th>PKT</th></tr></thead>
+                <tbody>${getYouthStandings(league).map(r => `
+                    <tr${r.clubId === uid ? ' style="font-weight:bold;"' : ''}>
+                        <td>${escHtml(r.name)} U19</td><td>${r.played}</td><td>${r.gf}:${r.ga}</td><td>${r.points}</td>
+                    </tr>`).join('')}</tbody>
+            </table>
+        </details>`;
+}
+
+function buildYouthHistoryHtml(history) {
+    if (!history?.length) return '';
+    return `<details><summary>Jugend-Spielzeiten</summary><ul>${history.map(h =>
+        `<li>${escHtml(h.season)} · Stärke ${h.rating.toFixed(2)} · ${h.apps} Einsätze · ${h.minutes} Min.</li>`).join('')}</ul></details>`;
+}
+
+function buildYouthDevelopmentHtml(y) {
+    return `
+        <div class="bmh-box" style="font-size:0.72rem;">
+            <label for="youth-plan"><strong>Förderplan</strong></label>
+            <select id="youth-plan" data-yid="${escAttr(y.id)}">
+                ${Object.entries(YOUTH_PLAN_LABELS).map(([key, label]) =>
+                    `<option value="${key}"${y.plan === key ? ' selected' : ''}>${label}</option>`).join('')}
+            </select>
+            <p>${y.apps} Einsätze · ${y.minutes} Min. · Stärke ${y.startRating.toFixed(2)} → ${y.rating.toFixed(2)}</p>
+            <p>Spielpraxis erhöht die Einsatzchance. Beim Anschluss an die Profis hilft ein erfahrener Spieler ab 26 auf derselben Position.</p>
+            ${buildYouthHistoryHtml(y.history)}
+        </div>`;
 }

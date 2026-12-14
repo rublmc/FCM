@@ -2085,29 +2085,14 @@ function finalizeLiveMatchdayInner() {
         gradeReport = applyFinalGrades(getLiveGrades(), minMap);
         // Zuschauereinnahmen nur bei echten Heimspielen (nicht im Endspiel auf neutralem Platz)
         if (isHome && !um.neutral) {
-            const forecast = calculateStadiumForecast(club, um.weather, mode === 'cup' ? st.cupCtx.compId : null);
+            const forecast = calculateStadiumForecast(club, um.weather, mode === 'cup' ? st.cupCtx.compId : null, um.awayId);
             ticketIncome = forecast.totalMatchRevenue;
             visitors = forecast.totalVisitors;
             bookMoney('tickets', ticketIncome, GameState.activeClubId, financeEvent);
         }
         // Sponsoren zahlen pro Ligaspiel (inkl. Nachholspiel)
         if (mode !== 'cup') {
-            if (GameState.sponsors.main) {
-                sponsorIncome += GameState.sponsors.main.perMatch || 0;
-                if (won) sponsorIncome += GameState.sponsors.main.winBonus || 0;
-            }
-            if (isHome && GameState.sponsors.boards) {
-                sponsorIncome += GameState.sponsors.boards.perMatch || 0;
-                if (won) sponsorIncome += GameState.sponsors.boards.winBonus || 0;
-            }
-            if (isHome && GameState.sponsors.naming) {
-                sponsorIncome += GameState.sponsors.naming.perMatch || 0;
-                if (won) sponsorIncome += GameState.sponsors.naming.winBonus || 0;
-            }
-            if (GameState.sponsors.kit) {
-                sponsorIncome += GameState.sponsors.kit.perMatch || 0;
-                if (won) sponsorIncome += GameState.sponsors.kit.winBonus || 0;
-            }
+            sponsorIncome = getSponsorMatchIncome(isHome, won);
             bookMoney('sponsors', sponsorIncome, GameState.activeClubId, financeEvent);
         } else {
             const comp = GameState.cups.comps[st.cupCtx.compId];

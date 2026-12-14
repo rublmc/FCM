@@ -120,10 +120,11 @@ function finalizeUserSigning(p, fee, salary, years, bonus) {
 // ABGANG: VERKAUF (sofort oder zum Fensterstart)
 // ==========================================
 function finalizePlayerSale(p, buyerId, fee) {
+    if (!canCompletePlayerSale(p, buyerId, fee)) return 'failed';
     const w = getTransferWindow();
     const buyerName = getAnyClubName(buyerId);
     if (w.open) {
-        completePlayerSale(p, buyerId, fee);
+        if (!completePlayerSale(p, buyerId, fee)) return 'failed';
         addInbox('✅', `Verkauft: ${p.name}`, `${p.name} wechselt für ${formatMoneyShort(fee)} zu ${buyerName}.`, 'transfer');
         return 'done';
     }
@@ -191,12 +192,11 @@ function executePendingTransfersInner() {
           } else if (pt.dir === 'out') {
               if (p.clubId !== uid) return;
             const buyer = GameState.clubs[pt.toId];
-            if (buyer && (buyer.budget || 0) < pt.fee) {
+            if (!completePlayerSale(p, pt.toId, pt.fee)) {
                 p.pendingMove = false;
-                addInbox('❌', `Verkauf geplatzt: ${p.name}`, `${buyer.name} kann die vereinbarte Ablöse (${formatMoneyShort(pt.fee)}) zum Fensterstart nicht aufbringen. ${p.name} bleibt bei dir und kann wieder auf die Transferliste.`, 'transfer');
+                addInbox('❌', `Verkauf geplatzt: ${p.name}`, `${buyer?.name || "Der Käufer"} konnte den Wechsel zum Fensterstart nicht abschließen. ${p.name} bleibt bei dir und kann wieder auf die Transferliste.`, 'transfer');
                 return;
             }
-            completePlayerSale(p, pt.toId, pt.fee);
             addInbox('✅', `Wechsel vollzogen: ${p.name}`, `${p.name} ist jetzt offiziell bei ${getAnyClubName(pt.toId)}. Ablöse: ${formatMoneyShort(pt.fee)}.`, 'transfer');
         }
     });
@@ -509,7 +509,8 @@ function getTransferOutlook(p,clubId=GameState.activeClubId) {
     return {playtime,progress,loyalty,adjustment};
 }
 function aiRivalFeeCap(club,asking) {
-    const cap=Math.min(Math.max(0,Number(club?.budget)||0)*0.90,Math.max(0,Number(asking)||0)*1.7);
+    const cap=Math.min(Math.max(0,Number(club?.budget)||0)*0.90,Math.max(0,Number(asking)||0)*1.7,
+        club ? getAiTransferLiquidity(club).available : 0);
     return Math.floor(cap/25000)*25000;
 }
 function isEligibleTransferRival(target,bid,asking) {
@@ -779,13 +780,13 @@ function executeAiDeal(p, rival, fromId) {
     if (!buyer || !p || p.clubId!==fromId || fromId===rival.clubId || rival.clubId===GameState.activeClubId) return false;
     if(getClubPlayers(rival.clubId).length>=MAX_SQUAD_SIZE || p.loanFrom) return false;
     const fee = Number(rival.fee??0);
-    if(!Number.isFinite(fee)||fee<0||!Number.isFinite(rival.salary)||rival.salary<0) return false;
+    if(!Number.isSafeInteger(fee)||fee<0||!Number.isFinite(rival.salary)||rival.salary<0) return false;
     if(fromId==='free' && fee!==0) return false;
-    if(fromId!=='free'&&!GameState.clubs[fromId])return false;
+    if(fromId!=='free'&&(!GameState.clubs[fromId]||fromId===GameState.activeClubId))return false;
     if(fromId!=='free' && p.pos==='TW' && getClubPlayers(fromId).filter(x=>x.pos==='TW').length<=1)return false;
     const seasonEnd = getCurrentSeasonEndYear();
     const paysFee = fromId !== 'free' && Boolean(GameState.clubs[fromId]);
-    if (paysFee && fee > 0 && (buyer.budget || 0) < fee) return false;   // keine stille Ablöse-Kürzung mehr
+    if (paysFee && fee > 0 && getAiTransferLiquidity(buyer).available < fee) return false;   // keine stille Ablöse-Kürzung mehr
     if (paysFee) {
         buyer.budget = (buyer.budget || 0) - fee;
         GameState.clubs[fromId].budget = (GameState.clubs[fromId].budget || 0) + fee;
@@ -862,11 +863,11 @@ function processTransferListOffers() {
             if (c.id === GameState.activeClubId) return false;
             if (getClubPlayers(c.id).length >= MAX_SQUAD_SIZE) return false;
             const avg = getClubAverageRating(c.id);
-            return p.rating >= avg - 0.6 && p.rating <= avg + 1.4 && (c.budget || 0) >= value * 0.6;
+            return p.rating >= avg - 0.6 && p.rating <= avg + 1.4 && getAiTransferLiquidity(c).available >= Math.max(50000, value * 0.6);
         });
         if (buyers.length === 0) return;
         const buyer = buyers[Math.floor(Math.random() * buyers.length)];
-        const cap = Math.floor((buyer.budget || 0) / 50000) * 50000;       // v1.22: nie mehr bieten, als der Käufer hat
+        const cap = Math.floor(getAiTransferLiquidity(buyer).available / 50000) * 50000;       // v1.22: nie mehr bieten, als der Käufer hat
         const fee = Math.min(cap, Math.round((value * (0.70 + Math.random() * 0.30) * Math.min(1.15, ask)) / 50000) * 50000);
         const maxFee = Math.min(cap, Math.round((fee * (1.0 + Math.random() * 0.30)) / 50000) * 50000);
         const offer = {
@@ -885,10 +886,17 @@ function processTransferListOffers() {
 }
 
 // Verkauf an einen anderen Verein abschließen
-function completePlayerSale(player, buyerId, fee) {
+function canCompletePlayerSale(player, buyerId, fee) {
     const buyer = GameState.clubs[buyerId];
-    bookMoney('transfersIn', fee);
-    if (buyer) buyer.budget = (buyer.budget || 0) - fee;
+    if (!buyer || buyerId === GameState.activeClubId || player?.clubId !== GameState.activeClubId ||
+        player.loanFrom || !Number.isSafeInteger(fee) || fee <= 0) return false;
+    const squad = getClubPlayers(buyerId);
+    return squad.length < MAX_SQUAD_SIZE && getAiTransferLiquidity(buyer, squad).available >= fee;
+}
+
+function completePlayerSale(player, buyerId, fee) {
+    if (!canCompletePlayerSale(player, buyerId, fee) || !bookMoney('transfersIn', fee)) return false;
+    GameState.clubs[buyerId].budget -= fee;
     GameState.tactics.lineup = GameState.tactics.lineup.map(id => (id === player.id ? null : id));
     GameState.tactics.bench = GameState.tactics.bench.map(id => (id === player.id ? null : id));
     const seasonEnd = getCurrentSeasonEndYear();
@@ -900,6 +908,7 @@ function completePlayerSale(player, buyerId, fee) {
     GameState.transferOffers.forEach(o => {
         if (o.playerId === player.id && o.status === 'open') o.status = 'closed';
     });
+    return true;
 }
 
 // ==========================================
@@ -995,9 +1004,10 @@ const market = GameState.players.filter(p =>p.clubId !== uid && !p.pendingMove &
             .sort((x, y) => calculateMarketValue(y) - calculateMarketValue(x))[0];
         if (!p) return;
         const fee = Math.round(calculateTransferFee(p) * (0.8 + Math.random() * 0.15) / 50000) * 50000;
-        const buyers = aiClubs.filter(c => c.id !== seller.id && (c.budget || 0) >= fee * 1.3 && avgOf(c.id) >= p.rating - 0.6 && squadOf(c.id).length < MAX_SQUAD_SIZE);
+        const buyers = aiClubs.filter(c => c.id !== seller.id && (c.budget || 0) >= fee * 1.3 && avgOf(c.id) >= p.rating - 0.6 && squadOf(c.id).length < MAX_SQUAD_SIZE && aiPositionAllows(squadOf(c.id),p,avgOf(c.id)) && getAiTransferLiquidity(c,squadOf(c.id)).available>=fee);
         if (!buyers.length || fee <= 0) return;
         const buyer = buyers[Math.floor(Math.random() * buyers.length)];
+        const liquidity=getAiTransferLiquidity(buyer,squadOf(buyer.id));
         buyer.budget = (buyer.budget || 0) - fee;
         seller.budget = (seller.budget || 0) + fee;
         movePlayer(p, buyer.id);
@@ -1005,7 +1015,7 @@ const market = GameState.players.filter(p =>p.clubId !== uid && !p.pendingMove &
         p.contractUntil = seasonEnd + 2 + Math.floor(Math.random() * 3);
         p.salary = calculateExpectedSalary(p);
         recordTransferNews(p, seller.id, buyer.id, fee);
-        done.push({ p, fromId: seller.id, toId: buyer.id, fee, distress: true });
+        done.push({ p, fromId: seller.id, toId: buyer.id, fee, distress: true, liquidityCap:liquidity.available, reserve:liquidity.reserve, cashAfter:buyer.budget });
     });
 
     for (let a = 0; a < attempts; a++) {
@@ -1035,7 +1045,8 @@ const market = GameState.players.filter(p =>p.clubId !== uid && !p.pendingMove &
         const minR = youthMode ? need.gAvg - 0.8 : (thin ? teamAvg - 1.2 : Math.max(need.gAvg + 0.15, teamAvg - 0.4));
         const maxR = teamAvg + 0.9;
         const buyerCountry = getLeagueCountry(buyer.leagueId);
-        const maxFee = Math.max(0, budget) * (rs <= 0.25 ? 0.75 : (rs >= 0.75 ? 0.45 : 0.6)) * (youthMode ? 0.5 : 1);
+        const liquidity=getAiTransferLiquidity(buyer,bSquad);
+        const maxFee = Math.min(liquidity.available,Math.max(0, budget) * (rs <= 0.25 ? 0.75 : (rs >= 0.75 ? 0.45 : 0.6)) * (youthMode ? 0.5 : 1));
 
         const cands = [];
         for (const p of market) {
@@ -1076,7 +1087,7 @@ const market = GameState.players.filter(p =>p.clubId !== uid && !p.pendingMove &
         target.contractUntil = seasonEnd + 1 + Math.floor(Math.random() * 3);
         target.salary = calculateExpectedSalary(target);
         recordTransferNews(target, fromId, buyer.id, fee);
-        done.push({ p: target, fromId, toId: buyer.id, fee });
+        done.push({ p: target, fromId, toId: buyer.id, fee, liquidityCap:liquidity.available,reserve:liquidity.reserve,cashAfter:buyer.budget });
 
         // Kader zu groß -> schwächsten älteren Spieler abgeben
         const after = squadOf(buyer.id);
@@ -1118,10 +1129,10 @@ function maybeUnsolicitedOffer() {
     if (good.length === 0) return;
     const p = good[Math.floor(Math.random() * good.length)];
     const value = calculateMarketValue(p);
-    const buyers = Object.values(GameState.clubs).filter(c => c.id !== uid && getClubAverageRating(c.id) >= p.rating - 0.4 && (c.budget || 0) >= value * 1.2 && getClubPlayers(c.id).length < MAX_SQUAD_SIZE);
+    const buyers = Object.values(GameState.clubs).filter(c => c.id !== uid && getClubAverageRating(c.id) >= p.rating - 0.4 && getAiTransferLiquidity(c).available >= Math.max(50000, value * 1.2) && getClubPlayers(c.id).length < MAX_SQUAD_SIZE);
     if (buyers.length === 0) return;
     const buyer = buyers[Math.floor(Math.random() * buyers.length)];
-    const cap = Math.floor((buyer.budget || 0) / 50000) * 50000;
+    const cap = Math.floor(getAiTransferLiquidity(buyer).available / 50000) * 50000;
     const fee = Math.min(cap, Math.round(value * (1.0 + Math.random() * 0.35) / 50000) * 50000);
     const tick = GameState.meta.tick || 0;
     const offer = {
@@ -1192,14 +1203,21 @@ function bindSaleNegotiation(rerender) {
                 return step ? `Der Sportdirektor deutet an: Bis ${formatMoneyShort(Math.round(off.fee * step.value / 50000) * 50000)} würden wir mitgehen.` : '';
             });
             const buyerClub = GameState.clubs[off.clubId];
-            if (res.status === 'accepted' && buyerClub && (buyerClub.budget || 0) < fee) {
+            if (res.status === 'accepted' && !canCompletePlayerSale(p, off.clubId, fee)) {
                 // Käufer kann die Summe nicht (mehr) aufbringen
                 res.status = 'aborted';
-                res.log[res.log.length - 1].hint = `${buyerClub.name} kann maximal ${formatMoneyShort(Math.floor((buyerClub.budget || 0) / 50000) * 50000)} aufbringen – das Angebot ist vom Tisch.`;
+                res.log[res.log.length - 1].hint = `${buyerClub?.name || "Der Käufer"} kann den Wechsel zu diesen Konditionen nicht abschließen.`;
             }
             if (res.status === 'accepted') {
                 const buyerName = getAnyClubName(off.clubId);
                 const state = finalizePlayerSale(p, off.clubId, fee);
+                if (state === 'failed') {
+                    off.status = 'withdrawn';
+                    activeNegotiation = null;
+                    setStatus('Der Transfer konnte nicht gebucht werden.');
+                    rerender();
+                    return;
+                }
                 off.status = 'accepted';
                 res.extra.resultTxt = state === 'done' ? `${p.name} ist verkauft!` : `${p.name} wechselt zum Fensterstart (${formatGameDate(getTransferWindow().nextOpenISO)}).`;
                 setStatus(state === 'done' ? `💰 ${p.name} für ${formatMoneyShort(fee)} an ${buyerName} verkauft!` : `📝 Verkauf von ${p.name} vereinbart – Wechsel zum Fensterstart.`);
@@ -1255,13 +1273,13 @@ function setTransferListed(p, listed, askingMult = 1) {
 function quickSellPlayer(p) {
     const price = getQuickSalePrice(p);
     const w = getTransferWindow();
-    const avgOk = Object.values(GameState.clubs).filter(c => c.id !== GameState.activeClubId && getClubPlayers(c.id).length < MAX_SQUAD_SIZE && (c.budget || 0) >= price);
+    const avgOk = Object.values(GameState.clubs).filter(c => c.id !== GameState.activeClubId && getClubPlayers(c.id).length < MAX_SQUAD_SIZE && getAiTransferLiquidity(c).available >= price);
     const fitting = avgOk.filter(c => Math.abs(getClubAverageRating(c.id) - p.rating) < 1.0);
     const pool = fitting.length ? fitting : avgOk;
     if (pool.length > 0) {
         const buyer = pool[Math.floor(Math.random() * pool.length)];
         const state = finalizePlayerSale(p, buyer.id, price);
-        return { name: buyer.name, state };
+        return state === 'failed' ? null : { name: buyer.name, state };
     }
     if (!w.open) return null;
     bookMoney('transfersIn', price);

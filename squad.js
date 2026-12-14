@@ -99,7 +99,7 @@ function calculateExpectedSalary(player) {
 }
 
 // Ein einzelnes Nachwuchstalent für das eigene Camp erzeugen
-function generateYouthTalent(usedNames = new Set()) {
+function generateYouthTalent(usedNames = new Set(), intakeAge = null, position = null) {
     const club = GameState.clubs[GameState.activeClubId];
     const league = club ? GameState.leagues[club.leagueId] : null;
     const isTopTier = !league || (league.tier || 1) === 1;
@@ -111,8 +111,8 @@ function generateYouthTalent(usedNames = new Set()) {
         fullName = randomPlayerName(country);
     } while (usedNames.has(fullName) && guard++ < 30);
     usedNames.add(fullName);
-    const pos = positions[Math.floor(Math.random() * positions.length)];
-    const age = 16 + Math.floor(Math.random() * 4);
+    const pos = position || positions[Math.floor(Math.random() * positions.length)];
+    const age = intakeAge ?? (16 + Math.floor(Math.random() * 4));
     const minR = isTopTier ? 5.2 : 4.4;
     const maxR = isTopTier ? 6.8 : 5.9;
     const youthCoachBonus = getStaffQuality('youth') * 0.12;
@@ -122,8 +122,10 @@ function generateYouthTalent(usedNames = new Set()) {
     const fee = Math.round(((rating - 4.0) * 220000 + 120000) / 25000) * 25000;
     const salary = Math.round(((rating - 4.0) * 90000 + 120000) / 10000) * 10000;
     const potential = potY >= (isTopTier ? 8.6 : 7.8) ? "Jahrhundert-Talent" : (potY >= (isTopTier ? 7.7 : 6.9) ? "Hohes Potenzial" : "Entwicklungsfähig");
-    return {
-        id: `yth_${Date.now().toString(36)}_${Math.floor(Math.random() * 1e6)}`,
+    const sequence = (GameState.meta.youthProspectSequence || 0) + 1;
+    GameState.meta.youthProspectSequence = sequence;
+    return prepareYouthProspect({
+        id: `yth27_${club.id}_${sequence}`,
         pos,
         name: fullName,
         age,
@@ -132,40 +134,48 @@ function generateYouthTalent(usedNames = new Set()) {
         salary: Math.max(100000, salary),
         potential,
         pot: potY
-    };
+    });
 }
 
-function ensureYouthPool(forceRegenerate = false) {
-    if (!GameState.activeClubId) return;
-    if (!forceRegenerate && GameState.youthAcademy.clubId === GameState.activeClubId && GameState.youthAcademy.players.length > 0) {
-        return;
-    }
-    const usedNames = new Set();
-    const generated = [];
-    const intake = typeof getNlzInfo === 'function' ? getNlzInfo().intake : 6;       // v1.35: Jahrgangsgröße je NLZ-Stufe
-    for (let i = 0; i < intake; i++) generated.push(generateYouthTalent(usedNames));
-    GameState.youthAcademy = {
-        clubId: GameState.activeClubId,
-        players: generated.sort((a, b) => b.rating - a.rating)
-    };
-    saveGame();
-}
-
-// Zusätzliche Talente ins Nachwuchs-Camp (z. B. als Ersatz für Karriereenden)
-function addYouthTalentsToAcademy(count) {
-    if (!GameState.youthAcademy || GameState.youthAcademy.clubId !== GameState.activeClubId) {
+function ensureYouthPool(scout = false) {
+    if (!GameState.activeClubId) return [];
+    if (GameState.youthAcademy?.clubId !== GameState.activeClubId) {
         GameState.youthAcademy = { clubId: GameState.activeClubId, players: [] };
     }
-    const usedNames = new Set(GameState.youthAcademy.players.map(y => y.name));
-    for (let i = 0; i < count; i++) GameState.youthAcademy.players.push(generateYouthTalent(usedNames));
-    GameState.youthAcademy.players.sort((a, b) => b.rating - a.rating);
-    if (GameState.youthAcademy.players.length > 12) GameState.youthAcademy.players.length = 12;
+    const academy = GameState.youthAcademy;
+    if (!academy.rosterVersion) {
+        academy.players = (academy.players || []).map(prepareYouthProspect);
+        populateYouthRoster(Math.max(0, YOUTH_TEAM_MIN - academy.players.length));
+        academy.rosterVersion = 1;
+    }
+    return scout ? populateYouthRoster(2) : [];
+}
+
+function populateYouthRoster(count, intakeAge = null) {
+    const roster = GameState.youthAcademy.players;
+    const used = new Set(roster.map(y => y.name));
+    const added = [];
+    const need = { TW: 2, DEF: 5, MID: 5, FWD: 4 };
+    const positionByGroup = { TW: ['TW'], DEF: ['IV', 'LV', 'RV'], MID: ['DM', 'ZM', 'OM', 'LM', 'RM'], FWD: ['ST', 'LA', 'RA'] };
+    while (added.length < count && roster.length < YOUTH_TEAM_MAX) {
+        const group = Object.keys(need).find(g => roster.filter(y => POS_GROUP_OF[y.pos] === g).length < need[g]);
+        const positions = positionByGroup[group];
+        const player = generateYouthTalent(used, intakeAge, positions ? pickOne(positions) : null);
+        roster.push(player);
+        added.push(player);
+    }
+    roster.sort((a, b) => b.rating - a.rating);
+    return added;
+}
+
+function addYouthTalentsToAcademy(count) {
+    ensureYouthPool();
+    return populateYouthRoster(count);
 }
 
 // ==========================================
 // MODUL: VERTRÄGE (SPIELER & TRAINERSTAB) – VERHANDLUNG PER KLICK
 // ==========================================
-
 function salaryForStep(player, step) {
     const v = calculateExpectedSalary(player) * step;
     return v >= 1000000 ? Math.round(v / 50000) * 50000 : Math.round(v / 10000) * 10000;
@@ -922,14 +932,16 @@ function buildYouthCampTabHtml() {
         <div class="bmh-box" style="padding: 8px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px;">
                 <div>
-                    <h3 style="font-size:0.84rem; color:var(--ic-green);">🌱 NACHWUCHS-CAMP</h3>
+                    <h3 style="font-size:0.84rem; color:var(--ic-green);">🌱 NACHWUCHSAKADEMIE</h3>
                     <span style="font-size:0.68rem; color:#444;">${escHtml(getNlzInfo().label)} (Stufe ${getNlzLevel()}) • Ausbau unter 💶 FINANZEN</span>
                 </div>
-                <button id="btn-scout-youth" class="bmh-btn small-btn" style="background:var(--ib-gold);">
+                <button id="btn-scout-youth" class="bmh-btn small-btn" style="background:var(--ib-gold);" ${youths.length >= YOUTH_TEAM_MAX ? "disabled" : ""}>
                     🔍 SCOUTEN (250k)
                 </button>
             </div>
 
+            ${buildYouthLeagueHtml()}
+            <p style="font-size:0.72rem;">U19-Kader ${youths.length}/${YOUTH_TEAM_MAX} · Bis zu zwei zusätzliche Talente pro bezahlter Sichtung.</p>
             ${activeNegotiation && activeNegotiation.kind === 'youth' ? buildYouthNegotiationHtml() : (UI.youthCardId ? buildYouthCardHtml(youths.find(y => y.id === UI.youthCardId)) : '')}
             ${youths.length === 0 ? '<p style="font-size:0.76rem;">Aktuell sind alle Jugendspieler hochgezogen. Starte eine neue Scouting-Runde!</p>' : `
             <table class="bmh-table">
@@ -959,7 +971,6 @@ function buildYouthCampTabHtml() {
                     `).join('')}
                 </tbody>
             </table>`}
-            <p style="font-size:0.66rem; color:#444; margin-top:6px;">👆 Tippe auf ein Talent, um sein Spielerprofil zu sehen und ihm einen Profivertrag anzubieten. Jugendspieler haben ein niedriges Einstiegsgehalt und hohes Entwicklungspotenzial (5★).</p>
         </div>
     `;
 }
@@ -974,14 +985,22 @@ function bindYouthCampEvents(viewport) {
                 alert("Nicht genügend Budget für eine Scouting-Runde (250k € benötigt)!");
                 return;
             }
-            bookMoney('youth', -250000);
-            ensureYouthPool(true);
+            if (GameState.youthAcademy.players.length >= YOUTH_TEAM_MAX || !bookMoney('youth', -250000)) return;
+            const added = ensureYouthPool(true);
+            saveGame();
             renderHeader();
-            setStatus("Neue Jugendtalente gescoutet (-250k €)!");
+            setStatus(`${added.length} Jugendtalente gescoutet (−250k €).`);
             renderSquadAndMarketView(viewport);
         });
     }
 
+    const plan = viewport.querySelector('#youth-plan');
+    if (plan) plan.addEventListener('change', () => {
+        const prospect = GameState.youthAcademy.players.find(y => y.id === plan.dataset.yid);
+        if (!prospect || !Object.hasOwn(YOUTH_PLAN_LABELS, plan.value)) return;
+        prospect.plan = plan.value;
+        saveGame();
+    });
     const openCard = (yid) => {
         UI.youthCardId = UI.youthCardId === yid ? null : yid;
         activeNegotiation = null;
@@ -997,6 +1016,7 @@ function bindYouthCampEvents(viewport) {
         const y = (GameState.youthAcademy.players || []).find(x => x.id === UI.youthCardId);
         if (!y) return;
         if (getClubPlayers().length >= MAX_SQUAD_USER) { alert(`Dein Kader ist voll (${MAX_SQUAD_USER} Spieler). Verkaufe zuerst einen Spieler!`); return; }
+        if (getYouthPromotionBlock(y)) { alert(getYouthPromotionBlock(y)); return; }
         if (isNegoBlocked('youth:' + y.id)) { alert(`${y.name} ist nach den gescheiterten Gesprächen vorerst nicht gesprächsbereit.`); return; }
         startYouthNegotiation(y);
         renderSquadAndMarketView(viewport);
@@ -1022,6 +1042,7 @@ function buildYouthCardHtml(y) {
     const p = youthAsPlayer(y);
     const club = GameState.clubs[GameState.activeClubId];
     const blocked = isNegoBlocked('youth:' + y.id);
+    const promotionBlock = getYouthPromotionBlock(y);
     return `
         <div class="player-card" style="margin-bottom:8px;">
             <div class="pc-head">
@@ -1040,10 +1061,11 @@ function buildYouthCardHtml(y) {
                 <div class="pc-cell"><span>GEHALTSWUNSCH</span><strong>${formatMoneyShort(y.salary)}/J.</strong></div>
                 <div class="pc-cell"><span>CHARAKTER</span><strong>${(PLAYER_TRAITS[getPlayerTrait(p)] || PLAYER_TRAITS.normal).icon || '🙂'} ${(PLAYER_TRAITS[getPlayerTrait(p)] || PLAYER_TRAITS.normal).label}</strong></div>
             </div>
+            ${buildYouthDevelopmentHtml(y)}
             ${buildPositionsHtml(p, false)}
             ${buildSkillsHtml(p, false)}
-            <p style="font-size:0.64rem; color:#444; margin:4px 0;">Ein Profivertrag kostet einmalig die Ausbildungsgebühr. Das Talent verhandelt selbst über Gehalt und Laufzeit – manche wollen mehr, manche geben nach.</p>
-            <button id="btn-youth-offer" type="button" class="bmh-btn primary" style="width:100%; padding:9px;" ${blocked ? 'disabled' : ''}>${blocked ? '🔒 VORERST NICHT GESPRÄCHSBEREIT' : '✍️ PROFIVERTRAG ANBIETEN'}</button>
+            <p style="font-size:0.64rem; color:#444; margin:4px 0;">Ein Profivertrag kostet einmalig die Ausbildungsgebühr. ${y.age >= 19 ? 'Nach dieser Saison endet die U19-Spielberechtigung.' : 'Der Förderplan bleibt bis zum Wechsel in den Profikader erhalten.'}</p>
+            <button id="btn-youth-offer" type="button" class="bmh-btn primary" style="width:100%; padding:9px;" ${blocked || promotionBlock ? 'disabled' : ''}>${promotionBlock || (blocked ? '🔒 VORERST NICHT GESPRÄCHSBEREIT' : '✍️ PROFIVERTRAG ANBIETEN')}</button>
         </div>`;
 }
 
@@ -1088,6 +1110,7 @@ function bindYouthNegotiation(rerender) {
             const club = GameState.clubs[GameState.activeClubId];
             if (!y || !club) return;
             if (getClubPlayers().length >= MAX_SQUAD_USER) { alert(`Dein Kader ist voll (${MAX_SQUAD_USER} Spieler).`); return; }
+            if (getYouthPromotionBlock(y)) { alert(getYouthPromotionBlock(y)); return; }
             if (club.budget < y.fee) { alert(`Nicht genügend Budget für die Ausbildungsgebühr (${formatMoneyShort(y.fee)})! (kein Versuch verbraucht)`); return; }
             const salary = parseFloat(document.getElementById('nego-ysalary').value) || 1.0;
             const years = parseInt(document.getElementById('nego-yyears').value, 10) || 3;
@@ -1100,7 +1123,7 @@ function bindYouthNegotiation(rerender) {
             });
             if (res.status === 'accepted') {
                 const p = promoteYouthTalent(y.id, years, sal);
-                res.extra.resultTxt = p ? `${y.name} unterschreibt bis ${p.contractUntil} für ${formatMoneyShort(sal)}/J.!` : 'Einigung erzielt.';
+                res.extra.resultTxt = p ? `${y.name} unterschreibt bis ${p.contractUntil} für ${formatMoneyShort(sal)}/J.!` : 'Der Profivertrag konnte nicht gebucht werden.';
                 UI.youthCardId = null;
             }
             saveGame();
@@ -1110,27 +1133,48 @@ function bindYouthNegotiation(rerender) {
     });
 }
 
+function getYouthPromotionBlock(talent) {
+    const academy = GameState.youthAcademy;
+    if (!talent || academy?.clubId !== GameState.activeClubId) return 'Talent ist nicht verfügbar.';
+    if (getClubPlayers().length >= MAX_SQUAD_USER) return 'Der Profikader ist voll.';
+    const league = academy.league;
+    if (league && league.played >= league.matchdays.length) return '';
+    if (academy.players.length <= 11) return 'Die U19 braucht mindestens elf Spieler.';
+    if (talent.pos === 'TW' && academy.players.filter(y => y.pos === 'TW').length <= 1) {
+        return 'Die U19 braucht einen Torwart.';
+    }
+    return '';
+}
+
 function promoteYouthTalent(yid, years = 3, salary = null) {
     const club = GameState.clubs[GameState.activeClubId];
     const yIndex = GameState.youthAcademy.players.findIndex(y => y.id === yid);
     if (!club || yIndex === -1) return null;
     const talent = GameState.youthAcademy.players[yIndex];
+    const id = `pro_${talent.id}`;
+    const wage = salary ?? talent.salary;
+    if (getYouthPromotionBlock(talent) || !Number.isSafeInteger(talent.fee) || talent.fee < 0 ||
+        talent.fee > club.budget || !Number.isSafeInteger(wage) || wage <= 0 ||
+        !Object.hasOwn(YOUTH_YEAR_FACTOR, years) || GameState.players.some(p => p.id === id)) return null;
     const asP = youthAsPlayer(talent);
-    bookMoney('youth', -talent.fee);
+    if (!bookMoney('youth', -talent.fee)) return null;
     const p = {
-        id: `pro_${talent.id}`,
+        id,
         clubId: GameState.activeClubId,
         pos: talent.pos,
         name: talent.name,
         age: talent.age,
         rating: talent.rating,
-        salary: salary || talent.salary,
+        salary: wage,
         contractUntil: getCurrentSeasonEndYear() + years,
         isYouthProduct: true,
         clubSince: GameState.meta.season,
         seasonApps: 0, seasonMinutes: 0, seasonGoals: 0, seasonCleanSheets: 0,
         motivation: 90, talent: 5, campDevBonus: 0,
-        nat: asP.nat
+        nat: asP.nat,
+        academyHistory: [...talent.history, {
+            season: GameState.meta.season, rating: talent.rating, apps: talent.apps, minutes: talent.minutes
+        }].slice(-4)
     };
     if (typeof talent.pot === 'number') p.pot = Math.max(talent.pot, talent.rating);   // v1.35: Potenzial aus dem NLZ
     GameState.players.push(p);
@@ -1173,6 +1217,7 @@ function buildPlayerCardHtml(p) {
             <div class="pc-status"><span class="contract-pill ${statusCls}">${status}</span>${p.tAway ? ` <span class="contract-pill medium">🏖️ Turnierurlaub bis ${formatGameDate(p.tAway)}</span>` : ''} <span style="font-size:0.66rem;">• ${role} • ${getMotivationIcon(p.motivation)} Motivation ${p.motivation || 78}%</span></div>
             <div class="pc-trait"><strong>${PLAYER_TRAITS[getPlayerTrait(p)].icon || '🙂'} Charakter: ${PLAYER_TRAITS[getPlayerTrait(p)].label}</strong><br><span>${PLAYER_TRAITS[getPlayerTrait(p)].desc}</span></div>
             ${buildLegendPathHtml(p)}
+            ${buildYouthHistoryHtml(p.academyHistory)}
             ${buildPositionsHtml(p, true)}
             ${buildSkillsHtml(p, true)}
             ${buildMotivationCardHtml(p)}

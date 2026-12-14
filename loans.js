@@ -355,7 +355,7 @@ function loanOutPlayer(p, share) {
         if (getClubPlayers(c.id).length >= MAX_SQUAD_SIZE) return false;
         const avg = getClubTop11Strength(c.id);
         if (p.rating > avg + 1.0 || p.rating < avg - 1.8) return false;
-        return (c.budget || 0) >= fee + (p.salary || 0) * share * 0.5;
+        return getAiTransferLiquidity(c).available >= fee + (p.salary || 0) * share * 0.5;
     });
     if (cands.length === 0 || Math.random() > 0.80) return { ok: false, msg: 'Aktuell findet sich kein Verein, der den Spieler ausleihen möchte. Versuche es später noch einmal oder ändere den Gehaltsanteil.' };
     const buyer = cands[Math.floor(Math.random() * cands.length)];
@@ -776,7 +776,12 @@ function executeRivalLoan(p, rival, ownerId) {
     const owner = GameState.clubs[ownerId];
     if (!buyer || !owner || p.clubId !== ownerId) return false;
     const fee = rival.fee || 0;
-    if ((buyer.budget || 0) < fee) { p.pendingMove = false; return false; }   // keine stille Gebührenkürzung
+    if (!Number.isSafeInteger(fee) || fee < 0 || p.loanFrom || buyer.id === owner.id ||
+        getClubPlayers(buyer.id).length >= MAX_SQUAD_SIZE ||
+        (fee > 0 && getAiTransferLiquidity(buyer).available < fee)) {
+        p.pendingMove = false;
+        return false;
+    }
     buyer.budget = (buyer.budget || 0) - fee;
     owner.budget = (owner.budget || 0) + fee;
     const baseSal = p.salary;

@@ -48,6 +48,7 @@ function initGameWorld() {
     ensureSalaryCalibration();
     ensureWorldInitialized();
     ensureYouthPool();
+    advanceYouthLeague(GameState.meta.currentDate);
     ensureSponsorOffersInitialized();
     ensureClubStadiumInitialized();
     ensureValidSquadAssignment();
