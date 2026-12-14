@@ -928,6 +928,8 @@ function recordTransferNews(p, fromId, toId, fee) {
     };
     GameState.transferNews.unshift(entry);
     if (GameState.transferNews.length > 80) GameState.transferNews.length = 80;
+    updateStatisticsTransfer(entry);
+    recordInternationalTransfer(entry,p.id);
     checkNewspaperTransfer(entry);
     chronicleTransfer(entry);                                      // v1.34: Rekordeinkauf/-verkauf
 }
@@ -939,7 +941,7 @@ function aiTransferCandidateScore(p, context) {
     const potential = Number.isFinite(p.pot) ? p.pot : p.rating+Math.max(0,22-age)*0.24;
     const quality = p.rating + (context.youthMode ? Math.max(0,potential-p.rating)*0.5 : 0);
     const affordability = context.maxFee>0 ? Math.min(1,Math.max(0,context.fee/context.maxFee)) : 0;
-    return quality - affordability*0.24 + (context.sameCountry?0.12:0) + (p.aiListed?0.08:0)
+    return quality + (context.network || 0) - affordability*0.24 + (context.sameCountry?0.12:0) + (p.aiListed?0.08:0)
         + (context.youthMode?Math.max(0,22-age)*0.035:0);
 }
 function rankAiTransferCandidates(entries,limit=5) {
@@ -1004,7 +1006,7 @@ const market = GameState.players.filter(p =>p.clubId !== uid && !p.pendingMove &
             .sort((x, y) => calculateMarketValue(y) - calculateMarketValue(x))[0];
         if (!p) return;
         const fee = Math.round(calculateTransferFee(p) * (0.8 + Math.random() * 0.15) / 50000) * 50000;
-        const buyers = aiClubs.filter(c => c.id !== seller.id && (c.budget || 0) >= fee * 1.3 && avgOf(c.id) >= p.rating - 0.6 && squadOf(c.id).length < MAX_SQUAD_SIZE && aiPositionAllows(squadOf(c.id),p,avgOf(c.id)) && getAiTransferLiquidity(c,squadOf(c.id)).available>=fee);
+        const buyers = aiClubs.filter(c => c.id !== seller.id && (c.budget || 0) >= fee * 1.3 && avgOf(c.id) >= p.rating - 0.6 && squadOf(c.id).length < MAX_SQUAD_SIZE && aiPositionAllows(squadOf(c.id),p,avgOf(c.id)) && getAiTransferLiquidity(c,squadOf(c.id)).available>=fee && getInternationalTransferProfile(c,seller,p,false));
         if (!buyers.length || fee <= 0) return;
         const buyer = buyers[Math.floor(Math.random() * buyers.length)];
         const liquidity=getAiTransferLiquidity(buyer,squadOf(buyer.id));
@@ -1044,7 +1046,6 @@ const market = GameState.players.filter(p =>p.clubId !== uid && !p.pendingMove &
         const rs = rankShare(buyer);
         const minR = youthMode ? need.gAvg - 0.8 : (thin ? teamAvg - 1.2 : Math.max(need.gAvg + 0.15, teamAvg - 0.4));
         const maxR = teamAvg + 0.9;
-        const buyerCountry = getLeagueCountry(buyer.leagueId);
         const liquidity=getAiTransferLiquidity(buyer,bSquad);
         const maxFee = Math.min(liquidity.available,Math.max(0, budget) * (rs <= 0.25 ? 0.75 : (rs >= 0.75 ? 0.45 : 0.6)) * (youthMode ? 0.5 : 1));
 
@@ -1056,14 +1057,17 @@ const market = GameState.players.filter(p =>p.clubId !== uid && !p.pendingMove &
             if (youthMode && (p.age || 25) > 21) continue;
             if (budget < 0 && p.clubId !== 'free') continue;
             if (!aiPositionAllows(bSquad, p, teamAvg)) continue;   // v1.35: Obergrenzen je Position (kein Horten)
-            let fee=0,sameCountry=false;
+            let fee=0,sameCountry=false,network=0;
             if (p.clubId !== 'free') {
                 if (squadOf(p.clubId).length <= 17 || (p.pos === 'TW' && squadOf(p.clubId).filter(q => q.pos === 'TW').length <= 1)) continue;
                 fee = calculateTransferFee(p);
                 if (!Number.isFinite(fee) || fee<0 || fee > maxFee) continue;
-                sameCountry = getLeagueCountry(GameState.clubs[p.clubId].leagueId) === buyerCountry;
+                const route=getInternationalTransferProfile(buyer,GameState.clubs[p.clubId],p,youthMode);
+                if(!route) continue;
+                sameCountry=route.domestic;
+                network=route.weight;
             }
-            const score=aiTransferCandidateScore(p,{youthMode,maxFee,fee,sameCountry});
+            const score=aiTransferCandidateScore(p,{youthMode,maxFee,fee,sameCountry,network});
             if(Number.isFinite(score))cands.push({p,score});
         }
         if (cands.length === 0) continue;

@@ -282,7 +282,20 @@ function autoNatSquad(code, size = 23, noise = 0.15, keep = []) {
         scored.filter(x => natGroupOf(x.p.pos) === g).slice(0, needs[g]).forEach(x => { picked.push(x.p.id); taken.add(x.p.id); });
     });
     scored.forEach(x => { if (picked.length < size && !taken.has(x.p.id)) { picked.push(x.p.id); taken.add(x.p.id); } });
-    return picked.slice(0, size);
+    const squad = picked.slice(0,size);
+    const selected = new Set(squad);
+    const candidates = scored.filter(x=>!x.p.virtual && x.p.age<=22 && !selected.has(x.p.id) &&
+        getPotential(x.p)-x.p.rating>=.25);
+    for(const pick of candidates.slice(0,2)) {
+        const group=natGroupOf(pick.p.pos);
+        const slot=squad.findLastIndex(id=>{
+            const player=natPlayerById(id);
+            return player && natGroupOf(player.pos)===group && (player.age>=29 || player.virtual) &&
+                natEffRating(player)-natEffRating(pick.p)<=.22;
+        });
+        if(slot>=0) squad[slot]=pick.p.id;
+    }
+    return squad;
 }
 
 // v1.27: Beste Elf aus einem Kader NACH FORMATION – jeder Verband wählt das System, das am besten zu seinen
@@ -568,6 +581,7 @@ function natFinishMatch(h, a, ctx, res) {
     }
     if (ctx.scorerTable) scorers.forEach(s2 => { const nat = s2[0] === 'h' ? h : a; const key = s2[1] + '|' + nat; ctx.scorerTable[key] = (ctx.scorerTable[key] || 0) + 1; });
     if (t.user && (t.user.nat === h || t.user.nat === a)) natRecordUserGame(h, a, hg, ag, pens);
+    recordNationalTeamResult(h,a,ctx,res);
     return { h, a, hg, ag, et, pens, ps: res.ps || null, sc: scorers.map(s2 => [s2[0], s2[1], s2[2]]) };
 }
 
@@ -729,6 +743,7 @@ function intlPlayDueWindows(nowISO, silent) {
 }
 
 function natPlayWindow(w, wi, silent) {
+    if (w.done) return;
     const t = GameState.intl;
     const report = { apps: {}, goals: [], injuries: [] };
     const lines = [];
@@ -741,7 +756,7 @@ function natPlayWindow(w, wi, silent) {
                 t.liveQueue.push({ id: `nl_${w.id}_${k}`, kind: 'window', wi, k, h, a, d: w.d[k], c: w.type === 'quali' ? 'Q' : 'F', comp: w.type === 'quali' && t.quali ? `${t.quali.comp}-Qualifikation` : 'Testspiel', squads: { [h]: [...(w.called[h] || [])], [a]: [...(w.called[a] || [])] }, kf: w.type === 'quali' ? 30 : 20 });
                 return;
             }
-            const r = natPlayMatch(h, a, { squads: w.called, homeAdv: true, effects: silent ? 'stats' : true, report, k: w.type === 'quali' ? 30 : 20 });
+            const r = natPlayMatch(h, a, { squads: w.called, homeAdv: true, effects: silent ? 'stats' : true, report, date:w.d[k], resultId:`window:${w.id}_${k}`, k: w.type === 'quali' ? 30 : 20 });
             r.d = w.d[k];
             r.c = w.type === 'quali' ? 'Q' : 'F';
             if (w.type === 'quali' && t.quali) {
@@ -890,7 +905,7 @@ function natPlayTourStage(silent = false) {
     if (!tour || tour.done) return [];
     if (!tour.squads) natTourStart(tour);
     const stage = tour.stages[tour.stage];
-    const ctxBase = { squads: tour.squads, hosts: tour.hosts, effects: true, tourFatigue: true, k: 40, scorerTable: tour.scorers };
+    const ctxBase = { squads: tour.squads, hosts: tour.hosts, effects: true, tourFatigue: true, k: 40, scorerTable: tour.scorers, date:natTourDate(tour,stage), resultId:`tour:${tour.comp}:${tour.year}:${stage}` };
     const results = [];
     if (stage.startsWith('g')) {
         const PAIRS = { g1: [[0, 1], [2, 3]], g2: [[0, 2], [3, 1]], g3: [[3, 0], [1, 2]] }[stage];
@@ -991,6 +1006,7 @@ function natSimulateRestOfTournament(silent) {
 function natFinalizeTournament(silent) {
     const t = GameState.intl;
     const tour = t.tour;
+    if (tour.done) return;
     tour.done = true;
     const finalRes = tour.res.f && tour.res.f[0];
     const runnerUp = finalRes ? (finalRes.w === finalRes.h ? finalRes.a : finalRes.h) : null;
@@ -1000,7 +1016,8 @@ function natFinalizeTournament(silent) {
     const entry = { comp: tour.comp, year: tour.year, winner: tour.winner, runnerUp, top: top ? [top[0].split('|')[0], top[0].split('|')[1], top[1]] : null };
     if (userNat && tour.teams.includes(userNat)) entry.user = [userNat, tour.elim[userNat] || 'g'];
     t.history.unshift(entry);
-    if (t.history.length > 20) t.history.length = 20;
+    if (t.history.length > 30) t.history.length = 30;
+    if (tour.winner) addInternationalHeadline(`national-title:${tour.comp}:${tour.year}`,'Länderspiele',`${natName(tour.winner)} gewinnt ${tour.comp} ${tour.year}.`);
     // Eigene Spieler: Motivation nach Erfolg
     const squads = tour.squads || {};
     Object.keys(squads).forEach(c => squads[c].forEach(id => {
@@ -1046,19 +1063,18 @@ function natFinalizeTournament(silent) {
 
 // ---------- Trainer-Ansehen, Angebote, Entlassung ----------
 function intlReputation() {
-    const c = GameState.career || {};
-    let r = 8;
-    const W = { league: 18, national: 12, cl: 35, el: 22, ecl: 14, em: 40, wm: 50, promo: 6 };
-    (c.titles || []).forEach(tt => { r += W[tt.type] || 0; });
-    (c.stations || []).forEach(s => (s.seasons || []).forEach(se => { if (se.rank <= 3) r += 3; else if (se.rank <= 6) r += 1; }));
-    const club = GameState.clubs[GameState.activeClubId];
-    const lg = club && GameState.leagues[club.leagueId];
-    r += lg ? ((lg.tier || 1) === 1 ? 12 : ((lg.tier || 1) === 2 ? 5 : 2)) : 0;
-    r += natClamp((getClubAverageRating(GameState.activeClubId) - 6.5) * 6, 0, 10);
-    const u = GameState.intl && GameState.intl.user;
-    (GameState.career && GameState.career.national || []).forEach(st => { r += Math.min(8, (st.w || 0) * 0.4); });
-    if (u) r += 3;
-    return Math.round(natClamp(r, 0, 100));
+    const career=GameState.career || {};
+    const profile=careerProfile(career);
+    const titles=career.titles || [];
+    const international={ cl:12,el:8,ecl:5,em:12,wm:16 };
+    const trophies=Math.min(32,titles.reduce((sum,t)=>sum+(international[t.type] || 0),0));
+    const national=career.national || [];
+    const games=national.reduce((sum,s)=>sum+(s.g || 0),0);
+    const points=national.reduce((sum,s)=>sum+(s.w || 0)*3+(s.d || 0),0);
+    const experience=games ? (points/games-1)*Math.min(12,games*.65) : 0;
+    const club=profile.seasons ? Math.max(0,profile.rep-36)*.92 :
+        Math.max(0,profile.ppg-1)*Math.min(14,profile.games*.30);
+    return Math.round(natClamp(8+club+trophies+experience,0,100));
 }
 
 function intlHandleVacancies(silent) {
@@ -1074,9 +1090,9 @@ function intlHandleVacancies(silent) {
         if (t.user && t.user.nat === c) return;
         const better = !t.user || natBase(c) > natBase(t.user.nat) + 0.2;
         const req = natReq(c);
-        const already = t.offers.some(o => o.nat === c);
-        const chance = (c === home ? 0.75 : 0.4) * (rep >= req ? 1 : 0.5);
-        if (!already && better && rep >= req - 6 && t.offers.length < 3 && Math.random() < chance) {
+        if (t.offers.some(o => o.nat === c)) return;
+        const chance = (c === home ? .72 : .38) * (rep >= req ? 1 : .5) + Math.max(0,rep-req)*.005;
+        if (better && rep >= req - 6 && t.offers.length < 3 && Math.random() < chance) {
             t.offers.push({ nat: c, until: toISODate(addDaysDate(fromISODate(now), 24)) });
             t.coaches[c] = null;
             if (!silent) addInbox('📨', `Angebot: Nationaltrainer von ${natName(c)}`, `Der Verband von ${natName(c)} möchte dich als Nationaltrainer – zusätzlich zu deinem Job im Verein. Die Aufgabe: ${natConf(c) === 'UEFA' ? 'die Qualifikation für EM und WM' : 'die WM-Teilnahme'} und ein gutes Turnier. Das Angebot gilt bis ${formatGameDate(toISODate(addDaysDate(fromISODate(now), 24)), true)}.`, 'board', null, { type: 'intlOffer', nat: c });
@@ -1105,7 +1121,7 @@ function natCurrentStation() {
 function intlAcceptOffer(nat) {
     const t = GameState.intl;
     const off = t.offers.find(o => o.nat === nat);
-    if (!off) return false;
+    if (!off || off.until < (GameState.meta.currentDate || getCurrentGameDate())) return false;
     if (t.user) intlUserLeaves('switch', true);
     t.offers.forEach(o => { if (o.nat !== nat) t.coaches[o.nat] = natRandomCoachName(o.nat); });
     t.offers = [];
@@ -1489,8 +1505,13 @@ function renderIntlView(viewport) {
     viewport.innerHTML = `
         <h2 class="section-title">🌍 NATIONALTEAM${t.user ? ` • ${natName(t.user.nat).toUpperCase()}` : ''}</h2>
         <div class="sub-tab-bar intl-tabs">${tabs.map(([k, l]) => `<button type="button" class="sub-tab-btn ${UI.intlSubTab === k ? 'active' : ''}" data-itab="${k}">${l}</button>`).join('')}</div>
-        ${body}`;
+        ${body}<button class="bmh-btn small-btn" id="btn-international-stats">Internationale Statistiken</button>`;
     const rerender = () => renderIntlView(viewport);
+    viewport.querySelector('#btn-international-stats')?.addEventListener('click',()=>{
+        switchToView('statistics');
+        UI.statisticsFilters.tab='intl';
+        renderStatisticsView(viewport);
+    });
     viewport.querySelectorAll('[data-itab]').forEach(b => b.addEventListener('click', (e) => { UI.intlSubTab = e.currentTarget.dataset.itab; rerender(); }));
     bindIntlOfferButtons(viewport, rerender);
     bindNatLiveBanner();

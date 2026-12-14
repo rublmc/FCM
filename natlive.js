@@ -81,7 +81,7 @@ function natApplyWindowResult(entry, r) {
 }
 function natLiveResolveQueue() {
     [...natLiveQueue()].forEach(e => {
-        const r = natPlayMatch(e.h, e.a, { squads: e.squads, homeAdv: true, effects: true, k: e.kf || 25 });
+        const r = natPlayMatch(e.h, e.a, { squads: e.squads, homeAdv: true, effects: true, date:e.d, resultId:`window:${e.id.replace(/^nl_/, '')}`, k: e.kf || 25 });
         natApplyWindowResult(e, r);
     });
 }
@@ -218,7 +218,7 @@ function natCtxSimulate() {
     if (c.kind === 'window') {
         const entry = natLiveQueue().find(e => e.id === c.entryId);
         if (entry) {
-            const r = natPlayMatch(entry.h, entry.a, { squads: entry.squads, homeAdv: true, effects: true, k: entry.kf || 25 });
+            const r = natPlayMatch(entry.h, entry.a, { squads: entry.squads, homeAdv: true, effects: true, date:entry.d, resultId:`window:${entry.id.replace(/^nl_/, '')}`, k: entry.kf || 25 });
             natApplyWindowResult(entry, r);
             addInbox('🌍', `Länderspiel: ${natName(r.h)} ${r.hg}:${r.ag} ${natName(r.a)}`, natResultLine(r), 'league', entry.d);
         }
@@ -362,7 +362,7 @@ function finalizeIntlLive() {
     const ctxNoInj = { effects: true, noInjury: true };
     if (c.kind === 'window') {
         const entry = natLiveQueue().find(e => e.id === c.entryId);
-        const r = natFinishMatch(c.h, c.a, { ...ctxNoInj, homeAdv: true, k: (entry && entry.kf) || 25 }, natLiveResultToRes(userRes));
+        const r = natFinishMatch(c.h, c.a, { ...ctxNoInj, homeAdv: true, date:c.date, resultId:entry ? `window:${entry.id.replace(/^nl_/, '')}` : null, k: (entry && entry.kf) || 25 }, natLiveResultToRes(userRes));
         if (entry) natApplyWindowResult(entry, r);
         UI.intlSubTab = 'games';
     } else {

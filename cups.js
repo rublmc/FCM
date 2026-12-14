@@ -233,14 +233,7 @@ function createExtClub(name, country, strength, tier) {
     return id;
 }
 
-function setupSeasonCompetitions() {
-    const userClub = GameState.clubs[GameState.activeClubId];
-    if (!userClub) return;
-    GameState.cups = { season: GameState.meta.season, extClubs: {}, comps: {} };
-    const slots = allocateCupSlots();
-    const dbNames = new Set(Object.values(GameState.clubs).map(c => c.name.toLowerCase()));
-    const userCountry = getLeagueCountry(userClub.leagueId);
-
+function setupDomesticCup(userCountry, slots, dbNames) {
     // ---------- 1. Nationaler Pokal (Land des eigenen Vereins) ----------
     // v1.26: Zweite Mannschaften (club.reserve) dürfen nicht im Landespokal antreten
     const natClubs = Object.values(GameState.clubs)
@@ -281,6 +274,32 @@ function setupSeasonCompetitions() {
     };
     GameState.cups.comps.national = nat;
     drawNationalRound(nat, 0);
+    return nat;
+}
+
+function replaceCareerDomesticCup(country) {
+    const cups=GameState.cups;
+    const previous=cups.comps.national;
+    if (previous?.rounds.some(round=>round.played || round.matches.some(m=>m.played))) {
+        throw Error('Der bisherige Landespokal läuft bereits.');
+    }
+    const euro=new Set(Object.values(cups.comps).filter(c=>c.type==='euro').flatMap(c=>c.teams));
+    for (const id of previous?.teams || []) {
+        if (!euro.has(id) && cups.extClubs[id]) delete cups.extClubs[id];
+    }
+    const names=new Set([...Object.values(GameState.clubs),...Object.values(cups.extClubs)].map(c=>c.name.toLowerCase()));
+    setupDomesticCup(country,allocateCupSlots(),names);
+}
+
+function setupSeasonCompetitions() {
+    const userClub = GameState.clubs[GameState.activeClubId];
+    if (!userClub) return;
+    GameState.cups = { season: GameState.meta.season, extClubs: {}, comps: {} };
+    const slots = allocateCupSlots();
+    const dbNames = new Set(Object.values(GameState.clubs).map(c => c.name.toLowerCase()));
+    const userCountry = getLeagueCountry(userClub.leagueId);
+
+    const nat = setupDomesticCup(userCountry, slots, dbNames);
 
     // ---------- 2. Europapokal ----------
     const tier1Leagues = Object.values(GameState.leagues).filter(l => (l.tier || 1) === 1 && !UEFA_EXCLUDED.includes(l.country || 'DE'));

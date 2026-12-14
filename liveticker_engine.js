@@ -1994,6 +1994,7 @@ function finalizeLiveMatchdayInner() {
         });
         completeCupRoundIfDone(comp, roundIdx);
     } else {
+        getStatisticsSeason();
         Object.keys(st.leaguesMatches).forEach(lid => {
             const sched = GameState.schedule[lid];
             if (!sched) return;
@@ -2004,6 +2005,7 @@ function finalizeLiveMatchdayInner() {
                 origMatch.homeGoals = lm.homeGoals;
                 origMatch.awayGoals = lm.awayGoals;
                 origMatch.weather = lm.weather;
+                recordStatisticsLeagueMatch(origMatch);
                 if (mode === 'catchup') {
                     origMatch.postponed = false;
                     origMatch.wasPostponed = true;
@@ -2016,6 +2018,7 @@ function finalizeLiveMatchdayInner() {
                         if (pl) {
                             pl.seasonGoals = (pl.seasonGoals || 0) + 1;
                             pl.clubGoals = (pl.clubGoals || 0) + 1;
+                            recordStatisticsPlayer(pl, 1, 0);
                         }
                     }
                 });
@@ -2069,6 +2072,7 @@ function finalizeLiveMatchdayInner() {
             if (mins > 0) {
                 p.seasonApps = (p.seasonApps || 0) + 1;
                 p.clubApps = (p.clubApps || 0) + 1;
+                if (mode !== 'cup') recordStatisticsPlayer(p, 0, 1);
                 p.seasonMinutes = (p.seasonMinutes || 0) + mins;
                 if (cleanSheet && mins >= 60 && ["TW", "IV", "LV", "RV", "DM"].includes(p.pos)) p.seasonCleanSheets = (p.seasonCleanSheets || 0) + 1;
             }

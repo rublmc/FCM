@@ -766,7 +766,7 @@ function reviewAiCoachSeason(plan,nextSeason){
     const promoted=new Set(plan?.promoted||[]),relegated=new Set(plan?.relegated||[]);
     reviewClubReputations(w,plan);
     const vacancies=[],events=[],successful=[];
-    const emit=e=>{events.push(e);aiCareerRecordEvent(w,e);};
+    const emit=e=>{events.push(e);aiCareerRecordEvent(w,e);recordInternationalCoachMove(e);};
     for(const club of clubs){
         const p=getAiCareerCoach(club.id);
         const order=GameState.prevStandings?.[club.leagueId]||[],rank=order.indexOf(club.id)+1;
@@ -779,20 +779,34 @@ function reviewAiCoachSeason(plan,nextSeason){
             delete w.jobs[club.id];p.clubId=null;p.lastClub=club.id;p.availableAfter=nextSeason;
             vacancies.push(club);
             emit({type:'dismissal',season,clubId:club.id,coachId:p.id,coach:p.name,rank,expected:exp.rank});
-        }else if(assessment.successful)successful.push({p,club,rank,expected:exp.rank});
+        }else if(assessment.successful)successful.push({p,club,rank,size:order.length});
     }
-    // A successful coach can be recruited by a vacant, stronger club in the same country.
     const filled=new Set(),moved=new Set();
     const strength=withClubIndex(()=>Object.fromEntries(clubs.map(c=>[c.id,getClubTop11Strength(c.id)])));
     const tier=c=>GameState.leagues[c.leagueId]?.tier||1;
-    const better=(a,b)=>tier(a)<tier(b)||tier(a)===tier(b)&&(strength[a.id]>strength[b.id]+.35||getClubReputation(a.id)>getClubReputation(b.id)+12);
+    const better=(a,b)=>strength[a.id]>strength[b.id]+.35 || getClubReputation(a.id)>getClubReputation(b.id)+12 ||
+        tier(a)<tier(b) && getLeagueReputation(a.leagueId)>=getLeagueReputation(b.leagueId)-5;
+    let internationalMoves=0;
+    const internationalLimit=Math.max(2,Math.min(18,Math.ceil(clubs.length/32)));
+    const countryMoves={};
     for(const club of vacancies.slice().sort((a,b)=>tier(a)-tier(b)||strength[b.id]-strength[a.id])){
-        const candidate=successful.filter(x=>!moved.has(x.p.id)&&x.p.clubId===x.club.id&&getLeagueCountry(x.club.leagueId)===getLeagueCountry(club.leagueId)&&better(club,x.club))
-            .sort((a,b)=>b.p.rep-a.p.rep||String(a.p.id).localeCompare(String(b.p.id)))[0];
+        const country=getLeagueCountry(club.leagueId);
+        const candidate=successful.filter(x=>!moved.has(x.p.id)&&x.p.clubId===x.club.id&&better(club,x.club))
+            .map(x=>{
+                const foreign=getLeagueCountry(x.club.leagueId)!==country;
+                const score=foreign && (internationalMoves>=internationalLimit || countryMoves[country]>=2) ? null :
+                    internationalCoachFit(club,x.club,x.p,x.rank,x.size);
+                return {...x,foreign,score};
+            }).filter(x=>x.score!==null)
+            .sort((a,b)=>b.score-a.score||String(a.p.id).localeCompare(String(b.p.id)))[0];
         if(!candidate)continue;
         const {p,club:from}=candidate;delete w.jobs[from.id];
         p.clubId=club.id;p.lastClub=from.id;p.since=nextSeason;w.jobs[club.id]=p.id;
         moved.add(p.id);filled.add(club.id);vacancies.push(from);
+        if(candidate.foreign){
+            internationalMoves++;
+            countryMoves[country]=(countryMoves[country] || 0)+1;
+        }
         emit({type:'move',season,clubId:club.id,fromId:from.id,coachId:p.id,coach:p.name});
     }
     for(const club of vacancies){

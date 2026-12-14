@@ -337,6 +337,7 @@ function creditAiAppearances(cid, goalsFor, conceded) {
         const p = x.p;
         p.seasonApps = (p.seasonApps || 0) + 1;
         p.clubApps = (p.clubApps || 0) + 1;
+        recordStatisticsPlayer(p, 0, 1);
         p.seasonMinutes = (p.seasonMinutes || 0) + 90;
         if (conceded === 0 && ['TW', 'IV', 'LV', 'RV', 'DM'].includes(x.pos)) p.seasonCleanSheets = (p.seasonCleanSheets || 0) + 1;
     });
@@ -346,6 +347,7 @@ function creditAiAppearances(cid, goalsFor, conceded) {
     subs.forEach(p => {
         p.seasonApps = (p.seasonApps || 0) + 1;
         p.clubApps = (p.clubApps || 0) + 1;
+        recordStatisticsPlayer(p, 0, 1);
         p.seasonMinutes = (p.seasonMinutes || 0) + 22;
     });
 }
@@ -397,6 +399,7 @@ function pickScorerForClub(clubId) {
 }
 
 function simulateSingleMatch(match, isOfficialLeagueMatch = true) {
+    if (isOfficialLeagueMatch) getStatisticsSeason();
     const homeStr = calculateClubMatchStrength(match.homeId, true);
     const awayStr = calculateClubMatchStrength(match.awayId, false);
     const diff = homeStr - awayStr + gaussRandom() * 0.38;       // Tagesform
@@ -427,6 +430,7 @@ function simulateSingleMatch(match, isOfficialLeagueMatch = true) {
             if (scorer && scorer.id && isOfficialLeagueMatch) {
                 scorer.seasonGoals = (scorer.seasonGoals || 0) + 1;
                 scorer.clubGoals = (scorer.clubGoals || 0) + 1;
+                recordStatisticsPlayer(scorer, 1, 0);
                 if (scorer.clubId === GameState.activeClubId) adjustPlayerMotivation(scorer, 3);
             }
             events.push({
@@ -441,6 +445,7 @@ function simulateSingleMatch(match, isOfficialLeagueMatch = true) {
             if (scorer && scorer.id && isOfficialLeagueMatch) {
                 scorer.seasonGoals = (scorer.seasonGoals || 0) + 1;
                 scorer.clubGoals = (scorer.clubGoals || 0) + 1;
+                recordStatisticsPlayer(scorer, 1, 0);
                 if (scorer.clubId === GameState.activeClubId) adjustPlayerMotivation(scorer, 3);
             }
             events.push({
@@ -464,6 +469,7 @@ function simulateSingleMatch(match, isOfficialLeagueMatch = true) {
     match.homeGoals = homeGoals;
     match.awayGoals = awayGoals;
     match.events = events;
+    if (isOfficialLeagueMatch) recordStatisticsLeagueMatch(match);
 }
 
 // ==========================================
@@ -650,6 +656,7 @@ function finishSeasonAndAdvanceInner() {
     // v1.26: Auf-/Abstieg inkl. Play-offs jetzt vorab berechnen (die Wechsel selbst folgen weiter unten)
     ensureCareerSeasonExpectation();
     const plan = planPromotionRelegation();
+    reviewInternationalReputation();
     reviewAiCoachSeason(plan,nextSeasonLabel);
     const hasChampPlayoff = typeof getLeagueRule(club.leagueId, 'champPlayoff') === 'number';
     const champWin = plan.champions.find(c => c.clubId === club.id) || null;
@@ -673,6 +680,7 @@ function finishSeasonAndAdvanceInner() {
     let userRelegated = false;
     // Alte Saison mit alter Liga und altem Kader abrechnen.
     settleAiSeasonFinances();
+    archiveSeasonStatistics(plan);
     const moves = commitPromotionRelegation(plan);
     moves.playoffs.forEach(po => addInbox('⚔️', po.title, po.lines.join('\n'), 'league'));
     if (moves.relegated.includes(club.id)) {

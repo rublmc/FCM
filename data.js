@@ -2,8 +2,8 @@
 // FC MANAGER 27 - MODUL: DATA & KONSTANTEN
 // ==========================================
 window.FCM_APP_STARTED = true;
-const GAME_VERSION = "1.51.0";
-const ASSET_VERSION = "54.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
+const GAME_VERSION = "1.53.0";
+const ASSET_VERSION = "56.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
 const GAME_BUILD_DATE = "14.12.2026";
 
 const FORMATIONS = {
@@ -437,6 +437,8 @@ function resetCareerFields(clubId) {
     GameState.transferOffers = [];
     GameState.transferNews = [];
     GameState.transferRecords = null;
+    GameState.statistics = null;
+    GameState.internationalWorld = null;
     GameState.fans = null;
     GameState.seasonEvents = null;
     GameState.pendingTransfers = [];

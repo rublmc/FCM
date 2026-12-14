@@ -449,12 +449,18 @@ function getCareerMarketCandidates(profile = careerProfile(ensureCareerInitializ
         const rank = order.indexOf(club.id);
         const pressure = rank>=0 && order.length>1 ? rank/(order.length-1) : .5;
         const local = getLeagueCountry(club.leagueId)===country;
+        if(!local && (profile.rep < 62 || profile.seasons < 2) && (profile.rep < 71 || profile.seasons < 1)) continue;
+        const leagueGap=getLeagueReputation(club.leagueId)-getLeagueReputation(own.leagueId);
+        if(!local && (leagueGap < -14 || profile.rep < getClubReputation(club.id)-8)) continue;
         const variation = (hashSeed32(season+':market:'+club.id)%100)/100;
-        const score = Math.round(Math.max(0,Math.min(100, 34+profile.rep*.45+pressure*12-gap*12+(local?7:0)+variation*6+Math.max(-5,Math.min(5,(profile.rep-getClubReputation(club.id))*.12)))));
+        const score = Math.round(Math.max(0,Math.min(100, 34+profile.rep*.45+pressure*12-gap*12+(local?7:Math.max(-5,Math.min(7,leagueGap*.24)))+variation*6+Math.max(-5,Math.min(5,(profile.rep-getClubReputation(club.id))*.12)))));
         if (score<48) continue;
-        candidates.push({clubId:club.id,name:club.name,league:GameState.leagues[club.leagueId].name,score,reason:pressure>.7?'Sportlicher Neustart denkbar':gap>.2?'Ambitionierter nächster Schritt':'Passendes sportliches Profil'});
+        candidates.push({clubId:club.id,name:club.name,league:GameState.leagues[club.leagueId].name,foreign:!local,score,reason:!local?'Internationales Angebot nach sportlichen Erfolgen':pressure>.7?'Sportlicher Neustart denkbar':gap>.2?'Ambitionierter nächster Schritt':'Passendes sportliches Profil'});
     }
-    return candidates.sort((a,b)=>b.score-a.score || String(a.clubId).localeCompare(String(b.clubId))).slice(0,6);
+    candidates.sort((a,b)=>b.score-a.score || String(a.clubId).localeCompare(String(b.clubId)));
+    if(sameCountry) return candidates.slice(0,6);
+    const foreign=candidates.filter(c=>c.foreign).slice(0,2);
+    return [...candidates.filter(c=>!c.foreign).slice(0,6-foreign.length),...foreign];
 }
 
 // Club-specific state is archived rather than carried to a new employer.
@@ -492,9 +498,7 @@ function getCareerContractOffersInner() {
     if (!own || GameState.natCtx) return [];
     const profile = careerProfile(ensureCareerInitialized());
     const country = getLeagueCountry(own.leagueId);
-    // Initial implementation changes jobs within the same country, avoiding cross-country
-    // competition reconstruction and preserving the common season calendar.
-    const options = getCareerMarketCandidates(profile,true);
+    const options = getCareerMarketCandidates(profile);
     const dismissed = GameState.career?.dismissal?.clubId === own.id;
     if (dismissed && !options.length) {
         Object.values(GameState.clubs).filter(c=>c.id!==own.id && !c.reserve && GameState.leagues[c.leagueId] &&
@@ -525,7 +529,7 @@ function buildCareerMarketHtml() {
         ? '<p><strong>⚠️ Dein Präsidium plant einen Trainerwechsel.</strong> Nutze die Trainerbörse für einen Neustart.</p>' : '';
     return '<div class="bmh-box"><h3>TRAINERBÖRSE • '+p.rep+'/100</h3><p>'+p.label+'</p>'+notice+
         '<p style="font-size:0.7rem">'+careerEscape(block || 'Du kannst jetzt einen neuen Trainervertrag unterschreiben. Deine bisherige Karriere bleibt erhalten.')+'</p>'+
-        '<p style="font-size:0.65rem">Angebote im eigenen Land. Ein Wechsel ist einmal je Saison zum Vorbereitungsbeginn möglich.</p></div>'+
+        '<p style="font-size:0.65rem">Internationale Angebote folgen auf nachgewiesene sportliche Erfolge. Ein Wechsel ist einmal je Saison zum Vorbereitungsbeginn möglich.</p></div>'+
         (offers.length?offers.map((x,j)=>'<div class="bmh-box"><strong>'+careerEscape(x.name)+'</strong><br><span>'+careerEscape(x.league)+' • Profil '+x.score+'/100</span><br><small>'+x.reason+'</small>'+
             '<p>'+careerEscape(formatMoneyShort(x.salary))+'/J. • '+x.years+' Jahr(e) • '+careerEscape(COACH_GOALS[x.goal].label)+'</p>'+
             '<button type="button" class="bmh-btn career-accept" data-offer="'+j+'" '+(block?'disabled':'')+'>VERTRAG ANNEHMEN</button></div>').join(''):'<div class="bmh-box">Aktuell keine passenden Vereine.</div>');
@@ -582,10 +586,15 @@ async function acceptCareerOffer(clubId) {
         // A coaching change must not redraw the world or pay participation money twice.
         if (gs.cups?.season !== season) throw Error('Der Pokalspielplan ist noch nicht initialisiert.');
         const oldLeague=gs.clubs[old].leagueId, newLeague=gs.clubs[clubId].leagueId;
+        const foreign=getLeagueCountry(oldLeague)!==getLeagueCountry(newLeague);
         if (oldLeague !== newLeague) rescheduleCareerCupCalendar();
+        if (foreign) replaceCareerDomesticCup(getLeagueCountry(newLeague));
         ensureCareerInitialized();
         ensureFinanceLedger();
         initGameWorld();
+        if (foreign && gs.cups.comps.national?.teams.includes(clubId)) {
+            bookMoney('prizes',NATIONAL_CUP_PRIZES[0],clubId,`domestic-entry:${season}`);
+        }
         const ledger=ensureFinanceLedger();
         const balance=gs.clubs[clubId].budget;
         const booked=Object.values(ledger.items || {}).reduce((sum,v)=>sum+v,0);

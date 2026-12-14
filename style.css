@@ -2311,3 +2311,15 @@ html[data-theme="win31"] .menu-tile:active .menu-sub {color:#fff;}
     html .retro-quick {grid-template-columns:repeat(2,minmax(0,1fr));}
     html .menu-grid.compact {grid-template-columns:repeat(2,minmax(0,1fr));}
 }
+
+.statistics-center { display: grid; grid-template-columns: minmax(0, 1fr); gap: .55rem; min-width: 0; }
+.statistics-center h3 { font-size: .83rem; margin-top: .5rem; }
+.statistics-center p, .statistics-field { font-size: .75rem; }
+.statistics-fields { display: flex; flex-wrap: wrap; align-items: end; gap: .4rem; }
+.statistics-field { display: grid; min-width: min(8rem, 100%); max-width: 100%; }
+.statistics-field select, .statistics-field input { width: 100%; min-width: 0; font: inherit; }
+.statistics-scroll { max-width: 100%; overflow-x: auto; margin-bottom: .35rem; }
+.statistics-scroll td:first-child { white-space: normal; }
+.statistics-players { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: .4rem; }
+.statistics-players article { min-width: 0; overflow-wrap: anywhere; padding: .5rem; }
+.statistics-players progress { display: block; width: 100%; accent-color: var(--ic-green); }

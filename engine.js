@@ -49,6 +49,8 @@ function initGameWorld() {
     ensureWorldInitialized();
     ensureYouthPool();
     advanceYouthLeague(GameState.meta.currentDate);
+    getStatisticsSeason();
+    ensureInternationalLeagues();
     ensureSponsorOffersInitialized();
     ensureClubStadiumInitialized();
     ensureValidSquadAssignment();
@@ -535,6 +537,7 @@ function renderView(viewName) {
         case 'natlive': renderTacticsView(viewport); break;
         case 'finance': renderFinanceView(viewport); break;
         case 'weekplan': renderWeekPlanView(viewport); break;
+        case 'statistics': renderStatisticsView(viewport); break;
         case 'chronicle': renderChronicleView(viewport); break;    // v1.34: Vereinschronik     // v1.33: Wochenplanung
         case 'matchprep': renderMatchPrepView(viewport); break;   // v1.33: Spielvorbereitung
         default: renderMenuView(viewport);
