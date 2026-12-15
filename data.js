@@ -2,8 +2,8 @@
 // FC MANAGER 27 - MODUL: DATA & KONSTANTEN
 // ==========================================
 window.FCM_APP_STARTED = true;
-const GAME_VERSION = "1.54.0";
-const ASSET_VERSION = "57.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
+const GAME_VERSION = "1.55.0";
+const ASSET_VERSION = "58.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
 const GAME_BUILD_DATE = "15.12.2026";
 
 const FORMATIONS = {
@@ -720,9 +720,10 @@ function isPlayableCountry(country) {
 function restoreDatabaseFromSnapshot() {
     const db = loadDatabaseSnapshot();
     if (!db || !Array.isArray(db.players) || db.players.length === 0) return false;
-    GameState.leagues = deepCopy(db.leagues || {});
-    GameState.clubs = deepCopy(db.clubs || {});
-    GameState.players = deepCopy(db.players);
+    // loadDatabaseSnapshot parses a fresh copy for each caller.
+    GameState.leagues = db.leagues || {};
+    GameState.clubs = db.clubs || {};
+    GameState.players = db.players;
     GameState.meta.freeAgentsSeeded = false;
     GameState.meta.salaryCalib = null;
     return true;
@@ -876,13 +877,15 @@ const FINANCE_CATEGORIES = {
 // KOMPAKTES SPEICHERFORMAT (Spieler & Spielpläne als Tupel)
 // ==========================================
 const SAVE_PLAYER_KEYS = ['id', 'clubId', 'pos', 'name', 'age', 'rating', 'salary', 'contractUntil', 'talent', 'motivation'];
+const SAVE_PLAYER_KEY_SET = new Set(SAVE_PLAYER_KEYS);
+const SAVE_MATCH_KEY_SET = new Set(['homeId', 'awayId', 'homeGoals', 'awayGoals', 'weather']);
 
 function packPlayerTuple(o) {
     const t = SAVE_PLAYER_KEYS.map(k => (o[k] === undefined ? null : o[k]));
     const extra = {};
     let hasExtra = false;
     for (const k in o) {
-        if (!SAVE_PLAYER_KEYS.includes(k)) { extra[k] = o[k]; hasExtra = true; }
+        if (!SAVE_PLAYER_KEY_SET.has(k)) { extra[k] = o[k]; hasExtra = true; }
     }
     if (hasExtra) t.push(extra);
     return t;
@@ -900,7 +903,7 @@ function packMatchTuple(m) {
     const extra = {};
     let hasExtra = false;
     for (const k in m) {
-        if (['homeId', 'awayId', 'homeGoals', 'awayGoals', 'weather'].includes(k)) continue;
+        if (SAVE_MATCH_KEY_SET.has(k)) continue;
         if (k === 'events' && (!m.events || m.events.length === 0)) continue;
         extra[k] = m[k];
         hasExtra = true;
@@ -923,6 +926,16 @@ function packSchedule(schedule) {
         out[lid] = { ...s, matchdays: (s.matchdays || []).map(md => ({ ...md, matches: md.matches.map(packMatchTuple) })) };
     });
     return out;
+}
+
+// Auch die Vereinswahl speichert bereits im bestehenden kompakten Format.
+function encodeSaveState(state, preparePlayer = player => player) {
+    return JSON.stringify({
+        ...state,
+        saveFmt: 2,
+        players: state.players.map(player => packPlayerTuple(preparePlayer(player))),
+        schedule: packSchedule(state.schedule)
+    });
 }
 
 // Gespeicherten Spielstand (altes oder kompaktes Format) in Objekte zurückwandeln

@@ -208,7 +208,7 @@ function executePendingTransfersInner() {
 // KI: TRANSFERLISTEN (laufend das ganze Jahr – nur diese Spieler landen auf dem Transfermarkt)
 // Außerhalb des Fensters kannst du über sie verhandeln (Vorvertrag), der Wechsel erfolgt zum Fensterstart.
 // ==========================================
-function aiListingWeight(p, club, core, seasonEnd) {
+function aiListingWeight(p, club, squad, core, seasonEnd) {
     let w = 0.02;
     if (!core.has(p.id)) w += 0.30;
     const age = p.age || 25;
@@ -218,7 +218,7 @@ function aiListingWeight(p, club, core, seasonEnd) {
     else if (p.contractUntil === seasonEnd + 1) w += 0.06;
     if ((club.budget || 0) < 0) w += 0.12;                                // Geldnot
     if ((p.motivation || 78) < 55) w += 0.10;                             // unzufrieden
-    if (club && aiIsSurplus(getClubPlayers(club.id), p)) w += 0.45;      // v1.35: überzählig auf der Position
+    if (club && aiIsSurplus(squad, p)) w += 0.45;      // v1.35: überzählig auf der Position
     return w;
 }
 
@@ -256,7 +256,7 @@ function updateAiTransferListings(big = false) {
         const pool = sq.filter(p => !p.aiListed && !p.pendingMove && !p.loanFrom);
         let add = big ? target - listed : 1;
         while (add-- > 0 && pool.length > 0) {
-            const p = pickWeighted(pool, x => aiListingWeight(x, club, core, seasonEnd));
+            const p = pickWeighted(pool, x => aiListingWeight(x, club, sq, core, seasonEnd));
             pool.splice(pool.indexOf(p), 1);
             p.aiListed = true;
             p.aiUntil = tick + 6 + Math.floor(Math.random() * 6);
@@ -961,21 +961,37 @@ function runAiTransferRound(windowKey, intensity = 0.08) {
         byClub.get(p.clubId).push(p);
     });
     const squadOf = (cid) => byClub.get(cid) || [];
-    const avgOf = (cid) => {
-        const top = [...squadOf(cid)].sort((a, b) => b.rating - a.rating).slice(0, 11);
-        return top.length ? top.reduce((s, p) => s + p.rating, 0) / top.length : 6.0;
+    const averages = new Map();
+    const avgOf = cid => {
+        if (!averages.has(cid)) {
+            const top = [...squadOf(cid)].sort((a, b) => b.rating - a.rating).slice(0, 11);
+            averages.set(cid, top.length ? top.reduce((sum, p) => sum + p.rating, 0) / top.length : 6.0);
+        }
+        return averages.get(cid);
     };
     const movePlayer = (p, toId) => {
-        const from = squadOf(p.clubId);
+        const fromId = p.clubId;
+        const from = squadOf(fromId);
         const i = from.indexOf(p);
         if (i >= 0) from.splice(i, 1);
         movePlayerToClub(p, toId);
         if (!byClub.has(toId)) byClub.set(toId, []);
         byClub.get(toId).push(p);
+        averages.delete(fromId);
+        averages.delete(toId);
     };
 
-    // Markt: alle Spieler bei KI-Vereinen + Vereinslose (nicht vom eigenen Verein, nicht frisch gewechselt)
-const market = GameState.players.filter(p =>p.clubId !== uid && !p.pendingMove && !p.loanFrom && (p.clubId === 'free' || GameState.clubs[p.clubId]) && p.lastMoveSeason !== GameState.meta.season + windowKey);
+    // Positionen ändern sich während einer Transferrunde nicht. Listen behalten die
+    // ursprüngliche Reihenfolge und spielen weiterhin dieselben Zulassungsregeln durch.
+    const moveMarker = GameState.meta.season + windowKey;
+    const marketByGroup = new Map();
+    for (const p of GameState.players) {
+        if (p.clubId === uid || p.pendingMove || p.loanFrom ||
+            (p.clubId !== 'free' && !GameState.clubs[p.clubId]) || p.lastMoveSeason === moveMarker) continue;
+        const group = POS_GROUP_OF[p.pos];
+        if (!marketByGroup.has(group)) marketByGroup.set(group, []);
+        marketByGroup.get(group).push(p);
+    }
     const done = [];
     const attempts = Math.max(1, Math.round(aiClubs.length * intensity * 1.5));
 
@@ -1050,9 +1066,9 @@ const market = GameState.players.filter(p =>p.clubId !== uid && !p.pendingMove &
         const maxFee = Math.min(liquidity.available,Math.max(0, budget) * (rs <= 0.25 ? 0.75 : (rs >= 0.75 ? 0.45 : 0.6)) * (youthMode ? 0.5 : 1));
 
         const cands = [];
-        for (const p of market) {
-            if (p.lastMoveSeason === GameState.meta.season + windowKey || p.pendingMove || p.loanFrom) continue;
-            if (POS_GROUP_OF[p.pos] !== need.g || p.rating < minR || p.rating > maxR) continue;
+        for (const p of marketByGroup.get(need.g) || []) {
+            if (p.lastMoveSeason === moveMarker || p.pendingMove || p.loanFrom) continue;
+            if (p.rating < minR || p.rating > maxR) continue;
             if (p.clubId === buyer.id || (p.age || 25) > 31) continue;
             if (youthMode && (p.age || 25) > 21) continue;
             if (budget < 0 && p.clubId !== 'free') continue;

@@ -38,6 +38,17 @@ function clubIndexMove(p, fromId, toId) {
     if (!to.includes(p)) ix.map.set(toId, [...to, p]);
 }
 
+// Bei einem neuen Spieler ist die Reihenfolge dieselbe wie im globalen Kaderarray.
+function appendIndexedPlayer(player) {
+    const index = CLUB_PLAYER_INDEX;
+    const valid = index?.src === GameState.players && index.len === GameState.players.length;
+    GameState.players.push(player);
+    if (!valid) return;
+    index.len++;
+    const squad = index.map.get(player.clubId) || [];
+    index.map.set(player.clubId, [...squad, player]);
+}
+
 // Führt fn mit Spieler-Index aus. Vereinswechsel über movePlayerToClub halten den Index aktuell.
 function withClubIndex(fn) {
     if (CLUB_PLAYER_INDEX) return fn();

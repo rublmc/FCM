@@ -74,7 +74,7 @@ function updateStatisticsTransfer(t) {
     }
 }
 
-function archiveSeasonStatistics(plan) {
+function archiveSeasonStatistics(plan, finalTables) {
     const stats = ensureStatistics();
     const season = GameState.meta.season;
     if (stats.seasons[season]) return;
@@ -83,7 +83,7 @@ function archiveSeasonStatistics(plan) {
     const finance = GameState.finance;
     const archive = { leagues: {}, trophies: [], partial: current.partial };
     for (const league of Object.values(GameState.leagues)) {
-        const table = computeLeagueStandings(league.id);
+        const table = finalTables?.[league.id] || computeLeagueStandings(league.id);
         if (!table.some(row => row.played)) continue;
         const players = table.flatMap(({ clubId }) => Object.entries(current.players[clubId] || {})
             .map(([id, row]) => [id, ...row, clubId]));

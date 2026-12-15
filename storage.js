@@ -9,6 +9,7 @@ const FCMStore = {
     db: null,
     mode: 'ls',          // 'idb' | 'ls'
     pending: new Set(),
+    slotQueue: Promise.resolve(),
     committed: Object.create(null),
     revisions: new Map(),
     failed: false,
@@ -41,7 +42,7 @@ function storeInit() {
             openReq = idb.open(FCM_IDB_NAME, 1);
         } catch (e) {
             FCMStore.mode = 'ls';
-            resolve('ls');
+            migrateLegacySave().catch(() => {}).then(() => resolve('ls'));
             return;
         }
         openReq.onupgradeneeded = () => {
@@ -82,7 +83,8 @@ function storeInit() {
                 FCMStore.mode = 'ls';
             }
             try { await migrateLegacySave(); } catch (e) { console.error('Migration fehlgeschlagen', e); }
-            requestPersistentStorage().then(() => resolve(FCMStore.mode));
+            resolve(FCMStore.mode);
+            requestPersistentStorage();
         };
     });
 }
@@ -178,10 +180,14 @@ function storeRemove(key) {
 // Include failures that completed before the flush, and writes added while waiting.
 async function storeFlush() {
     let ok = !FCMStore.failed;
-    while (FCMStore.pending.size) {
+    let lastQueue;
+    do {
+        lastQueue = FCMStore.slotQueue;
+        await lastQueue;
+        if (!FCMStore.pending.size) continue;
         const results = await Promise.all([...FCMStore.pending]);
         if (results.some(r => r === false)) ok = false;
-    }
+    } while (FCMStore.pending.size || FCMStore.slotQueue !== lastQueue);
     ok = ok && !FCMStore.failed;
     FCMStore.failed = false;
     return ok;
@@ -209,7 +215,10 @@ const DB_KEY_NAME = 'fcm_database_v1';
 function slotKey(id) { return 'fcm_save_' + id; }
 
 function getSlotIndex() {
-    try { return JSON.parse(storeGet(SLOT_INDEX_KEY) || '[]') || []; } catch (e) { return []; }
+    try {
+        const list = JSON.parse(storeGet(SLOT_INDEX_KEY) || '[]');
+        return Array.isArray(list) ? list.filter(slot => slot && typeof slot.id === 'string') : [];
+    } catch (e) { return []; }
 }
 function setSlotIndex(list) { return storeSet(SLOT_INDEX_KEY, JSON.stringify(list)); }
 function getActiveSlotId() {
@@ -217,7 +226,7 @@ function getActiveSlotId() {
     return id && getSlotIndex().some(s => s.id === id) ? id : null;
 }
 function setActiveSlotId(id) {
-    return id ? storeSet(ACTIVE_SLOT_KEY, id) : storeRemove(ACTIVE_SLOT_KEY);
+    return queueSlotWrite(() => id ? storeSet(ACTIVE_SLOT_KEY, id) : storeRemove(ACTIVE_SLOT_KEY));
 }
 function createSlotId() { return 's' + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36); }
 
@@ -240,28 +249,41 @@ function buildSlotMeta(gs) {
     };
 }
 
-function buildSlotIndexWithMeta(id, gs) {
+function buildSlotIndexWithMeta(meta) {
     const list = getSlotIndex();
-    const meta = { id, ...buildSlotMeta(gs) };
-    const i = list.findIndex(s => s.id === id);
+    const i = list.findIndex(s => s.id === meta.id);
     if (i >= 0) list[i] = { ...list[i], ...meta };
     else list.push(meta);
     return list;
 }
 
-// Spielstand + Slot-Index (+ optional aktiver Slot / Datenbank) gemeinsam speichern.
-// Rückgabe: Promise<boolean>
+// Jeden Index erst nach Abschluss vorheriger Slot-Transaktionen lesen.
+function queueSlotWrite(write) {
+    const next = FCMStore.slotQueue.then(write).catch(error => {
+        console.error('Slot-Schreibvorgang fehlgeschlagen', error);
+        FCMStore.failed = true;
+        return false;
+    });
+    FCMStore.slotQueue = next;
+    return next;
+}
+
 function saveSlotAtomic(id, saveText, gs, opts = {}) {
-    const entries = [[slotKey(id), saveText], [SLOT_INDEX_KEY, JSON.stringify(buildSlotIndexWithMeta(id, gs))]];
-    if (opts.activate) entries.push([ACTIVE_SLOT_KEY, id]);
-    if (opts.db) entries.push([DB_KEY_NAME, opts.db]);
-    return storeSetMany(entries);
+    const meta = { id, ...buildSlotMeta(gs) };
+    return queueSlotWrite(() => {
+        const entries = [[slotKey(id), saveText], [SLOT_INDEX_KEY, JSON.stringify(buildSlotIndexWithMeta(meta))]];
+        if (opts.activate) entries.push([ACTIVE_SLOT_KEY, id]);
+        if (opts.db && !storeGet(DB_KEY_NAME)) entries.push([DB_KEY_NAME, opts.db]);
+        return storeSetMany(entries);
+    });
 }
 
 function deleteSlot(id) {
-    const entries = [[slotKey(id), null], [SLOT_INDEX_KEY, JSON.stringify(getSlotIndex().filter(s => s.id !== id))]];
-    if (storeGet(ACTIVE_SLOT_KEY) === id) entries.push([ACTIVE_SLOT_KEY, null]);
-    return storeSetMany(entries);
+    return queueSlotWrite(() => {
+        const entries = [[slotKey(id), null], [SLOT_INDEX_KEY, JSON.stringify(getSlotIndex().filter(s => s.id !== id))]];
+        if (storeGet(ACTIVE_SLOT_KEY) === id) entries.push([ACTIVE_SLOT_KEY, null]);
+        return storeSetMany(entries);
+    });
 }
 
 // Alte Einzel-Speicherung (bis v1.8) in einen Slot übernehmen.
@@ -300,17 +322,18 @@ function backupFileName(meta) {
     return `FCM27_Backup_${clean(meta.club) || 'Spielstand'}.json`;
 }
 
-function exportSlotBackup(id) {
-    const save = storeGet(slotKey(id));
+function exportSlotBackup(id, snapshot) {
+    // Listenexport liest den letzten bestätigten Stand, auch während eines Autosaves.
+    const save = snapshot?.save ?? (FCMStore.mode === 'idb' ? FCMStore.committed[slotKey(id)] : storeGet(slotKey(id)));
     if (!save) { alert('Spielstand nicht gefunden.'); return Promise.resolve(false); }
-    const meta = getSlotIndex().find(s => s.id === id) || {};
+    const meta = snapshot?.meta ?? (getSlotIndex().find(s => s.id === id) || {});
     const payload = JSON.stringify({
         fcmBackup: 2,
         version: typeof GAME_VERSION !== 'undefined' ? GAME_VERSION : '',
         exportedAt: new Date().toISOString(),
         slot: meta,
         save,
-        db: storeGet(DB_KEY_NAME) || null
+        db: (FCMStore.mode === 'idb' ? FCMStore.committed[DB_KEY_NAME] : storeGet(DB_KEY_NAME)) || null
     });
     const name = backupFileName(meta);
     const blob = new Blob([payload], { type: 'application/json' });
@@ -348,14 +371,23 @@ function validateSaveObject(gs) {
     if (!record(gs.clubs[gs.activeClubId])) return 'Ungültiger eigener Verein.';
     const club = gs.clubs[gs.activeClubId];
     if (!club.leagueId || !record(gs.leagues[club.leagueId])) return 'Die Liga des eigenen Vereins fehlt.';
+    const packed = gs.saveFmt === 2;
+    for (const [id, entry] of Object.entries(gs.leagues)) {
+        if (!record(entry) || entry.id !== id || typeof entry.name !== 'string') return 'Beschädigte Liga.';
+    }
+    for (const entry of Object.values(gs.clubs)) {
+        if (!record(entry) || typeof entry.name !== 'string' || !gs.leagues[entry.leagueId]) return 'Beschädigter Verein.';
+    }
     const ids = new Set();
     for (const p of gs.players) {
-        const packed = gs.saveFmt === 2;
         if (packed ? (!Array.isArray(p) || p.length < 10 || (p.length > 10 && !record(p[10]))) : !record(p)) return 'Beschädigte Spielerdaten.';
+        if (packed && p[10] && SAVE_PLAYER_KEYS.some(key => Object.prototype.hasOwnProperty.call(p[10], key))) return 'Widersprüchliche Spielerdaten.';
         const id = packed ? p[0] : p.id;
         const name = packed ? p[3] : p.name;
         const rating = packed ? p[5] : p.rating;
         if ((typeof id !== 'string' && typeof id !== 'number') || String(id) === '' || ids.has(String(id)) || typeof name !== 'string' || !name.trim() || !Number.isFinite(rating)) return 'Ungültiger oder doppelter Spieler.';
+        const clubId = packed ? p[1] : p.clubId;
+        if (clubId && clubId !== 'free' && !gs.clubs[clubId]) return 'Ein Spieler ist einem unbekannten Verein zugeordnet.';
         ids.add(String(id));
     }
     if (gs.schedule != null) {
@@ -365,13 +397,21 @@ function validateSaveObject(gs) {
             for (const day of league.matchdays) {
                 if (!record(day) || !Array.isArray(day.matches)) return 'Beschädigter Spieltag.';
                 for (const m of day.matches) {
-                    if (Array.isArray(m) ? (gs.saveFmt !== 2 || m.length < 4 || m[0] == null || m[1] == null) : (!record(m) || m.homeId == null || m.awayId == null)) return 'Beschädigte Begegnung.';
+                    if (Array.isArray(m) ? (!packed || m.length < 4 || m[0] == null || m[1] == null || (m[5] != null && !record(m[5]))) : (!record(m) || m.homeId == null || m.awayId == null)) return 'Beschädigte Begegnung.';
                 }
             }
         }
     }
-    try { if (typeof expandSavedState === 'function') expandSavedState(JSON.parse(JSON.stringify(gs))); } catch (e) { return 'Spielstand kann nicht entpackt werden.'; }
+    if (gs.statistics != null && (!record(gs.statistics) || !record(gs.statistics.seasons) ||
+        !record(gs.statistics.clubs) || !Array.isArray(gs.statistics.transfers))) return 'Beschädigte Statistikdaten.';
     return '';
+}
+
+function readSavedState(text) {
+    const state = JSON.parse(text);
+    const error = validateSaveObject(state);
+    if (error) throw Error(error);
+    return expandSavedState(state);
 }
 
 // Backup-Datei einlesen -> neuer Spielstand. Rückgabe: Promise<neue Slot-ID oder null>

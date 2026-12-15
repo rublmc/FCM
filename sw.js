@@ -1,4 +1,44 @@
-const CACHE='fcm-shell-'+self.registration.scope+'-1540';
-self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);for(const p of ['start.html','index.html','style.css?v=57.0','interface.css?v=57.0','appearance.js?v=57.0','logo.png?v=57.0','manifest.webmanifest']) await c.add(p);})()));
-self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('fcm-shell-'+self.registration.scope+'-')&&k!==CACHE)await caches.delete(k);await self.clients.claim();})()));
-self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||!u.href.startsWith(self.registration.scope))return;e.respondWith((async()=>{const c=await caches.open(CACHE);try{const r=await fetch(e.request);if(r.ok){try{await c.put(e.request,r.clone());}catch(cacheError){console.warn('Offline cache unavailable',cacheError);}}return r;}catch(err){const hit=await c.match(e.request);if(hit)return hit;throw err;}})());});
+const CACHE = 'fcm-shell-' + self.registration.scope + '-1550';
+const PAGES = ['start.html', 'index.html'];
+
+self.addEventListener('install', event => event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll([...PAGES, 'logo.png?v=58.0', 'manifest.webmanifest']);
+    // Die HTML-Dateien geben die eingesetzten Skripte und Styles vor. So sind sie
+    // auch dann verfügbar, wenn die erste Seite den Worker noch nicht verwendet hat.
+    const assets = new Set();
+    for (const page of PAGES) {
+        const response = await cache.match(page);
+        const html = await response.text();
+        for (const [, asset] of html.matchAll(/\b(?:src|href)="([a-z0-9_-]+\.(?:js|css)\?v=[\d.]+)"/gi)) assets.add(asset);
+    }
+    await cache.addAll([...assets]);
+})()));
+
+self.addEventListener('activate', event => event.waitUntil((async () => {
+    const prefix = 'fcm-shell-' + self.registration.scope + '-';
+    for (const key of await caches.keys()) {
+        if (key.startsWith(prefix) && key !== CACHE) await caches.delete(key);
+    }
+    await self.clients.claim();
+})()));
+
+self.addEventListener('fetch', event => {
+    const request = event.request;
+    if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
+    event.respondWith((async () => {
+        const cache = await caches.open(CACHE);
+        try {
+            const response = await fetch(request);
+            if (response.ok) {
+                try { await cache.put(request, response.clone()); }
+                catch (error) { console.warn('Offline cache unavailable', error); }
+            }
+            return response;
+        } catch (error) {
+            const hit = await cache.match(request);
+            if (hit) return hit;
+            throw error;
+        }
+    })());
+});

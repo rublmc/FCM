@@ -80,7 +80,7 @@ function loadGameState() {
     const saved = id ? storeGet(slotKey(id)) : null;
     if (saved) {
         try {
-            const parsed = expandSavedState(JSON.parse(saved));
+            const parsed = readSavedState(saved);
             GameState = { ...GameState, ...parsed };
             GameState.meta = { ...GameState.meta, ...(parsed.meta || {}) };
             return;
@@ -96,7 +96,7 @@ function saveGameState() {
     const id = getActiveSlotId();
     if (setupNewGame || !id || !GameState.activeClubId) return Promise.resolve();
     try {
-        return saveSlotAtomic(id, JSON.stringify(GameState), GameState).then(ok => {
+        return saveSlotAtomic(id, encodeSaveState(GameState), GameState).then(ok => {
             if (!ok) alert("⚠️ Der Spielstand konnte nicht gespeichert werden (Speicher voll oder privater Modus).");
             return ok;
         });
@@ -302,16 +302,21 @@ function renderSetup() {
             .filter(l => (l.country || "DE") === selectedCountry)
             .sort((a, b) => (a.tier || 1) - (b.tier || 1));
 
+        const squadRatings = new Map();
+        for (const { clubId, rating } of GameState.players) {
+            const row = squadRatings.get(clubId) || { sum: 0, count: 0 };
+            row.sum += rating;
+            row.count++;
+            squadRatings.set(clubId, row);
+        }
         let leaguesHtml = countryLeagues.map(league => {
             const clubsInLeague = Object.values(GameState.clubs).filter(c => c.leagueId === league.id);
             return `
                 <div class="bmh-box">
                     <h3 style="margin-bottom:8px; color:var(--ic-green);">🏆 ${league.name}</h3>
                     ${clubsInLeague.map(c => {
-                        const squadPlayers = GameState.players.filter(p => p.clubId === c.id);
-                        const avgRating = squadPlayers.length > 0
-                            ? (squadPlayers.reduce((sum, p) => sum + p.rating, 0) / squadPlayers.length).toFixed(1)
-                            : "-";
+                        const ratings = squadRatings.get(c.id);
+                        const avgRating = ratings ? (ratings.sum / ratings.count).toFixed(1) : '-';
                         return `
                             <button class="bmh-btn club-pick-btn" data-club="${c.id}" style="width:100%; text-align:left; margin-bottom:6px; padding: 9px; display:flex; justify-content:space-between; align-items:center;">
                                 <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:62%;">${c.name}</span>
@@ -329,18 +334,27 @@ function renderSetup() {
             <button id="btn-step3-back" class="bmh-btn" style="width:100%; margin-bottom:12px;">◀ ZURÜCK ZUR LÄNDERAUSWAHL</button>
         `;
 
-        document.querySelectorAll('.club-pick-btn').forEach(btn => {
+        let creatingCareer = false;
+        const choices = viewport.querySelectorAll('.club-pick-btn, #btn-step3-back');
+        choices.forEach(btn => {
+            if (btn.id === 'btn-step3-back') return;
             btn.addEventListener('click', (e) => {
+                if (creatingCareer) return;
+                creatingCareer = true;
+                choices.forEach(choice => { choice.disabled = true; });
                 const clubId = e.currentTarget.dataset.club;
-                resetCareerFields(clubId);
                 // Neues Spiel = neuer Spielstand (alte Spielstände bleiben erhalten)
                 const newId = createSlotId();
                 let pSave;
-                try { pSave = saveSlotAtomic(newId, JSON.stringify(GameState), GameState, { activate: true }); }
+                try {
+                    resetCareerFields(clubId);
+                    pSave = saveSlotAtomic(newId, encodeSaveState(GameState), GameState, { activate: true });
+                }
                 catch (err) { pSave = Promise.resolve(false); }
                 pSave.then(ok => {
                     if (!ok) {
-                        if (FCMStore.mode === 'idb') delete FCMStore.cache[slotKey(newId)];
+                        creatingCareer = false;
+                        choices.forEach(choice => { choice.disabled = false; });
                         alert('⚠️ Der neue Spielstand konnte nicht gespeichert werden (Speicher voll oder privater Modus). Bitte weniger Länderpakete laden oder Speicher freigeben.');
                         return;
                     }

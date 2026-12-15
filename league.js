@@ -630,10 +630,8 @@ function finishSeasonAndAdvanceInner() {
     const finishedSeasonLabel = GameState.meta.season;
     advanceYouthLeague(`${seasonEnd}-06-30`);
     // Abschlusstabellen & Pokalsieger für die Europapokal-Qualifikation merken
-    GameState.prevStandings = {};
-    Object.keys(GameState.leagues).forEach(lid => {
-        GameState.prevStandings[lid] = computeLeagueStandings(lid).map(r => r.clubId);
-    });
+    const finalTables = Object.fromEntries(Object.keys(GameState.leagues).map(id => [id, computeLeagueStandings(id)]));
+    GameState.prevStandings = Object.fromEntries(Object.entries(finalTables).map(([id, table]) => [id, table.map(row => row.clubId)]));
     const natCup = GameState.cups && GameState.cups.comps && GameState.cups.comps.national;
     GameState.cupHistory = {
         nationalWinner: natCup && natCup.winner && GameState.clubs[natCup.winner] ? natCup.winner : null,
@@ -645,7 +643,7 @@ function finishSeasonAndAdvanceInner() {
     const nextSeasonLabel = `${nextStart}/${nextEndShort}`;
 
     // 1. Tabellenplatz & TV-Prämie berechnen
-    const standings = computeLeagueStandings(club.leagueId);
+    const standings = finalTables[club.leagueId];
     const myRank = standings.findIndex(r => r.clubId === club.id) + 1;
     const league = GameState.leagues[club.leagueId];
     const isTopTier = !league || (league.tier || 1) === 1;
@@ -655,7 +653,7 @@ function finishSeasonAndAdvanceInner() {
     // Saisonabschluss-/Meisterfeier (falls gebucht)
     // v1.26: Auf-/Abstieg inkl. Play-offs jetzt vorab berechnen (die Wechsel selbst folgen weiter unten)
     ensureCareerSeasonExpectation();
-    const plan = planPromotionRelegation();
+    const plan = planPromotionRelegation(finalTables);
     reviewInternationalReputation();
     reviewAiCoachSeason(plan,nextSeasonLabel);
     const hasChampPlayoff = typeof getLeagueRule(club.leagueId, 'champPlayoff') === 'number';
@@ -680,7 +678,7 @@ function finishSeasonAndAdvanceInner() {
     let userRelegated = false;
     // Alte Saison mit alter Liga und altem Kader abrechnen.
     settleAiSeasonFinances();
-    archiveSeasonStatistics(plan);
+    archiveSeasonStatistics(plan, finalTables);
     const moves = commitPromotionRelegation(plan);
     moves.playoffs.forEach(po => addInbox('⚔️', po.title, po.lines.join('\n'), 'league'));
     if (moves.relegated.includes(club.id)) {
@@ -1025,7 +1023,7 @@ function runChampionPlayoff(groups, perGroup, title) {
 // v1.26: planPromotionRelegation() berechnet alles (inkl. Play-offs), commitPromotionRelegation() führt die Wechsel aus.
 // Alle Tabellen werden VOR den Wechseln festgehalten – sonst verfälscht ein Absteiger die Tabelle der Liga darunter.
 // ==========================================
-function planPromotionRelegation() {
+function planPromotionRelegation(finalTables) {
     const result = { promoted: [], relegated: [], lines: [], moves: [], playoffs: [], champions: [] };
     const byCountry = {};
     Object.values(GameState.leagues).forEach(l => {
@@ -1033,8 +1031,8 @@ function planPromotionRelegation() {
         const t = l.tier || 1;
         ((byCountry[c] = byCountry[c] || {})[t] = byCountry[c][t] || []).push(l);
     });
-    const standings = {};
-    Object.values(GameState.leagues).forEach(l => { standings[l.id] = computeLeagueStandings(l.id); });
+    const standings = finalTables || Object.fromEntries(Object.values(GameState.leagues)
+        .map(l => [l.id, computeLeagueStandings(l.id)]));
     const isReserve = (r) => Boolean((GameState.clubs[r.clubId] || {}).reserve);
     const ppg = (r) => r.points / Math.max(1, r.played);
     Object.keys(byCountry).forEach(c => {

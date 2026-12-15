@@ -304,6 +304,10 @@ function ensureWorldInitialized() {
 }
 
 function ensureSquadsPlayable() {
+    return withClubIndex(fillPlayableSquads);
+}
+
+function fillPlayableSquads() {
     const seasonEnd = getCurrentSeasonEndYear();
     let userFilled = 0;
     Object.values(GameState.clubs).forEach(club => {
@@ -317,13 +321,13 @@ function ensureSquadsPlayable() {
                 if (surplus) movePlayerToClub(surplus, 'free');
             }
             // Wenn kein sicherer Abgang möglich ist, hat Spielbarkeit Vorrang.
-            GameState.players.push(createGeneratedPlayer(club.id, 'TW', avg, seasonEnd));
+            appendIndexedPlayer(createGeneratedPlayer(club.id, 'TW', avg, seasonEnd));
             sq = getClubPlayers(club.id);
         }
         if (!isUser && sq.length >= 16) return;
         const avg = getClubAverageRating(club.id);
         computeSquadNeeds(sq).forEach(pos => {
-            GameState.players.push(createGeneratedPlayer(club.id, pos, avg, seasonEnd));
+            appendIndexedPlayer(createGeneratedPlayer(club.id, pos, avg, seasonEnd));
             if (isUser) userFilled++;
         });
     });
@@ -421,7 +425,9 @@ function postponeMatch(leagueId, md, idx, weatherKey) {
     const sched = GameState.schedule[leagueId];
     const mdObj = sched && sched.matchdays.find(x => x.matchday === md);
     const m = mdObj && mdObj.matches[idx];
-    if (!m) return null;
+    if (!m || m.homeGoals != null || m.awayGoals != null) return null;
+    const pending = GameState.catchUps.find(cu => cu.leagueId === leagueId && cu.md === md && cu.idx === idx);
+    if (pending) return pending;
     m.postponed = true;
     m.weather = weatherKey;
     m.homeGoals = null;
@@ -444,11 +450,13 @@ function getCatchUpMatch(cu) {
 
 function resolveCatchUpSilently(cu) {
     const m = getCatchUpMatch(cu);
-    if (m) {
-        simulateSingleMatch(m, true);
-        m.postponed = false;
-        m.wasPostponed = true;
+    if (!m || (m.homeGoals != null && m.awayGoals != null)) {
+        GameState.catchUps = GameState.catchUps.filter(c => c !== cu);
+        return null;
     }
+    simulateSingleMatch(m, true);
+    m.postponed = false;
+    m.wasPostponed = true;
     GameState.catchUps = GameState.catchUps.filter(c => c !== cu);
     return m;
 }
@@ -621,6 +629,10 @@ function maintainAiSquadsAtSeasonEnd(seasonEnd) {
         return p.freeSeasons < 3 && (p.age || 25) < 34;
     });
 
+    return withClubIndex(() => replenishAiSquads(newSeasonEnd, retiredUser, retiredCount));
+}
+
+function replenishAiSquads(newSeasonEnd, retiredUser, retiredCount) {
     const signings = [];
     Object.values(GameState.clubs).forEach(club => {
         if (club.id === GameState.activeClubId) return;
@@ -628,8 +640,8 @@ function maintainAiSquadsAtSeasonEnd(seasonEnd) {
         const avg = getClubAverageRating(club.id);
         computeSquadNeeds(sq).forEach(pos => {
             const allowed = POS_GROUPS[pos] || [pos];
-            const fa = GameState.players
-                .filter(p => p.clubId === 'free' && allowed.includes(p.pos) && (p.age || 25) <= 33 && p.rating >= avg - 1.0 && p.rating <= avg + 0.6)
+            const fa = getClubPlayers('free')
+                .filter(p => allowed.includes(p.pos) && (p.age || 25) <= 33 && p.rating >= avg - 1.0 && p.rating <= avg + 0.6)
                 .sort((a, b) => b.rating - a.rating)[0];
             if (fa && Math.random() < 0.6) {
                 movePlayerToClub(fa, club.id);
@@ -637,7 +649,7 @@ function maintainAiSquadsAtSeasonEnd(seasonEnd) {
                 fa.salary = calculateExpectedSalary(fa);
                 signings.push(`${fa.name} (${fa.pos}, ${fa.rating.toFixed(1)}) → ${club.name}`);
             } else {
-                GameState.players.push(createGeneratedPlayer(club.id, pos, avg, newSeasonEnd));
+                appendIndexedPlayer(createGeneratedPlayer(club.id, pos, avg, newSeasonEnd));
             }
         });
     });
@@ -651,7 +663,7 @@ function maintainAiSquadsAtSeasonEnd(seasonEnd) {
         // Kader auf ca. 23 Spieler halten – mindestens 1 Talent, wenn Platz ist
         const n = Math.max(sq.length < MAX_SQUAD_SIZE - 1 ? 1 : 0, Math.min(3, 23 - sq.length));
         for (let i = 0; i < n; i++) {
-            GameState.players.push(createGeneratedPlayer(club.id, YOUTH_POSITIONS[Math.floor(Math.random() * YOUTH_POSITIONS.length)], avg, newSeasonEnd, true));
+            appendIndexedPlayer(createGeneratedPlayer(club.id, YOUTH_POSITIONS[Math.floor(Math.random() * YOUTH_POSITIONS.length)], avg, newSeasonEnd, true));
             regenCount++;
         }
     });
@@ -665,7 +677,7 @@ function maintainAiSquadsAtSeasonEnd(seasonEnd) {
         const promoted = missing.map(pos => {
             const p = createGeneratedPlayer(GameState.activeClubId, pos, avg, newSeasonEnd, true);
             p.isYouthProduct = true;
-            GameState.players.push(p);
+            appendIndexedPlayer(p);
             return `${p.name} (${p.pos}, ${p.rating.toFixed(1)})`;
         });
         addInbox('🌱', 'Nachwuchs in den Profikader übernommen', `Unser Kader war nach Vertragsenden und Karriereenden zu klein (${userSq.length} Spieler). ${promoted.length} Talente aus der eigenen Jugend wurden hochgezogen:\n${promoted.join('\n')}`, 'squad');
@@ -678,7 +690,7 @@ function maintainAiSquadsAtSeasonEnd(seasonEnd) {
     }
 
     // Vereinslose Spieler auffüllen, damit der Transfermarkt nicht leerläuft
-    const freeNow = GameState.players.filter(p => p.clubId === 'free').length;
+    const freeNow = getClubPlayers('free').length;
     const freeTarget = Math.max(40, Math.round(Object.keys(GameState.clubs).length * 0.4));
     const clubIds = Object.keys(GameState.clubs);
     for (let i = freeNow; i < freeTarget && clubIds.length > 0; i++) {
@@ -686,7 +698,7 @@ function maintainAiSquadsAtSeasonEnd(seasonEnd) {
         const fa = createGeneratedPlayer(refClub, YOUTH_POSITIONS[Math.floor(Math.random() * YOUTH_POSITIONS.length)], getClubAverageRating(refClub), newSeasonEnd, false);
         fa.clubId = 'free';
         fa.contractUntil = newSeasonEnd - 1;
-        GameState.players.push(fa);
+        appendIndexedPlayer(fa);
     }
 
     if (signings.length > 0 || retiredCount > 0) {

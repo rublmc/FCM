@@ -7,7 +7,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Ausstehende Änderungen sichern, bevor Safari die Seite pausiert oder schließt
 function flushPendingSaveOnHide() {
-    if (hasPendingSave()) saveGameNow();
+    if (hasPendingSave() && (!saveInFlight || saveInFlight.revision !== saveRevision)) saveGameNow();
 }
 document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushPendingSaveOnHide();
@@ -112,13 +112,7 @@ function natSaveView() {
     return { ...GameState, activeClubId: c.realClubId, tactics: c.realTactics, natCtx: null, clubs, players: GameState.players.filter(p => !p.virtual) };
 }
 function serializeGameState() {
-    const gs = natSaveView();
-    return JSON.stringify({
-        ...gs,
-        saveFmt: 2,
-        players: gs.players.map(p => packPlayerTuple(compactPlayer(p))),
-        schedule: packSchedule(gs.schedule)
-    });
+    return encodeSaveState(natSaveView(), compactPlayer);
 }
 
 let saveWarnedFull = false;
@@ -205,16 +199,22 @@ function needsBackupReminder() {
 function exportCurrentBackup() {
     const id = getActiveSlotId();
     if (!id) return Promise.resolve(false);
-    return saveGameNow().then(saved => {
-        if (!saved) return false;
-        return exportSlotBackup(id).then(ok => {
-            if (!ok) { setStatus('ℹ️ Backup abgebrochen – es wurde keine Datei erstellt.'); return false; }
-            GameState.meta.roundsSinceBackup = 0;
-            GameState.meta.lastFileBackup = new Date().toISOString();
-            saveGame();
-            setStatus('💾 Backup-Datei erstellt – bitte in „Dateien“ / iCloud aufbewahren.');
-            return true;
-        });
+    let snapshot;
+    try {
+        snapshot = { save: serializeGameState(), meta: buildSlotMeta(natSaveView()) };
+    } catch (error) {
+        console.error('Backup konnte nicht erstellt werden:', error);
+        setStatus('⚠️ Die Backup-Datei konnte nicht erstellt werden.');
+        return Promise.resolve(false);
+    }
+    // Dateisicherung bleibt möglich, wenn der Browser keinen weiteren Speicherplatz hat.
+    return exportSlotBackup(id, snapshot).then(ok => {
+        if (!ok) { setStatus('ℹ️ Backup abgebrochen – es wurde keine Datei erstellt.'); return false; }
+        GameState.meta.roundsSinceBackup = 0;
+        GameState.meta.lastFileBackup = new Date().toISOString();
+        saveGame();
+        setStatus('💾 Backup-Datei erstellt – bitte in „Dateien“ / iCloud aufbewahren.');
+        return true;
     });
 }
 
@@ -244,12 +244,12 @@ function saveAndNavigate(url) {
 function loadGame() {
     const id = getActiveSlotId();
     const saved = id ? storeGet(slotKey(id)) : null;
-    if (!saved) return;
+    if (!saved) {
+        alert('Der ausgewählte Spielstand fehlt. Bitte wähle auf dem Startbildschirm einen anderen Spielstand oder importiere ein Backup.');
+        return false;
+    }
     try {
-        const raw = JSON.parse(saved);
-        const error = validateSaveObject(raw);
-        if (error) throw Error(error);
-        const parsed = expandSavedState(raw);
+        const parsed = readSavedState(saved);
         GameState = { ...GameState, ...parsed };
         GameState.meta = { ...GameState.meta, ...(parsed.meta || {}) };
         GameState.meta.coreVersion = GAME_VERSION;
