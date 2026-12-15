@@ -452,7 +452,7 @@ function renderSquadAndMarketView(viewport) {
     }
 
     viewport.innerHTML = `
-        <h2 class="section-title">👥 KADER & TRANSFERMARKT</h2>
+        <h2 class="section-title">Kader <span>${({roster:'Mannschaft',market:'Transfermarkt',deals:'Meine Deals',scout:'Scouting',youth:'Nachwuchs'})[UI.squadSubTab]}</span></h2>
 
         <div class="sub-tab-bar">
             <button class="sub-tab-btn ${UI.squadSubTab === 'roster' ? 'active' : ''}" data-subtab="roster">
@@ -475,13 +475,15 @@ function renderSquadAndMarketView(viewport) {
         ${tabContentHtml}
     `;
 
-    document.querySelectorAll('.sub-tab-btn').forEach(btn => {
+    viewport.querySelectorAll('[data-subtab]').forEach(btn => {
         btn.addEventListener('click', (e) => {
+            if (UI.squadSubTab !== e.currentTarget.dataset.subtab) rememberNavigationPoint();
             UI.squadSubTab = e.currentTarget.dataset.subtab;
             activeNegotiation = null;
             UI.playerCardId = null;
             UI.viewedPlayerId = null;
             renderSquadAndMarketView(viewport);
+            updateNavigationControls();
         });
     });
 
@@ -624,6 +626,7 @@ function bindRosterTabEvents(viewport) {
 
     viewport.querySelectorAll('.roster-row').forEach(row => {
         row.addEventListener('click', () => {
+            rememberNavigationPoint();
             UI.playerCardId = row.dataset.pid;
             activeNegotiation = null;
             renderSquadAndMarketView(viewport);
@@ -846,6 +849,7 @@ function bindMarketResultEvents(root, viewport, withLoans) {
     });
     root.querySelectorAll('.mkt-row').forEach(row => {
         row.addEventListener('click', () => {
+            if (UI.viewedPlayerId !== row.dataset.pid) rememberNavigationPoint();
             UI.viewedPlayerId = UI.viewedPlayerId === row.dataset.pid ? null : row.dataset.pid;
             rerender();
             document.getElementById('main-viewport').scrollTop = 0;
@@ -1002,6 +1006,7 @@ function bindYouthCampEvents(viewport) {
         saveGame();
     });
     const openCard = (yid) => {
+        if (UI.youthCardId !== yid) rememberNavigationPoint();
         UI.youthCardId = UI.youthCardId === yid ? null : yid;
         activeNegotiation = null;
         renderSquadAndMarketView(viewport);

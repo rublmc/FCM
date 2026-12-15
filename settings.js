@@ -81,12 +81,6 @@ function getSettings() {
 function getSetting(key) {
     return getSettings()[key];
 }
-function getTheme() { return 'win31'; }
-function applyTheme() {
-    const t = getTheme();
-    try { document.documentElement.setAttribute('data-theme', t); } catch (e) { /* ignorieren */ }
-    try { localStorage.setItem('fcm_theme', t); } catch (e) { /* ignorieren */ }   // damit auch der Startbildschirm sofort passt
-}
 function getDifficulty() {
     return DIFFICULTY_LEVELS[getSetting('difficulty')] || DIFFICULTY_LEVELS.normal;
 }
@@ -349,6 +343,7 @@ function renderAdminView(viewport) {
             </div>
             <p style="font-size:0.64rem; color:#444; margin-top:4px;">Stand: ${GAME_BUILD_DATE} • Spielstand-Format: v${GameState.meta.coreVersion || '-'} • Saison ${GameState.meta.season}</p>
         </div>
+        ${buildAppearanceSettings()}
         ${buildSettingsHtml()}
         <div class="bmh-box">
             <h3>💾 Speichern & Backup</h3>
@@ -370,6 +365,7 @@ function renderAdminView(viewport) {
             <button id="btn-back-to-start" type="button" class="bmh-btn" style="width:100%;">🏠 ZUM STARTBILDSCHIRM / SPIELSTÄNDE / NEUES SPIEL</button>
         </div>
     `;
+    bindAppearanceSettings(viewport);
     bindSettings(() => renderAdminView(viewport));
     document.getElementById('btn-reset-db').addEventListener('click', resetGame);
     document.getElementById('btn-admin-backup').addEventListener('click', () => { exportCurrentBackup().then(() => renderAdminView(viewport)); });

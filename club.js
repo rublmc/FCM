@@ -117,8 +117,8 @@ function buildInboxHtml() {
     const tabs = `<div class="inbox-filter">${[['all', '📬', 'ALLE', unread]].concat(Object.keys(INBOX_GROUPS).map(g => [g, INBOX_GROUPS[g].icon, INBOX_GROUPS[g].label, cnt(g)])).map(([k, ic, lb, n]) => `<button type="button" class="sort-btn ${flt === k ? 'active' : ''}" data-ifilter="${k}">${ic} ${lb}${n ? ` <b>${n}</b>` : ''}</button>`).join('')}</div>`;
     const list = UI.inboxShowAll ? inbox : inbox.slice(0, 10);
     return `
-        <div class="bmh-box" style="padding:8px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+        <div class="bmh-box inbox-panel" style="padding:8px;">
+            <div class="inbox-toolbar">
                 <h3 style="font-size:0.84rem; color:var(--ic-green); margin:0;">📬 POSTFACH ${unread > 0 ? `<span class="inbox-unread-pill">${unread} NEU</span>` : ''}</h3>
                 <div style="display:flex; gap:4px;">
                     <button id="btn-inbox-readall" type="button" class="sort-btn" style="padding:3px 6px;" ${unread === 0 ? 'disabled' : ''}>✓ ALLE GELESEN</button>
@@ -245,70 +245,70 @@ function buildFanDetailHtml() {
         </div>`;
 }
 
-function renderOfficeView(viewport) {
+function buildOfficeOverviewHtml() {
     const club = GameState.clubs[GameState.activeClubId];
     ensureClubStadiumInitialized();
     ensureCompetitionsInitialized();
     const squad = getClubPlayers();
-    const seasonEnd = getCurrentSeasonEndYear();
-    const totalSalary = getUserPayroll();
-    const expiringCount = squad.filter(p => (p.contractUntil || seasonEnd) <= seasonEnd).length;
-    const forecast = club ? calculateStadiumForecast(club) : { occupancyPct: 0, totalMatchRevenue: 0 };
-    const avgMotivation = squad.length > 0 ? Math.round(squad.reduce((s, p) => s + (p.motivation || 78), 0) / squad.length) : 78;
-    const phase = GameState.meta.phase;
-    const isPreseason = phase === 'preseason';
-    const isWinter = phase === 'winter';
-    const standings = club ? computeLeagueStandings(club.leagueId) : [];
-    const myRank = club ? (standings.findIndex(r => r.clubId === club.id) + 1) : 0;
-    const myPoints = myRank > 0 ? standings[myRank - 1].points : 0;
-    const unavailable = squad.filter(p => isPlayerUnavailable(p));
-    const ls = getLineupStatus();
-    const staffCount = Object.values(GameState.staff || {}).filter(Boolean).length;
-    const dateISO = GameState.meta.currentDate || getCurrentGameDate();
-    const f = ensureFinanceLedger();
-    const financeTotal = sumFinanceItems(f.items);
+    const standings = computeLeagueStandings(club.leagueId);
+    const rank = standings.findIndex(row=>row.clubId===club.id)+1;
+    const pointTotal = standings[rank-1]?.points;
+    const motivation = squad.length ? Math.round(squad.reduce((sum,p)=>sum+(p.motivation ?? 78),0)/squad.length) : null;
+    const form = getRecentFormList(5);
+    const events = getUpcomingOverview();
+    const unavailable = squad.filter(isPlayerUnavailable).length;
+    const offers = (GameState.transferOffers || []).filter(o=>o.status==='open').length;
+    const date = GameState.meta.currentDate || getCurrentGameDate();
+    const kpi = (target,label,value) => `<button type="button" class="kpi-card clickable" data-goto="${target}">
+        <span class="kpi-label">${label}</span><strong class="kpi-value">${value}</strong></button>`;
 
-    const myComps = GameState.cups ? Object.values(GameState.cups.comps).filter(c => c.teams.includes(GameState.activeClubId)) : [];
-    const compText = myComps.length ? myComps.map(c => `${c.icon} ${getUserCompStatus(c).text.replace('Dabei: ', '')}`).join('<br>') : '–';
-
-    const kpi = (goto, label, value, cls = '', extra = '') => `
-        <div class="kpi-card clickable" data-goto="${goto}" ${extra} role="button" tabindex="0" title="Öffnen">
-            <span class="kpi-label">${label} ›</span>
-            <span class="kpi-value ${cls}">${value}</span>
-        </div>`;
-
-    viewport.innerHTML = `
-        <h2 class="section-title">🏢 MANAGER-BÜRO • ${formatGameDate(dateISO, true).toUpperCase()}</h2>
-        ${buildActionBoxHtml(6)}
-        ${buildNextEventBannerHtml(true)}
-        ${!isPreseason ? buildCollapsibleLastReportHtml() : ''}
-        ${(isPreseason || isWinter) ? `
-            <div class="open-window-banner">
-                <strong>${isWinter ? `❄️ WINTERPAUSE (WOCHE ${GameState.winterBreak.currentWeek}/${GameState.winterBreak.totalWeeks})` : `🗓️ SAISONVORBEREITUNG LÄUFT (WOCHE ${GameState.meta.preseasonWeek}/4)`}</strong>
-                <p style="font-size:0.7rem; margin:3px 0 6px 0;">${isWinter ? 'Buche ein Wintertrainingslager oder Testspiele für die Rückrunde!' : 'Buche Testspiele, Trainingslager & Events, verhandle Sponsoren und stelle deinen Trainerstab ein!'}</p>
-                <div style="display:flex; gap:6px;">
-                    <button id="btn-office-cal" type="button" class="bmh-btn primary small-btn" style="flex:1;">📅 KALENDER</button>
-                    ${isPreseason ? `<button id="btn-office-spons" type="button" class="bmh-btn gold-btn small-btn" style="flex:1;">💼 SPONSOREN</button>
-                    <button id="btn-office-staff" type="button" class="bmh-btn small-btn" style="flex:1;">🧑‍🏫 STAB</button>` : ''}
-                </div>
+    return `
+        <div class="office-overview">
+            <h2 class="section-title">Übersicht <span>${formatGameDate(date,true)}</span></h2>
+            <div class="kpi-grid office-kpis">
+                ${kpi('league','Tabellenplatz',rank && GameState.meta.phase!=='preseason' ? `${rank}. Platz · ${pointTotal} Pkt.` : 'Vorbereitung')}
+                ${kpi('finance','Kontostand',formatMoneyShort(club.budget))}
+                ${kpi('training','Teamfitness',`${getTeamFreshness()} %`)}
+                ${kpi('squad','Mannschafts&shy;motivation',motivation===null ? '–' : `${motivation} %`)}
+                ${kpi('fans','Fan-Stimmung',`${Math.round(getFanMood())} %`)}
+                ${kpi('fans','Präsidiums&shy;zufriedenheit',`${Math.round(GameState.board.mood)} %`)}
             </div>
-        ` : ''}
-        ${(() => { const np = getLatestUnreadNewspaper(); if (!np) return ''; if (!UI.officeNpOpen) return `<button type="button" id="btn-np-open" class="np-line">📰 <strong>${escHtml((np.action && np.action.headline) || np.title)}</strong> ›</button>`; return `<div class="np-office">${buildNewspaperHtml(np.action, np.date)}<button id="btn-np-read" type="button" data-mid="${np.id}" class="bmh-btn small-btn" style="width:100%; margin-top:4px;">✓ GELESEN</button></div>`; })()}
-        ${activeNegotiation && activeNegotiation.kind === 'sale' ? buildSaleNegotiationHtml() : ''}
-        ${buildInboxHtml()}
-        <div class="kpi-grid">
-            ${kpi('squad', 'KADER & TEAM-Ø',`${squad.length}/${MAX_SQUAD_USER} • Ø ${calculateTeamStrength()}`)}
-            ${kpi('league', 'TABELLE', !isPreseason && myRank > 0 ? `${myRank}. Platz • ${myPoints} Pkt` : (isPreseason ? `Vorbereitung W${GameState.meta.preseasonWeek}/4` : '–'))}
-            ${kpi('tactics', 'VERLETZT / GESPERRT', unavailable.length > 0 ? `🚑 ${unavailable.filter(isPlayerInjured).length} • 🟥 ${unavailable.filter(isPlayerSuspended).length}` : '✅ Alle fit', unavailable.length > 2 ? 'warn' : '')}
-            ${kpi('squad', 'STIMMUNG', `${getMotivationIcon(avgMotivation)} ${avgMotivation}%`)}
-            ${kpi('fans', 'FANS / PRÄSIDIUM', `${getFanMoodInfo().icon} ${Math.round(getFanMood())}% • ${getBoardMoodInfo().icon} ${Math.round(GameState.board.mood)}% <span style="font-size:0.62rem;">${UI.officeFansOpen ? '▴' : '▾'}</span>`, getFanMoodInfo().cls || '')}
-            ${kpi('finance', 'KONTOSTAND', `${formatMoneyShort(club.budget)} <span style="font-size:0.62rem;">(${financeTotal >= 0 ? '+' : ''}${formatMoneyShort(financeTotal)})</span>`, club.budget < 0 ? 'warn' : '')}
+            ${UI.officeFansOpen ? buildFanDetailHtml() : ''}
+            ${buildActionBoxHtml(6)}
+            ${buildNextEventBannerHtml(true)}
+            <section class="bmh-box office-section">
+                <h3>Letzte fünf Ergebnisse</h3>
+                <div class="office-form">${form.map(f=>`<span class="dash-form ${f.res}" aria-label="${f.res==='S'?'Sieg':f.res==='N'?'Niederlage':'Unentschieden'} ${f.txt}">${f.res} · ${f.txt}</span>`).join('') || '<span>Für diesen Verein sind noch keine Ergebnisse erfasst.</span>'}</div>
+            </section>
+            ${buildCollapsibleLastReportHtml()}
+            <section class="bmh-box office-section">
+                <h3>Anstehende Termine</h3>
+                ${events.length ? `<ul class="office-events">${events.map(e=>`<li><time datetime="${e.iso}">${formatGameDate(e.iso)}</time><span>${escHtml(e.text)}</span></li>`).join('')}</ul>` : '<p>Keine Termine in den nächsten drei Wochen.</p>'}
+                <button type="button" class="bmh-btn small-btn clickable" data-goto="calendar">Kalender öffnen</button>
+            </section>
+            <section class="bmh-box office-section">
+                <h3>Vereinsinformationen</h3>
+                <ul class="office-events">
+                    <li><span>Kader</span><strong>${squad.length}/${MAX_SQUAD_USER} · ${unavailable} nicht einsatzbereit</strong></li>
+                    <li><span>Transferfenster</span><strong>${isTransferWindowOpen()?'offen':'geschlossen'} · ${offers} Angebote</strong></li>
+                    <li><span>Finanzlage</span><strong>${getFinanceStatus().label}</strong></li>
+                </ul>
+                ${(() => { const np=getLatestUnreadNewspaper(); return np ? `<button type="button" class="bmh-btn small-btn" id="btn-office-newspaper">${navigationIcon('inbox')} ${escHtml(np.action?.headline || np.title)}</button>` : ''; })()}
+            </section>
         </div>
-        ${UI.officeFansOpen ? buildFanDetailHtml() : ''}
     `;
+}
+
+function renderOfficeView(viewport) {
+    const inbox = UI.currentView === 'inbox';
+    viewport.innerHTML = inbox ? `
+        <h2 class="section-title">Postfach</h2>
+        ${activeNegotiation?.kind === 'sale' ? buildSaleNegotiationHtml() : ''}
+        ${buildInboxHtml()}
+    ` : buildOfficeOverviewHtml();
 
     const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
-    bindNextEventBanner();
+    if (!inbox) bindNextEventBanner();
     const repToggle = document.getElementById('btn-office-report-toggle');
     if (repToggle) {
         const flip = () => { UI.officeReportOpen = !UI.officeReportOpen; renderOfficeView(viewport); };
@@ -316,12 +316,17 @@ function renderOfficeView(viewport) {
         repToggle.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); flip(); } });
     }
     bindBackupReminder(() => renderOfficeView(viewport));
-    bind('btn-office-cal', () => switchToView('calendar'));
-    bind('btn-office-spons', () => switchToView('sponsors'));
-    bind('btn-office-staff', () => { UI.contractsSubTab = 'staff'; switchToView('contracts'); });
-    bind('btn-office-tactics', () => switchToView('tactics'));
-    bindActionBox(() => renderOfficeView(viewport));
-    bind('btn-np-open', () => { UI.officeNpOpen = true; renderOfficeView(viewport); });
+    bind('btn-office-newspaper',()=>{
+        const paper=getLatestUnreadNewspaper();
+        if (paper) {
+            UI.inboxFilter='all';
+            UI.openInboxMsgId=paper.id;
+            UI.inboxShowAll=true;
+            switchToView('inbox');
+            [...viewport.querySelectorAll('.inbox-item')].find(el=>el.dataset.mid===paper.id)?.scrollIntoView({block:'nearest'});
+        }
+    });
+    if (!inbox) bindActionBox(() => renderOfficeView(viewport));
     viewport.querySelectorAll('[data-ifilter]').forEach(b => b.addEventListener('click', (e) => { UI.inboxFilter = e.currentTarget.dataset.ifilter; UI.inboxShowAll = false; renderOfficeView(viewport); }));
     viewport.querySelectorAll('.btn-ago').forEach(b => b.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -345,15 +350,6 @@ function renderOfficeView(viewport) {
         renderOfficeView(viewport);
     });
     bind('btn-inbox-more', () => { UI.inboxShowAll = !UI.inboxShowAll; renderOfficeView(viewport); });
-    const npBtn = document.getElementById('btn-np-read');
-    if (npBtn) npBtn.addEventListener('click', () => {
-        const m = GameState.inbox.find(x => x.id === npBtn.dataset.mid);
-        if (m) m.read = true;
-        saveGame();
-        renderHeader();
-        renderOfficeView(viewport);
-    });
-
     // Kacheln & Zeilen: Direkt ins jeweilige Modul springen
     viewport.querySelectorAll('.clickable[data-goto]').forEach(el => {
         const go = () => {
@@ -383,7 +379,7 @@ function renderOfficeView(viewport) {
             switchToView(target);
         };
         el.addEventListener('click', go);
-        el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+        if (el.tagName !== 'BUTTON') el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
     });
 
     bindTransferOfferButtons(viewport, () => renderOfficeView(viewport));

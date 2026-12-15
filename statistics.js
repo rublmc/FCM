@@ -281,7 +281,7 @@ function buildStatisticsCompare(filters) {
 
 function renderStatisticsView(viewport) {
     const stats = ensureStatistics();
-    const f = UI.statisticsFilters ??= {tab:'alltime',country:'',league:'',club:GameState.activeClubId,start:'',end:'',season:'',
+    const f = UI.statisticsFilters ??= {tab:UI.statisticsStartTab || 'alltime',country:'',league:'',club:GameState.activeClubId,start:'',end:'',season:'',
         query:'',players:['','','']};
     const leagues = Object.values(GameState.leagues);
     const countries = [...new Set(leagues.map(l=>getLeagueCountry(l.id)))].sort();

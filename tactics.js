@@ -463,7 +463,8 @@ function renderTacticsView(viewport) {
                  draggable="${Boolean(player) && !UI.tacticsEditMode}"
                  data-zone="pitch"
                  data-index="${idx}"
-                 data-playerid="${player ? player.id : ''}">
+                 data-playerid="${player ? player.id : ''}"
+                 title="${escAttr(player?.name || 'Freie Position')}">
                 <div class="pitch-node-top">
                     <span class="pitch-node-pos">${slotPos}</span>
                     <span class="pitch-node-form">${player ? getFormArrow(player) : ''}</span>

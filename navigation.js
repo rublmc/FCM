@@ -1,0 +1,242 @@
+const NAV_ITEMS = {
+    menu: ['Menü','M3 11 12 3l9 8v10h-6v-7H9v7H3z'],
+    office: ['Büro','M3 21V5h18v16z M8 8v2m4-2v2m4-2v2M8 13v2m8-2v2m-5 6v-5h2v5'],
+    squad: ['Kader','M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-2a4 4 0 0 0-3-4'],
+    tactics: ['Taktik','M4 3h16v18H4z M4 12h16 M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6'],
+    training: ['Training','M3 9v6 M6 6v12 M18 6v12 M21 9v6 M6 12h12'],
+    market: ['Transfermarkt','M3 7h17l-4-4 M21 17H4l4 4'],
+    scout: ['Scouting','M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14m6-2 5 5'],
+    youth: ['Nachwuchs','M12 21v-8M12 14c-6 0-9-3-9-8 5-1 9 2 9 7 0-7 4-10 9-10 0 6-4 10-9 10'],
+    finance: ['Finanzen','M3 5h17v14H3z M20 9h-6v6h6'],
+    contracts: ['Verträge','M5 3h11l3 3v15H5z M8 10h8m-8 4h8m-8 4h5'],
+    sponsors: ['Sponsoren','M2 9l5-3 5 2 5-2 5 3-5 9-4-2-2 2-6-4z M12 8l-3 4 3 1 3-2 4 4'],
+    stadium: ['Stadion','M3 9c0-6 18-6 18 0v7c0 6-18 6-18 0z M3 9c0 5 18 5 18 0m-9 4v7'],
+    trainer: ['Trainer','M2 8l10-5 10 5-10 5z M6 10v6c3 3 9 3 12 0v-6m4-2v8'],
+    league: ['Tabelle','M4 20V12h4v8 M10 20V7h4v13 M16 20V3h4v17'],
+    cups: ['Pokal & Europa','M7 3h10v6a5 5 0 1 1-10 0z M7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v5m-5 2h10'],
+    intl: ['Nationalteam','M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18z'],
+    calendar: ['Kalender','M3 5h18v16H3z M3 10h18M8 2v6m8-6v6M7 14h2m3 0h2m-7 3h2'],
+    inbox: ['Postfach','M3 5h18v14H3z M3 6l9 7 9-7'],
+    statistics: ['Statistikzentrum','M3 3v18h18M7 16l4-5 4 2 5-7'],
+    chronicle: ['Vereinschronik','M12 5c-3-2-6-3-10-2v16c4-1 7 0 10 2 3-2 6-3 10-2V3c-4-1-7 0-10 2zm0 0v16'],
+    settings: ['Einstellungen','M4 6h16M4 12h16M4 18h16M8 3v6m8 0v6m-6 0v6'],
+    back: ['Zurück','M14 5l-7 7 7 7m-7-7h14']
+};
+const NAV_GROUPS = [
+    ['Mannschaft', ['squad','tactics','training']],
+    ['Kaderplanung', ['market','scout','youth']],
+    ['Vereinsführung', ['office','finance','contracts','sponsors','stadium','trainer']],
+    ['Wettbewerbe & Termine', ['league','cups','intl','calendar']]
+];
+const NAV_DEFAULT = ['squad','tactics','calendar'];
+const NAV_CUSTOM = NAV_GROUPS.flatMap(([,items]) => items).filter(id => id !== 'office');
+const OFFICE_VIEWS = ['office','inbox','statistics','chronicle'];
+const SQUAD_LINKS = { squad:'roster', market:'market', scout:'scout', youth:'youth' };
+const NAV_STATE_KEYS = {
+    squad: ['squadSubTab','playerCardId','viewedPlayerId','youthCardId'],
+    league: ['leagueSubTab','selectedFixtureMatchday','openMatchKey'],
+    contracts: ['contractsSubTab','contractFilter'],
+    trainer: ['trainerSubTab'],
+    intl: ['intlSubTab','intlViewNat','intlViewGroup'],
+    statistics: ['statisticsFilters'],
+    inbox: ['inboxFilter','inboxShowAll','openInboxMsgId','officeNpOpen'],
+    office: ['officeFansOpen','officeReportOpen'],
+    calendar: ['calendarSubTab','calendarOpenReportKey'],
+    cups: ['cupsSubTab'],
+    training: ['trainingSubTab']
+};
+const navigationStack = [];
+
+function navigationIcon(id) {
+    const path = NAV_ITEMS[id]?.[1];
+    return path ? `<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>` : '';
+}
+
+function navigationLabel(id) {
+    const label = NAV_ITEMS[id]?.[0] || '';
+    const breaks = {statistics:'Statistik<wbr>zentrum',chronicle:'Vereins<wbr>chronik',market:'Transfer<wbr>markt',intl:'National<wbr>team'};
+    return breaks[id] || label;
+}
+
+function navigationLocked() {
+    return Boolean(liveMatchState || interviewState || GameState.natCtx);
+}
+
+function getNavShortcuts() {
+    const saved = getSetting('shortcuts');
+    const chosen = Array.isArray(saved) ? [...new Set(saved.filter(id => NAV_CUSTOM.includes(id)))].slice(0,3) : [];
+    return [...new Set([...chosen,...NAV_DEFAULT])].slice(0,3);
+}
+
+function rememberNavigationPoint() {
+    if (!UI.currentView || navigationLocked() || ['liveticker','interview','natlive'].includes(UI.currentView)) return;
+    const view = UI.currentView;
+    const state = {};
+    for (const key of NAV_STATE_KEYS[view] || []) {
+        if (UI[key] !== undefined) state[key] = typeof UI[key] === 'object' && UI[key] !== null ?
+            JSON.parse(JSON.stringify(UI[key])) : UI[key];
+    }
+    navigationStack.push({view,state,top:document.getElementById('main-viewport').scrollTop});
+    if (navigationStack.length > 45) navigationStack.shift();
+    updateNavigationControls();
+}
+
+function goBack() {
+    if (navigationLocked()) return;
+    const entry = navigationStack.pop();
+    if (entry) switchToView(entry.view, {restore:entry});
+}
+
+function openNavigationItem(id) {
+    if (navigationLocked()) return;
+    const subTab = SQUAD_LINKS[id];
+    const view = id === 'office' && OFFICE_VIEWS.includes(UI.officeLastView) ? UI.officeLastView : id;
+    switchToView(subTab ? 'squad' : view, {subTab});
+}
+
+function openOfficeTab(id) {
+    if (!OFFICE_VIEWS.includes(id) || navigationLocked()) return;
+    switchToView(id);
+}
+
+function renderNavigationShortcuts() {
+    const dock = document.querySelector('.bmh-nav');
+    if (!dock) return;
+    dock.innerHTML = ['menu','office',...getNavShortcuts()].map(id =>
+        `<button type="button" class="nav-btn" data-view="${id}" aria-label="${NAV_ITEMS[id][0]}">
+            <span class="nav-icon">${navigationIcon(id)}</span><span>${navigationLabel(id)}</span></button>`).join('');
+    updateNavigationControls();
+}
+
+function updateNavigationControls() {
+    const view = UI.currentView;
+    const locked = navigationLocked();
+    const isOffice = OFFICE_VIEWS.includes(view);
+    const unread = GameState.activeClubId ? getUnreadInboxCount() : 0;
+    const back = document.getElementById('btn-navigation-back');
+    if (back) { back.disabled = locked || !navigationStack.length; }
+    const bar = document.getElementById('office-tabs');
+    if (bar) {
+        bar.hidden = !isOffice;
+        if (isOffice) {
+            bar.innerHTML = OFFICE_VIEWS.map(id =>
+                `<button type="button" class="office-tab ${view===id?'active':''}" data-office-view="${id}" aria-current="${view===id?'page':'false'}">
+                    ${navigationIcon(id)}<span>${id==='office'?'Übersicht':navigationLabel(id)}</span>
+                    ${id==='inbox'&&unread ? `<span class="office-tab-count" aria-label="${unread} ungelesene Nachrichten">${unread}</span>` : ''}</button>`).join('');
+        }
+    }
+    const active = isOffice ? 'office' : view === 'squad' ?
+        (Object.keys(SQUAD_LINKS).find(id => SQUAD_LINKS[id] === UI.squadSubTab &&
+            document.querySelector(`.nav-btn[data-view="${id}"]`)) || 'squad') : view;
+    document.querySelectorAll('.nav-btn').forEach(button => {
+        const selected = button.dataset.view === active;
+        button.classList.toggle('active',selected);
+        if (selected) button.setAttribute('aria-current','page');
+        else button.removeAttribute('aria-current');
+        button.disabled = locked;
+        button.setAttribute('aria-disabled',String(locked));
+    });
+    const offerCount = (GameState.transferOffers || []).filter(o=>o.status==='open').length + (GameState.intl?.offers?.length || 0);
+    for (const [id,count] of [['office',unread],['market',offerCount],['intl',GameState.intl?.offers?.length || 0]]) {
+        const button = document.querySelector(`.nav-btn[data-view="${id}"]`);
+        if (!button) continue;
+        button.querySelector('.nav-badge')?.remove();
+        if (count) {
+            const badge=document.createElement('span');
+            badge.className='nav-badge';
+            badge.textContent=String(count);
+            button.append(badge);
+        }
+    }
+    for (const id of ['btn-header-settings','header-budget-box']) {
+        const control = document.getElementById(id);
+        if (control) control.disabled=locked;
+    }
+}
+
+const SUBMENU_STORAGE = 'fcm_navigation_tabs';
+const SUBMENU_CHOICES = {
+    squadSubTab:['roster','market','deals','scout','youth'],
+    leagueSubTab:['table','fixtures','scorers'],
+    calendarSubTab:['preseason','season_cal'],
+    contractsSubTab:['players','staff'],
+    cupsSubTab:['rounds','bracket','table'],
+    intlSubTab:['overview','squad','games','tour','rank'],
+    trainerSubTab:['career','titles','contract','market','world'],
+    trainingSubTab:['plan','players','units']
+};
+const STATISTICS_TABS = ['alltime','seasons','clubs','compare','career','intl'];
+
+function loadSubmenus() {
+    try {
+        const saved=JSON.parse(sessionStorage.getItem(SUBMENU_STORAGE) || '{}');
+        for (const [key,allowed] of Object.entries(SUBMENU_CHOICES)) {
+            if (allowed.includes(saved[key])) UI[key]=saved[key];
+        }
+        if (OFFICE_VIEWS.includes(saved.office)) UI.officeLastView=saved.office;
+        if (STATISTICS_TABS.includes(saved.statistics)) UI.statisticsStartTab=saved.statistics;
+    } catch (_) { /* Die Ansicht bleibt mit den Standardreitern bedienbar. */ }
+}
+
+function persistSubmenus() {
+    try {
+        const tabs=Object.fromEntries(Object.keys(SUBMENU_CHOICES).map(key=>[key,UI[key]]));
+        tabs.statistics=UI.statisticsFilters?.tab || UI.statisticsStartTab;
+        tabs.office=UI.officeLastView;
+        sessionStorage.setItem(SUBMENU_STORAGE,JSON.stringify(tabs));
+    } catch (_) { /* Die Ansichten bleiben auch ohne Browserablage nutzbar. */ }
+}
+
+function buildAppearanceSettings() {
+    const theme=getTheme();
+    return `<section class="bmh-box appearance-settings">
+        <h3>Erscheinungsbild</h3>
+        <div class="theme-options">
+            ${[['win31','Classic Retro'],['modern-dark','Modern Retro Dark']].map(([id,label])=>
+                `<button type="button" class="theme-card ${theme===id?'on':''}" data-theme-option="${id}" aria-pressed="${theme===id}">
+                    <span class="theme-preview ${id}" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <strong>${label}</strong>
+                </button>`).join('')}
+        </div>
+        <h3>Schnellzugriffe</h3>
+        <p>Menü und Büro sind fest. Die drei übrigen Plätze kannst du wählen.</p>
+        <div class="shortcut-settings">${getNavShortcuts().map((id,i)=>
+            `<label>Platz ${i+3}<select class="bmh-select" data-shortcut-position="${i}">
+                ${NAV_CUSTOM.map(option=>`<option value="${option}"${option===id?' selected':''}>${NAV_ITEMS[option][0]}</option>`).join('')}
+            </select></label>`).join('')}
+        </div>
+        <button type="button" class="bmh-btn small-btn" id="btn-shortcuts-reset">Standard wiederherstellen</button>
+    </section>`;
+}
+
+function bindAppearanceSettings(viewport) {
+    viewport.querySelectorAll('[data-theme-option]').forEach(button=>button.addEventListener('click',()=>{
+        if (!selectTheme(button.dataset.themeOption)) {
+            setStatus('Erscheinungsbild konnte nicht gespeichert werden.');
+            return;
+        }
+        viewport.querySelectorAll('[data-theme-option]').forEach(option=>{
+            const selected=option.dataset.themeOption===getTheme();
+            option.classList.toggle('on',selected);
+            option.setAttribute('aria-pressed',String(selected));
+        });
+    }));
+    const applyShortcuts = (items,focus) => {
+        const top=viewport.scrollTop;
+        setSetting('shortcuts',items);
+        renderNavigationShortcuts();
+        renderAdminView(viewport);
+        viewport.scrollTop=top;
+        viewport.querySelector(focus)?.focus();
+    };
+    viewport.querySelectorAll('[data-shortcut-position]').forEach(select=>select.addEventListener('change',()=>{
+        const index=Number(select.dataset.shortcutPosition);
+        const shortcuts=getNavShortcuts();
+        const previous=shortcuts.indexOf(select.value);
+        if (previous>=0) shortcuts[previous]=shortcuts[index];
+        shortcuts[index]=select.value;
+        applyShortcuts(shortcuts,`[data-shortcut-position="${index}"]`);
+    }));
+    viewport.querySelector('#btn-shortcuts-reset')?.addEventListener('click',()=>applyShortcuts(NAV_DEFAULT,'#btn-shortcuts-reset'));
+}

@@ -303,13 +303,11 @@ function resetGame() {
     }
 }
 
-function switchToView(viewName) {
-    if (GameState.natCtx && !['tactics', 'liveticker'].includes(viewName)) viewName = liveMatchState ? 'liveticker' : 'tactics';
-    const navView = viewName;
+function switchToView(viewName, {subTab,restore} = {}) {
+    if (GameState.natCtx && !['tactics','liveticker'].includes(viewName)) viewName = liveMatchState ? 'liveticker' : 'tactics';
+    if (!restore && (UI.currentView !== viewName || (subTab && UI.squadSubTab !== subTab))) rememberNavigationPoint();
     UI.currentView = viewName;
-    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-    const targetBtn = document.querySelector(`.nav-btn[data-view="${navView}"]`);
-    if (targetBtn) targetBtn.classList.add('active');
+    if (OFFICE_VIEWS.includes(viewName)) UI.officeLastView=viewName;
     UI.selectedSwapSource = null;
     activeNegotiation = null;
     UI.playerCardId = null;
@@ -318,8 +316,12 @@ function switchToView(viewName) {
     UI.openMatchKey = null;
     UI.calendarOpenReportKey = null;
     UI.tacticsEditMode = false;
-    document.getElementById('main-viewport').scrollTop = 0;
+    if (subTab) UI.squadSubTab = subTab;
+    if (restore) Object.assign(UI, restore.state);
+    const viewport = document.getElementById('main-viewport');
     renderView(viewName);
+    viewport.scrollTop = restore?.top || 0;
+    persistSubmenus();
 }
 
 // ==========================================
@@ -380,21 +382,26 @@ function getMotivationIcon(mot) {
 // NAVIGATION & ZEIT-FORTSCHRITT
 // ==========================================
 function setupNavigation() {
-    document.querySelectorAll('.nav-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            if (liveMatchState) {
-                setStatus("🔒 Live-Spiel läuft – die Menüs sind bis zum Abpfiff gesperrt.");
-                return;
-            }
-            if (GameState.natCtx) {
-                setStatus("🌍 Länderspiel: erst anpfeifen – oder oben ✕ ZURÜCK wählen.");
-                return;
-            }
-            switchToView(e.currentTarget.dataset.view);
-        });
+    loadSubmenus();
+    renderNavigationShortcuts();
+    document.querySelector('.bmh-nav').addEventListener('click', event => {
+        const button = event.target.closest('.nav-btn');
+        if (button) openNavigationItem(button.dataset.view);
+    });
+    document.getElementById('office-tabs').addEventListener('click',event=>{
+        const button=event.target.closest('[data-office-view]');
+        if (button) openOfficeTab(button.dataset.officeView);
+    });
+    const back = document.getElementById('btn-navigation-back');
+    back.innerHTML = navigationIcon('back');
+    back.addEventListener('click',goBack);
+    document.getElementById('header-budget-box').addEventListener('click',()=>openNavigationItem('finance'));
+    document.addEventListener('click', event => {
+        if (event.target.closest('.sub-tab-btn,[data-stat-tab]')) persistSubmenus();
     });
 
     const gear = document.getElementById('btn-header-settings');
+    if (gear) gear.innerHTML = navigationIcon('settings');
     if (gear) gear.addEventListener('click', () => {
         if (liveMatchState || GameState.natCtx || interviewState) { setStatus('🔒 Einstellungen sind während eines Spiels gesperrt.'); return; }
         switchToView('admin');
@@ -407,7 +414,7 @@ function setupNavigation() {
                 return;
             }
             if (GameState.natCtx) { switchToView('tactics'); return; }
-            switchToView('calendar');
+            if (!navigationLocked()) switchToView('calendar');
         });
     }
 
@@ -491,33 +498,16 @@ function renderHeader() {
     const locked = Boolean(liveMatchState) || Boolean(interviewState) || Boolean(GameState.natCtx);
     const nav = document.querySelector('.bmh-nav');
     if (nav) nav.classList.toggle('nav-locked', locked);
-    document.querySelectorAll('.nav-btn').forEach(b => {
-        b.disabled = locked;
-        b.setAttribute('aria-disabled', locked ? 'true' : 'false');
-    });
     const dateBoxEl = document.getElementById('header-date-box');
     if (dateBoxEl) dateBoxEl.classList.toggle('locked', locked);
-
-    const officeBtn = document.querySelector('.nav-btn[data-view="office"]');
-    if (officeBtn) {
-        let badge = officeBtn.querySelector('.nav-badge');
-        const unread = getUnreadInboxCount();
-        if (unread > 0) {
-            if (!badge) {
-                badge = document.createElement('span');
-                badge.className = 'nav-badge';
-                officeBtn.appendChild(badge);
-            }
-            badge.textContent = unread > 9 ? '9+' : String(unread);
-        } else if (badge) {
-            badge.remove();
-        }
-    }
+    updateNavigationControls();
 }
 
 function renderView(viewName) {
+    document.getElementById('app-container').dataset.view = viewName;
     const viewport = document.getElementById('main-viewport');
     switch (viewName) {
+        case 'inbox':
         case 'office': renderOfficeView(viewport); break;
         case 'calendar': renderCalendarView(viewport); break;
         case 'squad': renderSquadAndMarketView(viewport); break;
@@ -542,6 +532,7 @@ function renderView(viewName) {
         case 'matchprep': renderMatchPrepView(viewport); break;   // v1.33: Spielvorbereitung
         default: renderMenuView(viewport);
     }
+    updateNavigationControls();
     // Titel gewonnen? Feier mit Pokalbild zeigen – liegt über einer anschließenden Pressekonferenz (erst feiern, dann Interview)
     if (!liveMatchState) showPendingCelebration();
     if (!liveMatchState && viewName !== 'interview') showDayRunOverlay();

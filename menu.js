@@ -55,7 +55,7 @@ function buildActionItems() {
     const ls = getLineupStatus();
     if (phase === 'season' && !ls.ok) items.push({ sev: 3, icon: '📋', text: `Startelf unvollständig (<strong>${ls.onPitch}/${ls.required}</strong>)`, goto: 'tactics' });
     const offers = (GameState.transferOffers || []).filter(o => o.status === 'open');
-    if (offers.length) items.push({ sev: 2, icon: '💰', text: `<strong>${offers.length}</strong> Angebot${offers.length > 1 ? 'e' : ''} für deine Spieler offen`, goto: 'office', filter: 'important' });
+    if (offers.length) items.push({ sev: 2, icon: '💰', text: `<strong>${offers.length}</strong> Angebot${offers.length > 1 ? 'e' : ''} für deine Spieler offen`, goto: 'inbox', filter: 'important' });
     if (GameState.intl && GameState.intl.offers && GameState.intl.offers.length) items.push({ sev: 2, icon: '📨', text: `Angebot als <strong>Nationaltrainer</strong>`, goto: 'intl' });
     const expiring = squad.filter(p => (p.contractUntil || seasonEnd) <= seasonEnd && !p.loanFrom && !p.pendingMove).length;
     if (expiring) items.push({ sev: phase === 'season' && GameState.meta.matchday > getFirstHalfLastMatchday(club.leagueId) ? 2 : 1, icon: '✍️', text: `<strong>${expiring}</strong> Vertr${expiring > 1 ? 'äge laufen' : 'ag läuft'} zum Saisonende aus`, goto: 'contracts', cfilter: 'EXPIRING' });
@@ -68,7 +68,7 @@ function buildActionItems() {
     if (soon.length) items.push({ sev: 0, icon: '📅', text: `${soon.length === 1 ? 'Termin' : soon.length + ' Termine'}: ${soon.slice(0, 2).map(a => `${formatGameDate(a.iso)} ${escHtml(a.title)}`).join(' • ')}`, goto: 'calendar' });
     if (typeof getFanMood === 'function' && getFanMood() < 45) items.push({ sev: 1, icon: '📣', text: `Fan-Stimmung niedrig (<strong>${Math.round(getFanMood())}%</strong>) – Fan-Termin planen`, act: 'agenda', group: 'fans' });
     const unreadImp = (GameState.inbox || []).filter(m => !m.read && isInboxImportant(m) && !(m.action && m.action.type === 'transferOffer')).length;
-    if (unreadImp) items.push({ sev: 1, icon: '⭐', text: `<strong>${unreadImp}</strong> wichtige Nachricht${unreadImp > 1 ? 'en' : ''} ungelesen`, goto: 'office', filter: 'important' });
+    if (unreadImp) items.push({ sev: 1, icon: '⭐', text: `<strong>${unreadImp}</strong> wichtige Nachricht${unreadImp > 1 ? 'en' : ''} ungelesen`, goto: 'inbox', filter: 'important' });
     if (needsBackupReminder()) items.push({ sev: 0, icon: '💾', text: `Backup fällig (seit ${GameState.meta.roundsSinceBackup} Spielen)`, act: 'backup' });
     return items.sort((a, b) => b.sev - a.sev);
 }
@@ -101,7 +101,7 @@ function bindActionBox(rerender) {
         if (it.filter) UI.inboxFilter = it.filter;
         if (it.cfilter) UI.contractFilter = it.cfilter;
         if (it.sub) UI.contractsSubTab = it.sub;
-        if (it.goto === 'squadmarket') { UI.squadSubTab = 'market'; switchToView('squad'); return; }
+        if (it.goto === 'squadmarket') { openNavigationItem('market'); return; }
         switchToView(it.goto);
     }));
     const more = document.getElementById('btn-action-more');
@@ -145,112 +145,38 @@ function getUpcomingOverview(days = 21, max = 5) {
     if (iw) list.push({ iso: iw.d[0], icon: '🌍', text: 'Länderspielpause beginnt' });
     return list.sort((a, b) => a.iso.localeCompare(b.iso)).slice(0, max);
 }
-function buildDashboardHtml() {
-    const club = GameState.clubs[GameState.activeClubId];
-    if (!club) return '';
-    const squad = getClubPlayers();
-    const phase = GameState.meta.phase;
-    const st = computeLeagueStandings(club.leagueId);
-    const rank = st.findIndex(r => r.clubId === club.id) + 1;
-    const row = rank > 0 ? st[rank - 1] : null;
-    const form = getRecentFormList(5);
-    const injured = squad.filter(p => isPlayerInjured(p));
-    const suspended = squad.filter(p => (p.suspendedMatches || 0) > 0);
-    const fresh = getTeamFreshness();
-    const fs = getFinanceStatus();
-    const offers = (GameState.transferOffers || []).filter(o => o.status === 'open').length;
-    const pend = (GameState.pendingTransfers || []).length;
-    const nego = activeNegotiation ? 1 : 0;
-    const formHtml = form.length ? form.map(f => `<span class="dash-form ${f.res}" title="${f.txt}">${f.res}</span>`).join('') : '<span style="opacity:0.6;">noch keine Spiele</span>';
-    const up = getUpcomingOverview(21, 5);
-    const news = (GameState.inbox || []).slice(0, 3);
-    return `
-        <div class="dash-grid">
-            <button type="button" class="dash-card" data-dgo="league">
-                <span class="dash-label">📊 TABELLE</span>
-                <span class="dash-value">${rank > 0 && phase !== 'preseason' ? `${rank}. Platz` : '–'}</span>
-                <span class="dash-sub">${row && phase !== 'preseason' ? `${row.points} Pkt. • ` : ''}${formHtml}</span>
-            </button>
-            <button type="button" class="dash-card ${fresh < 70 || injured.length >= 4 ? 'warn' : ''}" data-dgo="training">
-                <span class="dash-label">🔋 FITNESS</span>
-                <span class="dash-value">${fresh}%</span>
-                <span class="dash-sub">🚑 ${injured.length} verletzt • 🟥 ${suspended.length} gesperrt</span>
-            </button>
-            <button type="button" class="dash-card ${fs.key === 'warn' || fs.key === 'embargo' ? 'warn' : ''}" data-dgo="finance">
-                <span class="dash-label">💶 FINANZEN</span>
-                <span class="dash-value">${formatMoneyShort(club.budget)}</span>
-                <span class="dash-sub">${fs.icon} ${fs.label}</span>
-            </button>
-            <button type="button" class="dash-card" data-dgo="deals">
-                <span class="dash-label">🤝 VERHANDLUNGEN</span>
-                <span class="dash-value">${offers + pend + nego}</span>
-                <span class="dash-sub">${offers} Angebote • ${pend} vereinbart${nego ? ' • 1 läuft' : ''}</span>
-            </button>
-        </div>
-        ${injured.length ? `<p class="dash-line">🚑 ${injured.slice(0, 4).map(p => `${escHtml(getAbbrevName(p.name))} (${p.injuredMatches || '?'} Sp.)`).join(', ')}${injured.length > 4 ? ` +${injured.length - 4}` : ''}</p>` : ''}
-        <div class="dash-two">
-            <div class="dash-box" data-dgo="calendar">
-                <strong>📅 NÄCHSTE TERMINE</strong>
-                ${up.length ? up.map(e => `<div class="dash-row"><span class="dash-date">${formatGameDate(e.iso)}</span> ${e.icon} ${escHtml(e.text)}</div>`).join('') : '<div class="dash-row" style="opacity:0.6;">Keine Termine in den nächsten 3 Wochen.</div>'}
-            </div>
-            <div class="dash-box" data-dgo="office">
-                <strong>📰 NEUESTE NACHRICHTEN</strong>
-                ${news.length ? news.map(m => `<div class="dash-row ${m.read ? '' : 'unread'}">${m.icon || '📨'} ${escHtml(m.title)}</div>`).join('') : '<div class="dash-row" style="opacity:0.6;">Keine Nachrichten.</div>'}
-            </div>
-        </div>`;
-}
-function bindDashboard() {
-    document.querySelectorAll('[data-dgo]').forEach(el => el.addEventListener('click', () => {
-        const g = el.dataset.dgo;
-        if (g === 'deals') { UI.squadSubTab = 'deals'; switchToView('squad'); return; }
-        switchToView(g);
-    }));
-}
-
-// ---------- Hauptmenü: kompakte Kacheln in vier Gruppen ----------
-const MENU_GROUPS = [
-    { label: 'MANNSCHAFT', views: ['squad', 'tactics', 'training'] },
-    { label: 'TERMINE & WETTBEWERBE', views: ['calendar', 'league', 'cups', 'intl', 'statistics'] },
-    { label: 'VEREIN & KARRIERE', views: ['office', 'contracts', 'finance', 'sponsors', 'stadium', 'trainer', 'chronicle'] }
-];
-function retroMenuIcon(view) {
-    const paths = {squad:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-2a4 4 0 0 0-3-4',tactics:'M8 4H5v17h14V4h-3 M8 2h8v5H8z M8 11h8 M8 15h8',training:'M3 9v6 M6 6v12 M18 6v12 M21 9v6 M6 12h12',deals:'M3 7h17l-4-4 M21 17H4l4 4',finance:'M3 5h17v14H3z M20 9h-6v6h6',office:'M3 21V5h10v16 M13 10h8v11 M6 9h4 M6 13h4',calendar:'M3 5h18v16H3z M3 10h18 M8 2v6 M16 2v6',league:'M4 20V12h4v8 M10 20V7h4v13 M16 20V3h4v17'};
-    return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+(paths[view]||'M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h8')+'"/></svg>';
-}
-function buildRetroClubCard(club) {
-    if (!club) return '';
-    const rank = computeLeagueStandings(club.leagueId).findIndex(r=>r.clubId===club.id)+1;
-    const form = getRecentFormList(5);
-    return `<section class="retro-hero retro-club-card"><small>SAISON ${escHtml(GameState.meta.season)} · ${GameState.meta.phase==='season' ? GameState.meta.matchday+'. SPIELTAG' : 'VORBEREITUNG / PAUSE'}</small><h2>${escHtml(club.name)}</h2><div class="retro-metrics"><div><small>Tabellenplatz</small><strong>${rank && GameState.meta.phase!=='preseason'?rank+'.':'–'}</strong></div><div><small>Kontostand</small><strong>${formatMoneyShort(club.budget)}</strong></div></div><div class="retro-form">Form ${form.map(f=>`<span class="dash-form ${f.res}">${f.res}</span>`).join('') || '–'}</div></section>`;
-}
 function renderMenuView(viewport) {
     ensureCompetitionsInitialized();
     const club = GameState.clubs[GameState.activeClubId];
-    const tiles = buildMenuTiles();
-    const f = ensureFinanceLedger();
-    const total = Object.values(f.items || {}).reduce((a, b) => a + b, 0);
-    tiles.push({ view: 'finance', icon: '💶', title: 'FINANZEN', sub: `${total >= 0 ? '+' : ''}${formatMoneyShort(total)} Saison`, warn: club && club.budget < 0 });
-    const byView = new Map(tiles.map(t => [t.view, t]));
-    const modern = true;
-    const tileHtml = (tl) => `
-        <button type="button" class="menu-tile ${tl.warn ? 'warn' : ''}" data-mview="${tl.view}">
-            ${tl.badge ? `<span class="menu-badge">${tl.badge > 9 ? '9+' : tl.badge}</span>` : ''}
-            <span class="menu-icon">${modern ? retroMenuIcon(tl.view) : tl.icon}</span>
-            <span class="menu-title">${tl.title}</span>
-            <span class="menu-sub">${tl.sub}</span>
-        </button>`;
-    const groups = MENU_GROUPS.map(g => `<div class="menu-group-label">${g.label}</div><div class="menu-grid compact ${g.views.length === 4 ? 'cols4' : ''}">${g.views.map(v => byView.get(v)).filter(Boolean).map(tileHtml).join('')}</div>`).join('');
-    viewport.innerHTML = modern ? `
-        ${buildRetroClubCard(club)}
-        ${buildNextEventBannerHtml(false)}
-        ${buildActionBoxHtml(5)}
-        <div class="retro-quick">${['squad','tactics','training','deals','finance','office'].map(v=>tileHtml(v==='deals'?{view:v,title:'Transfers',sub:''}: {...byView.get(v),title:v==='office'?'Verein':byView.get(v).title,sub:''})).join('')}</div>
-        <details class="retro-more"><summary>Weitere Bereiche und Statistiken</summary>${buildDashboardHtml()}${groups}</details>`
-        : `<h2 class="section-title">🏠 ${club ? club.name.toUpperCase() : 'HAUPTMENÜ'}</h2>${buildNextEventBannerHtml(false)}${buildDashboardHtml()}${buildActionBoxHtml(5)}${groups}`;
-    bindNextEventBanner();
-    bindDashboard();
-    bindActionBox(() => renderMenuView(viewport));
-    viewport.querySelectorAll('.menu-tile').forEach(b => b.addEventListener('click', (e) => { const v=e.currentTarget.dataset.mview; if(v==='deals'){UI.squadSubTab='deals';switchToView('squad');}else switchToView(v); }));
+    const tiles = new Map(buildMenuTiles().map(tile=>[tile.view,tile]));
+    const actions = buildActionItems().length;
+    const unread = getUnreadInboxCount();
+    const offers = (GameState.transferOffers || []).filter(o=>o.status==='open').length;
+    const details = {
+        office: [actions ? `${actions} offene Aufgaben` : '', unread ? `${unread} ungelesen` : ''].filter(Boolean).join(' · '),
+        market: offers ? `${offers} laufende Angebote` : 'Spieler suchen',
+        scout: ensureScouting().jobs.length ? `${ensureScouting().jobs.length} Aufträge` : 'Spieler beobachten',
+        youth: `U19 · ${GameState.youthAcademy.players.length} Talente`,
+        finance: formatMoneyShort(club.budget)
+    };
+    viewport.innerHTML = `
+        <div class="manager-menu">
+            <section class="manager-heading">
+                <p>Saison ${escHtml(GameState.meta.season)}</p>
+                <h2>Manager-Menü</h2>
+            </section>
+            ${NAV_GROUPS.map(([group,ids])=>`
+                <section class="menu-section">
+                    <h3>${group}</h3>
+                    <div class="menu-grid">${ids.map(id=>`
+                        <button type="button" class="menu-tile ${tiles.get(id)?.warn?'warn':''}" data-mview="${id}">
+                            <span class="menu-icon">${navigationIcon(id)}</span>
+                            <span class="menu-title">${navigationLabel(id)}</span>
+                            <span class="menu-sub">${details[id] ?? tiles.get(id)?.sub ?? ''}</span>
+                        </button>`).join('')}</div>
+                </section>`).join('')}
+        </div>`;
+    viewport.querySelectorAll('[data-mview]').forEach(button=>button.addEventListener('click',()=>openNavigationItem(button.dataset.mview)));
 }
 
 // „TERMIN PLANEN“-Knöpfe (Stab, Trainer, Sponsoren …) öffnen den Termin-Dialog im Kalender
