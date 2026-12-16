@@ -288,9 +288,10 @@ function renderStatisticsView(viewport) {
     const options = leagues.filter(l=>!f.country || getLeagueCountry(l.id) === f.country);
     const league = options.find(l=>l.id===f.league) || options.find(l=>l.id===GameState.clubs[GameState.activeClubId]?.leagueId) || options[0];
     const seasons = Object.keys(stats.seasons).sort();
-    const tabs = [['alltime','Ewige Tabellen'],['seasons','Saisonarchiv'],['clubs','Vereinsrekorde'],['compare','Spielervergleich'],['career','Trainerarchiv'],['intl','International']];
+    const tabs = [['alltime','Ewige Tabellen'],['seasons','Saisonarchiv'],['clubs','Vereinsrekorde'],['compare','Spielervergleich'],['career','Trainerarchiv'],['intl','International'],['tactics','Taktikbilanz']];
     let body;
     if (f.tab === 'intl') body = buildInternationalStatistics(f);
+    else if (f.tab === 'tactics') body = buildTacticalStatistics(stats.tactical);
     else if (f.tab === 'compare') body = buildStatisticsCompare(f);
     else if (f.tab === 'career') {
         const national = GameState.career?.national || [];
@@ -332,4 +333,20 @@ function renderStatisticsView(viewport) {
         viewport.querySelector('[name="query"]')?.focus();
     });
     viewport.querySelector('[data-stat-view]')?.addEventListener('click',event=>switchToView(event.currentTarget.dataset.statView));
+}
+
+
+function buildTacticalStatistics(seasons) {
+    const clubId = GameState.activeClubId;
+    const values = Object.entries(seasons || {}).filter(([,season])=>season[clubId]).reverse();
+    if (!values.length) return '<p>Noch keine Live-Spiele mit erfassten Chancen für diesen Verein.</p>';
+    const d = value => value.toFixed(2).replace('.',',');
+    return `<div class="match-metrics"><p>Erfasst werden eigene Pflichtspiele im Live-Ticker ab Version 1.56.0.</p>
+        ${values.map(([season,clubs],index)=>{
+            const row = clubs[clubId];
+            const summary = statisticsTable(['Spiele','xG','xGA','Ø xG je Chance','Ø Ballbesitz','Gegentore'],[[row.played,d(row.xg),d(row.xga),row.shots?d(row.xg/row.shots):'–',row.minutes?`${Math.round(row.poss/row.minutes)} %`:'–',row.ga]]);
+            const plans = statisticsTable(['Philosophie','Spiele','S','U','N'],Object.entries(row.plans).map(([id,line])=>[TACTICAL_PHILOSOPHIES[id]?.[0] || id,...line]));
+            const forms = statisticsTable(['Formation','Spiele','S','U','N'],Object.entries(row.formations).map(([id,line])=>[id==='custom'?'Eigene Formation':id,...line]));
+            return `<details class="bmh-box" ${index===0?'open':''}><summary>Saison ${escHtml(season)}</summary>${summary}${plans}${forms}</details>`;
+        }).join('')}</div>`;
 }

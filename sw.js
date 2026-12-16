@@ -1,9 +1,9 @@
-const CACHE = 'fcm-shell-' + self.registration.scope + '-1550';
+const CACHE = 'fcm-shell-' + self.registration.scope + '-1560';
 const PAGES = ['start.html', 'index.html'];
 
 self.addEventListener('install', event => event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await cache.addAll([...PAGES, 'logo.png?v=58.0', 'manifest.webmanifest']);
+    await cache.addAll([...PAGES, 'logo.png?v=59.0', 'manifest.webmanifest']);
     // Die HTML-Dateien geben die eingesetzten Skripte und Styles vor. So sind sie
     // auch dann verfügbar, wenn die erste Seite den Worker noch nicht verwendet hat.
     const assets = new Set();

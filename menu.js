@@ -3,43 +3,6 @@
 // Zentrale Seite, von der aus alle Bereiche erreichbar sind. Über 🏠 MENÜ unten kommt man jederzeit zurück.
 // ==========================================
 
-function buildMenuTiles() {
-    const club = GameState.clubs[GameState.activeClubId];
-    const squad = getClubPlayers();
-    const seasonEnd = getCurrentSeasonEndYear();
-    const phase = GameState.meta.phase;
-    const unread = getUnreadInboxCount();
-    const ls = getLineupStatus();
-    const expiring = squad.filter(p => (p.contractUntil || seasonEnd) <= seasonEnd && !p.loanFrom).length;
-    const st = club ? computeLeagueStandings(club.leagueId) : [];
-    const rank = club ? st.findIndex(r => r.clubId === club.id) + 1 : 0;
-    const t = ensureTrainingInitialized();
-    const c = ensureCareerInitialized();
-    const titles = c.titles.filter(x => x.type !== 'promo').length;
-    const ev = phase === 'season' ? describeUserEvent(getNextUserEvent()) : null;
-    const openSponsors = ['main', 'boards', 'kit', 'naming'].filter(k => !GameState.sponsors[k]).length;
-    const myComps = GameState.cups ? Object.values(GameState.cups.comps).filter(x => x.teams.includes(GameState.activeClubId)) : [];
-    const aliveComps = myComps.filter(x => x.alive[GameState.activeClubId] || x.winner === GameState.activeClubId).length;
-    const proj = GameState.stadiumProject;
-    return [
-        { view: 'office', icon: '🏢', title: 'BÜRO', sub: unread ? `📬 ${unread} neue Nachrichten` : 'Postfach & Finanzen', badge: unread, warn: false },
-        { view: 'calendar', icon: '📅', title: 'KALENDER', sub: phase === 'preseason' ? `Vorbereitung W${GameState.meta.preseasonWeek}/4` : (phase === 'winter' ? '❄️ Winterpause' : (ev ? `${ev.short} • ${formatGameDate(ev.date)}` : 'Saisonende')) },
-        { view: 'training', icon: '🏋️', title: 'TRAINING', sub: `${t.mode === 'co' ? '🧑‍🏫 Co-Trainer' : '✍️ eigener Plan'} • 🔋 ${getTeamFreshness()}%`, warn: getTeamFreshness() < 70 },
-        { view: 'squad', icon: '👥', title: 'KADER', sub: `${squad.length}/${MAX_SQUAD_USER} Spieler • Ø ${calculateTeamStrength()}` },
-        { view: 'tactics', icon: '📋', title: 'TAKTIK', sub: ls.ok ? `${GameState.tactics.formation === 'custom' ? describeCustomFormation() : GameState.tactics.formation} • Startelf ✅` : `⚠️ Startelf ${ls.onPitch}/${ls.required}`, warn: !ls.ok },
-        { view: 'contracts', icon: '✍️', title: 'VERTRÄGE', sub: expiring ? `⚠️ ${expiring} laufen aus` : 'Spieler & Stab', warn: expiring > 0 },
-        { view: 'intl', icon: '🌍', title: 'NATIONALTEAM', sub: (() => { const it = GameState.intl; if (!it) return ''; if (natLiveHasPending()) return `🔴 Länderspiel: ${natLivePendingLabel()}`; if (it.user) return `${natFlagSvg(it.user.nat, 10)} ${natName(it.user.nat)}${it.tour && !it.tour.done && it.tour.teams.includes(it.user.nat) ? ' • ' + it.tour.short : ''}`; if (it.offers.length) return `📨 ${it.offers.length} Angebot${it.offers.length > 1 ? 'e' : ''}!`; const w = it.windows.find(x => !x.done); return w ? `Länderspiele ${formatGameDate(w.d[0])}` : (it.tour && !it.tour.done ? it.tour.short : 'EM & WM'); })(), badge: GameState.intl ? GameState.intl.offers.length + natLiveQueue().length : 0, warn: Boolean(GameState.intl && (GameState.intl.offers.length || natLiveQueue().length)) },
-        { view: 'trainer', icon: '🎓', title: 'TRAINER', sub: `🏆 ${titles} Titel • Vertrag bis ${ensureCoachInitialized().untilYear}` },
-        { view: 'sponsors', icon: '💼', title: 'SPONSOREN', sub: openSponsors ? `${openSponsors} Platz${openSponsors === 1 ? '' : 'e'} frei` : 'alle Verträge stehen', warn: openSponsors > 0 && phase === 'preseason' },
-        { view: 'stadium', icon: '🏟️', title: 'STADION', sub: proj ? `🏗️ ${proj.title}` : `${((club && club.stadium && club.stadium.capacity) || 0).toLocaleString('de-DE')} Plätze` },
-        { view: 'league', icon: '📊', title: 'TABELLE', sub: rank > 0 && phase !== 'preseason' ? `${rank}. Platz • ${st[rank - 1].points} Pkt.` : (club && GameState.leagues[club.leagueId] ? GameState.leagues[club.leagueId].name : '') },
-        { view: 'cups', icon: '🏆', title: 'POKAL & EUROPA', sub: myComps.length ? `${aliveComps}/${myComps.length} Wettbewerbe dabei` : 'Wettbewerbe' },
-        { view: 'statistics', icon: '📊', title: 'STATISTIK', sub: 'Tabellen, Rekorde & Vergleiche' },
-        { view: 'chronicle', icon: '📜', title: 'CHRONIK', sub: (() => { const c = ensureChronicle(); return c ? `${c.seasons.length} Saison${c.seasons.length === 1 ? '' : 's'} • ${c.stories.length} Geschichten` : ''; })() },
-        { view: 'admin', icon: '⚙️', title: 'EINSTELLUNGEN', sub: `v${GAME_VERSION}` }
-    ];
-}
-
 // ==========================================
 // v1.29: HANDLUNGSBEDARF – alles, was gerade zu tun ist, an EINER Stelle (Menü & Büro)
 // ==========================================
@@ -146,37 +109,31 @@ function getUpcomingOverview(days = 21, max = 5) {
     return list.sort((a, b) => a.iso.localeCompare(b.iso)).slice(0, max);
 }
 function renderMenuView(viewport) {
-    ensureCompetitionsInitialized();
-    const club = GameState.clubs[GameState.activeClubId];
-    const tiles = new Map(buildMenuTiles().map(tile=>[tile.view,tile]));
-    const actions = buildActionItems().length;
-    const unread = getUnreadInboxCount();
-    const offers = (GameState.transferOffers || []).filter(o=>o.status==='open').length;
-    const details = {
-        office: [actions ? `${actions} offene Aufgaben` : '', unread ? `${unread} ungelesen` : ''].filter(Boolean).join(' · '),
-        market: offers ? `${offers} laufende Angebote` : 'Spieler suchen',
-        scout: ensureScouting().jobs.length ? `${ensureScouting().jobs.length} Aufträge` : 'Spieler beobachten',
-        youth: `U19 · ${GameState.youthAcademy.players.length} Talente`,
-        finance: formatMoneyShort(club.budget)
-    };
+    const preference = getSetting('menuGroups');
+    const groups = Array.isArray(preference) ? preference : ['team','planning'];
     viewport.innerHTML = `
-        <div class="manager-menu">
+        <div class="manager-menu clean-menu">
             <section class="manager-heading">
-                <p>Saison ${escHtml(GameState.meta.season)}</p>
                 <h2>Manager-Menü</h2>
+                <p>Saison ${escHtml(GameState.meta.season)}</p>
             </section>
-            ${NAV_GROUPS.map(([group,ids])=>`
-                <section class="menu-section">
-                    <h3>${group}</h3>
-                    <div class="menu-grid">${ids.map(id=>`
-                        <button type="button" class="menu-tile ${tiles.get(id)?.warn?'warn':''}" data-mview="${id}">
+            ${NAV_GROUPS.map(([key,label,icon,items])=>`
+                <details class="menu-section" data-menu-group="${key}" ${groups.includes(key) ? 'open' : ''}>
+                    <summary>${navigationIcon(icon)}<span>${label}</span><small aria-label="${items.length} Einträge">${items.length}</small><i aria-hidden="true"></i></summary>
+                    <div class="menu-grid">${items.map(id=>`
+                        <button type="button" class="menu-tile" data-mview="${id}">
                             <span class="menu-icon">${navigationIcon(id)}</span>
-                            <span class="menu-title">${navigationLabel(id)}</span>
-                            <span class="menu-sub">${details[id] ?? tiles.get(id)?.sub ?? ''}</span>
+                            <span class="menu-title">${MENU_LABELS[id] || navigationLabel(id)}</span>
                         </button>`).join('')}</div>
-                </section>`).join('')}
+                </details>`).join('')}
         </div>`;
     viewport.querySelectorAll('[data-mview]').forEach(button=>button.addEventListener('click',()=>openNavigationItem(button.dataset.mview)));
+    const sections = [...viewport.querySelectorAll('[data-menu-group]')];
+    sections.forEach(section => section.addEventListener('toggle', () => {
+        if (!section.isConnected) return;
+        const open = sections.filter(group=>group.open).map(group=>group.dataset.menuGroup);
+        if (open.join() !== groups.join()) setSetting('menuGroups',open);
+    }));
 }
 
 // „TERMIN PLANEN“-Knöpfe (Stab, Trainer, Sponsoren …) öffnen den Termin-Dialog im Kalender

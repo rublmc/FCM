@@ -161,10 +161,14 @@ function matchUserMentalityFactors(homeId, awayId) {
 }
 
 // Gemeinsame Torerwartung für Live-, Schnell-, Pokal- und Play-off-Spiele.
-function getTacticalGoalRates(diff, homeId, awayId) {
+function getTacticalGoalRates(diff, homeId, awayId, duel) {
     const rates = getGoalRates(diff);
-    const m = matchUserMentalityFactors(homeId, awayId);
-    return { lh: rates.lh * m.home, la: rates.la * m.away };
+    const mentality = matchUserMentalityFactors(homeId, awayId);
+    if (duel === undefined && (GameState.tactics.instructions || GameState.tactics.roles)) {
+        duel = tacticalDuel(homeId,awayId);
+    }
+    const home = rates.lh * mentality.home, away = rates.la * mentality.away;
+    return duel ? {lh:home*duel.home,la:away*duel.away} : {lh:home,la:away};
 }
 
 // Motivation der Startelf, Co-Trainer, Führungsspieler, Training, Spielmacher, Schwierigkeit
@@ -356,6 +360,7 @@ function pickScorerForClub(clubId) {
     if (isExtClub(clubId)) return { id: null, name: randomForeignScorerName() };
     let candidates = [];
     let slotPosOf = null;
+    let rolesById = null;
     if (clubId === GameState.activeClubId) {
         const benchSet = new Set(GameState.tactics.bench.filter(Boolean));
         const onPitchIds = new Set(
@@ -373,6 +378,9 @@ function pickScorerForClub(clubId) {
             return true;
         });
         if (candidates.length === 0) return null;
+        if (GameState.tactics.roles) {
+            rolesById = new Map(tacticalLineup().filter(row=>row.role).map(row=>[row.player.id,row]));
+        }
     } else {
         // v1.27: nur wer in der KI-Aufstellung steht (keine Verletzten), gewichtet nach der Position, auf der er spielt
         slotPosOf = new Map();
@@ -382,6 +390,7 @@ function pickScorerForClub(clubId) {
     if (candidates.length === 0) return null;
 
     const weighted = [];
+    let total = 0;
     candidates.forEach(p => {
         const pos = (slotPosOf && slotPosOf.get(p.id)) || p.pos;
         let w = 2;
@@ -391,11 +400,19 @@ function pickScorerForClub(clubId) {
         else if (["DM", "IV", "LV", "RV"].includes(pos)) w = 2;
         else if (pos === "TW") w = 0;
         if (w > 0 && hasTrait(p, 'clutch')) w = Math.round(w * 1.7);
-        for (let i = 0; i < w; i++) weighted.push(p);
+        const row = rolesById?.get(p.id);
+        if (w > 0 && row) {
+            const attack = ['finisher','target','shadow','inverted'].includes(row.role.id) || row.role.duty==='attack';
+            const restraint = row.role.duty==='hold';
+            const fit = roleSuitability(p,row.position,row.role.id) / 100;
+            w = Math.max(1,Math.round(w*(attack ? 1+.28*fit : restraint ? .80 : 1)));
+        }
+        if (w>0) { total += w; weighted.push([total,p]); }
     });
 
-    if (weighted.length === 0) return candidates[0];
-    return weighted[Math.floor(Math.random() * weighted.length)];
+    if (!total) return candidates[0];
+    const index = Math.floor(Math.random()*total);
+    return weighted.find(([limit])=>index<limit)?.[1] || candidates[0];
 }
 
 function simulateSingleMatch(match, isOfficialLeagueMatch = true) {

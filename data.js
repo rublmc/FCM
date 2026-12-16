@@ -2,8 +2,8 @@
 // FC MANAGER 27 - MODUL: DATA & KONSTANTEN
 // ==========================================
 window.FCM_APP_STARTED = true;
-const GAME_VERSION = "1.55.0";
-const ASSET_VERSION = "58.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
+const GAME_VERSION = "1.56.0";
+const ASSET_VERSION = "59.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
 const GAME_BUILD_DATE = "15.12.2026";
 
 const FORMATIONS = {
@@ -634,11 +634,11 @@ function validateDataPackage(pkg) {
 }
 
 // Ein Paket in ein Datenbank-Objekt einmischen (ohne zu speichern)
-function mergePackIntoDb(db, pkg) {
+function mergePackIntoDb(db, pkg, playerIndex) {
     if (pkg.leagues) Object.assign(db.leagues, deepCopy(pkg.leagues));
     if (pkg.clubs) Object.assign(db.clubs, deepCopy(pkg.clubs));
     if (Array.isArray(pkg.players)) {
-        const idx = new Map(db.players.map((p, i) => [p.id, i]));
+        const idx = playerIndex || new Map(db.players.map((p, i) => [p.id, i]));
         pkg.players.forEach(np => {
             const copy = deepCopy(np);
             if (typeof copy.rating === 'number') copy.rating = Math.max(0, Math.min(10, parseFloat(copy.rating.toFixed(1))));
@@ -689,20 +689,35 @@ async function syncServerPacks(onProgress = () => {}) {
     const todo = packs.filter(p => db.packRevs[p.id] !== p.rev);
     const missing = [];
     let loaded = 0;
-    for (let i = 0; i < todo.length; i++) {
-        const p = todo[i];
-        onProgress(`🌍 Lade ${p.name} (${i + 1}/${todo.length}) …`, i, todo.length);
+    const playerIndex = todo.length ? new Map(db.players.map((p,i)=>[p.id,i])) : null;
+    const fetchPack = async pack => {
         try {
-            const res = await fetch(SERVER_PACK_DIR + p.file, { cache: 'no-cache' });
-            if (!res.ok) { missing.push(p.name); continue; }
-            const pkg = await res.json();
-            const errs = validateDataPackage(pkg);
-            if (errs.length) { console.warn(`Länderpaket ${p.name} fehlerhaft:`, errs.slice(0, 10)); missing.push(p.name + ' (fehlerhaft)'); continue; }
-            mergePackIntoDb(db, pkg);
-            db.packRevs[p.id] = p.rev;
-            loaded++;
-        } catch (e) {
-            missing.push(p.name);
+            const response = await fetch(SERVER_PACK_DIR+pack.file,{cache:'no-cache'});
+            return response.ok ? await response.json() : null;
+        } catch (_) {
+            return null;
+        }
+    };
+    // Small batches limit peak memory while preserving manifest merge order.
+    for (let offset=0;offset<todo.length;offset+=4) {
+        const batch = todo.slice(offset,offset+4);
+        const downloads = batch.map(fetchPack);
+        for (const [index,pack] of batch.entries()) {
+            const i = offset+index;
+            onProgress(`🌍 Lade ${pack.name} (${i+1}/${todo.length}) …`,i,todo.length);
+            const pkg = await downloads[index];
+            if (!pkg) { missing.push(pack.name); continue; }
+            try {
+                const errors = validateDataPackage(pkg);
+                if (errors.length) {
+                    console.warn(`Länderpaket ${pack.name} fehlerhaft:`,errors.slice(0,10));
+                    missing.push(pack.name+' (fehlerhaft)');
+                    continue;
+                }
+                mergePackIntoDb(db,pkg,playerIndex);
+                db.packRevs[pack.id] = pack.rev;
+                loaded++;
+            } catch (_) { missing.push(pack.name); }
         }
     }
     if (loaded > 0 && !(await saveDatabaseSnapshot(db))) return { ok: false, loaded: 0, missing, total: packs.length, error: 'Datenbank konnte nicht gespeichert werden' };
@@ -929,11 +944,11 @@ function packSchedule(schedule) {
 }
 
 // Auch die Vereinswahl speichert bereits im bestehenden kompakten Format.
-function encodeSaveState(state, preparePlayer = player => player) {
+function encodeSaveState(state, packPlayer = packPlayerTuple) {
     return JSON.stringify({
         ...state,
         saveFmt: 2,
-        players: state.players.map(player => packPlayerTuple(preparePlayer(player))),
+        players: state.players.map(player => packPlayer(player)),
         schedule: packSchedule(state.schedule)
     });
 }

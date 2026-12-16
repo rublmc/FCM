@@ -867,6 +867,23 @@ function refreshMarketResults(viewport) {
     bindMarketResultEvents(box, viewport, true);
 }
 
+const MARKET_PREFERENCES = ['marketExactPos','marketPosFilter','marketNameSearch','marketScope',
+    'marketAgeMin','marketAgeMax','marketMinRating','marketMaxFee','marketContractMax',
+    'marketStatus','marketLeague','marketNat','marketSortBy','marketFiltersOpen'];
+
+function loadMarketPreferences() {
+    const saved = getSetting('marketPreferences');
+    if (!saved) return;
+    for (const key of MARKET_PREFERENCES) {
+        const value = saved[key];
+        if (typeof value === 'string' || typeof value === 'boolean') UI[key] = value;
+    }
+}
+
+function persistMarketPreferences() {
+    setSetting('marketPreferences', Object.fromEntries(MARKET_PREFERENCES.map(key => [key, UI[key]])));
+}
+
 function bindTransferMarketEvents(viewport) {
     // v1.30: Namenssuche aktualisiert nur die Ergebnisliste – Tastatur & Fokus bleiben erhalten (iPhone)
     const search = viewport.querySelector('#market-name-search');
@@ -875,7 +892,7 @@ function bindTransferMarketEvents(viewport) {
             UI.marketNameSearch = e.target.value;
             UI.marketLimit = 40;
             clearTimeout(UI.marketSearchTimer);
-            UI.marketSearchTimer = setTimeout(() => refreshMarketResults(viewport), 180);
+            UI.marketSearchTimer = setTimeout(() => { persistMarketPreferences(); refreshMarketResults(viewport); }, 180);
         });
         search.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); search.blur(); } });
     }
@@ -886,6 +903,7 @@ function bindTransferMarketEvents(viewport) {
             UI[key] = el.value;
             UI.marketLimit = 40;
             if (key === 'marketExactPos' && el.value !== 'ALL') UI.marketPosFilter = 'ALL';
+            persistMarketPreferences();
             renderSquadAndMarketView(viewport);
         });
     };
@@ -900,10 +918,11 @@ function bindTransferMarketEvents(viewport) {
     bindSel('mkt-league', 'marketLeague');
     bindSel('mkt-nat', 'marketNat');
     const det = viewport.querySelector('#mkt-more-filters');
-    if (det) det.addEventListener('toggle', () => { UI.marketFiltersOpen = det.open; });
+    if (det) det.addEventListener('toggle', () => { UI.marketFiltersOpen = det.open; persistMarketPreferences(); });
     const reset = viewport.querySelector('#btn-mkt-reset');
     if (reset) reset.addEventListener('click', () => {
-        Object.assign(UI, { marketExactPos: 'ALL', marketPosFilter: 'ALL', marketNameSearch: '', marketScope: 'market', marketAgeMin: '', marketAgeMax: '', marketMinRating: '', marketMaxFee: '', marketContractMax: '', marketStatus: 'ALL', marketLeague: 'ALL', marketNat: 'ALL', marketLimit: 40 });
+        Object.assign(UI, { marketExactPos: 'ALL', marketPosFilter: 'ALL', marketNameSearch: '', marketScope: 'market', marketAgeMin: '', marketAgeMax: '', marketMinRating: '', marketMaxFee: '', marketContractMax: '', marketStatus: 'ALL', marketLeague: 'ALL', marketNat: 'ALL', marketLimit: 40, marketSortBy: 'rating', marketFiltersOpen: false });
+        persistMarketPreferences();
         renderSquadAndMarketView(viewport);
     });
     bindTransferOfferButtons(viewport, () => renderSquadAndMarketView(viewport));
@@ -913,12 +932,14 @@ function bindTransferMarketEvents(viewport) {
             UI.marketPosFilter = e.currentTarget.dataset.posf;
             UI.marketExactPos = 'ALL';
             UI.marketLimit = 40;
+            persistMarketPreferences();
             renderSquadAndMarketView(viewport);
         });
     });
     viewport.querySelectorAll('[data-msort]').forEach(btn => {
         btn.addEventListener('click', (e) => {
             UI.marketSortBy = e.currentTarget.dataset.msort;
+            persistMarketPreferences();
             renderSquadAndMarketView(viewport);
         });
     });

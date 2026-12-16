@@ -526,13 +526,25 @@ function natTacticMult(code) {
     return { off: [1.15, 1.12], bal: [1, 1], def: [0.82, 0.8] }[t.userTactic || 'bal'];
 }
 // Torerwartung beider Teams aus den Stärken (gleich im Hintergrund und im Live-Spiel)
-function natGoalRates(sH, sA, h, a) {
+function natGoalRates(sH, sA, h, a, homeXI, awayXI) {
     const d = sH - sA;
     let lh = natClamp(1.3 * Math.exp(0.62 * d), 0.15, 4.2);
     let la = natClamp(1.3 * Math.exp(-0.62 * d), 0.15, 4.2);
     const th = natTacticMult(h), ta = natTacticMult(a);
     lh *= th[0]; la *= th[1];
     la *= ta[0]; lh *= ta[1];
+    const national = GameState.intl;
+    const user = national.user?.nat;
+    const tactic = national.tactics;
+    if (tactic && isAdvancedTactic(tactic) && (user===h || user===a)) {
+        const userHome = user===h, xi = userHome?homeXI:awayXI;
+        if (xi?.slots?.length) {
+            const rows = xi.slots.flatMap(({p,pos},slot)=>p ? [{player:p,position:pos,role:tacticalRole(tactic,slot,pos)}] : []);
+            const profile = buildTacticalStrengthProfile(tactic,rows);
+            const duel = evaluateTacticalDuel(profile,TACTICAL_DEFAULT,{userHome,pressing:tactic.pressing || 'mid'});
+            lh *= duel.home; la *= duel.away;
+        }
+    }
     return { lh, la, d };
 }
 function natPlayMatch(h, a, ctx) {
@@ -543,7 +555,7 @@ function natPlayMatch(h, a, ctx) {
     let sA = natTeamStrength(A) + (Math.random() - 0.5) * 0.2;
     if (ctx.homeAdv) sH += 0.18;
     if (ctx.hosts) { if (ctx.hosts.includes(h)) sH += 0.15; if (ctx.hosts.includes(a)) sA += 0.15; }
-    const { lh, la, d } = natGoalRates(sH, sA, h, a);
+    const { lh, la, d } = natGoalRates(sH, sA, h, a,H,A);
     let hg = poissonSample(lh, 11), ag = poissonSample(la, 11);
     let et = false, pens = null;
     if (ctx.knockout && hg === ag) {

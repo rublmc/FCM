@@ -9,7 +9,7 @@ function applyTheme() {
     const theme = getTheme();
     document.documentElement.dataset.theme = theme;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = theme === 'modern-dark' ? '#100a82' : '#000080';
+    if (meta) meta.content = theme === 'modern-dark' ? '#141414' : '#000080';
 }
 
 function selectTheme(theme) {

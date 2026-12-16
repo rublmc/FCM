@@ -283,10 +283,11 @@ function renderLiveTickerView(viewport) {
         const possH = st.stats.homePossession;
         const possA = 100 - possH;
         subContentHtml = `
-            <div style="display:flex; justify-content:space-around; background:var(--ib-light); border:1px solid var(--panel-shadow); padding:4px; margin-bottom:6px; font-size:0.65rem;">
+            <div class="live-stat-strip" style="display:flex; justify-content:space-around; background:var(--ib-light); border:1px solid var(--panel-shadow); padding:4px; margin-bottom:6px; font-size:0.65rem;">
                 <span>Ballbesitz <strong>${possH}:${possA}%</strong></span>
                 <span>Schüsse <strong>${st.stats.homeShots}:${st.stats.awayShots}</strong></span>
                 <span>Ecken <strong>${st.stats.homeCorners}:${st.stats.awayCorners}</strong></span>
+                ${st.metrics ? `<span>xG <strong>${st.metrics.teams.map(t=>(t.xg || 0).toFixed(2)).join(' : ')}</strong></span>` : ''}
                 ${typeof st.stats.homeBallWins === 'number' ? `<span title="Ballgewinne">⚡ <strong>${st.stats.homeBallWins}:${st.stats.awayBallWins}</strong></span>` : ''}
             </div>
 
@@ -548,6 +549,12 @@ function renderLiveTickerView(viewport) {
                     <span style="font-size:0.6rem; color:#444;">🔋 Ø Kondition <strong>${Math.round(getUserAbsStamina())} %</strong> • Gegner ca. <strong>${Math.round(st.mp ? st.mp.oppStam : 100)} %</strong></span>
                 </div>
 
+                ${st.phase !== 'FULLTIME' ? `<div class="tactical-grid live-orders">
+                    <label>Spieltempo<select id="live-tempo" class="bmh-select">${tacticSelect(TACTICAL_FIELDS.tempo[1],tacticalPlan().tempo)}</select></label>
+                    ${Object.keys(GameState.tactics.presets || {}).length ? `<label>Vorlage<select id="live-tactic-preset" class="bmh-select">
+                        <option value="">Vorlage auswählen</option>${Object.keys(GameState.tactics.presets).map(i=>`<option value="${Number(i)}">${TACTIC_PRESET_NAMES[i]}</option>`).join('')}</select></label>` : ''}
+                </div>` : ''}
+
                 ${st.phase !== 'FULLTIME' ? `
                     <div style="display:flex; gap:6px; margin-bottom:6px;">
                         <button id="btn-live-edit-formation" type="button" class="bmh-btn ${UI.liveFormationEditMode ? 'gold-btn' : ''} small-btn" style="flex:1;">${UI.liveFormationEditMode ? '✅ FORMATION FERTIG' : '✏️ EIGENE FORMATION'}</button>
@@ -756,6 +763,18 @@ ${!UI.liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH
     if (livePress) livePress.addEventListener('change', (e) => {
         GameState.tactics.pressing = e.currentTarget.value;
         addLiveTickerEntry(`${st.minute || 0}'`, 'system', 'coach', `📋 Umstellung: ${PRESSING_LEVELS[getPressing()].icon} Pressing ${PRESSING_LEVELS[getPressing()].label}.`);
+        renderLiveTickerView(viewport);
+    });
+    viewport.querySelector('#live-tempo')?.addEventListener('change', event => {
+        setTacticalField('tempo',event.target.value);
+        addLiveTickerEntry(`${st.minute || 0}'`,'system','coach',`Spieltempo geändert: ${TACTICAL_FIELDS.tempo[1][event.target.value]}.`);
+        renderLiveTickerView(viewport);
+    });
+    viewport.querySelector('#live-tactic-preset')?.addEventListener('change', event => {
+        if (event.target.value === '') return;
+        const slot = Number(event.target.value);
+        if (!loadTacticPreset(slot,true)) return;
+        addLiveTickerEntry(`${st.minute || 0}'`,'system','coach',`Taktikvorlage übernommen: ${TACTIC_PRESET_NAMES[slot]}.`);
         renderLiveTickerView(viewport);
     });
     const liveAggr = document.getElementById('live-aggression');

@@ -2,7 +2,14 @@ const NAV_ITEMS = {
     menu: ['Menü','M3 11 12 3l9 8v10h-6v-7H9v7H3z'],
     office: ['Büro','M3 21V5h18v16z M8 8v2m4-2v2m4-2v2M8 13v2m8-2v2m-5 6v-5h2v5'],
     squad: ['Kader','M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-2a4 4 0 0 0-3-4'],
-    tactics: ['Taktik','M4 3h16v18H4z M4 12h16 M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6'],
+    tactics: ['Taktik','M8 5H5v16h14V5h-3M8 3h8v4H8zM8 11h1m3 0h4m-8 4h1m3 0h4'],
+    matchprep: ['Spielvorbereitung','M8 5H5v16h14V5h-3M8 3h8v4H8zM8 13l3 3 5-6'],
+    deals: ['Meine Deals','M2 9l5-3 5 2 5-2 5 3-5 9-4-2-2 2-6-4z M12 8l-3 4 3 1 3-2 4 4'],
+    staff: ['Trainerstab','M4 4h16v12H4z M8 20h8m-4-4v4M8 12l3-4 3 3 2-2'],
+    life: ['Vereinsleben','M20 5c-3-3-6-1-8 2-2-3-5-5-8-2-4 4 1 9 8 15 7-6 12-11 8-15z'],
+    jobs: ['Trainerangebote','M3 7h18v13H3z M9 7V4h6v3m-12 5h18m-11 0v3h4v-3'],
+    titles: ['Erfolge','M7 3h10v6a5 5 0 1 1-10 0z M7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 14v5m-5 2h10'],
+    profile: ['Trainerprofil','M20 21v-2a6 6 0 0 0-6-6h-4a6 6 0 0 0-6 6v2 M12 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8'],
     training: ['Training','M3 9v6 M6 6v12 M18 6v12 M21 9v6 M6 12h12'],
     market: ['Transfermarkt','M3 7h17l-4-4 M21 17H4l4 4'],
     scout: ['Scouting','M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14m6-2 5 5'],
@@ -23,15 +30,24 @@ const NAV_ITEMS = {
     back: ['Zurück','M14 5l-7 7 7 7m-7-7h14']
 };
 const NAV_GROUPS = [
-    ['Mannschaft', ['squad','tactics','training']],
-    ['Kaderplanung', ['market','scout','youth']],
-    ['Vereinsführung', ['office','finance','contracts','sponsors','stadium','trainer']],
-    ['Wettbewerbe & Termine', ['league','cups','intl','calendar']]
+    ['team','Mannschaft','squad',['squad','tactics','training','matchprep']],
+    ['planning','Kaderplanung','scout',['market','scout','youth','contracts','deals']],
+    ['club','Vereinsführung','office',['finance','sponsors','stadium','staff','life']],
+    ['world','Fußballwelt','intl',['league','cups','intl','calendar','statistics']],
+    ['career','Karriere','profile',['profile','jobs','titles','chronicle']]
 ];
 const NAV_DEFAULT = ['squad','tactics','calendar'];
-const NAV_CUSTOM = NAV_GROUPS.flatMap(([,items]) => items).filter(id => id !== 'office');
+const NAV_CUSTOM = [...NAV_GROUPS.flatMap(([, , ,items]) => items), 'trainer'];
+const MENU_LABELS = { contracts: 'Spieler<wbr>verträge', league: 'Liga und Tabellen',
+    intl: 'National<wbr>mannschaften', cups: 'Pokal und Europa', calendar: 'Kalender und Spieltage',
+    matchprep: 'Spiel<wbr>vorbereitung', market: 'Transfer<wbr>markt', statistics: 'Statistik<wbr>zentrum',
+    chronicle: 'Vereins<wbr>chronik' };
+const MENU_ROUTES = {
+    contracts: ['contracts','contractsSubTab','players'], staff: ['contracts','contractsSubTab','staff'],
+    profile: ['trainer','trainerSubTab','career'], jobs: ['trainer','trainerSubTab','market'], titles: ['trainer','trainerSubTab','titles']
+};
 const OFFICE_VIEWS = ['office','inbox','statistics','chronicle'];
-const SQUAD_LINKS = { squad:'roster', market:'market', scout:'scout', youth:'youth' };
+const SQUAD_LINKS = { squad:'roster', market:'market', deals:'deals', scout:'scout', youth:'youth' };
 const NAV_STATE_KEYS = {
     squad: ['squadSubTab','playerCardId','viewedPlayerId','youthCardId'],
     league: ['leagueSubTab','selectedFixtureMatchday','openMatchKey'],
@@ -90,6 +106,20 @@ function goBack() {
 
 function openNavigationItem(id) {
     if (navigationLocked()) return;
+    if (id === 'settings') { switchToView('admin'); return; }
+    if (id === 'matchprep') {
+        const event = getNextUserEvent();
+        if (!event || !describeUserEvent(event)?.opp) { switchToView('calendar'); return; }
+        UI.prepEv = event;
+    }
+    if (id === 'life') {
+        UI.officeFansOpen = true;
+        switchToView('office');
+        document.querySelector('.office-overview .office-fans, #office-fans-detail')?.scrollIntoView({block:'start'});
+        return;
+    }
+    const route = MENU_ROUTES[id];
+    if (route) { switchToView(route[0], { tabState: { [route[1]]: route[2] } }); return; }
     const subTab = SQUAD_LINKS[id];
     const view = id === 'office' && OFFICE_VIEWS.includes(UI.officeLastView) ? UI.officeLastView : id;
     switchToView(subTab ? 'squad' : view, {subTab});
@@ -166,7 +196,7 @@ const SUBMENU_CHOICES = {
     trainerSubTab:['career','titles','contract','market','world'],
     trainingSubTab:['plan','players','units']
 };
-const STATISTICS_TABS = ['alltime','seasons','clubs','compare','career','intl'];
+const STATISTICS_TABS = ['alltime','seasons','clubs','compare','career','intl','tactics'];
 
 function loadSubmenus() {
     try {
@@ -193,7 +223,7 @@ function buildAppearanceSettings() {
     return `<section class="bmh-box appearance-settings">
         <h3>Erscheinungsbild</h3>
         <div class="theme-options">
-            ${[['win31','Classic Retro'],['modern-dark','Modern Retro Dark']].map(([id,label])=>
+            ${[['win31','Classic Retro'],['modern-dark','Modern Dark Clean']].map(([id,label])=>
                 `<button type="button" class="theme-card ${theme===id?'on':''}" data-theme-option="${id}" aria-pressed="${theme===id}">
                     <span class="theme-preview ${id}" aria-hidden="true"><i></i><i></i><i></i></span>
                     <strong>${label}</strong>

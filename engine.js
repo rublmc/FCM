@@ -92,15 +92,20 @@ const PLAYER_DEFAULTS = {
     unhappyWeeks: 0, wantsOut: false
 };
 
-function compactPlayer(p) {
-    const o = {};
-    for (const k in p) {
-        if (k === 'birthday' && p.birthday === generateBirthday(p.id)) continue;
-        if (Object.prototype.hasOwnProperty.call(PLAYER_DEFAULTS, k) && p[k] === PLAYER_DEFAULTS[k]) continue;
-        if (k === 'nat' && p.nat === natClubCountry(p)) continue;      // Staatsbürgerschaft = Vereinsland wird nicht gespeichert
-        o[k] = p[k];
+function compactPlayerTuple(player) {
+    // Kompakte Pflichtfelder und Extras direkt schreiben. Das Tupelformat bleibt gleich.
+    const tuple = SAVE_PLAYER_KEYS.map(key => key === 'motivation' && player.motivation === PLAYER_DEFAULTS.motivation ? null : player[key] ?? null);
+    let extra;
+    for (const key in player) {
+        if (SAVE_PLAYER_KEY_SET.has(key)) continue;
+        const value = player[key];
+        if (Object.hasOwn(PLAYER_DEFAULTS,key) && value === PLAYER_DEFAULTS[key]) continue;
+        if (key === 'birthday' && value === generateBirthday(player.id)) continue;
+        if (key === 'nat' && value === natClubCountry(player)) continue;
+        (extra ??= {})[key] = value;
     }
-    return o;
+    if (extra) tuple.push(extra);
+    return tuple;
 }
 
 // v1.29: Während der Aufstellung/des Spiels einer Nationalmannschaft wird immer der echte Vereinsstand gespeichert
@@ -112,7 +117,7 @@ function natSaveView() {
     return { ...GameState, activeClubId: c.realClubId, tactics: c.realTactics, natCtx: null, clubs, players: GameState.players.filter(p => !p.virtual) };
 }
 function serializeGameState() {
-    return encodeSaveState(natSaveView(), compactPlayer);
+    return encodeSaveState(natSaveView(), compactPlayerTuple);
 }
 
 let saveWarnedFull = false;
@@ -303,9 +308,9 @@ function resetGame() {
     }
 }
 
-function switchToView(viewName, {subTab,restore} = {}) {
+function switchToView(viewName, {subTab,restore,tabState} = {}) {
     if (GameState.natCtx && !['tactics','liveticker'].includes(viewName)) viewName = liveMatchState ? 'liveticker' : 'tactics';
-    if (!restore && (UI.currentView !== viewName || (subTab && UI.squadSubTab !== subTab))) rememberNavigationPoint();
+    if (!restore && (UI.currentView !== viewName || (subTab && UI.squadSubTab !== subTab) || (tabState && Object.keys(tabState).some(key => UI[key] !== tabState[key])))) rememberNavigationPoint();
     UI.currentView = viewName;
     if (OFFICE_VIEWS.includes(viewName)) UI.officeLastView=viewName;
     UI.selectedSwapSource = null;
@@ -317,6 +322,7 @@ function switchToView(viewName, {subTab,restore} = {}) {
     UI.calendarOpenReportKey = null;
     UI.tacticsEditMode = false;
     if (subTab) UI.squadSubTab = subTab;
+    if (tabState) Object.assign(UI, tabState);
     if (restore) Object.assign(UI, restore.state);
     const viewport = document.getElementById('main-viewport');
     renderView(viewName);
@@ -383,6 +389,7 @@ function getMotivationIcon(mot) {
 // ==========================================
 function setupNavigation() {
     loadSubmenus();
+    loadMarketPreferences();
     renderNavigationShortcuts();
     document.querySelector('.bmh-nav').addEventListener('click', event => {
         const button = event.target.closest('.nav-btn');
@@ -433,6 +440,7 @@ function setupNavigation() {
               else toggleLivePause();
               return;
           }
+        if (UI.currentView==='matchprep') { startFromMatchPreparation(); return; }
         if (GameState.meta.phase === 'preseason' || GameState.meta.phase === 'winter') {
             advanceBreakWeek();
         } else {
@@ -457,32 +465,32 @@ function renderHeader() {
 
     if (GameState.natCtx && !liveMatchState) {
         dateEl.textContent = `🌍 LÄNDERSPIEL`;
-        if (nextBtn) nextBtn.textContent = '▶ ANPFIFF';
+        if (nextBtn) nextBtn.textContent = 'Spiel starten';
     } else if (liveMatchState) {
         dateEl.textContent = `🔴 ${liveMatchState.shortLabel || 'ST ' + liveMatchState.matchday}`;
         if (nextBtn) {
             if (liveMatchState.phase === 'FULLTIME') nextBtn.textContent = liveMatchState.mode === 'intl' ? "✔ ÜBERNEHMEN ▶" : (liveMatchState.mode === 'friendly' ? "📅 ABSCHLIESSEN ▶" : "🏢 INS BÜRO ▶");
-            else if (liveMatchState.phase === 'PREMATCH') nextBtn.textContent = "▶ ANPFIFF";
-            else if (liveMatchState.phase === 'HALFTIME') nextBtn.textContent = "▶ 2. HZ";
-            else if (liveMatchState.isPaused) nextBtn.textContent = "▶ WEITER";
-            else nextBtn.textContent = "⏸ PAUSE";
+            else if (liveMatchState.phase === 'PREMATCH') nextBtn.textContent = "Spiel starten";
+            else if (liveMatchState.phase === 'HALFTIME') nextBtn.textContent = "Zweite Halbzeit starten";
+            else if (liveMatchState.isPaused) nextBtn.textContent = "Spiel fortsetzen";
+            else nextBtn.textContent = "Spiel pausieren";
         }
     } else if (phase === 'preseason') {
         dateEl.textContent = `VORB. W${GameState.meta.preseasonWeek}/4`;
-        if (nextBtn) nextBtn.textContent = `WOCHE ${GameState.meta.preseasonWeek} ▶`;
+        if (nextBtn) nextBtn.textContent = `Vorbereitungswoche starten`;
     } else if (phase === 'winter' && GameState.winterBreak) {
         dateEl.textContent = `❄️ WP W${GameState.winterBreak.currentWeek}/${GameState.winterBreak.totalWeeks}`;
-        if (nextBtn) nextBtn.textContent = `WOCHE ${GameState.winterBreak.currentWeek} ▶`;
+        if (nextBtn) nextBtn.textContent = `Winterwoche starten`;
     } else {
         const ev = getNextUserEvent();
         const desc = describeUserEvent(ev);
         if (desc) {
             dateEl.textContent = desc.short;
-            if (nextBtn) nextBtn.textContent = natLiveQueue().length ? '🌍 LÄNDERSPIEL ▶' : (UI.currentView === 'weekplan' ? '▶ WOCHE STARTEN' : (UI.currentView === 'matchprep' ? '▶ ZUM ANPFIFF' : (ev.type === 'league' ? "SPIELTAG ▶" : `${desc.short} ▶`)));
+            if (nextBtn) nextBtn.textContent = natLiveQueue().length ? 'Zum Länderspiel' : (UI.currentView === 'weekplan' ? 'Woche starten' : (UI.currentView === 'matchprep' ? 'Spiel starten' : (ev.type === 'league' ? "Weiter zum Spieltag" : `${desc.short} ▶`)));
         } else {
             const pending = getPendingEvents().length;
             dateEl.textContent = pending > 0 ? "RESTSPIELE" : "SAISONENDE";
-            if (nextBtn) nextBtn.textContent = pending > 0 ? "WEITER ▶" : (isSeasonComplete() ? "🏆 SAISON ABSCHLIESSEN" : "ABSCHLUSS ▶");
+            if (nextBtn) nextBtn.textContent = pending > 0 ? "WEITER ▶" : (isSeasonComplete() ? "Saison abschließen" : "ABSCHLUSS ▶");
         }
     }
 

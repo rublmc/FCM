@@ -122,7 +122,7 @@ function liveTacticTick(minLabel, userHome) {
         if (!p) return;
         if (typeof mp.fit[id] !== 'number') { mp.fit[id] = getFitness(p); mp.start[id] = mp.fit[id]; }
         const drain = LIVE_STAM_BASE * PL.drain * (MENTALITY_DRAIN[GameState.tactics.mentality] || 1) * (AGGRESSION_DRAIN[GameState.tactics.aggression] || 1)
-            * getConditionDrainFactor(p) * getSkillFatigueFactor(p) * (p.pos === 'TW' ? 0.35 : 1) * heat * et * (0.85 + Math.random() * 0.3);
+            * tacticalTempoDrain() * getConditionDrainFactor(p) * getSkillFatigueFactor(p) * (p.pos === 'TW' ? 0.35 : 1) * heat * et * (0.85 + Math.random() * 0.3);
         mp.fit[id] = Math.max(15, parseFloat((mp.fit[id] - drain).toFixed(2)));
         // Hinweise im Ticker: wem geht die Puste aus?
         const w = mp.warned[id] || 0;
@@ -326,14 +326,14 @@ function buildMatchAnalysis(st) {
     const sfEarly = avg(early, 'sf'), sfLate = avg(late, 'sf');
     const lateConceded = late.reduce((s, b) => s + b.sa, 0);
     if (late.length && lateStam && lateStam < 64 && saLate > saEarly * 1.35 && lateConceded >= 2) {
-        reasons.push({ ic: '🥵', t: `Ab der 60. Minute ${lateConceded} Gegenchancen${late.reduce((s, b) => s + b.ga, 0) ? ` und ${late.reduce((s, b) => s + b.ga, 0)} Gegentor(e)` : ''} – Ursache Kondition (Ø ${Math.round(lateStam)} %).`, neg: true });
+        reasons.push({ ic: '🥵', t: `Ab der 60. Minute ${lateConceded} Gegenchancen${late.reduce((s, b) => s + b.ga, 0) ? ` und ${late.reduce((s, b) => s + b.ga, 0)} Gegentor(e)` : ''} bei einer mittleren Kondition von ${Math.round(lateStam)} %.`, neg: true });
     }
     if (late.length && lateOpp && lateOpp < 62 && sfLate > sfEarly * 1.25) {
-        reasons.push({ ic: '💨', t: `Der Gegner war hinten raus platt (Ø ${Math.round(lateOpp)} %) – deine Elf kam zu mehr Chancen.`, neg: false });
+        reasons.push({ ic: '💨', t: `Der Gegner war hinten raus platt (Ø ${Math.round(lateOpp)} %) · deine Elf kam häufiger zum Abschluss.`, neg: false });
     }
     const pressHigh = mp.ana.pressLog.some(x => x.p === 'high');
     if (pressHigh || bw[0] >= 10) {
-        reasons.push({ ic: '⚡', t: `Pressing: ${bw[0]} Ballgewinne gegenüber ${bw[1]} beim Gegner${bw[0] > bw[1] + 3 ? ' – das frühe Stören hat gewirkt.' : (bw[0] < bw[1] ? ' – der Gegner war gieriger.' : '.')}`, neg: bw[0] < bw[1] });
+        reasons.push({ ic: '⚡', t: `Pressing: ${bw[0]} Ballgewinne gegenüber ${bw[1]} beim Gegner${bw[0] > bw[1] + 3 ? ' · mehr als beim Gegner.' : (bw[0] < bw[1] ? ' – der Gegner war gieriger.' : '.')}`, neg: bw[0] < bw[1] });
     }
     if (mp.ana.pressLog.length > 1) {
         reasons.push({ ic: '🔁', t: `Pressing umgestellt: ${mp.ana.pressLog.map(x => `${x.min}' ${PRESSING_LEVELS[x.p].label}`).join(' → ')}.`, neg: false });
@@ -362,7 +362,7 @@ function buildMatchAnalysis(st) {
     if (won) verdict = { ic: '✅', t: 'Matchplan aufgegangen' };
     else if (gf === ga) verdict = { ic: '➖', t: sf > sa + 2 ? 'Mehr vom Spiel, aber nur ein Remis' : 'Ausgeglichenes Spiel' };
     else verdict = sf > sa + 2 ? { ic: '🍀', t: 'Pech – die besseren Chancen, aber verloren' } : { ic: '❌', t: 'Matchplan gescheitert' };
-    return { headline: buildMatchHeadline(st), buckets, bw, poss, sf, sa, gf, ga, lateStam: lateStam ? Math.round(lateStam) : null, reasons: reasons.slice(0, 6), verdict, press: getPressing() };
+    return { headline: buildMatchHeadline(st), metrics:st.finalMetrics || summarizeMatchMetrics(st), buckets, bw, poss, sf, sa, gf, ga, lateStam: lateStam ? Math.round(lateStam) : null, reasons: reasons.slice(0, 6), verdict, press: getPressing() };
 }
 
 function buildMatchAnalysisHtml(an, dark = true) {
@@ -371,6 +371,7 @@ function buildMatchAnalysisHtml(an, dark = true) {
     const bar = (v, col) => `<i style="height:${Math.round((v / maxS) * 26) + (v ? 2 : 0)}px; background:${col};"></i>`;
     return `
         <div class="ana-box ${dark ? '' : 'light'}">
+            ${an.metrics ? buildMatchMetricsHtml(an.metrics) : ''}
             ${an.headline ? `<div class="ana-headline">${an.headline.ic} ${escHtml(an.headline.t)}</div>` : ''}
             <strong class="ana-title">📊 SPIELANALYSE • ${an.verdict.ic} ${an.verdict.t}</strong>
             <div class="ana-grid">
@@ -612,12 +613,22 @@ function maybeShowMatchPrep(ev) {
         coTrainerLineup();
         setStatus('🧑‍🏫 Der Co-Trainer hat aufgestellt (mit Rotation).');
     }
+    if (getSetting('coRoles')) assignTacticalRoles();
     const mode = getSetting('matchPrep') || 'always';
     if (mode === 'co') return false;
     if (mode === 'needed' && !getPrepWarnings().length) return false;
     UI.prepEv = ev;
     switchToView('matchprep');
     return true;
+}
+function startFromMatchPreparation() {
+    const event = UI.prepEv || getNextUserEvent();
+    if (event && !isPrepPendingFor(event)) {
+        GameState.meta.prepKey = getEventKey(event);
+        if (getSetting('coLineup')) coTrainerLineup();
+        if (getSetting('coRoles')) assignTacticalRoles();
+    }
+    startLiveMatchday(true);
 }
 function isPrepPendingFor(ev) {
     return Boolean(ev) && GameState.meta.prepKey === getEventKey(ev);
@@ -644,7 +655,7 @@ function coTrainerLineup() {
 }
 
 function renderMatchPrepView(viewport) {
-    const ev = UI.prepEv || getNextUserEvent();
+    const ev = getNextUserEvent() || UI.prepEv;
     const desc = describeUserEvent(ev);
     const uid = GameState.activeClubId;
     const oppId = getEventOpponent(ev);
@@ -716,7 +727,7 @@ function renderMatchPrepView(viewport) {
     document.getElementById('btn-prep-co').addEventListener('click', () => { coTrainerLineup(); setStatus('🧑‍🏫 Der Co-Trainer hat aufgestellt (mit Rotation).'); rerender(); });
     const rb = document.getElementById('btn-prep-rotate');
     if (rb) rb.addEventListener('click', () => { applyRotationSuggestions(getRotationSuggestions()); rerender(); });
-    document.getElementById('btn-prep-go').addEventListener('click', () => startLiveMatchday(true));
+    document.getElementById('btn-prep-go').addEventListener('click', startFromMatchPreparation);
     document.getElementById('prep-mode').addEventListener('change', (e) => { setSetting('matchPrep', e.currentTarget.value); setStatus('Einstellung gespeichert.'); });
     renderHeader();
 }

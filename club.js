@@ -256,7 +256,9 @@ function buildOfficeOverviewHtml() {
     const motivation = squad.length ? Math.round(squad.reduce((sum,p)=>sum+(p.motivation ?? 78),0)/squad.length) : null;
     const form = getRecentFormList(5);
     const events = getUpcomingOverview();
-    const unavailable = squad.filter(isPlayerUnavailable).length;
+    const injured = squad.filter(isPlayerInjured).length;
+    const suspended = squad.filter(isPlayerSuspended).length;
+    const important = (GameState.inbox || []).filter(message => !message.read && isInboxImportant(message)).length;
     const offers = (GameState.transferOffers || []).filter(o=>o.status==='open').length;
     const date = GameState.meta.currentDate || getCurrentGameDate();
     const kpi = (target,label,value) => `<button type="button" class="kpi-card clickable" data-goto="${target}">
@@ -265,17 +267,17 @@ function buildOfficeOverviewHtml() {
     return `
         <div class="office-overview">
             <h2 class="section-title">Übersicht <span>${formatGameDate(date,true)}</span></h2>
+            ${buildNextEventBannerHtml(true)}
             <div class="kpi-grid office-kpis">
                 ${kpi('league','Tabellenplatz',rank && GameState.meta.phase!=='preseason' ? `${rank}. Platz · ${pointTotal} Pkt.` : 'Vorbereitung')}
                 ${kpi('finance','Kontostand',formatMoneyShort(club.budget))}
                 ${kpi('training','Teamfitness',`${getTeamFreshness()} %`)}
                 ${kpi('squad','Mannschafts&shy;motivation',motivation===null ? '–' : `${motivation} %`)}
-                ${kpi('fans','Fan-Stimmung',`${Math.round(getFanMood())} %`)}
-                ${kpi('fans','Präsidiums&shy;zufriedenheit',`${Math.round(GameState.board.mood)} %`)}
+                ${kpi('squad','Nicht einsatzbereit',`${injured} verletzt · ${suspended} gesperrt`)}
+                ${kpi('important','Wichtige Nachrichten',`${important} ungelesen`)}
             </div>
-            ${UI.officeFansOpen ? buildFanDetailHtml() : ''}
+    
             ${buildActionBoxHtml(6)}
-            ${buildNextEventBannerHtml(true)}
             <section class="bmh-box office-section">
                 <h3>Letzte fünf Ergebnisse</h3>
                 <div class="office-form">${form.map(f=>`<span class="dash-form ${f.res}" aria-label="${f.res==='S'?'Sieg':f.res==='N'?'Niederlage':'Unentschieden'} ${f.txt}">${f.res} · ${f.txt}</span>`).join('') || '<span>Für diesen Verein sind noch keine Ergebnisse erfasst.</span>'}</div>
@@ -286,15 +288,18 @@ function buildOfficeOverviewHtml() {
                 ${events.length ? `<ul class="office-events">${events.map(e=>`<li><time datetime="${e.iso}">${formatGameDate(e.iso)}</time><span>${escHtml(e.text)}</span></li>`).join('')}</ul>` : '<p>Keine Termine in den nächsten drei Wochen.</p>'}
                 <button type="button" class="bmh-btn small-btn clickable" data-goto="calendar">Kalender öffnen</button>
             </section>
-            <section class="bmh-box office-section">
-                <h3>Vereinsinformationen</h3>
+            <details class="bmh-box office-section" ${UI.officeFansOpen ? "open" : ""} id="office-fans-detail">
+                <summary>Vereinsinformationen</summary>
+                ${buildFanDetailHtml()}
                 <ul class="office-events">
-                    <li><span>Kader</span><strong>${squad.length}/${MAX_SQUAD_USER} · ${unavailable} nicht einsatzbereit</strong></li>
+                    <li><span>Kader</span><strong>${squad.length}/${MAX_SQUAD_USER} · ${injured} verletzt · ${suspended} gesperrt</strong></li>
                     <li><span>Transferfenster</span><strong>${isTransferWindowOpen()?'offen':'geschlossen'} · ${offers} Angebote</strong></li>
                     <li><span>Finanzlage</span><strong>${getFinanceStatus().label}</strong></li>
+                    <li><span>Fan-Stimmung</span><strong>${Math.round(getFanMood())} %</strong></li>
+                    <li><span>Präsidium</span><strong>${Math.round(GameState.board.mood)} %</strong></li>
                 </ul>
                 ${(() => { const np=getLatestUnreadNewspaper(); return np ? `<button type="button" class="bmh-btn small-btn" id="btn-office-newspaper">${navigationIcon('inbox')} ${escHtml(np.action?.headline || np.title)}</button>` : ''; })()}
-            </section>
+            </details>
         </div>
     `;
 }
@@ -354,6 +359,7 @@ function renderOfficeView(viewport) {
     viewport.querySelectorAll('.clickable[data-goto]').forEach(el => {
         const go = () => {
             const target = el.dataset.goto;
+            if (target === 'important') { UI.inboxFilter = 'important'; switchToView('inbox'); return; }
             if (target === 'finance') { switchToView('finance'); return; }
             if (target === 'fans') {
                 UI.officeFansOpen = !UI.officeFansOpen;

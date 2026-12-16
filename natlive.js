@@ -99,6 +99,7 @@ function natDefaultTactics(real) {
     t.mentality = 'normal';
     t.aggression = 'normal';
     t.customCoords = null;
+    for (const key of ['instructions','roles','presets','philosophy','pressing']) delete t[key];
     Object.keys(t).forEach(k => { if (/taker|captain|penalty|corner|freekick/i.test(k)) delete t[k]; });
     return t;
 }

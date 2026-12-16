@@ -1020,8 +1020,9 @@ function liveAiSubstitute(t, oppName, minLabel, reason, preferPos) {
     const sent = st.oppSentOff || [];
     const benchIds = (st.oppBench && st.oppBench[t.oppId]) || [];
     const activeIds = new Set(xi.map(x => x.id).filter(Boolean));
-    const bench = benchIds.map(id => GameState.players.find(p => p.id === id))
-        .filter(p => p && p.clubId === t.oppId && !activeIds.has(p.id) && !isPlayerUnavailable(p) && !sent.includes(p.name));
+    const squad = new Map(getClubPlayers(t.oppId).map(player=>[player.id,player]));
+    const bench = benchIds.map(id => squad.get(id))
+        .filter(p => p && !activeIds.has(p.id) && !isPlayerUnavailable(p) && !sent.includes(p.name));
     // Ohne modellierte Ersatzbank gibt es keinen erfundenen Einwechselspieler.
     if (!bench.length) return false;
     const att = ['ST','LA','RA','OM'], def = ['IV','DM','LV','RV'];
@@ -1030,7 +1031,7 @@ function liveAiSubstitute(t, oppName, minLabel, reason, preferPos) {
         !sent.includes(x.name) && (reason === 'injury' ? x.name === preferPos : x.pos !== 'TW' && !x.subIn));
     let best = null;
     for (const {x,i} of outgoing) {
-        const p = GameState.players.find(p => p.id === x.id);
+        const p = squad.get(x.id);
         const elapsed = x.subIn ? Math.max(0, st.minute - (x.subMinute || st.minute)) : st.minute;
         const fatigue = Math.max(0, 100 - (p ? getFitness(p) : 90)) + elapsed * 0.28;
         for (const bp of bench) {
@@ -1110,6 +1111,23 @@ function liveAiCoachTick(minLabel, userHome) {
             ];
             addLiveTickerEntry(minLabel,'system','opp-tactic',pickFrom(lines));
             if (mood !== 0 && t.subs < t.maxSubs && Math.random() < 0.75) liveAiSubstitute(t,oppName,minLabel,'tactic',mood > 0 ? 'att' : 'def');
+        }
+    }
+    if (st.phase==='SECOND_HALF' && !st.penState && min>=55 && !t.shapeResponse && min-t.lastChange>=10) {
+        const observed = st.metrics?.teams[userHome?0:1];
+        const resistance = st.mp?.oppStam ?? 100;
+        if (observed?.cross>=3) {
+            t.shapeResponse = 'wide';
+            addLiveTickerEntry(minLabel,'system','opp-tactic',`${oppName} sichert die Außen nach mehreren Flankenchancen enger ab.`);
+        } else if (observed?.counter>=3) {
+            t.shapeResponse = 'deep';
+            addLiveTickerEntry(minLabel,'system','opp-tactic',`${oppName} senkt die Defensivlinie nach mehreren gegnerischen Kontern.`);
+        } else if (observed?.central>=4 && style.key!=='offensiv') {
+            t.shapeResponse = 'compact';
+            addLiveTickerEntry(minLabel,'system','opp-tactic',`${oppName} verdichtet das Zentrum nach mehreren gegnerischen Abschlüssen.`);
+        } else if (resistance>=60 && getPressing()==='high' && (st.stats[userHome?'homeBallWins':'awayBallWins'] || 0)>=7) {
+            t.shapeResponse = 'direct';
+            addLiveTickerEntry(minLabel,'system','opp-tactic',`${oppName} sucht nach mehreren Ballverlusten den direkteren Aufbau.`);
         }
     }
     // 2. Geplante Wechsel (frische Beine)
@@ -1371,7 +1389,8 @@ const ACTION_LIB = [
 
 // v1.48: Auswahl nach sichtbarer Spielweise, ohne zusätzliche Tormodifikatoren.
 function liveSceneWeight(entry, context) {
-    const [weight,,,,tag] = entry;
+    const [weight,kind,big,,tag] = entry;
+    if (context.excludeShots && (kind === 'shot' || big)) return 0;
     if (!tag) return weight;
     const active = {
         counter: context.counter,
@@ -1424,7 +1443,7 @@ function buildActionTickerEntry(minLabel, um, hStr, aStr) {
         possession: (homeAttacks?st.stats.homePossession:100-st.stats.homePossession)>=55 || style?.key === 'ballbesitz',
         press: mine && getPressing()==='high',
         late: st.minute >= (st.etStage?110:75),
-        trailing: lead < 0, leading: lead > 0
+        trailing: lead < 0, leading: lead > 0, excludeShots: true
     };
     const recent = st.recentActionIndices || [];
     const idx = pickLiveSceneIndex(context,recent,Math.random());
@@ -1448,8 +1467,10 @@ function buildActionTickerEntry(minLabel, um, hStr, aStr) {
         own: homeAttacks ? um.homeName : um.awayName,
         opp: homeAttacks ? um.awayName : um.homeName
     };
-    if (kind === 'shot' || big) { if (homeAttacks) st.stats.homeShots++; else st.stats.awayShots++; liveSceneRecord('chance', homeAttacks ? 'home' : 'away'); }
-    if (kind.startsWith('corner')) { if (homeAttacks) st.stats.homeCorners++; else st.stats.awayCorners++; }
+    if (kind.startsWith('corner')) {
+        if (homeAttacks) st.stats.homeCorners++; else st.stats.awayCorners++;
+        st.latestModelStandard = {side:homeAttacks?'home':'away',minute:st.minute};
+    }
     addLiveTickerEntry(minLabel, homeAttacks ? 'home' : 'away', 'info', fn(ctx));
 }
 
@@ -1603,32 +1624,39 @@ function tickLiveMatchday(silentRender = false) {
         const wx = getWeather(um.weather);
         const diff = (hStr - aStr) * wx.diffMult;
 
+        const duel = tacticalDuel(um.homeId,um.awayId,liveMatchState);
         // Ballbesitz leicht dynamisch anpassen
         const oppStyleP = getAiCoachStyleInfo(userIsHome ? um.awayId : um.homeId);
         const possShift = (oppStyleP ? oppStyleP.poss : 0) + ((liveMatchState.aiTac && liveMatchState.aiTac.mood) || 0) * 4;
-        const targetPoss = Math.max(30, Math.min(70, Math.round(50 + diff * 6 + (userIsHome ? -possShift : possShift) + (Math.random() * 4 - 2))));
+        const targetPoss = Math.max(30, Math.min(70, Math.round(50 + diff * 6 + (duel?.possession || 0) + (userIsHome ? -possShift : possShift) + (Math.random() * 4 - 2))));
         liveMatchState.stats.homePossession = Math.round((liveMatchState.stats.homePossession * 4 + targetPoss) / 5);
 
         const goalFactor = wx.goalMult;
-        const rates = getTacticalGoalRates(diff, um.homeId, um.awayId);
+        const rates = getTacticalGoalRates(diff, um.homeId, um.awayId,duel);
         // Rote Karte gegen den Gegner: er wird schwächer, du stärker
         const oppRedMult = (liveMatchState.oppReds || 0) > 0 ? { own: 1 + 0.18 * liveMatchState.oppReds, opp: Math.pow(0.82, liveMatchState.oppReds) } : { own: 1, opp: 1 };
         const userHome = um.homeId === GameState.activeClubId;
                 const stdMult = getStandardsGoalMult() * getSetPieceGoalMult();   // Standards-Training & Freistoß-/Elfmeterspezialisten                                  // Standards-Training: eigene Torgefahr
         const aiM = liveAiCoachTick(minLabel, userHome);           // v1.31: Gegner-Trainer reagiert (Umstellung, Wechsel)
         const tm = liveTacticTick(minLabel, userHome);             // v1.33: Pressing, Live-Kondition, Ballgewinne, Druck
-        const pHomeGoal = Math.max(0.003, Math.min(0.066, (rates.lh * goalFactor * aiM.home * tm.home * (userHome ? oppRedMult.own * stdMult : oppRedMult.opp)) / 90));
-        const pAwayGoal = Math.max(0.003, Math.min(0.063, (rates.la * goalFactor * aiM.away * tm.away * (userHome ? oppRedMult.opp : oppRedMult.own * stdMult)) / 90));
+        const control = liveMatchState.buildUpControl;
+        const pHomeGoal = Math.max(0.003, Math.min(0.066, (rates.lh * goalFactor * aiM.home * tm.home * (userHome ? oppRedMult.own * stdMult : oppRedMult.opp) * (control?.side==='home' ? control.advantage : 1)) / 90));
+        const pAwayGoal = Math.max(0.003, Math.min(0.063, (rates.la * goalFactor * aiM.away * tm.away * (userHome ? oppRedMult.opp : oppRedMult.own * stdMult) * (control?.side==='away' ? control.advantage : 1)) / 90));
 
         let highlightOccurred = false;
         const goalDraw = Math.random();
+        const chance = modelLiveChance(liveMatchState,[pHomeGoal,pAwayGoal],goalDraw,duel);
+        if (chance) {
+            const key = chance.side === 'home' ? 'homeShots' : 'awayShots';
+            liveMatchState.stats[key]++;
+        }
 
         // Tor Heim
-        if (goalDraw < pHomeGoal) {
+        if (chance?.goal && chance.side==='home') {
             um.homeGoals++;
-            liveMatchState.stats.homeShots++;
             const gv = buildGoalVariant(um.homeId, userIsHome, um, minLabel);
             const scorer = gv.scorer;
+            recordChancePlayer(liveMatchState,chance,scorer);
             um.events.push({
                 minute: liveMatchState.minute,
                 side: "home",
@@ -1648,11 +1676,11 @@ function tickLiveMatchday(silentRender = false) {
         }
 
         // Tor Gast
-        if (!highlightOccurred && goalDraw < pHomeGoal + pAwayGoal) {
+        if (chance?.goal && chance.side==='away') {
             um.awayGoals++;
-            liveMatchState.stats.awayShots++;
             const gv = buildGoalVariant(um.awayId, !userIsHome, um, minLabel);
             const scorer = gv.scorer;
+            recordChancePlayer(liveMatchState,chance,scorer);
             um.events.push({
                 minute: liveMatchState.minute,
                 side: "away",
@@ -1669,6 +1697,19 @@ function tickLiveMatchday(silentRender = false) {
             }
             liveGoalDrama(minLabel, 'away');                  // v1.36
             highlightOccurred = true;
+        }
+
+        if (chance && !chance.goal) {
+            const home = chance.side==='home';
+            const xi = getLiveSideXI(home?um.homeId:um.awayId);
+            const player = xi.outfield.length ? xi.outfield[Math.floor(goalDraw*10000)%xi.outfield.length] : null;
+            if (player) recordChancePlayer(liveMatchState,chance,player);
+            if (liveMatchState.minute-(liveMatchState.lastModelChanceText || 0)>=4 || chance.xg>=.22) {
+                liveMatchState.lastModelChanceText = liveMatchState.minute;
+                const name = player ? ' von '+escHtml(player.name) : '';
+                const result = chance.onTarget ? 'aufs Tor, aber gehalten' : 'verfehlt das Tor';
+                addLiveTickerEntry(minLabel,chance.side,'info',`${MATCH_CHANCE_LABEL[chance.kind]}: Abschluss${name} ${result}.`);
+            }
         }
 
         // Karten & Verletzungen beim eigenen Team prüfen
@@ -1839,10 +1880,6 @@ function tickLiveMatchday(silentRender = false) {
         }
         // Torschüsse, Ecken, Standards & Spielszenen (mit Team und Spielernamen)
         if (!highlightOccurred) {
-            if (Math.random() < 0.05) {
-                if (Math.random() < (hStr / (hStr + aStr))) liveMatchState.stats.homeShots++;
-                else liveMatchState.stats.awayShots++;
-            }
             if (Math.random() < 0.03) {
                 if (Math.random() < (hStr / (hStr + aStr))) liveMatchState.stats.homeCorners++;
                 else liveMatchState.stats.awayCorners++;
@@ -2173,6 +2210,7 @@ function finalizeLiveMatchdayInner() {
     }
 
     // 5. Ausgangsaufstellung wiederherstellen – gesperrte/verletzte Spieler bleiben LEER (manuell ersetzen!)
+    st.finalMetrics = summarizeMatchMetrics(st);
     restoreLineupAfterLive(st, squad);
 
     // 6. Spielbericht fürs Büro
@@ -2227,6 +2265,8 @@ function finalizeLiveMatchdayInner() {
         grades: gradeReport,
         netBalance
     };
+
+    if (um && !['friendly','intl'].includes(mode)) recordTacticalSeason(st.finalMetrics,[um.homeGoals,um.awayGoals]);
 
     // Spielbericht archivieren (für den Kalender)
     if (!Array.isArray(GameState.matchReports)) GameState.matchReports = [];
