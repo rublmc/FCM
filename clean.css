@@ -131,7 +131,13 @@ html[data-theme="modern-dark"] .theme-preview.modern-dark i { background: #24242
 .match-metrics :is(h3,p,ul) { margin-block: .45rem; }
 .match-metrics :is(p,li,label) { font-size: .88rem; }
 .match-metrics ul { padding-inline-start: 1.3rem; }
-.match-metrics summary { display: grid; align-items: center; cursor: pointer; min-height: 44px; }
+/* The analysis sits inside a dark report, but the Retro card is light.
+   Set the foreground at the card/table boundary rather than inheriting the report color. */
+html[data-theme="win31"] .match-metrics.bmh-box { color: var(--text-dark); }
+html[data-theme="win31"] .match-metrics .bmh-table td { color: var(--text-dark); }
+.match-metrics details { border-top: 1px solid var(--ui-line); padding-block: .2rem; }
+.match-metrics summary { display: list-item; cursor: pointer; min-height: 44px; padding: .65rem .15rem; font-weight: 600; }
+.match-metrics summary:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
 .metric-phases { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr)); gap: .45rem; }
 .metric-phases article { display: grid; gap: .22rem; border: 1px solid var(--ui-line); padding: .45rem; border-radius: .4rem; }
 .metric-phases label { display: grid; }
