@@ -1,0 +1,21 @@
+/* App-Funktionen – kompatibel mit beiden bestehenden Designs */
+.fcm-app-entry { display:flex; align-items:center; justify-content:space-between; gap:.7rem; }
+.fcm-app-entry > div { min-width:0; }
+.fcm-app-entry h3 { margin:0 0 .25rem; }
+.fcm-app-entry [data-fcm-mobile-summary] { font-size:.78rem; line-height:1.35; overflow-wrap:anywhere; }
+.fcm-app-entry button { flex-shrink:0; min-height:44px; }
+#fcm-app-dialog { position:fixed; inset:0; margin:auto; width:min(440px,calc(100% - 24px)); max-height:calc(100dvh - max(24px,env(safe-area-inset-top)) - max(24px,env(safe-area-inset-bottom))); overflow:auto; overscroll-behavior:contain; border:2px solid #707b72; border-radius:8px; padding:16px; background:#e2e5e3; color:#111; font-size:.88rem; line-height:1.45; }
+#fcm-app-dialog::backdrop { background:rgba(0,0,0,.68); }
+html[data-theme="modern-dark"] #fcm-app-dialog { background:#202020; color:#f1f1f1; border-color:#494949; }
+#fcm-app-dialog h2 { font-size:1.15rem; line-height:1.25; }
+#fcm-app-dialog h3 { font-size:.98rem; margin-bottom:.3rem; }
+#fcm-app-dialog .fcm-app-head { display:flex; gap:12px; align-items:center; margin-bottom:16px; }
+#fcm-app-dialog .fcm-app-head img { width:52px; height:52px; border-radius:10px; }
+#fcm-app-dialog .fcm-app-head div { flex:1; min-width:0; }
+#fcm-app-dialog .fcm-app-section { border-top:1px solid #aeb5af; padding:12px 0; }
+html[data-theme="modern-dark"] #fcm-app-dialog .fcm-app-section { border-color:#474747; }
+#fcm-app-dialog p { margin:4px 0 9px; }
+#fcm-app-dialog .bmh-btn { width:100%; min-height:44px; margin:4px 0; white-space:normal; font-size:.82rem; padding:8px; }
+#fcm-app-dialog .fcm-app-close { width:auto; flex:none; padding:8px 12px; }
+#fcm-app-dialog .fcm-app-notice { font-weight:bold; margin-top:8px; overflow-wrap:anywhere; }
+#fcm-app-dialog [hidden] { display:none !important; }

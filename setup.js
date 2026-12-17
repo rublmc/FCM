@@ -160,6 +160,11 @@ function renderSetup() {
                 ${packSync.running ? `<p style="font-size:0.66rem; color:var(--ic-green); margin-top:6px;">${packSync.text}</p>` : ''}
             </div>
 
+            <div class="bmh-box fcm-app-entry">
+                <div><h3>App & Offline</h3><span data-fcm-mobile-summary>Installation und Offline-Status</span></div>
+                <button type="button" class="bmh-btn" data-fcm-mobile-open>ÖFFNEN</button>
+            </div>
+
             <div class="bmh-box" style="font-size: 0.78rem;">
                 <p><strong>Ablauf beim Neustart:</strong></p>
                 <p>1. Manager-Namen eingeben</p>

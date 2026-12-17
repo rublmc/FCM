@@ -178,7 +178,7 @@ function buildSettingsHtml() {
             </div>
             ${toggle('set-sound', s.sound)}
         </div>
-        ${s.sound && navigator.standalone ? `<p class="sound-warn">⚠️ Du hast das Spiel über den <strong>Home-Bildschirm</strong> gestartet. iOS blockiert dort oft den Ton. Öffne das Spiel stattdessen in <strong>Safari</strong> – dann klingt alles.</p>` : ''}
+        ${s.sound && navigator.standalone ? `<p class="sound-warn">⚠️ Du hast das Spiel über den <strong>Home-Bildschirm</strong> gestartet. iOS kann die Wiedergabe bis zur ersten Berührung blockieren. Tippe auf einen Sound-Test. Falls weiterhin kein Ton hörbar ist, prüfe die Medienlautstärke und teste Safari.</p>` : ''}
         ${s.sound ? `
             <div class="sound-preview">
                 <strong style="font-size:0.70rem;">🏟️ STADION-KLÄNGE ANHÖREN</strong>
@@ -345,6 +345,10 @@ function renderAdminView(viewport) {
         </div>
         ${buildAppearanceSettings()}
         ${buildSettingsHtml()}
+        <div class="bmh-box fcm-app-entry">
+            <div><h3>App & Offline</h3><span data-fcm-mobile-summary>Installation und Offline-Status</span></div>
+            <button type="button" class="bmh-btn" data-fcm-mobile-open>ÖFFNEN</button>
+        </div>
         <div class="bmh-box">
             <h3>💾 Speichern & Backup</h3>
             <p style="font-size:0.72rem; margin:6px 0;">
