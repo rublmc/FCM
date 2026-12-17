@@ -252,9 +252,11 @@ function buildOfficeOverviewHtml() {
 
     return `
         <div class="office-overview">
-            <h2 class="section-title">Übersicht <span>${formatGameDate(date,true)}</span></h2>
-            ${buildNextEventBannerHtml(true)}
+            <h2 class="section-title">Heute <span>${formatGameDate(date,true)}</span></h2>
+            ${buildNextEventBannerHtml(false)}
+            ${standardShortcutsHtml()}
             <div class="fcm-layout-grid" data-layout-region="office">
+            <section class="fcm-layout-section" data-layout-section="tasks" data-layout-label="Offene Aufgaben">${buildActionBoxHtml(6)}</section>
             <section class="fcm-layout-section" data-layout-section="overview" data-layout-label="Kennzahlen"><div class="kpi-grid office-kpis">
                 ${kpi('league','Tabellenplatz',rank && GameState.meta.phase!=='preseason' ? `${rank}. Platz · ${pointTotal} Pkt.` : 'Vorbereitung')}
                 ${kpi('finance','Kontostand',formatMoneyShort(club.budget))}
@@ -264,7 +266,7 @@ function buildOfficeOverviewHtml() {
                 ${kpi('important','Wichtige Nachrichten',`${important} ungelesen`)}
             </div>
     
-            </section><section class="fcm-layout-section" data-layout-section="tasks" data-layout-label="Offene Aufgaben">${buildActionBoxHtml(6)}</section>
+            </section>
             <section class="fcm-layout-section" data-layout-section="form" data-layout-label="Ergebnisse" data-layout-fold data-layout-half><section class="bmh-box office-section">
                 <h3>Letzte fünf Ergebnisse</h3>
                 <div class="office-form">${form.map(f=>`<span class="dash-form ${f.res}" aria-label="${f.res==='S'?'Sieg':f.res==='N'?'Niederlage':'Unentschieden'} ${f.txt}">${f.res} · ${f.txt}</span>`).join('') || '<span>Für diesen Verein sind noch keine Ergebnisse erfasst.</span>'}</div>

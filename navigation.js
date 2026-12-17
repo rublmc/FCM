@@ -106,6 +106,13 @@ function goBack() {
 
 function openNavigationItem(id) {
     if (navigationLocked()) return;
+    if (id === 'today') { openOfficeTab('office'); return; }
+    if (id === 'reports') {
+        UI.officeReportOpen = true;
+        openOfficeTab('office');
+        requestAnimationFrame(()=>document.querySelector('#btn-office-report-toggle')?.scrollIntoView({block:'start'}));
+        return;
+    }
     if (id === 'settings') { switchToView('admin'); return; }
     if (id === 'matchprep') {
         const event = getNextUserEvent();
@@ -131,11 +138,10 @@ function openOfficeTab(id) {
 }
 
 function renderNavigationShortcuts() {
-    const dock = document.querySelector('.bmh-nav');
-    if (!dock) return;
-    dock.innerHTML = ['menu','office',...getNavShortcuts()].map(id =>
-        `<button type="button" class="nav-btn" data-view="${id}" aria-label="${NAV_ITEMS[id][0]}">
-            <span class="nav-icon">${navigationIcon(id)}</span><span>${navigationLabel(id)}</span></button>`).join('');
+    const buttons = STANDARD_DOCK.map(([id,label,icon]) =>
+        `<button type="button" class="nav-btn" data-view="${id}" aria-label="${label}">
+            <span class="nav-icon">${navigationIcon(icon)}</span><span>${label}</span></button>`).join('');
+    document.querySelectorAll('.bmh-nav,.standard-sidebar-nav').forEach(nav=>{nav.innerHTML=buttons;});
     updateNavigationControls();
 }
 
@@ -156,9 +162,7 @@ function updateNavigationControls() {
                     ${id==='inbox'&&unread ? `<span class="office-tab-count" aria-label="${unread} ungelesene Nachrichten">${unread}</span>` : ''}</button>`).join('');
         }
     }
-    const active = isOffice ? 'office' : view === 'squad' ?
-        (Object.keys(SQUAD_LINKS).find(id => SQUAD_LINKS[id] === UI.squadSubTab &&
-            document.querySelector(`.nav-btn[data-view="${id}"]`)) || 'squad') : view;
+    const active = standardActiveSection(view);
     document.querySelectorAll('.nav-btn').forEach(button => {
         const selected = button.dataset.view === active;
         button.classList.toggle('active',selected);
@@ -167,18 +171,16 @@ function updateNavigationControls() {
         button.disabled = locked;
         button.setAttribute('aria-disabled',String(locked));
     });
-    const offerCount = (GameState.transferOffers || []).filter(o=>o.status==='open').length + (GameState.intl?.offers?.length || 0);
-    for (const [id,count] of [['office',unread],['market',offerCount],['intl',GameState.intl?.offers?.length || 0]]) {
-        const button = document.querySelector(`.nav-btn[data-view="${id}"]`);
-        if (!button) continue;
+    document.querySelectorAll('.nav-btn[data-view="today"]').forEach(button=>{
         button.querySelector('.nav-badge')?.remove();
-        if (count) {
+        if (unread) {
             const badge=document.createElement('span');
             badge.className='nav-badge';
-            badge.textContent=String(count);
+            badge.textContent=String(unread);
             button.append(badge);
         }
-    }
+    });
+    document.querySelectorAll('.standard-tools button,.standard-shortcuts button').forEach(button=>{button.disabled=locked;});
     for (const id of ['btn-header-settings','header-budget-box']) {
         const control = document.getElementById(id);
         if (control) control.disabled=locked;
@@ -219,24 +221,15 @@ function persistSubmenus() {
 }
 
 function buildAppearanceSettings() {
-    const theme=getTheme();
     return `<section class="bmh-box appearance-settings">
-        <h3>Erscheinungsbild</h3>
-        <div class="theme-options">
-            ${[['win31','Classic Retro'],['modern-dark','Modern Dark Clean']].map(([id,label])=>
-                `<button type="button" class="theme-card ${theme===id?'on':''}" data-theme-option="${id}" aria-pressed="${theme===id}">
-                    <span class="theme-preview ${id}" aria-hidden="true"><i></i><i></i><i></i></span>
-                    <strong>${label}</strong>
-                </button>`).join('')}
-        </div>
-        <h3>Schnellzugriffe</h3>
-        <p>Menü und Büro sind fest. Die drei übrigen Plätze kannst du wählen.</p>
+        <h3>Persönliche Schnellzugriffe</h3>
+        <p>Wähle die drei Schnellzugriffe auf der Startseite „Heute“.</p>
         <div class="shortcut-settings">${getNavShortcuts().map((id,i)=>
-            `<div><label>Platz ${i+3}<select class="bmh-select" data-shortcut-position="${i}">
+            `<div><label>Platz ${i+1}<select class="bmh-select" data-shortcut-position="${i}">
                 ${NAV_CUSTOM.map(option=>`<option value="${option}"${option===id?' selected':''}>${NAV_ITEMS[option][0]}</option>`).join('')}
             </select></label><div class="fcm-shortcut-order">
-                <button type="button" class="bmh-btn" data-shortcut-move="${i}:-1" aria-label="Schnellzugriff ${i+3} nach links" ${i===0?'disabled':''}>←</button>
-                <button type="button" class="bmh-btn" data-shortcut-move="${i}:1" aria-label="Schnellzugriff ${i+3} nach rechts" ${i===2?'disabled':''}>→</button>
+                <button type="button" class="bmh-btn" data-shortcut-move="${i}:-1" aria-label="Schnellzugriff ${i+1} nach links" ${i===0?'disabled':''}>←</button>
+                <button type="button" class="bmh-btn" data-shortcut-move="${i}:1" aria-label="Schnellzugriff ${i+1} nach rechts" ${i===2?'disabled':''}>→</button>
             </div></div>`).join('')}
         </div>
         <button type="button" class="bmh-btn small-btn" id="btn-shortcuts-reset">Standard wiederherstellen</button>
@@ -244,17 +237,6 @@ function buildAppearanceSettings() {
 }
 
 function bindAppearanceSettings(viewport) {
-    viewport.querySelectorAll('[data-theme-option]').forEach(button=>button.addEventListener('click',()=>{
-        if (!selectTheme(button.dataset.themeOption)) {
-            setStatus('Erscheinungsbild konnte nicht gespeichert werden.');
-            return;
-        }
-        viewport.querySelectorAll('[data-theme-option]').forEach(option=>{
-            const selected=option.dataset.themeOption===getTheme();
-            option.classList.toggle('on',selected);
-            option.setAttribute('aria-pressed',String(selected));
-        });
-    }));
     const applyShortcuts = (items,focus) => {
         const top=viewport.scrollTop;
         setSetting('shortcuts',items);

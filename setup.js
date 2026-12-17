@@ -42,16 +42,6 @@ function startSetupAfterStorage() {
         setupStep = 99;
         renderSetup();
     });
-    const themeButton = document.getElementById('btn-setup-theme');
-    const syncThemeButton = () => {
-        const dark = getTheme()==='modern-dark';
-        themeButton.setAttribute('aria-pressed',String(dark));
-        themeButton.textContent = dark ? 'Classic Retro' : 'Modern Dark Clean';
-    };
-    themeButton.addEventListener('click', () => {
-        if (selectTheme(getTheme()==='modern-dark'?'win31':'modern-dark')) syncThemeButton();
-    });
-    syncThemeButton();
     startPackSync();
     renderSetup();
 }

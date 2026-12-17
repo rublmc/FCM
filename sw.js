@@ -1,11 +1,11 @@
 /* FC MANAGER 27 – versionierter, integritätsgeprüfter Offline-Cache.
  * Eine neue Version wird vollständig vorbereitet, bevor sie aktiv werden kann.
  * Keine Spielstände im Cache: IndexedDB bleibt unverändert. */
-const VERSION = '1.58.1';
-const ASSET_VERSION = '61.1';
+const VERSION = '1.59.0';
+const ASSET_VERSION = '62.0';
 const SCOPE = self.registration.scope;
 const CACHE_PREFIX = 'fcm-shell-' + SCOPE + '-';
-const CACHE = CACHE_PREFIX + '1581-2b9b768a3a5c';
+const CACHE = CACHE_PREFIX + '1590-3717b51068d4';
 const FILES = {
   "Data/packs.json": "40d3d55ebfac2fabef90e98efbf47a6d0870d58427f496f434bc28f473b55c2a",
   "Data/update_at_at1_at2.json": "a0452a4a782cbbac4cb15afebd1582bbb0b18edafa49585550b961665ede5d8e",
@@ -34,7 +34,7 @@ const FILES = {
   "app-icon-192.png": "289a9e72a32b940f7911b08433064c8e2d0be416e94d2b98f68967c0500f17e5",
   "app-icon-512.png": "48ccdb08c2de227a92a574e9d96fb689a831b656763c0ccf089d9b21c9a040c2",
   "app-icon-maskable-512.png": "a8b2428f3886d56d241b6068d1d7f1cc32ca371813871fbc37f70994f7acd134",
-  "appearance.js": "b0fdc3a26a5790f2b3516a7e8236732fc05d7d1867fda203474cf137d0357d75",
+  "appearance.js": "add0c8dd09bdfbb31522bcf9273803e56fe67b5efac14989a76a60c33de070ce",
   "audio/card-red.mp3": "02ae7f3e3fecdb45d71d9d53235f8fb44f78456a26612919320781c42f585d22",
   "audio/card-yellow.mp3": "eeee12765fedaf85fce101e877d0afdc036ae23a26adf5d403ebfdf3198d330f",
   "audio/chance.mp3": "8a99a13e3d6c7734032bf468617947235d8525ed9f062980ec56948e1d721719",
@@ -48,16 +48,16 @@ const FILES = {
   "captain.js": "dec96580119e4fd93c8a6d0cc5c6cc2b4c3c2115f2216c44a5ccf4775ccf9521",
   "chronicle.js": "24c4d5f19ba61276ce3d96a638ef6fbac5fb3897e58db1a83ef209b3a1628888",
   "clean.css": "e364d21c9224b854d4b9985abfafee8ee65888eaa8015fff7d3897fdd1228dd6",
-  "club.js": "70a6f3ba432ab951e0da6da32125cff54a17cdb0ac51457cb1ae513c840f6095",
+  "club.js": "727807851612a519852e5116dd447fb2a97d66c83d2b5e1498441361ca1796b8",
   "coach.js": "f09cbeb07205e03a88d0ba64fd7864bde8bfcf8c82fe38bd4c8a40e7037994a1",
   "crowd.js": "1e824c3c114c3e92a69d25b93a2ff43f33ad9fc2950dfa8a750444d0e4f94063",
   "cups.js": "492e50be6263e850a7f24c490adeea0aae20ea30a10b88eee7fb99a0699f6173",
-  "data.js": "ca4f4d3b684236b5b4126187ae8b09a064e7dfa357f57b6a3a1b99eabbd0f94c",
-  "engine.js": "4575b3e695edd83c31c764e6eb3d8ef2e6a8ddc530ec426e6badb2986b2ae632",
+  "data.js": "03a8324a524231d42d320455318d1f90e0de93a1add23eb654cb6111c2116a90",
+  "engine.js": "665e799fbd5decbd4d866dda07373af0802e36cf1fa72d732b8a2f33ae6430f9",
   "finance.js": "3ef91a1432975494135a519dfa2243f07e8434c5546f81fd49ca7a984b20be00",
   "gameflow.js": "a3aa915e8d66b7f1dc2cec98b4c9d8375246d8055ddb54b417dd43afd71363e7",
   "grades.js": "78a974c5ae1de1cc098f3c226c7288aacd3a2f8914bc1aacde78a7fe6aed39d5",
-  "index.html": "15e7bc64d10330179024e500dc314fcd3e23af96c0585e45878ade02c464d302",
+  "index.html": "025f2b19906d75ad99c1f3774805cbbba3a92ce243ff1c5eab864fd79263c24d",
   "interface.css": "ef2ebdb7b19e725cad9b90bbd55f3da81ce6d250304b8f08174324617680fe36",
   "international.js": "c0f9951d2c2a19c339a138587a18e149a3e8de83f69472fb42647fdc8a4df42f",
   "interview.js": "c9b9e73569fda620caa274790dd94a694339727b0cc7022232bacbfbf5eaffd0",
@@ -79,13 +79,13 @@ const FILES = {
   "menu.js": "afffb0347caa2e44290f54d75053e46db3db410b218a69998f678f927c921b98",
   "motivation.js": "9597879f899ac64f8026cfb5ea4da90638b47cbe2c308de85c9b756a6793281d",
   "natlive.js": "67632d527c3228ac87a05cfeb9846901f356f650e99d7429e2a47b197b8d89eb",
-  "navigation.js": "c96d1cacd79e57f454460e1a13f3166122dc0029c8dc52bdfd054888d867abe6",
+  "navigation.js": "d9accc6f483849d5808d5bc0a24a6db996f539ce194c88a2c12870fa1547a6ce",
   "negotiation.js": "f771528fbb90a502abcf6ad1a5b0506c7a48c9a56decd6704c05050a531b0e41",
   "pwa.css": "9387b5df4d4ff562532aa1180fc1cbfcc4c98edfeaf0b0b3bcabbe643a8aa550",
   "pwa.js": "cf9d811b8a8be2cf838439864ffa2b6e0410ba131bc42785eafe64c7c79b9e82",
   "setpieces.js": "c140c40cfeb34b89f7d32448d7a7397e551570e7c8678da58bef89a352c3f3a0",
   "settings.js": "2d8cd2f029392331f4199a48a7b664a8f713c6cc0904c262c5b1b3b44af4065e",
-  "setup.js": "da13bee866d4d0bdb4d10e4c2c0709353d68833310e06394241026dabd19489b",
+  "setup.js": "eb2e765dfdc797e9dae6ebcef4d055c7dc4df791f72991ff4c93c23f8d0e8b32",
   "skills.js": "3dfa6b05c28228d5e4a70e6a639b69d562c5dd8f90fecb228e6d45c76d9d0743",
   "sound.js": "ec188e3613c06c04414e0436099e2856bda52698cbadc5f49e624e52489a9c7c",
   "sponsors.js": "4f110a3d2fe85a35b31edbc653f6a3e43d266102ada0a5d1719dc8b86c021da5",
@@ -93,7 +93,9 @@ const FILES = {
   "stadium.js": "70857a332d6b57208c7234b2ca002790492abe9bfe8196921bb89a3666460edd",
   "stadium3d.js": "99509b95ceba85c67692937cce3ec36c62d8c883dca2d1f84ae06102e4a66f00",
   "staff.js": "18c286d3af3a749bcb22cc90597ca015c2b8231f329e169d108f489a24ca2dc5",
-  "start.html": "cf38db55389a84a511fd1f792908f735dbf68ef5fa730908032f6eb9709b274f",
+  "standard.css": "efac1022d14ca85bb9cd61944972fc4f677b02cc072598343b120d9d4ab1d8c6",
+  "standard.js": "d61b43580439b960138f42cc71d98ba74eee4d606bd268f1927841e50eb860d0",
+  "start.html": "ec3b044430b26f40badd5d36ef42211546883d6f731a04f744d090e97e17153e",
   "statistics.js": "cd8973a679648d99efa27dec54cbb4be5eda6a0276d96c94f7cb6915bf31a695",
   "storage.js": "4e2c88d3c40ce0c151b2f2894b253b923a759b6e0f24838e22264ccdaa8cdbf2",
   "style.css": "c8de7e39d226063c78b5d618f21ad71d5b1484dd4b3399a48055418be7af4eb3",

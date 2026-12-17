@@ -29,11 +29,7 @@ function startGameAfterStorage() {
     initGameWorld();
     setupNavigation();
     renderHeader();
-    if (GameState.meta.phase === 'preseason' || GameState.meta.phase === 'winter') {
-        switchToView('calendar');
-    } else {
-        switchToView('menu');
-    }
+    switchToView('office');
 }
 
 // Alle Initialisierungen (auch für alte Spielstände)
@@ -391,9 +387,11 @@ function setupNavigation() {
     loadSubmenus();
     loadMarketPreferences();
     renderNavigationShortcuts();
-    document.querySelector('.bmh-nav').addEventListener('click', event => {
-        const button = event.target.closest('.nav-btn');
-        if (button) openNavigationItem(button.dataset.view);
+    document.querySelector('.standard-tools [data-standard-view="search"]').innerHTML = STANDARD_SEARCH_ICON;
+    document.querySelector('.standard-tools [data-standard-view="inbox"]').innerHTML = navigationIcon('inbox');
+    document.getElementById('app-container').addEventListener('click', event => {
+        const button = event.target.closest('.nav-btn,[data-standard-view]');
+        if (button && !button.disabled) openNavigationItem(button.dataset.standardView || button.dataset.view);
     });
     document.getElementById('office-tabs').addEventListener('click',event=>{
         const button=event.target.closest('[data-office-view]');
@@ -529,6 +527,11 @@ function renderView(viewName) {
         case 'admin': renderAdminView(viewport); break;
                 case 'interview': renderInterviewView(viewport); break;
         case 'menu': renderMenuView(viewport); break;
+        case 'team':
+        case 'planning':
+        case 'matches':
+        case 'clubhub': renderStandardSection(viewport,viewName); break;
+        case 'search': renderFunctionSearch(viewport); break;
         case 'training': renderTrainingView(viewport); break;
         case 'trainer': renderTrainerView(viewport); break;
         case 'intl': renderIntlView(viewport); break;
