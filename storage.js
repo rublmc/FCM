@@ -16,8 +16,8 @@ const FCMStore = {
     warned: false,
     persisted: null      // true/false/null (unbekannt)
 };
-const FCM_IDB_NAME = FCM_TEST_MODE ? 'fcm27-test-158' : 'fcm27';
-const fallbackKey = key => FCM_TEST_MODE ? 'fcm-test-158:'+key : key;
+const FCM_IDB_NAME = FCM_TEST_MODE ? `fcm27-test-${FCM_TEST_BUILD}` : 'fcm27';
+const fallbackKey = key => FCM_TEST_MODE ? `fcm-test-${FCM_TEST_BUILD}:${key}` : key;
 const FCM_IDB_STORE = 'kv';
 const FCM_STORE_KEYS = ['fcm_savegame_v1', 'fcm_database_v1'];
 

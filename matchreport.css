@@ -1,0 +1,39 @@
+.match-scorers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .35rem .65rem;
+    padding: .4rem .55rem;
+    border: 1px solid var(--ui-line);
+    border-radius: 4px;
+    background: var(--ui-surface);
+    color: var(--ui-ink);
+    font-size: .86rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+.match-scorers ol { list-style: none; padding: 0; margin: 0; }
+.match-scorers li { display: flex; align-items: baseline; gap: .35rem; }
+.match-scorers li span { min-width: 0; }
+.match-scorers > div:nth-child(2) { text-align: end; }
+.match-scorers > div:nth-child(2) li { justify-content: flex-end; }
+.match-goal-minute { color: var(--ui-muted); font-variant-numeric: tabular-nums; white-space: nowrap; flex: 0 0 auto; }
+.match-scorer-note, .match-decision { text-align: center; font-size: .8rem; line-height: 1.35; margin: .25rem 0; }
+.match-scorers .match-scorer-note { grid-column: 1 / -1; color: var(--ui-muted); margin: 0; }
+.match-decision { font-weight: bold; }
+.classic-match-stats {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    margin-block: .45rem;
+    color: var(--ui-ink);
+    background: var(--ui-surface);
+    font-size: .85rem;
+    font-variant-numeric: tabular-nums;
+}
+.classic-match-stats caption { font-weight: bold; color: inherit; background: inherit; padding: .35rem; }
+.classic-match-stats :is(th,td) { text-align: center; padding: .25rem .25rem; border-top: 1px solid var(--ui-line); line-height: 1.25; }
+.classic-match-stats thead th:nth-child(2) { width: 54%; }
+.classic-match-stats tfoot { color: var(--ui-muted); font-size: .78rem; }
+.classic-match-stats tbody th { overflow-wrap: anywhere; font-weight: normal; }
+html[data-layout-density="compact"] .match-scorers { padding-block: .25rem; }
+html[data-layout-density="compact"] .classic-match-stats :is(th,td) { padding-block: .16rem; }

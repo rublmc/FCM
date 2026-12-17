@@ -185,7 +185,7 @@ function updateNavigationControls() {
     }
 }
 
-const SUBMENU_STORAGE = FCM_TEST_MODE ? 'fcm_test_158_navigation_tabs' : 'fcm_navigation_tabs';
+const SUBMENU_STORAGE = FCM_TEST_MODE ? `fcm_test_${FCM_TEST_BUILD}_navigation_tabs` : 'fcm_navigation_tabs';
 const SUBMENU_CHOICES = {
     squadSubTab:['roster','market','deals','scout','youth'],
     leagueSubTab:['table','fixtures','scorers'],

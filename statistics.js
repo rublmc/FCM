@@ -340,12 +340,12 @@ function renderStatisticsView(viewport) {
 function buildTacticalStatistics(seasons) {
     const clubId = GameState.activeClubId;
     const values = Object.entries(seasons || {}).filter(([,season])=>season[clubId]).reverse();
-    if (!values.length) return '<p>Noch keine Live-Spiele mit erfassten Chancen für diesen Verein.</p>';
-    const d = value => value.toFixed(2).replace('.',',');
-    return `<div class="match-metrics"><p>Erfasst werden eigene Pflichtspiele im Live-Ticker ab Version 1.56.0.</p>
+    if (!values.length) return '<p>Noch keine erfassten Pflichtspiele für diesen Verein.</p>';
+    return `<div><p>Erfasst werden eigene Pflichtspiele im Live-Ticker ab Version 1.56.0.</p>
         ${values.map(([season,clubs],index)=>{
             const row = clubs[clubId];
-            const summary = statisticsTable(['Spiele','xG','xGA','Ø xG je Chance','Ø Ballbesitz','Gegentore'],[[row.played,d(row.xg),d(row.xga),row.shots?d(row.xg/row.shots):'–',row.minutes?`${Math.round(row.poss/row.minutes)} %`:'–',row.ga]]);
+            const possession = row.minutes > 0 && Number.isFinite(row.poss) ? `${Math.round(row.poss/row.minutes)} %` : null;
+            const summary = statisticsTable(['Spiele','Tore','Gegentore','Ø Ballbesitz'],[[row.played,row.gf,row.ga,possession]]);
             const plans = statisticsTable(['Philosophie','Spiele','S','U','N'],Object.entries(row.plans).map(([id,line])=>[TACTICAL_PHILOSOPHIES[id]?.[0] || id,...line]));
             const forms = statisticsTable(['Formation','Spiele','S','U','N'],Object.entries(row.formations).map(([id,line])=>[id==='custom'?'Eigene Formation':id,...line]));
             return `<details class="bmh-box" ${index===0?'open':''}><summary>Saison ${escHtml(season)}</summary>${summary}${plans}${forms}</details>`;

@@ -1,6 +1,6 @@
 /* Personalisation belongs to the device. It is never included in a career save. */
 const ManagerLayout = (() => {
-    const key = FCM_TEST_MODE ? 'fcm-test-158-layout-v1' : 'fcm-manager-layout-v1';
+    const key = FCM_TEST_MODE ? `fcm-test-${FCM_TEST_BUILD}-layout-v1` : 'fcm-manager-layout-v1';
     const views = {
         menu:'Hauptmenü', office:'Manager-Büro', tactics:'Taktik', roster:'Kader',
         market:'Transfers', deals:'Meine Deals', training:'Training', finance:'Finanzen',

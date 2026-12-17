@@ -367,24 +367,11 @@ function buildMatchAnalysis(st) {
 
 function buildMatchAnalysisHtml(an, dark = true) {
     if (!an) return '';
-    const maxS = Math.max(1, ...an.buckets.map(b => Math.max(b.sf, b.sa)));
-    const bar = (v, col) => `<i style="height:${Math.round((v / maxS) * 26) + (v ? 2 : 0)}px; background:${col};"></i>`;
     return `
         <div class="ana-box ${dark ? '' : 'light'}">
-            ${an.metrics ? buildMatchMetricsHtml(an.metrics) : ''}
-            ${an.headline ? `<div class="ana-headline">${an.headline.ic} ${escHtml(an.headline.t)}</div>` : ''}
-            <strong class="ana-title">📊 SPIELANALYSE • ${an.verdict.ic} ${an.verdict.t}</strong>
-            <div class="ana-grid">
-                ${an.buckets.map(b => `
-                    <div class="ana-col" title="${b.l}: Torschüsse ${b.sf}:${b.sa}, Tore ${b.gf}:${b.ga}, Kondition Ø ${b.stam ?? '–'} %">
-                        <div class="ana-bars">${bar(b.sf, '#69db7c')}${bar(b.sa, '#ff8787')}</div>
-                        <span class="ana-goals">${b.gf || b.ga ? `${b.gf}:${b.ga}` : '&nbsp;'}</span>
-                        <span class="ana-stam ${b.stam !== null && b.stam < 62 ? 'low' : ''}">🔋${b.stam ?? '–'}</span>
-                        <span class="ana-lbl">${b.l}</span>
-                    </div>`).join('')}
-            </div>
-            <p class="ana-legend"><i style="background:#69db7c;"></i> eigene Torschüsse <i style="background:#ff8787;"></i> Gegner • 🔋 Ø Kondition deiner Elf • Ballgewinne ${an.bw[0]}:${an.bw[1]} • Ballbesitz ${an.poss} %</p>
-            ${an.reasons.length ? `<ul class="ana-reasons">${an.reasons.map(r => `<li class="${r.neg ? 'neg' : 'pos'}">${r.ic} ${r.t}</li>`).join('')}</ul>` : ''}
+            ${an.headline ? `<div class="ana-headline">${escHtml(an.headline.ic)} ${escHtml(an.headline.t)}</div>` : ''}
+            ${an.verdict ? `<strong class="ana-title">📊 SPIELANALYSE • ${escHtml(an.verdict.ic)} ${escHtml(an.verdict.t)}</strong>` : ''}
+            ${an.reasons?.length ? `<ul class="ana-reasons">${an.reasons.map(r => `<li class="${r.neg ? 'neg' : 'pos'}">${escHtml(r.ic)} ${escHtml(r.t)}</li>`).join('')}</ul>` : ''}
         </div>`;
 }
 

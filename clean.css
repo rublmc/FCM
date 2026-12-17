@@ -127,21 +127,6 @@ html[data-theme="modern-dark"] .theme-preview.modern-dark i { background: #24242
 .tactical-pitch-layer span { position: absolute; top: 10%; bottom: 10%; inset-inline: 14%; border-inline: 1px dashed #fbbf24; }
 .tactical-pitch-layer.width-wide span { inset-inline: 5%; }
 .tactical-pitch-layer.width-narrow span { inset-inline: 24%; }
-.match-metrics { padding: .65rem; margin-block: .6rem; }
-.match-metrics :is(h3,p,ul) { margin-block: .45rem; }
-.match-metrics :is(p,li,label) { font-size: .88rem; }
-.match-metrics ul { padding-inline-start: 1.3rem; }
-/* The analysis sits inside a dark report, but the Retro card is light.
-   Set the foreground at the card/table boundary rather than inheriting the report color. */
-html[data-theme="win31"] .match-metrics.bmh-box { color: var(--text-dark); }
-html[data-theme="win31"] .match-metrics .bmh-table td { color: var(--text-dark); }
-.match-metrics details { border-top: 1px solid var(--ui-line); padding-block: .2rem; }
-.match-metrics summary { display: list-item; cursor: pointer; min-height: 44px; padding: .65rem .15rem; font-weight: 600; }
-.match-metrics summary:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
-.metric-phases { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr)); gap: .45rem; }
-.metric-phases article { display: grid; gap: .22rem; border: 1px solid var(--ui-line); padding: .45rem; border-radius: .4rem; }
-.metric-phases label { display: grid; }
-.metric-phases meter { width: 100%; }
 .live-stat-strip { flex-wrap: wrap; gap: .3rem .6rem; }
 html[data-theme="modern-dark"] #app-container .live-stat-strip { font-size: .83rem !important; color: var(--ui-ink); background: var(--ui-surface) !important; }
 .tactical-delegate { display: flex; align-items: center; gap: .55rem; min-height: 44px; }
@@ -151,9 +136,6 @@ html[data-theme="modern-dark"] #app-container :is(p,label,summary):is([style*="f
 html[data-theme="modern-dark"] #app-container :is(.setup-booking,.negotiation-box,.dayrun-card,.iv-card,.inbox-item,.calendar-week-card,.player-card) {
     overflow-wrap: anywhere;
 }
-.match-metrics .bmh-table th:first-child { width: 54%; }
-.match-metrics .bmh-table th:not(:first-child) { width: 23%; }
-.match-metrics .bmh-table :is(th,td) { hyphens: auto; overflow-wrap: normal; }
 html[data-theme="modern-dark"] #app-container .bmh-nav.nav-locked::after {
     background: #1c1c1cf2; color: var(--ui-muted);
 }

@@ -116,7 +116,8 @@ function renderLiveTickerView(viewport) {
                     <span class="live-score-digits">${um.homeGoals} : ${um.awayGoals}</span>
                     <span class="live-team-name away" title="${um.awayName}">${um.awayName}</span>
                 </div>
-                ${um.pens || um.et ? `<div style="text-align:center; font-size:0.66rem; color:var(--ic-yellow);">${um.pens ? 'i.E. ' + um.pens : 'n.V.'}</div>` : ''}
+                ${st.phase === 'FULLTIME' ? matchReportScorersHtml(um, st.tickerLog) : ''}
+                ${matchReportDecisionHtml(um)}
                 <div style="display:flex; justify-content:space-between; font-size:0.62rem; color:var(--ic-sage2); margin-top:3px;">
                     <span>📅 ${formatGameDate(st.dateISO, true)}</span>
                     <span>${getWeather(um.weather).icon} ${getWeather(um.weather).label}</span>
@@ -269,6 +270,7 @@ function renderLiveTickerView(viewport) {
                 <p style="font-size:0.68rem; margin:3px 0 7px 0;">
                     Wechsel: ${st.subsUsed}/${st.maxSubs} • Verletzungen: ${st.injuredIds.length} • Platzverweise: ${st.sentOffIds.length}
                 </p>
+                ${st.userMatch ? classicMatchStatisticsHtml(st.stats, st.metrics) : ''}
                 ${st.userMatch && st.mp ? `<div style="text-align:left;">${buildMatchAnalysisHtml(buildMatchAnalysis(st))}</div>` : ''}
                 <button id="btn-finalize-live-md" class="bmh-btn gold-btn" style="width:100%; padding:9px; font-size:0.82rem;">
                     ${st.mode === 'intl' ? '🌍 ERGEBNIS ÜBERNEHMEN ▶' : (st.mode === 'friendly' ? '📅 TESTSPIEL ABSCHLIESSEN & ZUM KALENDER ▶' : '🏢 SPIELTAG BEENDEN & INS BÜRO ▶')}
@@ -283,13 +285,12 @@ function renderLiveTickerView(viewport) {
         const possH = st.stats.homePossession;
         const possA = 100 - possH;
         subContentHtml = `
-            <div class="live-stat-strip" style="display:flex; justify-content:space-around; background:var(--ib-light); border:1px solid var(--panel-shadow); padding:4px; margin-bottom:6px; font-size:0.65rem;">
+            ${st.phase === 'FULLTIME' ? '' : `<div class="live-stat-strip" style="display:flex; justify-content:space-around; background:var(--ib-light); border:1px solid var(--panel-shadow); padding:4px; margin-bottom:6px; font-size:0.65rem;">
                 <span>Ballbesitz <strong>${possH}:${possA}%</strong></span>
                 <span>Schüsse <strong>${st.stats.homeShots}:${st.stats.awayShots}</strong></span>
                 <span>Ecken <strong>${st.stats.homeCorners}:${st.stats.awayCorners}</strong></span>
-                ${st.metrics ? `<span>xG <strong>${st.metrics.teams.map(t=>(t.xg || 0).toFixed(2)).join(' : ')}</strong></span>` : ''}
                 ${typeof st.stats.homeBallWins === 'number' ? `<span title="Ballgewinne">⚡ <strong>${st.stats.homeBallWins}:${st.stats.awayBallWins}</strong></span>` : ''}
-            </div>
+            </div>`}
 
             <div class="ticker-feed-box">
                 ${st.tickerLog.slice(0, LIVE_TICKER_MAX_ROWS).map(item => {
@@ -916,7 +917,7 @@ function ensureMatchDetail(m) {
 
 // Torschützen, Karten, Wechsel und Aufstellungen eines Spiels (cur = bis zu welcher Minute)
 function buildMatchDetailHtml(m, cur, opts = {}) {
-    const goals = (m.events || []).filter(ev => ev.type === 'goal' && ev.minute <= cur);
+    const goals = opts.scorerSummary ? [] : (m.events || []).filter(ev => ev.type === 'goal' && ev.minute <= cur);
     const lines = goals.map(ev => ({ min: ev.minute, text: `⚽ <strong>${ev.minute}'</strong> ${ev.playerName} <span style="color:#555;">(${ev.side === 'home' ? m.homeName : m.awayName})</span>` }));
     let lineupHtml = '';
     if (!m.isUserMatch) {
@@ -939,6 +940,7 @@ function buildMatchDetailHtml(m, cur, opts = {}) {
     return `
         <div class="conf-detail">
             ${opts.headline ? `<div style="font-size:0.66rem; font-weight:bold; margin-bottom:3px;">${opts.headline}</div>` : ''}
+            ${opts.scorerSummary || ''}
             ${lines.length ? lines.map(l => `<div style="font-size:0.66rem;">${l.text}</div>`).join('') : `<div style="font-size:0.64rem; color:#555;">${opts.noEvents || 'Noch keine Ereignisse.'}</div>`}
             ${opts.note ? `<div style="font-size:0.58rem; color:#777; margin-top:3px;">${opts.note}</div>` : ''}
             ${lineupHtml}
@@ -953,14 +955,11 @@ function buildFinishedMatchDetailHtml(m, seedKey, reportKey) {
         const rep = (GameState.matchReports || []).find(r => r.key === reportKey);
         if (rep) return `<div class="cal-report">${buildLastMatchReportHtml(rep)}</div>`;
     }
-    const known = (m.events || []).filter(ev => ev.type === 'goal').length;
-    const total = (m.homeGoals || 0) + (m.awayGoals || 0);
-    const wrap = { homeId: m.homeId, awayId: m.awayId, homeName: getAnyClubName(m.homeId), awayName: getAnyClubName(m.awayId), events: m.events || [], isUserMatch: isUser, detailSeed: seedKey };
-    const extra = m.pens ? `Elfmeterschießen ${m.pens}` : (m.et ? 'nach Verlängerung' : '');
+    const wrap = { ...m, homeName: getAnyClubName(m.homeId), awayName: getAnyClubName(m.awayId), isUserMatch: isUser, detailSeed: seedKey };
     return buildMatchDetailHtml(wrap, 999, {
-        headline: `${wrap.homeName} ${m.homeGoals}:${m.awayGoals} ${wrap.awayName}${extra ? ' • ' + extra : ''}`,
-        noEvents: total === 0 ? 'Keine Tore gefallen.' : 'Keine Ereignisse.',
-        note: total > known ? (known > 0 ? 'Nicht alle Torschützen sind gespeichert.' : '⚽ Die Torschützen dieses Spiels sind nicht mehr gespeichert (andere Ligen: nur die letzten 3 Spieltage).') : '',
+        headline: `${escHtml(wrap.homeName)} ${m.homeGoals}:${m.awayGoals} ${escHtml(wrap.awayName)}`,
+        scorerSummary: matchReportScorersHtml(wrap) + matchReportDecisionHtml(wrap),
+        noEvents: 'Keine weiteren Ereignisse.',
         userNote: 'Der Spielbericht dieses Spiels ist nicht mehr gespeichert.'
     });
 }

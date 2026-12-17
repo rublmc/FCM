@@ -1,8 +1,9 @@
 // The personal preview has a dedicated path and a separate career database.
-const FCM_TEST_MODE = location.pathname.startsWith('/test-v158/');
+const FCM_TEST_BUILD = /^\/test-v(1581?)\//.exec(location.pathname)?.[1];
+const FCM_TEST_MODE = Boolean(FCM_TEST_BUILD);
 if (FCM_TEST_MODE) document.documentElement.dataset.fcmTest = 'true';
 
-const APPEARANCE_KEY = FCM_TEST_MODE ? 'fcm-test-158-theme' : 'fcm_theme';
+const APPEARANCE_KEY = FCM_TEST_MODE ? `fcm-test-${FCM_TEST_BUILD}-theme` : 'fcm_theme';
 
 function getTheme() {
     try { return localStorage.getItem(APPEARANCE_KEY) === 'modern-dark' ? 'modern-dark' : 'win31'; }

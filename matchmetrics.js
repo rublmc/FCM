@@ -140,34 +140,3 @@ function recordTacticalSeason(metrics,goals) {
     add(club.plans,metrics.philosophy);
     add(club.formations,metrics.formation);
 }
-
-function buildMatchMetricsHtml(metrics) {
-    if (!metrics) return '';
-    const x = value=>Number(value || 0).toFixed(2).replace('.',',');
-    const compare = (label,key,format=String) => `<tr><th scope="row">${label}</th>${metrics.teams.map(t=>`<td>${format(t[key] || 0)}</td>`).join('')}</tr>`;
-    const [own,opponent] = metrics.home ? metrics.teams : metrics.teams.slice().reverse();
-    const possession = metrics.phases.reduce((sum,p)=>sum+(metrics.home?p.poss:100-p.poss)*p.n,0) / Math.max(1,metrics.phases.reduce((sum,p)=>sum+p.n,0));
-    const lines = [
-        `${own.shots || 0} eigene Chancen ergaben ${x(own.xg)} xG. Die Gegnerchancen ergaben ${x(opponent.xg)} xGA.`,
-        possession>=55 && own.xg<opponent.xg ? 'Dein Team hatte mehr Ballbesitz, der Gegner aber die höhere aufsummierte Chancenqualität.' : '',
-        own.counter ? `Dein Team schloss ${own.counter} Konter mit einer Chance ab.` : '',
-        own.cross ? `Dein Team kam nach ${own.cross} Flanken zu einer Chance.` : ''
-    ].filter(Boolean);
-    return `<section class="bmh-box match-metrics">
-        <h3>Chancenmodell</h3>
-        <table class="bmh-table"><thead><tr><th scope="col">Kennzahl</th><th scope="col">Heim</th><th scope="col">Gast</th></tr></thead>
-          <tbody>${compare('Expected Goals','xg',x)}${compare('Chancen','shots')}${compare('Aufs Tor','onTarget')}${compare('Großchancen','big')}${compare('Konterchancen','counter')}${compare('Chancen nach Flanke','cross')}${compare('Chancen nach Standard','standard')}${compare('Ballverluste im Aufbau','turnovers')}${compare('Ballgewinne im Aufbau','recoveries')}${compare('Gewonnene Druckduelle','duels')}${compare('Abseits im Aufbau','offsides')}
-            <tr><th scope="row">Passquote im Aufbau</th>${metrics.teams.map(t=>`<td>${t.passes?Math.round((t.complete || 0)*100/t.passes)+' %':'–'}</td>`).join('')}</tr></tbody></table>
-        <p>Der xG-Wert addiert die modellierte Torwahrscheinlichkeit aller erfassten Chancen. Großchancen beginnen bei 0,22 xG. Die Aufbauwerte zählen repräsentative simulierte Aktionen, die den folgenden Angriff beeinflussen.</p>
-        <ul>${lines.map(line=>`<li>${escHtml(line)}</li>`).join('')}</ul>
-        <details><summary>Verlauf in 15-Minuten-Abschnitten</summary>
-          <div class="metric-phases">${metrics.phases.map(p=>`<article><strong>${p.label}</strong>
-            <label>Heim-xG ${x(p.xg[0])}<meter min="0" max="${Math.max(1,p.xg[0])}" value="${p.xg[0]}"></meter></label>
-            <label>Gast-xG ${x(p.xg[1])}<meter min="0" max="${Math.max(1,p.xg[1])}" value="${p.xg[1]}"></meter></label>
-            <label>Heim-Ballbesitz ${p.poss} %<meter min="0" max="100" value="${p.poss}"></meter></label>
-            <label>Eigene Kondition ${p.fit} %<meter min="0" max="100" value="${p.fit}"></meter></label>
-            <span>Chancen ${p.shots.join(':')} · Druckindex ${p.pressure}</span></article>`).join('')}</div>
-        </details>
-        ${metrics.players.length ? `<details><summary>Spieler und Rollen</summary><ul>${metrics.players.map(p=>`<li><strong>${escHtml(p.name)}</strong> · ${escHtml(p.role)}${p.suitability===null?'':' ('+p.suitability+' % passend)'} · Belastung ${p.used} Pkt. · ${p.shots} Abschlüsse (${x(p.xg)} xG)</li>`).join('')}</ul></details>` : ''}
-    </section>`;
-}

@@ -30,16 +30,13 @@ function buildLastMatchReportHtml(rep = GameState.lastMatchReport, closeBtnId = 
     }
     const m = rep.match;
     const w = m.weather ? getWeather(m.weather) : null;
-    const goals = (m.events || []).filter(ev => ev.type === 'goal').sort((a, b) => a.minute - b.minute);
-    const homeGoals = goals.filter(g => g.side === 'home').map(g => `${g.minute}' ${g.playerName}`);
-    const awayGoals = goals.filter(g => g.side === 'away').map(g => `${g.minute}' ${g.playerName}`);
     const hl = Array.isArray(rep.highlights) ? rep.highlights.filter(h => h.type !== 'goal' && h.type !== 'opp-goal') : [];
     const iconFor = (t) => ({ 'card-yellow': '🟨', 'card-red': '🟥', 'injury': '🚑', 'sub': '🔄' })[t] || '•';
-    const stats = rep.stats || null;
-    const possH = stats ? stats.homePossession : null;
     const finance = [];
-    if (m.isHome && !m.neutral && rep.visitors) finance.push(`👥 ${rep.visitors.toLocaleString('de-DE')} Zuschauer (+${formatMoneyShort(rep.ticketIncome)})`);
-    else finance.push(m.neutral ? '⚖️ Neutraler Ort' : '🚌 Auswärtsspiel');
+    if (m.neutral) finance.push('⚖️ Neutraler Ort');
+    else if (m.isHome === true) {
+        finance.push(rep.visitors ? `👥 ${rep.visitors.toLocaleString('de-DE')} Zuschauer (+${formatMoneyShort(rep.ticketIncome)})` : '🏟️ Heimspiel');
+    } else if (m.isHome === false) finance.push('🚌 Auswärtsspiel');
     if (rep.sponsorIncome) finance.push(`Sponsoren +${formatMoneyShort(rep.sponsorIncome)}`);
     if (rep.prizeIncome) finance.push(`Prämie +${formatMoneyShort(rep.prizeIncome)}`);
     if (rep.tvIncome) finance.push(`TV +${formatMoneyShort(rep.tvIncome)}`);
@@ -54,24 +51,13 @@ function buildLastMatchReportHtml(rep = GameState.lastMatchReport, closeBtnId = 
         <div class="match-report-card">
             ${header}
             <div class="match-report-score">
-                <span class="match-report-team">${m.homeName}</span>
+                <span class="match-report-team">${escHtml(m.homeName)}</span>
                 <span class="match-report-result">${m.homeGoals} : ${m.awayGoals}</span>
-                <span class="match-report-team away">${m.awayName}</span>
+                <span class="match-report-team away">${escHtml(m.awayName)}</span>
             </div>
-            ${m.pens || m.et ? `<p style="text-align:center; font-size:0.68rem; color:var(--ic-yellow); margin:-2px 0 4px 0;">${m.pens ? 'nach Elfmeterschießen ' + m.pens : 'nach Verlängerung'}</p>` : ''}
-            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px; font-size:0.66rem; color:var(--ic-mint); margin-bottom:4px;">
-                <div>${homeGoals.length ? homeGoals.map(g => '⚽ ' + g).join('<br>') : '–'}</div>
-                <div style="text-align:right;">${awayGoals.length ? awayGoals.map(g => g + ' ⚽').join('<br>') : '–'}</div>
-            </div>
-            ${stats ? `
-                <div style="display:flex; justify-content:space-around; background:var(--ib-dark3); border:1px solid var(--ibd-green2); padding:3px; font-size:0.62rem; margin:4px 0;">
-                    <span>Ballbesitz <strong>${possH}:${100 - possH}%</strong></span>
-                    <span>Schüsse <strong>${stats.homeShots}:${stats.awayShots}</strong></span>
-                    <span>Ecken <strong>${stats.homeCorners}:${stats.awayCorners}</strong></span>
-                    <span>🟨 <strong>${stats.homeYellows}:${stats.awayYellows}</strong></span>
-                    ${typeof stats.homeBallWins === 'number' ? `<span>⚡ <strong>${stats.homeBallWins}:${stats.awayBallWins}</strong></span>` : ''}
-                </div>
-            ` : ''}
+            ${matchReportScorersHtml(m, rep.highlights)}
+            ${matchReportDecisionHtml(m)}
+            ${classicMatchStatisticsHtml(rep.stats, rep.analysis?.metrics)}
             ${rep.analysis ? buildMatchAnalysisHtml(rep.analysis) : ''}
             <div class="match-events-list">
                 <strong style="color:var(--ic-gold);">BESONDERE VORKOMMNISSE</strong><br>
