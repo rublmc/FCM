@@ -268,7 +268,8 @@ function buildOfficeOverviewHtml() {
         <div class="office-overview">
             <h2 class="section-title">Übersicht <span>${formatGameDate(date,true)}</span></h2>
             ${buildNextEventBannerHtml(true)}
-            <div class="kpi-grid office-kpis">
+            <div class="fcm-layout-grid" data-layout-region="office">
+            <section class="fcm-layout-section" data-layout-section="overview" data-layout-label="Kennzahlen"><div class="kpi-grid office-kpis">
                 ${kpi('league','Tabellenplatz',rank && GameState.meta.phase!=='preseason' ? `${rank}. Platz · ${pointTotal} Pkt.` : 'Vorbereitung')}
                 ${kpi('finance','Kontostand',formatMoneyShort(club.budget))}
                 ${kpi('training','Teamfitness',`${getTeamFreshness()} %`)}
@@ -277,18 +278,18 @@ function buildOfficeOverviewHtml() {
                 ${kpi('important','Wichtige Nachrichten',`${important} ungelesen`)}
             </div>
     
-            ${buildActionBoxHtml(6)}
-            <section class="bmh-box office-section">
+            </section><section class="fcm-layout-section" data-layout-section="tasks" data-layout-label="Offene Aufgaben">${buildActionBoxHtml(6)}</section>
+            <section class="fcm-layout-section" data-layout-section="form" data-layout-label="Ergebnisse" data-layout-fold data-layout-half><section class="bmh-box office-section">
                 <h3>Letzte fünf Ergebnisse</h3>
                 <div class="office-form">${form.map(f=>`<span class="dash-form ${f.res}" aria-label="${f.res==='S'?'Sieg':f.res==='N'?'Niederlage':'Unentschieden'} ${f.txt}">${f.res} · ${f.txt}</span>`).join('') || '<span>Für diesen Verein sind noch keine Ergebnisse erfasst.</span>'}</div>
             </section>
-            ${buildCollapsibleLastReportHtml()}
-            <section class="bmh-box office-section">
+            </section><section class="fcm-layout-section" data-layout-section="report" data-layout-label="Spielbericht" data-layout-half>${buildCollapsibleLastReportHtml()}</section>
+            <section class="fcm-layout-section" data-layout-section="dates" data-layout-label="Termine" data-layout-fold data-layout-half><section class="bmh-box office-section">
                 <h3>Anstehende Termine</h3>
                 ${events.length ? `<ul class="office-events">${events.map(e=>`<li><time datetime="${e.iso}">${formatGameDate(e.iso)}</time><span>${escHtml(e.text)}</span></li>`).join('')}</ul>` : '<p>Keine Termine in den nächsten drei Wochen.</p>'}
                 <button type="button" class="bmh-btn small-btn clickable" data-goto="calendar">Kalender öffnen</button>
             </section>
-            <details class="bmh-box office-section" ${UI.officeFansOpen ? "open" : ""} id="office-fans-detail">
+            </section><section class="fcm-layout-section" data-layout-section="club" data-layout-label="Vereinsinformationen" data-layout-half><details class="bmh-box office-section" ${UI.officeFansOpen ? "open" : ""} id="office-fans-detail">
                 <summary>Vereinsinformationen</summary>
                 ${buildFanDetailHtml()}
                 <ul class="office-events">
@@ -299,7 +300,7 @@ function buildOfficeOverviewHtml() {
                     <li><span>Präsidium</span><strong>${Math.round(GameState.board.mood)} %</strong></li>
                 </ul>
                 ${(() => { const np=getLatestUnreadNewspaper(); return np ? `<button type="button" class="bmh-btn small-btn" id="btn-office-newspaper">${navigationIcon('inbox')} ${escHtml(np.action?.headline || np.title)}</button>` : ''; })()}
-            </details>
+            </details></section></div>
         </div>
     `;
 }
@@ -448,23 +449,23 @@ function renderFinanceView(viewport) {
     const staffCost = getStaffAnnualCost();
     viewport.innerHTML = `
         <h2 class="section-title">💶 FINANZEN • SAISON ${GameState.meta.season}</h2>
-        <div class="kpi-grid">
+        ${(() => { const fs = getFinanceStatus(); return `<div class="bmh-box fin-status ${fs.key}" style="font-size:0.72rem;">${fs.icon} <strong>Finanzlage: ${fs.label}</strong>${fs.lim ? `<br><span style="font-size:0.64rem;">Angespannt unter ${formatMoneyShort(fs.lim.warn)} • Transfersperre unter ${formatMoneyShort(fs.lim.embargo)}${club.budget < 0 ? ' • Im Minus fallen Zinsen an (8 % p. a.)' : ''}</span>` : ''}</div>`; })()}
+        <div class="fcm-layout-grid" data-layout-region="finance"><section class="fcm-layout-section" data-layout-section="accounts" data-layout-label="Konten und Gehälter">        <div class="kpi-grid">
             <div class="kpi-card"><span class="kpi-label">KONTOSTAND</span><span class="kpi-value ${club.budget < 0 ? 'warn' : ''}">${formatMoneyShort(club.budget)}</span></div>
             <div class="kpi-card"><span class="kpi-label">BILANZ SAISON</span><span class="kpi-value ${total < 0 ? 'warn' : ''}">${total >= 0 ? '+' : ''}${formatMoneyShort(total)}</span></div>
             <div class="kpi-card clickable" data-fgo="contracts"><span class="kpi-label">GEHÄLTER SPIELER ›</span><span class="kpi-value">${formatMoneyShort(payroll)}/J.</span></div>
             <div class="kpi-card clickable" data-fgo="staff"><span class="kpi-label">STAB & MITARBEITER ›</span><span class="kpi-value">${formatMoneyShort(staffCost)}/J.</span></div>
         </div>
-        ${(() => { const fs = getFinanceStatus(); return `<div class="bmh-box fin-status ${fs.key}" style="font-size:0.72rem;">${fs.icon} <strong>Finanzlage: ${fs.label}</strong>${fs.lim ? `<br><span style="font-size:0.64rem;">Angespannt unter ${formatMoneyShort(fs.lim.warn)} • Transfersperre unter ${formatMoneyShort(fs.lim.embargo)}${club.budget < 0 ? ' • Im Minus fallen Zinsen an (8 % p. a.)' : ''}</span>` : ''}</div>`; })()}
-        ${buildBoardBudgetHtml()}
-        ${buildFinanceDetailHtml()}
-        ${buildFinancePlanHtml()}
-        ${buildNlzBoxHtml()}
-        ${buildCreditBoxHtml()}
-        <div class="bmh-box" style="font-size:0.74rem;">
+</section><section class="fcm-layout-section" data-layout-section="budget" data-layout-label="Budgetvorgabe">${buildBoardBudgetHtml()}</section>
+        <section class="fcm-layout-section" data-layout-section="ledger" data-layout-label="Saisonbilanz" data-layout-fold>${buildFinanceDetailHtml()}</section>
+        <section class="fcm-layout-section" data-layout-section="forecast" data-layout-label="Finanzplanung" data-layout-fold>${buildFinancePlanHtml()}</section>
+        <section class="fcm-layout-section" data-layout-section="academy" data-layout-label="Nachwuchsleistungszentrum" data-layout-fold data-layout-half>${buildNlzBoxHtml()}</section>
+        <section class="fcm-layout-section" data-layout-section="credit" data-layout-label="Kredit" data-layout-fold data-layout-half>${buildCreditBoxHtml()}</section>
+        <section class="fcm-layout-section" data-layout-section="links" data-layout-label="Finanzbezogene Bereiche" data-layout-fold><div class="bmh-box" style="font-size:0.74rem;">
             <p class="clickable" data-fgo="sponsors">💼 <strong>Sponsoren ›</strong> ${['main', 'boards', 'kit', 'naming'].map(k => GameState.sponsors[k] ? escHtml(GameState.sponsors[k].name) : null).filter(Boolean).join(', ') || 'keine Verträge'}</p>
             <p class="clickable" data-fgo="stadium" style="margin-top:4px;">🏟️ <strong>Stadion ›</strong> ${escHtml((club.stadium && club.stadium.name) || '-')} (${((club.stadium && club.stadium.capacity) || 0).toLocaleString('de-DE')} Plätze)</p>
             <p class="clickable" data-fgo="squadmarket" style="margin-top:4px;">🔄 <strong>Transferfenster ›</strong> ${getTransferWindow().open ? 'offen' : 'geschlossen'}${isTransferEmbargo() ? ' • 🔴 TRANSFERSPERRE' : ''}</p>
-        </div>`;
+        </div></section></div>`;
     bindFinanceExtras(() => renderFinanceView(viewport));
     viewport.querySelectorAll('[data-fgo]').forEach(el => el.addEventListener('click', () => {
         const g = el.dataset.fgo;

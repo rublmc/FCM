@@ -485,8 +485,8 @@ function buildTrainingPlanHtml() {
             ${unitSelectHtml(`tp-${wd}-am`, (t.plan[wd] || {}).am)}
             ${unitSelectHtml(`tp-${wd}-pm`, (t.plan[wd] || {}).pm)}
         </div>`).join('');
-    return `
-        <div class="bmh-box" style="padding:8px;">
+    return `<div class="fcm-layout-grid" data-layout-region="training">
+        <section class="fcm-layout-section" data-layout-section="mode" data-layout-label="Trainingssteuerung" data-layout-half><div class="bmh-box" style="padding:8px;">
             <h3 style="font-size:0.82rem; color:var(--ic-green); margin-bottom:6px;">👔 WER PLANT DAS TRAINING?</h3>
             <div class="train-mode-grid">
                 <button type="button" class="train-mode-btn ${t.mode === 'co' ? 'on' : ''}" data-tmode="co">
@@ -500,15 +500,15 @@ function buildTrainingPlanHtml() {
             </div>
             <p style="font-size:0.60rem; color:#444; margin-top:4px;">Trainiert wird an allen Tagen ohne Pflichtspiel. Wirkung: ${Math.round(getTrainingEfficiency() * 100)} %${co ? ` (Co-Trainer ${'★'.repeat(co.quality)})` : ''}.</p>
         </div>
-        <div class="bmh-box" style="padding:8px;">
+        </section><section class="fcm-layout-section" data-layout-section="team" data-layout-label="Mannschaftswerte" data-layout-fold data-layout-half><div class="bmh-box" style="padding:8px;">
             <h3 style="font-size:0.82rem; color:var(--ic-green); margin-bottom:6px;">📊 MANNSCHAFTS-WERTE</h3>
             ${teamBarHtml('Taktik', '🧠', team.tactics, `Spielstärke ${sg((team.tactics - TRAIN_AI_TEAM.tactics) * 0.0018)} ggü. Liga-Schnitt (${TRAIN_AI_TEAM.tactics} %)`)}
             ${teamBarHtml('Pressing', '⚡', team.pressing, `Spielstärke ${sg((team.pressing - TRAIN_AI_TEAM.pressing) * 0.0012)} ggü. Schnitt (${TRAIN_AI_TEAM.pressing} %) • ${team.pressing > 50 ? 'mehr Laufarbeit im Spiel' : 'normale Laufarbeit'}`)}
             ${teamBarHtml('Standards', '🎯', team.standards, `Torgefahr ${sg((getStandardsGoalMult() - 1) * 100, 0)} % ggü. Schnitt (${TRAIN_AI_TEAM.standards} %)`)}
             ${teamBarHtml('Frische', '🔋', fresh, fresh >= 85 ? 'ausgeruht' : (fresh >= 70 ? 'leicht müde – Stärkeabzug bei einzelnen Spielern' : 'müde – mehr Regeneration einplanen!'))}
             <p style="font-size:0.58rem; color:#555; margin-top:3px;">Ohne Training fallen Taktik, Pressing und Standards langsam auf ${TRAIN_TEAM_FLOOR} % zurück. Oberhalb von 70 % steigen sie immer langsamer. Die anderen Vereine gelten als durchschnittlich trainiert.</p>
-        </div>
-        <div class="bmh-box" style="padding:8px;">
+        </div></section>
+        <section class="fcm-layout-section" data-layout-section="upcoming" data-layout-label="Trainingstage" data-layout-fold data-layout-half><div class="bmh-box" style="padding:8px;">
             <h3 style="font-size:0.82rem; color:var(--ic-green); margin-bottom:4px;">🗓️ KOMMENDE TRAININGSTAGE${ev ? ` • bis ${ev.short} ${formatGameDate(ev.date)}` : ''}</h3>
             ${upcoming.length === 0 ? '<p style="font-size:0.70rem;">Bis zum nächsten Spiel ist kein Trainingstag mehr.</p>' : `
             <table class="bmh-table train-table">
@@ -516,9 +516,9 @@ function buildTrainingPlanHtml() {
                 <tbody>${upcoming.map(d => `<tr><td>${formatGameDate(d.iso)}${d.daysTo === 1 ? ' <span class="train-tag">Vortag</span>' : ''}</td><td>${unitChip(d.am)}</td><td>${unitChip(d.pm)}</td></tr>`).join('')}</tbody>
             </table>`}
             ${t.mode === 'co' ? '<p style="font-size:0.60rem; color:#444; margin-top:4px;">Der Co-Trainer setzt nach dem Spiel auf Regeneration, am Vortag auf Taktik/Standards und dazwischen auf die größten Schwächen.</p>' : ''}
-        </div>
+        </div></section>
         ${t.mode === 'manual' ? `
-        <div class="bmh-box" style="padding:8px;">
+        <section class="fcm-layout-section" data-layout-section="week" data-layout-label="Wochenplan"><div class="bmh-box" style="padding:8px;">
             <h3 style="font-size:0.82rem; color:var(--ic-green); margin-bottom:4px;">✍️ WOCHENPLAN</h3>
             <div class="train-week-row train-week-head"><span class="train-wd"></span><span>VORMITTAG</span><span>NACHMITTAG</span></div>
             ${weekRows}
@@ -527,15 +527,15 @@ function buildTrainingPlanHtml() {
                 <button id="btn-train-copyco" type="button" class="bmh-btn small-btn" style="flex:1;">🧑‍🏫 VORSCHLAG CO-TRAINER</button>
             </div>
             <p style="font-size:0.58rem; color:#555; margin-top:4px;">Fällt ein Pflichtspiel auf einen Tag, entfällt das Training. Harte Einheiten am Vortag kosten Kraft fürs Spiel!</p>
-        </div>` : ''}
+        </div></section>` : ''}
         ${rep ? `
-        <div class="bmh-box" style="padding:8px;">
+        <section class="fcm-layout-section" data-layout-section="report" data-layout-label="Trainingsbericht" data-layout-fold data-layout-half><div class="bmh-box" style="padding:8px;">
             <h3 style="font-size:0.80rem; color:var(--ic-green); margin-bottom:4px;">📋 LETZTE TRAININGSTAGE (${formatGameDate(rep.from)} – ${formatGameDate(rep.to)})</h3>
             <p style="font-size:0.66rem; line-height:1.45;">
                 ${rep.vacation ? '🏖️ Sommerpause – kein Training, die Spieler haben sich vollständig erholt. Taktik, Pressing und Standards haben etwas nachgelassen.' : Object.keys(rep.units).map(k => `${TRAINING_UNITS[k].icon} ${TRAINING_UNITS[k].label} ×${rep.units[k]}`).join(' • ')}<br>
                 ${rep.skills && rep.skills.length ? `⭐ Neue Fähigkeiten: <strong>${rep.skills.join(' • ')}</strong><br>` : ''}🔋 Frische ${rep.fitBefore}% → <strong>${rep.fitAfter}%</strong> • 🧠 Taktik ${rep.team.tactics[0]}→<strong>${rep.team.tactics[1]}</strong> • ⚡ Pressing ${rep.team.pressing[0]}→<strong>${rep.team.pressing[1]}</strong> • 🎯 Standards ${rep.team.standards[0]}→<strong>${rep.team.standards[1]}</strong>
             </p>
-        </div>` : ''}`;
+        </div></section>` : ''}</div>`;
 }
 
 function buildTrainingPlayersHtml() {

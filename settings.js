@@ -344,12 +344,14 @@ function renderAdminView(viewport) {
             <p style="font-size:0.64rem; color:#444; margin-top:4px;">Stand: ${GAME_BUILD_DATE} • Spielstand-Format: v${GameState.meta.coreVersion || '-'} • Saison ${GameState.meta.season}</p>
         </div>
         ${buildAppearanceSettings()}
-        ${buildSettingsHtml()}
-        <div class="bmh-box fcm-app-entry">
+        ${ManagerLayout.settingsHtml()}
+        <div class="fcm-layout-grid" data-layout-region="administration">
+        <section class="fcm-layout-section" data-layout-section="settings" data-layout-label="Spieleinstellungen">${buildSettingsHtml()}</section>
+        <section class="fcm-layout-section" data-layout-section="offline" data-layout-label="App und Offline" data-layout-half><div class="bmh-box fcm-app-entry">
             <div><h3>App & Offline</h3><span data-fcm-mobile-summary>Installation und Offline-Status</span></div>
             <button type="button" class="bmh-btn" data-fcm-mobile-open>ÖFFNEN</button>
         </div>
-        <div class="bmh-box">
+        </section><section class="fcm-layout-section" data-layout-section="backup" data-layout-label="Speichern und Backup" data-layout-half><div class="bmh-box">
             <h3>💾 Speichern & Backup</h3>
             <p style="font-size:0.72rem; margin:6px 0;">
                 ✅ <strong>Autosave aktiv:</strong> nach jedem Spieltag, jeder Pausenwoche und jeder Aktion.<br>
@@ -360,16 +362,19 @@ function renderAdminView(viewport) {
             <p style="font-size:0.64rem; color:#a82424; margin-bottom:6px;">Löscht Safari die Website-Daten (Verlauf löschen, Speicher knapp oder 7 Tage nicht geöffnet), ist auch der Autosave weg. Sicher ist nur eine Backup-Datei in „Dateien“/iCloud.</p>
             <button id="btn-admin-backup" type="button" class="bmh-btn gold-btn" style="width:100%;">💾 JETZT BACKUP-DATEI ERSTELLEN</button>
         </div>
-        <div class="bmh-box">
+        </section><section class="fcm-layout-section" data-layout-section="data" data-layout-label="Datenbank" data-layout-half><div class="bmh-box">
             <h3>🗄️ Datenbank</h3>
             <p style="font-size:0.72rem; margin:6px 0;">Spielwelt: ${Array.isArray(GameState.meta.playableCountries) ? GameState.meta.playableCountries.map(c => COUNTRY_FLAGS[c] || c).join(' ') + ' spielbar, Rest im Hintergrund' : 'alle Länder spielbar'}<br>Datenbank: ${Object.keys(GameState.leagues).length} Ligen • ${Object.keys(GameState.clubs).length} Vereine • ${GameState.players.length} Spieler<br>Spielstand & Datenbank: <strong>${storeUsageKB()} KB</strong><br>Speicherort: ${storeModeLabel()}</p>
             <button id="btn-reset-db" type="button" class="bmh-btn danger" style="width:100%;">🗑️ ALLES LÖSCHEN (alle Spielstände & Länderpakete)</button>
+        </div>
+        </section>
         </div>
         <div class="bmh-box">
             <button id="btn-back-to-start" type="button" class="bmh-btn" style="width:100%;">🏠 ZUM STARTBILDSCHIRM / SPIELSTÄNDE / NEUES SPIEL</button>
         </div>
     `;
     bindAppearanceSettings(viewport);
+    ManagerLayout.bindSettings(viewport);
     bindSettings(() => renderAdminView(viewport));
     document.getElementById('btn-reset-db').addEventListener('click', resetGame);
     document.getElementById('btn-admin-backup').addEventListener('click', () => { exportCurrentBackup().then(() => renderAdminView(viewport)); });

@@ -149,7 +149,7 @@ function tacticSelect(options,value) {
 function buildTacticalPanel() {
     const tactic = GameState.tactics, plan = tacticalPlan(), xi = tacticalLineup();
     const expert = Boolean(UI.tacticsExpert), notes = tacticalAdvice(xi);
-    return `<section class="bmh-box tactical-panel">
+    return `<section class="fcm-layout-section" data-layout-section="philosophy" data-layout-label="Spielphilosophie und Empfehlungen"><div class="bmh-box tactical-panel">
         <div class="tactical-toolbar">
             <h3>Mannschaftstaktik</h3>
             <button type="button" class="bmh-btn" id="tactical-mode" aria-pressed="${expert}">${expert?'Einfacher Modus':'Expertenmodus'}</button>
@@ -162,7 +162,9 @@ function buildTacticalPanel() {
         <details ${expert?'open':''}><summary>Co-Trainer-Empfehlungen${notes.length ? ' ('+notes.length+')' : ''}</summary>
             ${notes.length ? '<ul>'+notes.map(note=>`<li>${escHtml(note)}</li>`).join('')+'</ul>' : '<p>Für die gewählten Einstellungen erkennt der Co-Trainer keinen unmittelbaren Konflikt.</p>'}
         </details>
-        ${expert ? `<details id="tactical-role-panel"><summary>Spielerrollen und Anweisungen</summary>
+        </div></section>
+        ${expert ? `<section class="fcm-layout-section" data-layout-section="roles" data-layout-label="Spieleranweisungen">
+          <div class="bmh-box tactical-panel"><details id="tactical-role-panel"><summary>Spielerrollen und Anweisungen</summary>
             <button type="button" class="bmh-btn" id="tactical-auto-roles">Rollen vom Co-Trainer vergeben lassen</button>
             <label class="tactical-delegate"><input type="checkbox" id="tactical-delegate-roles" ${getSetting('coRoles')?'checked':''}> Co-Trainer vergibt Rollen vor Pflichtspielen</label>
             <div class="tactical-grid">${xi.map(({player,position,slot,role})=>{
@@ -172,13 +174,14 @@ function buildTacticalPanel() {
                     <select class="bmh-select" data-tactical-role="${slot}">${tacticSelect(opts,role?.id || '')}</select></label>
                     ${role ? `<label>Anweisung<select class="bmh-select" data-tactical-duty="${slot}">${tacticSelect(TACTICAL_DUTIES,role.duty)}</select></label>` : ''}</div>`;
             }).join('')}</div>
-        </details>` : ''}
-        <details id="tactical-preset-panel"><summary>Taktikvorlagen</summary><div class="tactical-grid">
+        </details></div></section>` : ''}
+        <section class="fcm-layout-section" data-layout-section="presets" data-layout-label="Taktikvorlagen" data-layout-half>
+          <div class="bmh-box tactical-panel"><details id="tactical-preset-panel"><summary>Taktikvorlagen</summary><div class="tactical-grid">
             <label>Vorlage<select class="bmh-select" id="tactical-preset-slot">${tacticSelect(Object.assign({},TACTIC_PRESET_NAMES),String(UI.tacticPresetSlot || 0))}</select></label>
             <div class="tactical-toolbar"><button type="button" class="bmh-btn" id="tactical-save">Speichern</button>
             <button type="button" class="bmh-btn" id="tactical-load">Laden</button></div>
         </div></details>
-    </section>`;
+    </div></section>`;
 }
 
 function bindTacticalPanel(viewport, rerender) {

@@ -16,7 +16,8 @@ const FCMStore = {
     warned: false,
     persisted: null      // true/false/null (unbekannt)
 };
-const FCM_IDB_NAME = 'fcm27';
+const FCM_IDB_NAME = FCM_TEST_MODE ? 'fcm27-test-158' : 'fcm27';
+const fallbackKey = key => FCM_TEST_MODE ? 'fcm-test-158:'+key : key;
 const FCM_IDB_STORE = 'kv';
 const FCM_STORE_KEYS = ['fcm_savegame_v1', 'fcm_database_v1'];
 
@@ -67,7 +68,7 @@ function storeInit() {
                     } else {
                         // Migration: alter Spielstand aus localStorage übernehmen
                         let legacy = null;
-                        try { legacy = localStorage.getItem(key); } catch (e) { legacy = null; }
+                        try { legacy = localStorage.getItem(fallbackKey(key)); } catch (e) { legacy = null; }
                         if (legacy) {
                             const ok = await storeSet(key, legacy);
                             if (ok) safeInIdb.add(key);
@@ -76,7 +77,7 @@ function storeInit() {
                 }
                 // localStorage nur freigeben, wenn der Eintrag NACHWEISLICH in IndexedDB liegt
                 for (const key of safeInIdb) {
-                    try { localStorage.removeItem(key); } catch (e) { /* ignorieren */ }
+                    try { localStorage.removeItem(fallbackKey(key)); } catch (e) { /* ignorieren */ }
                 }
             } catch (e) {
                 console.error('IndexedDB-Fehler, nutze localStorage', e);
@@ -104,7 +105,7 @@ function requestPersistentStorage() {
 
 function storeGet(key) {
     if (FCMStore.mode === 'idb') return Object.prototype.hasOwnProperty.call(FCMStore.cache, key) ? FCMStore.cache[key] : null;
-    try { return localStorage.getItem(key); } catch (e) { return null; }
+    try { return localStorage.getItem(fallbackKey(key)); } catch (e) { return null; }
 }
 
 // Schreiben: im Cache sofort, in IndexedDB asynchron.
@@ -120,11 +121,11 @@ function storeSetMany(entries) {
     if (FCMStore.mode !== 'idb') {
         let backup;
         try {
-            backup = entries.map(([k]) => [k, localStorage.getItem(k)]);
-            entries.forEach(([k, v]) => v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v));
+            backup = entries.map(([k]) => [k, localStorage.getItem(fallbackKey(k))]);
+            entries.forEach(([k, v]) => v === null ? localStorage.removeItem(fallbackKey(k)) : localStorage.setItem(fallbackKey(k), v));
             return Promise.resolve(true);
         } catch (e) {
-            if (backup) backup.forEach(([k, v]) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (x) {} });
+            if (backup) backup.forEach(([k, v]) => { try { if (v === null) localStorage.removeItem(fallbackKey(k)); else localStorage.setItem(fallbackKey(k), v); } catch (x) {} });
             FCMStore.failed = true;
             return Promise.resolve(false);
         }
@@ -291,7 +292,7 @@ function deleteSlot(id) {
 async function migrateLegacySave() {
     let legacy = storeGet(LEGACY_SAVE_KEY);
     if (!legacy) {
-        try { legacy = localStorage.getItem(LEGACY_SAVE_KEY); } catch (e) { legacy = null; }
+        try { legacy = localStorage.getItem(fallbackKey(LEGACY_SAVE_KEY)); } catch (e) { legacy = null; }
     }
     if (!legacy) return true;
     if (getSlotIndex().length === 0) {
@@ -309,7 +310,7 @@ async function migrateLegacySave() {
         }
     }
     if (!(await storeRemove(LEGACY_SAVE_KEY))) return false;
-    try { localStorage.removeItem(LEGACY_SAVE_KEY); } catch (e) { /* ignorieren */ }
+    try { localStorage.removeItem(fallbackKey(LEGACY_SAVE_KEY)); } catch (e) { /* ignorieren */ }
     return true;
 }
 

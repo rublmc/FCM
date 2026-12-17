@@ -535,9 +535,9 @@ function buildRosterTabHtml(mySquad) {
 
     return `
         ${sellDialogHtml}
+        <div class="fcm-layout-grid" data-layout-region="roster">
 
-        <div class="bmh-box" style="padding: 6px;">
-            <div style="font-size:0.66rem; font-weight:bold; margin-bottom:4px; color:#333;">SORTIEREN NACH:</div>
+        <section class="fcm-layout-section" data-layout-section="sort" data-layout-label="Kader sortieren" data-layout-half><div class="bmh-box" style="padding: 6px;">            <div style="font-size:0.66rem; font-weight:bold; margin-bottom:4px; color:#333;">SORTIEREN NACH:</div>
             <div class="sort-bar">
                 <button class="sort-btn ${UI.rosterSortBy === 'pos' ? 'active' : ''}" data-sort="pos">POS${arrow('pos')}</button>
                 <button class="sort-btn ${UI.rosterSortBy === 'rating' ? 'active' : ''}" data-sort="rating">STÄRKE${arrow('rating')}</button>
@@ -546,6 +546,7 @@ function buildRosterTabHtml(mySquad) {
                 <button class="sort-btn ${UI.rosterSortBy === 'nat' ? 'active' : ''}" data-sort="nat">LAND${arrow('nat')}</button>
             </div>
 
+</div></section><section class="fcm-layout-section" data-layout-section="squad" data-layout-label="Kaderliste"><div class="bmh-box" style="padding:6px;">
             <div style="display:flex; gap:6px; margin-bottom:6px; font-size:0.64rem; flex-wrap:wrap;">
                 <span><span class="zone-badge xi">11</span> Startelf (${activeIds.size})</span>
                 <span><span class="zone-badge bench">BK</span> Bank (${benchIds.size})</span>
@@ -607,7 +608,7 @@ ${natFlagHtml(p, 11)} <strong title="${escAttr(p.name)}">${youthIcon}${getAbbrev
                 </tbody>
             </table>`}
         </div>
-    `;
+</section></div>    `;
 }
 
 function bindRosterTabEvents(viewport) {
@@ -805,9 +806,7 @@ function buildTransferMarketTabHtml() {
             ${talks.length || commits.length ? `<div class="bmh-box" style="padding:6px;"><h3 class="deals-h">🤝 LAUFENDE GESPRÄCHE</h3>
                 ${commits.map(x => `<div class="fixture-row" style="font-size:0.68rem;"><span style="flex:1;">✅ <strong>${escHtml(x.p.name)}</strong> hat zugesagt – Ablöse mit ${escHtml(getAnyClubName(x.p.clubId))} offen (${playerCommitLeftText(x.c)})</span><button type="button" class="mini-action-btn btn-club-bid" data-pid="${x.p.id}" style="width:auto; padding:2px 6px;">WEITER</button></div>`).join('')}
                 ${talks.map(a => `<div class="fixture-row" style="font-size:0.68rem;"><span style="flex:1;">📅 ${formatGameDate(a.iso)}: ${escHtml(a.title)}</span></div>`).join('')}</div>` : ''}
-            ${buildMyTransferListHtml()}
-            ${buildMyLoansHtml()}
-            ${buildPendingTransfersHtml()}
+            <div class="fcm-layout-grid" data-layout-region="deals"><section class="fcm-layout-section" data-layout-section="listed" data-layout-label="Transferliste" data-layout-fold data-layout-half>${buildMyTransferListHtml()}</section><section class="fcm-layout-section" data-layout-section="loans" data-layout-label="Leihen" data-layout-fold data-layout-half>${buildMyLoansHtml()}</section><section class="fcm-layout-section" data-layout-section="scheduled" data-layout-label="Vereinbarte Transfers" data-layout-fold>${buildPendingTransfersHtml()}</section></div>
             ${empty ? '<div class="bmh-box" style="font-size:0.72rem;">Gerade laufen keine eigenen Transfers. Spieler findest du unter 💰 TRANSFERMARKT.</div>' : ''}
             ${newsHtml}`;
     }
@@ -815,7 +814,7 @@ function buildTransferMarketTabHtml() {
         ${buildTransferWindowBannerHtml(true)}
         ${isTransferEmbargo() ? `<div class="locked-banner"><strong>🔴 TRANSFERSPERRE</strong><p style="font-size:0.68rem; margin-top:2px;">Kontostand ${formatMoneyShort(GameState.clubs[GameState.activeClubId].budget)} – nur ablösefreie Spieler möglich, bis der Kontostand wieder über ${formatMoneyShort(getFinanceStatus().lim.embargo)} liegt.</p></div>` : ''}
         ${negotiationHtml}
-        <div class="bmh-box" style="padding: 6px;">
+<div class="fcm-layout-grid" data-layout-region="market"><section class="fcm-layout-section" data-layout-section="search" data-layout-label="Spielersuche und Filter">        <div class="bmh-box" style="padding: 6px;">
             <div class="filter-bar">
                 <button class="filter-btn ${UI.marketPosFilter === 'ALL' && (UI.marketExactPos || 'ALL') === 'ALL' ? 'active' : ''}" data-posf="ALL">ALLE</button>
                 <button class="filter-btn ${UI.marketPosFilter === 'TW' ? 'active' : ''}" data-posf="TW">TW</button>
@@ -832,10 +831,10 @@ function buildTransferMarketTabHtml() {
             </div>
 
 <p style="font-size:0.64rem; color:#444; margin-bottom:4px;">Auf dem Transfermarkt stehen <strong>vereinslose</strong> Spieler und Spieler, die ihre Vereine <strong>zum Verkauf anbieten</strong> (📋). Mit der <strong>Namenssuche</strong> oder „Alle Spieler“ findest du jeden Spieler – auch nicht gelistete kannst du anfragen (der Verein verhandelt dann härter). Ist das Fenster zu, gibt es bei Einigung einen Vorvertrag. 👆 Tippe auf einen Spieler für die Spielerkarte.</p>
-            ${UI.viewedPlayerId && GameState.players.some(p => p.id === UI.viewedPlayerId) ? buildOtherPlayerCardHtml(GameState.players.find(p => p.id === UI.viewedPlayerId)) : ''}
+</div></section><section class="fcm-layout-section" data-layout-section="results" data-layout-label="Spieler und Ergebnisse"><div class="bmh-box" style="padding:6px;">            ${UI.viewedPlayerId && GameState.players.some(p => p.id === UI.viewedPlayerId) ? buildOtherPlayerCardHtml(GameState.players.find(p => p.id === UI.viewedPlayerId)) : ''}
             <div id="market-results">${buildMarketResultsHtml()}</div>
         </div>
-    `;
+</section></div>    `;
 }
 
 // Ergebnisliste binden (beim ersten Aufbau und nach jeder Sucheingabe – ohne das Suchfeld neu zu zeichnen)
@@ -954,7 +953,7 @@ function buildYouthCampTabHtml() {
     const youths = GameState.youthAcademy.players || [];
 
     return `
-        <div class="bmh-box" style="padding: 8px;">
+<div class="fcm-layout-grid" data-layout-region="youth"><section class="fcm-layout-section" data-layout-section="intake" data-layout-label="Akademie und Talentsichtung" data-layout-half>        <div class="bmh-box" style="padding: 8px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px;">
                 <div>
                     <h3 style="font-size:0.84rem; color:var(--ic-green);">🌱 NACHWUCHSAKADEMIE</h3>
@@ -965,8 +964,8 @@ function buildYouthCampTabHtml() {
                 </button>
             </div>
 
-            ${buildYouthLeagueHtml()}
-            <p style="font-size:0.72rem;">U19-Kader ${youths.length}/${YOUTH_TEAM_MAX} · Bis zu zwei zusätzliche Talente pro bezahlter Sichtung.</p>
+</div></section><section class="fcm-layout-section" data-layout-section="league" data-layout-label="Jugendliga" data-layout-fold data-layout-half>            ${buildYouthLeagueHtml()}
+</section><section class="fcm-layout-section" data-layout-section="team" data-layout-label="Jugendkader"><div class="bmh-box" style="padding:8px;">            <p style="font-size:0.72rem;">U19-Kader ${youths.length}/${YOUTH_TEAM_MAX} · Bis zu zwei zusätzliche Talente pro bezahlter Sichtung.</p>
             ${activeNegotiation && activeNegotiation.kind === 'youth' ? buildYouthNegotiationHtml() : (UI.youthCardId ? buildYouthCardHtml(youths.find(y => y.id === UI.youthCardId)) : '')}
             ${youths.length === 0 ? '<p style="font-size:0.76rem;">Aktuell sind alle Jugendspieler hochgezogen. Starte eine neue Scouting-Runde!</p>' : `
             <table class="bmh-table">
@@ -997,7 +996,7 @@ function buildYouthCampTabHtml() {
                 </tbody>
             </table>`}
         </div>
-    `;
+</section></div>    `;
 }
 
 function bindYouthCampEvents(viewport) {

@@ -290,6 +290,7 @@ function renderStatisticsView(viewport) {
     const seasons = Object.keys(stats.seasons).sort();
     const tabs = [['alltime','Ewige Tabellen'],['seasons','Saisonarchiv'],['clubs','Vereinsrekorde'],['compare','Spielervergleich'],['career','Trainerarchiv'],['intl','International'],['tactics','Taktikbilanz']];
     let body;
+    let filters = '';
     if (f.tab === 'intl') body = buildInternationalStatistics(f);
     else if (f.tab === 'tactics') body = buildTacticalStatistics(stats.tactical);
     else if (f.tab === 'compare') body = buildStatisticsCompare(f);
@@ -304,15 +305,15 @@ function renderStatisticsView(viewport) {
     }
     else {
         const club = f.tab === 'clubs';
-        body = `<div class="statistics-fields">${statisticsSelect('country','Land',[['','Alle Länder'],...countries.map(c=>[c,COUNTRY_LABELS[c] || c])],f.country)}
-            ${club ? '' : statisticsSelect('league','Liga',options.map(l=>[l.id,l.name]),league?.id)}</div>
-            ${club ? buildStatisticsClub(f) : buildStatisticsLeague(f,seasons,league)}`;
+        filters = `<div class="statistics-fields">${statisticsSelect('country','Land',[['','Alle Länder'],...countries.map(c=>[c,COUNTRY_LABELS[c] || c])],f.country)}
+            ${club ? '' : statisticsSelect('league','Liga',options.map(l=>[l.id,l.name]),league?.id)}</div>`;
+        body = club ? buildStatisticsClub(f) : buildStatisticsLeague(f,seasons,league);
     }
     viewport.innerHTML = `<section class="statistics-center"><h2 class="section-title">STATISTIKZENTRUM</h2>
         <nav class="statistics-fields" aria-label="Statistikbereiche">${tabs.map(([key,label]) =>
         `<button class="bmh-btn small-btn ${f.tab===key?'primary':''}" aria-pressed="${f.tab===key}" data-stat-tab="${key}">${label}</button>`).join('')}</nav>
         ${['alltime','seasons','clubs'].includes(f.tab) ? '<p>Nur gespeicherte Ergebnisse. Fehlende frühere Saisons oder Werte erscheinen als Lücke.</p>' : ''}
-        ${body}</section>`;
+        <div class="fcm-layout-grid" data-layout-region="statistics"><section class="fcm-layout-section" data-layout-section="filters" data-layout-label="Statistikauswahl" data-layout-fold data-layout-half>${filters}</section><section class="fcm-layout-section" data-layout-section="results" data-layout-label="Statistikauswertung">${body}</section></div></section>`;
     viewport.querySelectorAll('[data-stat-tab]').forEach(button=>button.addEventListener('click',()=>{
         f.tab=button.dataset.statTab;
         renderStatisticsView(viewport);

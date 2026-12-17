@@ -185,7 +185,7 @@ function updateNavigationControls() {
     }
 }
 
-const SUBMENU_STORAGE = 'fcm_navigation_tabs';
+const SUBMENU_STORAGE = FCM_TEST_MODE ? 'fcm_test_158_navigation_tabs' : 'fcm_navigation_tabs';
 const SUBMENU_CHOICES = {
     squadSubTab:['roster','market','deals','scout','youth'],
     leagueSubTab:['table','fixtures','scorers'],
@@ -232,9 +232,12 @@ function buildAppearanceSettings() {
         <h3>Schnellzugriffe</h3>
         <p>Menü und Büro sind fest. Die drei übrigen Plätze kannst du wählen.</p>
         <div class="shortcut-settings">${getNavShortcuts().map((id,i)=>
-            `<label>Platz ${i+3}<select class="bmh-select" data-shortcut-position="${i}">
+            `<div><label>Platz ${i+3}<select class="bmh-select" data-shortcut-position="${i}">
                 ${NAV_CUSTOM.map(option=>`<option value="${option}"${option===id?' selected':''}>${NAV_ITEMS[option][0]}</option>`).join('')}
-            </select></label>`).join('')}
+            </select></label><div class="fcm-shortcut-order">
+                <button type="button" class="bmh-btn" data-shortcut-move="${i}:-1" aria-label="Schnellzugriff ${i+3} nach links" ${i===0?'disabled':''}>←</button>
+                <button type="button" class="bmh-btn" data-shortcut-move="${i}:1" aria-label="Schnellzugriff ${i+3} nach rechts" ${i===2?'disabled':''}>→</button>
+            </div></div>`).join('')}
         </div>
         <button type="button" class="bmh-btn small-btn" id="btn-shortcuts-reset">Standard wiederherstellen</button>
     </section>`;
@@ -267,6 +270,14 @@ function bindAppearanceSettings(viewport) {
         if (previous>=0) shortcuts[previous]=shortcuts[index];
         shortcuts[index]=select.value;
         applyShortcuts(shortcuts,`[data-shortcut-position="${index}"]`);
+    }));
+    viewport.querySelectorAll('[data-shortcut-move]').forEach(button=>button.addEventListener('click',()=>{
+        const [index,direction]=button.dataset.shortcutMove.split(':').map(Number);
+        const next=getNavShortcuts();
+        const target=index+direction;
+        if (target<0 || target>=next.length) return;
+        [next[index],next[target]]=[next[target],next[index]];
+        applyShortcuts(next,`[data-shortcut-position="${target}"]`);
     }));
     viewport.querySelector('#btn-shortcuts-reset')?.addEventListener('click',()=>applyShortcuts(NAV_DEFAULT,'#btn-shortcuts-reset'));
 }

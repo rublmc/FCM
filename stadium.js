@@ -203,7 +203,7 @@ function renderStadiumView(viewport) {
     const upgrades = STADIUM_UPGRADES.map(up => ({ up, offer: getUpgradeOffer(club, up) }));
     viewport.innerHTML = `
         <h2 class="section-title">🏟️ ${escHtml(getStadiumDisplayName(club).toUpperCase())}</h2>${GameState.sponsors.naming ? `<p style="font-size:0.62rem; color:#444; margin:-4px 0 6px 0;">Traditionsname: ${escHtml(st.name)} • Namenssponsor ${escHtml(GameState.sponsors.naming.name)} bis ${GameState.sponsors.naming.untilYear}</p>` : ''}
-        <button id="btn-view-stadium" type="button" class="bmh-btn primary" style="width:100%; margin-bottom:8px; padding:10px;">🏟️ STADION ANSEHEN</button>
+<div class="fcm-layout-grid" data-layout-region="stadium"><section class="fcm-layout-section" data-layout-section="stadium" data-layout-label="Stadion und Kapazität">        <button id="btn-view-stadium" type="button" class="bmh-btn primary" style="width:100%; margin-bottom:8px; padding:10px;">🏟️ STADION ANSEHEN</button>
         <div class="kpi-grid">
             <div class="kpi-card">
                 <span class="kpi-label">GESAMTKAPAZITÄT</span>
@@ -230,7 +230,7 @@ function renderStadiumView(viewport) {
                 <span class="kpi-value">${formatMoneyShort(getStadiumUpkeep(club))}</span>
             </div>
         </div>
-        <div class="bmh-box">
+</section><section class="fcm-layout-section" data-layout-section="tickets" data-layout-label="Eintrittspreise und Prognose" data-layout-fold data-layout-half>        <div class="bmh-box">
             <h3 style="font-size:0.84rem; margin-bottom:4px;">🎟️ EINTRITTSPREIS & ZUSCHAUER-PROGNOSE</h3>
             <div class="price-control-row">
                 <button id="btn-price-down" class="bmh-btn small-btn">- 2 €</button>
@@ -252,7 +252,7 @@ function renderStadiumView(viewport) {
                 <p style="margin-top:2px;">Fan-Stimmung: <strong>${getFanMoodInfo().icon} ${Math.round(getFanMood())}%</strong> • Fairer Preis ca. ${getIdealTicketPrice(club)} € ${st.ticketPrice > getIdealTicketPrice(club) + 1 ? '<span style="color:#a82424;">(zu teuer – Fans werden nach jedem Heimspiel unzufriedener)</span>' : (st.ticketPrice < getIdealTicketPrice(club) - 1 ? '<span style="color:var(--ic-green);">(günstig – Fans freuen sich)</span>' : '')}</p>
             </div>
         </div>
-        ${projectHtml}
+</section><section class="fcm-layout-section" data-layout-section="construction" data-layout-label="Bauprojekt und Ausbau" data-layout-half>        ${projectHtml}
         <div class="bmh-box">
             <h3 style="font-size:0.84rem; margin-bottom:2px;">🏗️ STADION-AUSBAU</h3>
             <p style="font-size:0.62rem; color:#444; margin-bottom:6px;">Bauzeit in Tagen – Einweihung nach dem genannten Datum. Pro Verein ist eine Obergrenze von ${maxCap.toLocaleString('de-DE')} Plätzen genehmigt.</p>
@@ -273,7 +273,7 @@ function renderStadiumView(viewport) {
                     </button>
                 </div>
             `}).join('')}
-        </div>
+        </div></section></div>
     `;
     const setTicketPrice = (newPrice) => {
         st.ticketPrice = Math.max(10, Math.min(70, newPrice));

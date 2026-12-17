@@ -1,0 +1,69 @@
+.fcm-test-banner { display: none; }
+html[data-fcm-test] .fcm-test-banner {
+    display: block; flex: 0 0 auto; padding: .3rem .6rem; padding-top: max(.3rem,env(safe-area-inset-top));
+    text-align: center; font: 700 .8rem/1.35 system-ui,sans-serif;
+    background: #ffe294; color: #281c08;
+}
+html[data-fcm-test] #app-container .bmh-header { padding-top: 6px; }
+
+.fcm-layout-grid { display: grid; align-items: start; gap: .45rem; grid-template-columns: minmax(0,1fr); min-width: 0; }
+.fcm-layout-section, .fcm-layout-content, .fcm-menu-tile { min-width: 0; }
+.fcm-layout-section[data-layout-empty] { display: none; }
+.fcm-layout-section > .fcm-layout-content > :last-child { margin-bottom: 0; }
+.fcm-menu-tile { display: grid; }
+html .fcm-menu-tile .menu-tile { width: 100%; }
+.fcm-layout-toolbar { display: flex; flex-wrap: wrap; gap: .4rem; margin-block: .4rem; align-items: center; }
+.fcm-layout-toolbar > .fcm-layout-control:first-child { margin-inline-end: auto; }
+.fcm-layout-control { min-height: 44px; min-width: 44px; }
+.fcm-layout-fold {
+    display: block; text-align: start; width: 100%; margin-bottom: .2rem;
+    color: var(--ui-ink); background: var(--ui-surface); border: 1px solid var(--ui-line);
+}
+.fcm-layout-editing-toolbar {
+    position: sticky; top: 0; z-index: 20; padding: .25rem;
+    background: var(--panel-bg); border-bottom: 1px solid var(--ui-line);
+}
+.fcm-layout-announcement { color: var(--ui-ink); font-size: .82rem; width: 100%; }
+.fcm-layout-handlebar {
+    display: grid; grid-template-columns: 44px minmax(0,1fr) 44px 44px; align-items: center; gap: .25rem;
+    padding: .18rem; border: 1px solid var(--ui-line); color: var(--ui-ink); background: var(--ui-surface);
+}
+.fcm-layout-handlebar [data-layout-command="drag"] { touch-action: none; cursor: grab; }
+.fcm-layout-handlebar [data-layout-command="drag"]:active { cursor: grabbing; }
+.fcm-layout-editing .fcm-layout-content[inert] { opacity: .76; }
+.fcm-layout-editing > .fcm-layout-section[data-layout-empty] { display: block; }
+.fcm-layout-editing .menu-grid { grid-template-columns: minmax(0,1fr) !important; }
+.fcm-layout-editing .fcm-menu-tile { grid-template-columns: minmax(0,1fr); }
+.fcm-layout-dragging { opacity: .64; }
+.fcm-layout-drop-before { box-shadow: inset 0 4px var(--ui-focus); outline: 2px solid var(--ui-focus); }
+.fcm-layout-drop-after { box-shadow: inset 0 -4px var(--ui-focus); outline: 2px solid var(--ui-focus); }
+.fcm-layout-settings { padding: .65rem; }
+.fcm-layout-settings label { display: grid; gap: .2rem; margin-top: .5rem; }
+.fcm-layout-settings-actions, .fcm-shortcut-order { display: flex; flex-wrap: wrap; gap: .35rem; }
+.fcm-layout-settings :is(select,button), .fcm-shortcut-order button { min-height: 44px; }
+.fcm-shortcut-order button { min-width: 44px; }
+@media (min-width: 780px) and (min-height: 500px) {
+    .fcm-layout-grid:not(.fcm-layout-editing):not([data-layout-region="menu"]) {
+        grid-template-columns: repeat(2,minmax(0,1fr));
+    }
+    .fcm-layout-section:not([data-layout-half]) { grid-column: 1 / -1; }
+}
+html #app-container :is(.sub-tab-bar .sub-tab-btn,.sort-bar .sort-btn,.filter-bar .filter-btn,
+    .statistics-fields [data-stat-tab],.office-tabs .office-tab) {
+    font-size: clamp(.65rem,2.1vw,.72rem);
+    line-height: 1.18; letter-spacing: normal;
+    min-height: 44px;
+}
+html #app-container .office-tabs .office-tab { font-size: clamp(.66rem,2.46vw,.79rem); }
+html[data-theme="win31"] #app-container :is(.sort-bar .sort-btn,.filter-bar .filter-btn) { font-size: .65rem; }
+html[data-theme="modern-dark"] #app-container :is(.sub-tab-bar .sub-tab-btn,.sort-bar .sort-btn,.filter-bar .filter-btn,
+    .statistics-fields [data-stat-tab]) { font-size: .875rem; }
+html[data-layout-density="compact"] #app-container :is(.bmh-box,.kpi-card,.office-section) {
+    padding-block: .34rem;
+    margin-block-end: .3rem;
+}
+html[data-layout-density="compact"] #app-container :is(.bmh-table td,.bmh-table th,.fixture-row) {
+    padding-block: .24rem;
+}
+html[data-layout-density="compact"] :is(.manager-menu,.fcm-layout-grid,.tactical-grid,.office-events) { gap: .28rem; }
+html[data-layout-density="compact"] #app-container .manager-menu .menu-tile { min-height: 60px; padding-block: .38rem; }

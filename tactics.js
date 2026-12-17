@@ -573,8 +573,10 @@ function renderTacticsView(viewport) {
     viewport.innerHTML = `
         <h2 class="section-title">📋 AUFSTELLUNG & TAKTIK (Ø ${teamStrength})</h2>
         ${lineupWarningHtml}
+        ${unavailableHtml}
+        <div class="fcm-layout-grid" data-layout-region="tactics">
 
-        <div class="bmh-box" style="padding:8px;">
+<section class="fcm-layout-section" data-layout-section="formation" data-layout-label="Formation" data-layout-half>        <div class="bmh-box" style="padding:8px;">
             <div style="display:flex; gap:6px; align-items:center; margin-bottom:6px;">
                 <select id="tactic-formation" class="bmh-select" style="margin-bottom:0; flex:1;">
                     ${formationOptions}
@@ -586,7 +588,8 @@ function renderTacticsView(viewport) {
                 ${GameState.tactics.formation === 'custom' ? `<button id="btn-reset-formation" type="button" class="bmh-btn small-btn" style="flex:1;">↩ ZURÜCK ZU ${GameState.tactics.lastStandardFormation || '4-4-2'}</button>` : ''}
             </div>
 
-            <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:6px;">
+</div></section><section class="fcm-layout-section" data-layout-section="approach" data-layout-label="Ausrichtung und Einsatz" data-layout-half><div class="bmh-box" style="padding:8px;">
+            <div style="display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:6px;">
                 <div>
                     <label style="font-size:0.65rem; font-weight:bold; display:block; margin-bottom:2px;">AUSRICHTUNG</label>
                     <select id="tactic-mentality" class="bmh-select" style="margin-bottom:0; font-size:0.72rem; padding:4px;">
@@ -605,17 +608,20 @@ function renderTacticsView(viewport) {
                         <option value="hard" ${GameState.tactics.aggression === 'hard' ? 'selected' : ''}>Hart (+3%)</option>
                     </select>
                 </div>
+            </div>
+        </div></section>
+        <section class="fcm-layout-section" data-layout-section="pressing" data-layout-label="Pressing" data-layout-half>
+          <div class="bmh-box" style="padding:8px;">
                 <div>
                     <label style="font-size:0.65rem; font-weight:bold; display:block; margin-bottom:2px;">PRESSING</label>
                     <select id="tactic-pressing" class="bmh-select" style="margin-bottom:0; font-size:0.72rem; padding:4px;">${Object.keys(PRESSING_LEVELS).map(k => `<option value="${k}" ${getPressing() === k ? 'selected' : ''}>${PRESSING_LEVELS[k].icon} ${PRESSING_LEVELS[k].label}</option>`).join('')}</select>
                 </div>
-            </div>
             <p style="font-size:0.6rem; color:#444; margin-top:4px;">${PRESSING_LEVELS[getPressing()].icon} ${PRESSING_LEVELS[getPressing()].desc}. Pressing-Training: ${Math.round(getTrainingTeam().pressing)} %.</p>
         </div>
 
+</section>
         ${buildTacticalPanel()}
-        ${swapBannerHtml}
-        ${unavailableHtml}
+        <section class="fcm-layout-section" data-layout-section="lineup" data-layout-label="Spielfeld, Ersatzbank und Tribüne">${swapBannerHtml}
         ${UI.tacticsEditMode ? `
             <div class="swap-banner">
                 <span>✏️ <strong>FORMATIONS-EDITOR:</strong> Ziehe die Positionen auf dem Feld an die gewünschte Stelle. Die Rolle (z. B. IV, DM, ST) passt sich automatisch an. Der Torwart bleibt fix.</span>
@@ -657,15 +663,15 @@ function renderTacticsView(viewport) {
             ${standsHtml}
         </div>
 
-        <details id="tactics-standards" class="bmh-box" style="padding:8px;">
+        </section><section class="fcm-layout-section" data-layout-section="standards" data-layout-label="Standardsituationen" data-layout-half><details id="tactics-standards" class="bmh-box" style="padding:8px;">
             <summary style="cursor:pointer; padding:8px 0; font-weight:bold;">STANDARDSITUATIONEN</summary>
             ${buildSetPiecesHtml()}
         </details>
-        <details id="tactics-captain" class="bmh-box" style="padding:8px;">
+        </section><section class="fcm-layout-section" data-layout-section="captain" data-layout-label="Kapitän" data-layout-half><details id="tactics-captain" class="bmh-box" style="padding:8px;">
             <summary style="cursor:pointer; padding:8px 0; font-weight:bold;">KAPITÄN</summary>
             ${buildCaptainBoxHtml()}
         </details>
-        ${buildChemistryBoxHtml()}
+        </section><section class="fcm-layout-section" data-layout-section="chemistry" data-layout-label="Eingespieltheit" data-layout-fold data-layout-half>${buildChemistryBoxHtml()}</section></div>
     `;
 
     expandedTactics.forEach(id => { const panel = viewport.querySelector("#" + id); if (panel) panel.open = true; });
