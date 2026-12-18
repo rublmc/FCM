@@ -335,14 +335,20 @@ function bindSettings(rerender) {
 // ==========================================
 function renderAdminView(viewport) {
     viewport.innerHTML = `
-        <h2 class="section-title">⚙️ EINSTELLUNGEN & ADMIN</h2>
+        <h2 class="section-title">Einstellungen</h2>
         <div class="bmh-box version-box">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                <span><strong>🎮 FC MANAGER 27</strong><br><span style="font-size:0.66rem; color:#444;">Spielversion</span></span>
+                <span><strong>FC MANAGER 27</strong><br>Fresh Edition</span>
                 <span class="version-pill">v${GAME_VERSION}</span>
             </div>
             <p style="font-size:0.64rem; color:#444; margin-top:4px;">Stand: ${GAME_BUILD_DATE} • Spielstand-Format: v${GameState.meta.coreVersion || '-'} • Saison ${GameState.meta.season}</p>
         </div>
+        <section class="bmh-box fresh-preferences"><h3>Darstellung</h3>
+            <label for="fresh-color-mode">Farbmodus</label>
+            <select id="fresh-color-mode" class="bmh-select">
+                <option value="light">Hell</option><option value="dark">Dunkel</option>
+            </select>
+        </section>
         ${buildAppearanceSettings()}
         ${ManagerLayout.settingsHtml()}
         <div class="fcm-layout-grid" data-layout-region="administration">
@@ -373,6 +379,9 @@ function renderAdminView(viewport) {
             <button id="btn-back-to-start" type="button" class="bmh-btn" style="width:100%;">🏠 ZUM STARTBILDSCHIRM / SPIELSTÄNDE / NEUES SPIEL</button>
         </div>
     `;
+    const mode=viewport.querySelector('#fresh-color-mode');
+    mode.value=document.documentElement.dataset.colorMode;
+    mode.addEventListener('change',()=>setFreshMode(mode.value));
     bindAppearanceSettings(viewport);
     ManagerLayout.bindSettings(viewport);
     bindSettings(() => renderAdminView(viewport));

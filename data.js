@@ -2,8 +2,8 @@
 // FC MANAGER 27 - MODUL: DATA & KONSTANTEN
 // ==========================================
 window.FCM_APP_STARTED = true;
-const GAME_VERSION = "1.59.0";
-const ASSET_VERSION = "62.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
+const GAME_VERSION = "2.0.0";
+const ASSET_VERSION = "63.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
 const GAME_BUILD_DATE = "17.12.2026";
 
 const FORMATIONS = {

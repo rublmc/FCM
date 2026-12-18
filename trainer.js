@@ -366,7 +366,7 @@ function renderTrainerView(viewport) {
     else if (UI.trainerSubTab === 'world') body = buildCareerWorldHtml();
     else body = buildCareerHtml();
     viewport.innerHTML = `
-        <h2 class="section-title">🎓 TRAINER • ${GameState.meta.managerName || ''}</h2>
+        <h2 class="section-title">Trainerkarriere <span>${escHtml(GameState.meta.managerName || '')}</span></h2>
         <div class="sub-tab-bar">
             <button type="button" class="sub-tab-btn ${UI.trainerSubTab === 'career' ? 'active' : ''}" data-trtab="career">🧭 KARRIERE</button>
             <button type="button" class="sub-tab-btn ${UI.trainerSubTab === 'titles' ? 'active' : ''}" data-trtab="titles">🏆 ERFOLGE</button>

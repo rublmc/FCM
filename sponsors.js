@@ -530,11 +530,11 @@ function renderSponsorsView(viewport) {
         renderSlotSection('naming', '🏟️ STADIONNAME', 'HS', GameState.sponsors.naming, GameState.sponsors.offersNaming || [])
     ].join('');
     viewport.innerHTML = `
-        <h2 class="section-title">💼 SPONSOREN & WERBEPARTNER</h2>
+        <h2 class="section-title">Sponsoren</h2>
         ${windowBannerHtml}
         ${negotiationHtml}
-        ${activeRows.length ? `<div class="bmh-box" style="padding:6px;"><h3 style="font-size:0.80rem; color:var(--ic-green); margin-bottom:4px;">✅ LAUFENDE VERTRÄGE</h3>${activeRows.join('')}</div>` : ''}
-        ${slotHtml}
+        ${activeRows.length ? `<div class="bmh-box" style="padding:6px;"><h3 style="font-size:0.80rem; color:var(--ic-green); margin-bottom:4px;">Aktive Verträge</h3>${activeRows.join('')}</div>` : ''}
+        <section class="fresh-sponsor-offers" aria-label="Sponsorenangebote">${slotHtml}</section>
         <div class="bmh-box" style="padding:6px; font-size:0.66rem;">📅 Persönlicher Termin mit den Sponsoren (Angebote +6 %): <button type="button" class="sort-btn btn-open-agenda" data-grp="talks">TERMIN PLANEN</button></div>
         ${(isPreseason && (!mainDeal || !boardsDeal || !GameState.sponsors.kit || !GameState.sponsors.naming)) ? `
             <div class="bmh-box">

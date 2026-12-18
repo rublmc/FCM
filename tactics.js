@@ -571,12 +571,55 @@ function renderTacticsView(viewport) {
 
     const expandedTactics = ["tactics-standards", "tactics-captain"].filter(id => viewport.querySelector("#" + id)?.open);
     viewport.innerHTML = `
-        <h2 class="section-title">📋 AUFSTELLUNG & TAKTIK (Ø ${teamStrength})</h2>
+        <h2 class="section-title">Aufstellung und Taktik <span>Ø ${teamStrength}</span></h2>
         ${lineupWarningHtml}
         ${unavailableHtml}
         <div class="fcm-layout-grid" data-layout-region="tactics">
 
-<section class="fcm-layout-section" data-layout-section="formation" data-layout-label="Formation" data-layout-half>        <div class="bmh-box" style="padding:8px;">
+        <section class="fcm-layout-section" data-layout-section="lineup" data-layout-label="Spielfeld, Ersatzbank und Tribüne">${swapBannerHtml}
+        ${UI.tacticsEditMode ? `
+            <div class="swap-banner">
+                <span>✏️ <strong>FORMATIONS-EDITOR:</strong> Ziehe die Positionen auf dem Feld an die gewünschte Stelle. Die Rolle (z. B. IV, DM, ST) passt sich automatisch an. Der Torwart bleibt fix.</span>
+            </div>
+        ` : ''}
+        <div class="squad-zone-header">
+            <span><span class="zone-badge xi">STARTELF</span> (${lineupSet.size}/11) ${GameState.tactics.formation === 'custom' ? '• ✏️ ' + describeCustomFormation() : ''}</span>
+            <span style="font-size:0.68rem; color:#333;">${UI.tacticsEditMode ? 'Positionen verschieben' : 'Tippen oder Ziehen zum Wechseln'}</span>
+        </div>
+        <p class="form-legend"><span class="form-up">▲</span> in Form &nbsp; <span class="form-flat">►</span> normal &nbsp; <span class="form-down">▼</span> Formtief – die Form ändert sich nach jedem Spiel</p>
+
+        ${UI.tacticsExpert ? `<p class="tactical-pitch-legend">Gestrichelt: Defensivlinie · Schattiert: Pressingzone · Seitenlinien: Angriffsbreite</p>
+            <label class="tactical-delegate"><input type="checkbox" id="tactical-arrows" ${UI.tacticalArrows?'checked':''}> Rollenanweisungen auf dem Feld anzeigen</label>` : ''}
+        <div class="pitch-board ${UI.tacticsEditMode ? 'edit-mode' : ''}">
+            ${UI.tacticsExpert ? `<div aria-hidden="true" class="tactical-pitch-layer line-${escAttr(plan.line)} press-${getPressing()} width-${escAttr(plan.width)}"><i></i><b></b><span></span></div>` : ''}
+            <div class="pitch-halfline"></div>
+            <div class="pitch-circle"></div>
+            <div class="pitch-box-top"></div>
+            <div class="pitch-box-bottom"></div>
+            ${pitchNodesHtml}
+        </div>
+
+        <div class="bmh-box" style="padding:8px;">
+            <div class="squad-zone-header">
+                <span><span class="zone-badge bench">ERSATZBANK</span> (${benchSet.size}/${MAX_BENCH_SIZE})</span>
+                <span style="font-size:0.66rem; color:#444;">Spieltags-Kader</span>
+            </div>
+            <div class="bench-grid">
+                ${benchSlotsHtml}
+            </div>
+        </div>
+
+
+        <div class="bmh-box" style="padding:8px;">
+            <div class="squad-zone-header">
+                <span><span class="zone-badge stands">TRIBÜNE</span> (${standsPlayers.length})</span>
+                <span style="font-size:0.66rem; color:#444;">Nicht nominiert</span>
+            </div>
+            ${standsHtml}
+        </div>
+
+        </section>
+        <section class="fcm-layout-section" data-layout-section="formation" data-layout-label="Formation" data-layout-half>        <div class="bmh-box" style="padding:8px;">
             <div style="display:flex; gap:6px; align-items:center; margin-bottom:6px;">
                 <select id="tactic-formation" class="bmh-select" style="margin-bottom:0; flex:1;">
                     ${formationOptions}
@@ -621,49 +664,7 @@ function renderTacticsView(viewport) {
 
 </section>
         ${buildTacticalPanel()}
-        <section class="fcm-layout-section" data-layout-section="lineup" data-layout-label="Spielfeld, Ersatzbank und Tribüne">${swapBannerHtml}
-        ${UI.tacticsEditMode ? `
-            <div class="swap-banner">
-                <span>✏️ <strong>FORMATIONS-EDITOR:</strong> Ziehe die Positionen auf dem Feld an die gewünschte Stelle. Die Rolle (z. B. IV, DM, ST) passt sich automatisch an. Der Torwart bleibt fix.</span>
-            </div>
-        ` : ''}
-        <div class="squad-zone-header">
-            <span><span class="zone-badge xi">STARTELF</span> (${lineupSet.size}/11) ${GameState.tactics.formation === 'custom' ? '• ✏️ ' + describeCustomFormation() : ''}</span>
-            <span style="font-size:0.68rem; color:#333;">${UI.tacticsEditMode ? 'Positionen verschieben' : 'Tippen oder Ziehen zum Wechseln'}</span>
-        </div>
-        <p class="form-legend"><span class="form-up">▲</span> in Form &nbsp; <span class="form-flat">►</span> normal &nbsp; <span class="form-down">▼</span> Formtief – die Form ändert sich nach jedem Spiel</p>
-
-        ${UI.tacticsExpert ? `<p class="tactical-pitch-legend">Gestrichelt: Defensivlinie · Schattiert: Pressingzone · Seitenlinien: Angriffsbreite</p>
-            <label class="tactical-delegate"><input type="checkbox" id="tactical-arrows" ${UI.tacticalArrows?'checked':''}> Rollenanweisungen auf dem Feld anzeigen</label>` : ''}
-        <div class="pitch-board ${UI.tacticsEditMode ? 'edit-mode' : ''}">
-            ${UI.tacticsExpert ? `<div aria-hidden="true" class="tactical-pitch-layer line-${escAttr(plan.line)} press-${getPressing()} width-${escAttr(plan.width)}"><i></i><b></b><span></span></div>` : ''}
-            <div class="pitch-halfline"></div>
-            <div class="pitch-circle"></div>
-            <div class="pitch-box-top"></div>
-            <div class="pitch-box-bottom"></div>
-            ${pitchNodesHtml}
-        </div>
-
-        <div class="bmh-box" style="padding:8px;">
-            <div class="squad-zone-header">
-                <span><span class="zone-badge bench">ERSATZBANK</span> (${benchSet.size}/${MAX_BENCH_SIZE})</span>
-                <span style="font-size:0.66rem; color:#444;">Spieltags-Kader</span>
-            </div>
-            <div class="bench-grid">
-                ${benchSlotsHtml}
-            </div>
-        </div>
-
-
-        <div class="bmh-box" style="padding:8px;">
-            <div class="squad-zone-header">
-                <span><span class="zone-badge stands">TRIBÜNE</span> (${standsPlayers.length})</span>
-                <span style="font-size:0.66rem; color:#444;">Nicht nominiert</span>
-            </div>
-            ${standsHtml}
-        </div>
-
-        </section><section class="fcm-layout-section" data-layout-section="standards" data-layout-label="Standardsituationen" data-layout-half><details id="tactics-standards" class="bmh-box" style="padding:8px;">
+<section class="fcm-layout-section" data-layout-section="standards" data-layout-label="Standardsituationen" data-layout-half><details id="tactics-standards" class="bmh-box" style="padding:8px;">
             <summary style="cursor:pointer; padding:8px 0; font-weight:bold;">STANDARDSITUATIONEN</summary>
             ${buildSetPiecesHtml()}
         </details>

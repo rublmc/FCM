@@ -104,7 +104,7 @@ function renderLiveTickerView(viewport) {
 
     // 1. Kompaktes Scoreboard + Tempo-Steuerung (aufgeräumt)
     const scoreboardHtml = `
-        <div class="live-scoreboard-card" style="padding:7px 9px; margin-bottom:6px;">
+        <div class="live-scoreboard-card ${st.phase!=='FULLTIME' && !st.inAppAlert ? 'fresh-live-sticky' : ''}" style="padding:7px 9px; margin-bottom:6px;">
             <div class="live-clock-bar" style="margin-bottom:4px;">
                 <span style="color:var(--ic-sage); font-weight:bold; font-size:0.68rem;">${(st.label || leagueName).toUpperCase()}</span>
                 <span class="live-minute-pill ${pillClass}">${clockDisplay}</span>
@@ -116,7 +116,10 @@ function renderLiveTickerView(viewport) {
                     <span class="live-score-digits">${um.homeGoals} : ${um.awayGoals}</span>
                     <span class="live-team-name away" title="${um.awayName}">${um.awayName}</span>
                 </div>
-                ${st.phase === 'FULLTIME' ? matchReportScorersHtml(um, st.tickerLog) : ''}
+            ` : ''}
+        </div>
+        <div class="live-scoreboard-card fresh-live-control" style="padding:7px 9px;">
+            ${um ? `
                 ${matchReportDecisionHtml(um)}
                 <div style="display:flex; justify-content:space-between; font-size:0.62rem; color:var(--ic-sage2); margin-top:3px;">
                     <span>📅 ${formatGameDate(st.dateISO, true)}</span>
@@ -139,7 +142,7 @@ function renderLiveTickerView(viewport) {
                     <button class="speed-btn btn-live-speed ${!st.isPaused && st.speed === 1 ? 'active' : ''}" data-spd="1">1x</button>
                     <button class="speed-btn btn-live-speed ${!st.isPaused && st.speed === 2 ? 'active' : ''}" data-spd="2">2x</button>
                     <button class="speed-btn btn-live-speed ${!st.isPaused && st.speed === 4 ? 'active' : ''}" data-spd="4">4x</button>
-                    <button id="btn-live-skip" class="speed-btn">⏭ SKIP</button>
+                    <button id="btn-live-skip" class="speed-btn">Bis zur Pause</button>
                 </div>
 
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-top:5px; font-size:0.62rem; color:var(--ic-sage2);">
@@ -253,7 +256,7 @@ function renderLiveTickerView(viewport) {
                     `).join('')}
                 </div>
 
-                <button id="btn-ht-open-tactics" type="button" class="bmh-btn small-btn" style="width:100%; margin-bottom:6px;">📋 TAKTIK, WECHSEL & FORMATION ANPASSEN</button>
+                <button id="btn-ht-open-tactics" type="button" class="bmh-btn small-btn" style="width:100%; margin-bottom:6px;">Taktik, WECHSEL & FORMATION ANPASSEN</button>
                 <button id="btn-start-second-half" class="bmh-btn gold-btn" style="width:100%; padding:9px; font-size:0.80rem; ${!st.teamTalkApplied ? 'opacity:0.55;' : ''}">
                     ${st.teamTalkApplied ? "▶ ANPFIFF 2. HALBZEIT (46')" : "🔒 ZUERST ANSPRACHE WÄHLEN"}
                 </button>
@@ -282,16 +285,9 @@ function renderLiveTickerView(viewport) {
     // 5. Sub-Tabs Inhalt (Ticker | Konferenz | Live-Tabelle | Live-Taktik)
     let subContentHtml = "";
     if (st.activeSubTab === 'ticker') {
-        const possH = st.stats.homePossession;
-        const possA = 100 - possH;
         subContentHtml = `
-            ${st.phase === 'FULLTIME' ? '' : `<div class="live-stat-strip" style="display:flex; justify-content:space-around; background:var(--ib-light); border:1px solid var(--panel-shadow); padding:4px; margin-bottom:6px; font-size:0.65rem;">
-                <span>Ballbesitz <strong>${possH}:${possA}%</strong></span>
-                <span>Schüsse <strong>${st.stats.homeShots}:${st.stats.awayShots}</strong></span>
-                <span>Ecken <strong>${st.stats.homeCorners}:${st.stats.awayCorners}</strong></span>
-                ${typeof st.stats.homeBallWins === 'number' ? `<span title="Ballgewinne">⚡ <strong>${st.stats.homeBallWins}:${st.stats.awayBallWins}</strong></span>` : ''}
-            </div>`}
-
+            ${st.phase==='FULLTIME' ? '' : `<details id="fresh-live-stats" class="bmh-box fresh-live-info" ${UI.freshLiveStatsOpen?'open':''}>
+                <summary>Spielstatistik</summary>${classicMatchStatisticsHtml(st.stats,st.metrics)}</details>`}
             <div class="ticker-feed-box">
                 ${st.tickerLog.slice(0, LIVE_TICKER_MAX_ROWS).map(item => {
                     const clubLabel = getTickerClubLabel(item, st);
@@ -575,6 +571,9 @@ ${!UI.liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH
     viewport.innerHTML = `
         ${inAppAlertHtml}
         ${scoreboardHtml}
+        ${um && st.phase==='FULLTIME' ? matchReportScorersHtml(um,st.tickerLog) :
+            um && (um.homeGoals || um.awayGoals) ? `<details id="fresh-live-scorers" class="bmh-box fresh-live-info" ${UI.freshLiveScorersOpen?'open':''}>
+                <summary>Torschützen</summary>${matchReportScorersHtml(um,st.tickerLog)}</details>` : ''}
         ${interruptionHtml}
         ${inAppAlertHtml ? '' : buildExtraTimeBreakHtml()}
         ${prematchHtml}
@@ -582,15 +581,19 @@ ${!UI.liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH
         ${fulltimeHtml}
 
         <div class="sub-tab-bar" style="grid-template-columns: repeat(4, 1fr);">
-            <button class="sub-tab-btn ${st.activeSubTab === 'ticker' ? 'active' : ''}" data-livetab="ticker">📺 TICKER</button>
-            <button class="sub-tab-btn ${st.activeSubTab === 'conference' ? 'active' : ''}" data-livetab="conference">📻 KONF.</button>
-            <button class="sub-tab-btn ${st.activeSubTab === 'livetable' ? 'active' : ''}" data-livetab="livetable">📊 TABELLE</button>
-            <button class="sub-tab-btn ${st.activeSubTab === 'livetactics' ? 'active' : ''}" data-livetab="livetactics">📋 TAKTIK</button>
+            <button class="sub-tab-btn ${st.activeSubTab === 'ticker' ? 'active' : ''}" data-livetab="ticker">Ticker</button>
+            <button class="sub-tab-btn ${st.activeSubTab === 'conference' ? 'active' : ''}" data-livetab="conference">Konferenz</button>
+            <button class="sub-tab-btn ${st.activeSubTab === 'livetable' ? 'active' : ''}" data-livetab="livetable">Tabelle</button>
+            <button class="sub-tab-btn ${st.activeSubTab === 'livetactics' ? 'active' : ''}" data-livetab="livetactics">Taktik</button>
         </div>
 
         ${subContentHtml}
     `;
 
+    for (const [id,key] of [['fresh-live-stats','freshLiveStatsOpen'],['fresh-live-scorers','freshLiveScorersOpen']]) {
+        const panel=viewport.querySelector('#'+id);
+        panel?.addEventListener('toggle',()=>{if(panel.isConnected) UI[key]=panel.open;});
+    }
     // Event-Handler binden
     const pauseBtn = document.getElementById('btn-live-pause');
     if (pauseBtn) pauseBtn.addEventListener('click', () => toggleLivePause());
@@ -934,7 +937,7 @@ function buildMatchDetailHtml(m, cur, opts = {}) {
             </div>`;
         lineupHtml = `<div style="display:flex; gap:8px; margin-top:6px; border-top:1px dashed #b5bab7; padding-top:4px;">${col('home', m.homeName)}${col('away', m.awayName)}</div>`;
     } else {
-        lineupHtml = `<p style="font-size:0.60rem; color:#555; margin-top:4px;">${opts.userNote || 'Dein Spiel – alle Details findest du im 📺 TICKER und unter 📋 TAKTIK.'}</p>`;
+        lineupHtml = `<p style="font-size:0.60rem; color:#555; margin-top:4px;">${opts.userNote || 'Dein Spiel – alle Details findest du im Ticker und unter Taktik.'}</p>`;
     }
     lines.sort((a, b) => a.min - b.min);
     return `

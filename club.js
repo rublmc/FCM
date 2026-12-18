@@ -239,12 +239,12 @@ function buildOfficeOverviewHtml() {
     const standings = computeLeagueStandings(club.leagueId);
     const rank = standings.findIndex(row=>row.clubId===club.id)+1;
     const pointTotal = standings[rank-1]?.points;
+    const transfer=getBoardBudgetStatus();
     const motivation = squad.length ? Math.round(squad.reduce((sum,p)=>sum+(p.motivation ?? 78),0)/squad.length) : null;
     const form = getRecentFormList(5);
     const events = getUpcomingOverview();
     const injured = squad.filter(isPlayerInjured).length;
     const suspended = squad.filter(isPlayerSuspended).length;
-    const important = (GameState.inbox || []).filter(message => !message.read && isInboxImportant(message)).length;
     const offers = (GameState.transferOffers || []).filter(o=>o.status==='open').length;
     const date = GameState.meta.currentDate || getCurrentGameDate();
     const kpi = (target,label,value) => `<button type="button" class="kpi-card clickable" data-goto="${target}">
@@ -252,23 +252,24 @@ function buildOfficeOverviewHtml() {
 
     return `
         <div class="office-overview">
-            <h2 class="section-title">Heute <span>${formatGameDate(date,true)}</span></h2>
-            ${buildNextEventBannerHtml(false)}
+            <h2 class="section-title">Zentrale <span>${formatGameDate(date,true)}</span></h2>
+            ${buildFreshMatchPreview()}
             ${standardShortcutsHtml()}
             <div class="fcm-layout-grid" data-layout-region="office">
-            <section class="fcm-layout-section" data-layout-section="tasks" data-layout-label="Offene Aufgaben">${buildActionBoxHtml(6)}</section>
+
             <section class="fcm-layout-section" data-layout-section="overview" data-layout-label="Kennzahlen"><div class="kpi-grid office-kpis">
                 ${kpi('league','Tabellenplatz',rank && GameState.meta.phase!=='preseason' ? `${rank}. Platz · ${pointTotal} Pkt.` : 'Vorbereitung')}
-                ${kpi('finance','Kontostand',formatMoneyShort(club.budget))}
+                ${kpi('finance',transfer?'Transferbudget':'Kontostand',formatMoneyShort(transfer?transfer.left:club.budget))}
                 ${kpi('training','Teamfitness',`${getTeamFreshness()} %`)}
                 ${kpi('squad','Mannschafts&shy;motivation',motivation===null ? '–' : `${motivation} %`)}
                 ${kpi('squad','Nicht einsatzbereit',`${injured} verletzt · ${suspended} gesperrt`)}
-                ${kpi('important','Wichtige Nachrichten',`${important} ungelesen`)}
+                
             </div>
     
             </section>
+            <section class="fcm-layout-section" data-layout-section="tasks" data-layout-label="Offene Aufgaben">${buildActionBoxHtml(6)}</section>
             <section class="fcm-layout-section" data-layout-section="form" data-layout-label="Ergebnisse" data-layout-fold data-layout-half><section class="bmh-box office-section">
-                <h3>Letzte fünf Ergebnisse</h3>
+                <h3>Form und Ergebnisse</h3>
                 <div class="office-form">${form.map(f=>`<span class="dash-form ${f.res}" aria-label="${f.res==='S'?'Sieg':f.res==='N'?'Niederlage':'Unentschieden'} ${f.txt}">${f.res} · ${f.txt}</span>`).join('') || '<span>Für diesen Verein sind noch keine Ergebnisse erfasst.</span>'}</div>
             </section>
             </section><section class="fcm-layout-section" data-layout-section="report" data-layout-label="Spielbericht" data-layout-half>${buildCollapsibleLastReportHtml()}</section>
@@ -436,7 +437,7 @@ function renderFinanceView(viewport) {
     const payroll = getUserPayroll();
     const staffCost = getStaffAnnualCost();
     viewport.innerHTML = `
-        <h2 class="section-title">💶 FINANZEN • SAISON ${GameState.meta.season}</h2>
+        <h2 class="section-title">Finanzen <span>Saison ${GameState.meta.season}</span></h2>
         ${(() => { const fs = getFinanceStatus(); return `<div class="bmh-box fin-status ${fs.key}" style="font-size:0.72rem;">${fs.icon} <strong>Finanzlage: ${fs.label}</strong>${fs.lim ? `<br><span style="font-size:0.64rem;">Angespannt unter ${formatMoneyShort(fs.lim.warn)} • Transfersperre unter ${formatMoneyShort(fs.lim.embargo)}${club.budget < 0 ? ' • Im Minus fallen Zinsen an (8 % p. a.)' : ''}</span>` : ''}</div>`; })()}
         <div class="fcm-layout-grid" data-layout-region="finance"><section class="fcm-layout-section" data-layout-section="accounts" data-layout-label="Konten und Gehälter">        <div class="kpi-grid">
             <div class="kpi-card"><span class="kpi-label">KONTOSTAND</span><span class="kpi-value ${club.budget < 0 ? 'warn' : ''}">${formatMoneyShort(club.budget)}</span></div>

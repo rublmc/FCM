@@ -281,7 +281,7 @@ function renderChronicleView(viewport) {
             ${stories.length ? stories.map(s => `<div class="chron-story ${s.big ? 'big' : ''}"><span class="chron-ic">${s.icon}</span><div><strong>${escHtml(s.title)}</strong> <span class="chron-sub">${s.date ? formatGameDate(s.date) : s.season}</span><br><span>${escHtml(s.text)}</span></div></div>`).join('') : '<p style="font-size:0.7rem;">Noch keine Geschichten – das Spiel schreibt sie selbst: Joker-Helden, Last-Minute-Siege, Comebacks, Jubiläen …</p>'}`;
     }
     viewport.innerHTML = `
-        <h2 class="section-title">📜 VEREINSCHRONIK • ${escHtml(club ? club.name : '')}</h2>
+        <h2 class="section-title">Vereinschronik <span>${escHtml(club ? club.name : '')}</span></h2>
         <div class="sub-tab-bar">
             <button type="button" class="sub-tab-btn ${tab === 'seasons' ? 'active' : ''}" data-cht="seasons">📅 SAISONS</button>
             <button type="button" class="sub-tab-btn ${tab === 'records' ? 'active' : ''}" data-cht="records">🏅 REKORDE</button>

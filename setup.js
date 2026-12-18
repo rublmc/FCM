@@ -42,6 +42,17 @@ function startSetupAfterStorage() {
         setupStep = 99;
         renderSetup();
     });
+    const modeButton=document.getElementById('fresh-setup-mode');
+    function updateModeButton() {
+        const dark=document.documentElement.dataset.colorMode==='dark';
+        modeButton.setAttribute('aria-pressed',String(dark));
+        modeButton.textContent=dark?'Hell':'Dunkel';
+    }
+    modeButton.addEventListener('click',()=>{
+        setFreshMode(document.documentElement.dataset.colorMode==='dark'?'light':'dark');
+        updateModeButton();
+    });
+    updateModeButton();
     startPackSync();
     renderSetup();
 }
@@ -118,52 +129,29 @@ function renderSetup() {
     const hasSavegame = Boolean(activeMeta);
     const hasLeagues = Object.keys(GameState.leagues).length > 0;
 
-    // SCHRITT 0: RETRO TITELBILDSCHIRM
     if (setupStep === 0) {
         viewport.innerHTML = `
-            <div class="bmh-box" style="text-align:center; padding: 12px 10px; background: var(--ib-gray); color: #f4f4f4; border-color: var(--ibd-gold);">
-                <img src="logo.png?v=${ASSET_VERSION}" alt="FC Manager 27 Logo" style="width: 100%; max-width: 260px; height: auto; display: block; margin: 0 auto 6px auto; border-radius: 4px;">
-                <p style="font-size: 0.76rem; color: var(--ic-gold); letter-spacing: 0.5px;">KLASSISCHE MANAGEMENT-SIMULATION</p>
-            </div>
-
-            <div class="bmh-box">
-                <h3 style="margin-bottom: 10px;">HAUPTMENÜ</h3>
-                
-                ${hasSavegame ? `
-                    <button id="btn-continue-game" class="bmh-btn primary" style="width:100%; margin-bottom:8px; padding: 12px; font-size: 0.9rem;">
-                        ▶ SPIELSTAND FORTSETZEN<br>
-                        <span style="font-size:0.72rem; font-weight:normal;">${activeMeta.manager} | ${activeMeta.club} | ${describeSlotProgress(activeMeta)}</span>
-                    </button>
-                ` : ''}
-
-                <button id="btn-goto-slots" class="bmh-btn" style="width:100%; margin-bottom:8px; padding: 10px;">
-                    💾 SPIELSTÄNDE VERWALTEN (${slots.length})
-                </button>
-
-                <button id="btn-new-game" class="bmh-btn ${hasSavegame ? '' : 'primary'}" style="width:100%; margin-bottom:8px; padding: 12px; font-size: 0.9rem;" ${packSync.running ? 'disabled' : ''}>
-                    ${packSync.running ? '⏳ LIGEN WERDEN GELADEN …' : '🆕 NEUES SPIEL STARTEN'}
-                </button>
-
-                <button id="btn-goto-import" class="bmh-btn" style="width:100%; padding: 10px;">
-                    📦 DATENBANK: ${countDbCountries()} Länder • ${countDbClubs()} Vereine
-                </button>
-                ${packSync.running ? `<p style="font-size:0.66rem; color:var(--ic-green); margin-top:6px;">${packSync.text}</p>` : ''}
-            </div>
-
-            <div class="bmh-box fcm-app-entry">
-                <div><h3>App & Offline</h3><span data-fcm-mobile-summary>Installation und Offline-Status</span></div>
-                <button type="button" class="bmh-btn" data-fcm-mobile-open>ÖFFNEN</button>
-            </div>
-
-            <div class="bmh-box" style="font-size: 0.78rem;">
-                <p><strong>Ablauf beim Neustart:</strong></p>
-                <p>1. Manager-Namen eingeben</p>
-                <p>2. Spielwelt wählen (alle Länder, Top-Ligen oder eigene Auswahl)</p>
-                <p>3. Land & Verein übernehmen</p>
-                <p>Alle Länder werden im Hintergrund mitsimuliert – für Europapokal & Transfers.</p>
-            </div>
-        `;
-
+            <div class="fresh-welcome">
+                <section class="fresh-fixture fresh-start-hero">
+                    <p class="fresh-eyebrow">Fresh Edition</p><h2>FC MANAGER 27</h2>
+                    <p>${hasSavegame ? escHtml(activeMeta.manager+' · '+activeMeta.club) : 'Übernimm einen Verein und plane deine erste Saison.'}</p>
+                    ${hasSavegame ? `<button id="btn-continue-game" class="bmh-btn primary">Spielstand fortsetzen</button>` :
+                        `<button id="btn-new-game" class="bmh-btn primary" ${packSync.running?'disabled':''}>${packSync.running?'Ligen werden geladen …':'Neues Spiel'}</button>`}
+                    ${hasSavegame ? `<p>${escHtml(describeSlotProgress(activeMeta))}</p>` : ''}
+                </section>
+                <section class="bmh-box fresh-start-actions">
+                    <h3>Spielstände und Daten</h3>
+                    <button id="btn-goto-slots" class="bmh-btn">Spielstände verwalten (${slots.length})</button>
+                    ${hasSavegame ? `<button id="btn-new-game" class="bmh-btn" ${packSync.running?'disabled':''}>${packSync.running?'Ligen werden geladen …':'Neues Spiel'}</button>` : ''}
+                    <button id="btn-goto-import" class="bmh-btn">Datenbank · ${countDbCountries()} Länder · ${countDbClubs()} Vereine</button>
+                    ${packSync.running ? `<p>${escHtml(packSync.text || '')}</p>` : ''}
+                </section>
+                <div class="bmh-box fcm-app-entry">
+                    <div><h3>App & Offline</h3><span data-fcm-mobile-summary>Installation und Offline-Status</span></div>
+                    <button type="button" class="bmh-btn" data-fcm-mobile-open>Öffnen</button>
+                </div>
+            </div>`;
+ 
         if (hasSavegame) {
         document.getElementById('btn-continue-game').addEventListener('click', () => {
                 storeFlush().then(() => { window.location.href = 'index.html'; });

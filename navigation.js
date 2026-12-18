@@ -58,7 +58,7 @@ const NAV_STATE_KEYS = {
     inbox: ['inboxFilter','inboxShowAll','openInboxMsgId','officeNpOpen'],
     office: ['officeFansOpen','officeReportOpen'],
     calendar: ['calendarSubTab','calendarOpenReportKey'],
-    cups: ['cupsSubTab'],
+    cups: ['cupsSubTab','selectedCupViewId'],
     training: ['trainingSubTab']
 };
 const navigationStack = [];
@@ -106,11 +106,23 @@ function goBack() {
 
 function openNavigationItem(id) {
     if (navigationLocked()) return;
+    if (id === 'menu') { switchToView('search'); return; }
+    if (FRESH_JUMPS[id]) {
+        const [destination,selector] = FRESH_JUMPS[id];
+        openNavigationItem(destination);
+        freshJumpTo(selector);
+        return;
+    }
+    if (id === 'fixtures' || id === 'league') {
+        switchToView('league',{tabState:{leagueSubTab:id==='fixtures'?'fixtures':'table'}});
+        return;
+    }
     if (id === 'today') { openOfficeTab('office'); return; }
-    if (id === 'reports') {
-        UI.officeReportOpen = true;
-        openOfficeTab('office');
-        requestAnimationFrame(()=>document.querySelector('#btn-office-report-toggle')?.scrollIntoView({block:'start'}));
+    if (id === 'cups' || id === 'eurocups') {
+        ensureCompetitionsInitialized();
+        const comps=GameState.cups.comps;
+        const preferred=['cl','el','ecl'].find(key=>comps[key]?.teams.includes(GameState.activeClubId));
+        switchToView('cups',{tabState:{selectedCupViewId:id==='cups'?'national':preferred || 'cl'}});
         return;
     }
     if (id === 'settings') { switchToView('admin'); return; }
@@ -138,9 +150,11 @@ function openOfficeTab(id) {
 }
 
 function renderNavigationShortcuts() {
-    const buttons = STANDARD_DOCK.map(([id,label,icon]) =>
-        `<button type="button" class="nav-btn" data-view="${id}" aria-label="${label}">
-            <span class="nav-icon">${navigationIcon(icon)}</span><span>${label}</span></button>`).join('');
+    const buttons = Object.entries(FRESH_SECTIONS).map(([group,section])=>{
+        const target = group==='central' ? 'today' : group;
+        return `<button type="button" class="nav-btn" data-view="${target}" data-fresh-section="${group}">
+            <span class="nav-icon">${navigationIcon(section.icon)}</span><span>${section.label}</span></button>`;
+    }).join('');
     document.querySelectorAll('.bmh-nav,.standard-sidebar-nav').forEach(nav=>{nav.innerHTML=buttons;});
     updateNavigationControls();
 }
@@ -148,38 +162,32 @@ function renderNavigationShortcuts() {
 function updateNavigationControls() {
     const view = UI.currentView;
     const locked = navigationLocked();
-    const isOffice = OFFICE_VIEWS.includes(view);
     const unread = GameState.activeClubId ? getUnreadInboxCount() : 0;
     const back = document.getElementById('btn-navigation-back');
-    if (back) { back.disabled = locked || !navigationStack.length; }
-    const bar = document.getElementById('office-tabs');
-    if (bar) {
-        bar.hidden = !isOffice;
-        if (isOffice) {
-            bar.innerHTML = OFFICE_VIEWS.map(id =>
-                `<button type="button" class="office-tab ${view===id?'active':''}" data-office-view="${id}" aria-current="${view===id?'page':'false'}">
-                    ${navigationIcon(id)}<span>${id==='office'?'Übersicht':navigationLabel(id)}</span>
-                    ${id==='inbox'&&unread ? `<span class="office-tab-count" aria-label="${unread} ungelesene Nachrichten">${unread}</span>` : ''}</button>`).join('');
-        }
-    }
+    if (back) back.disabled = locked || !navigationStack.length;
     const active = standardActiveSection(view);
+    const bar = document.getElementById('office-tabs');
+    const destination = freshViewDestination(view);
+    bar.hidden = locked || !active || Boolean(FRESH_SECTIONS[view]);
+    if (!bar.hidden) {
+        bar.setAttribute('aria-label',FRESH_SECTIONS[active].label);
+        const entries=FRESH_SECTIONS[active].entries;
+        const options=entries.map(([id,label])=>`<option value="${id}"${id===destination?' selected':''}>${escHtml(label)}</option>`).join('');
+        bar.innerHTML = `<select class="bmh-select fresh-context-select" aria-label="Unterbereich wählen">${options}</select>
+            <div class="fresh-context-buttons">${entries.map(([id,label])=>
+                `<button type="button" class="office-tab ${id===destination?'active':''}" data-standard-view="${id}"${id===destination?' aria-current="page"':''}>${escHtml(label)}</button>`).join('')}</div>`;
+    }
     document.querySelectorAll('.nav-btn').forEach(button => {
-        const selected = button.dataset.view === active;
+        const selected = button.dataset.freshSection === active;
         button.classList.toggle('active',selected);
         if (selected) button.setAttribute('aria-current','page');
         else button.removeAttribute('aria-current');
         button.disabled = locked;
         button.setAttribute('aria-disabled',String(locked));
     });
-    document.querySelectorAll('.nav-btn[data-view="today"]').forEach(button=>{
-        button.querySelector('.nav-badge')?.remove();
-        if (unread) {
-            const badge=document.createElement('span');
-            badge.className='nav-badge';
-            badge.textContent=String(unread);
-            button.append(badge);
-        }
-    });
+    const inboxButton = document.querySelector('.standard-tools [data-standard-view="inbox"]');
+    inboxButton.setAttribute('aria-label',unread ? `Postfach · ${unread} ungelesen` : 'Postfach');
+    inboxButton.dataset.unread = unread || '';
     document.querySelectorAll('.standard-tools button,.standard-shortcuts button').forEach(button=>{button.disabled=locked;});
     for (const id of ['btn-header-settings','header-budget-box']) {
         const control = document.getElementById(id);

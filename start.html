@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="standard">
+<html lang="de" data-theme="fresh">
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -17,33 +17,34 @@
     <link rel="icon" type="image/png" href="app-icon-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="app-icon-180.png">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="theme-color" content="#204d38">
-    <script src="appearance.js?v=62.0"></script>
-    <link rel="stylesheet" href="style.css?v=62.0">
-    <link rel="stylesheet" href="interface.css?v=62.0">
-    <link rel="stylesheet" href="clean.css?v=62.0">
+    <meta name="theme-color" content="#f0f4f8">
+    <script src="appearance.js?v=63.0"></script>
+    <link rel="stylesheet" href="style.css?v=63.0">
+    <link rel="stylesheet" href="interface.css?v=63.0">
+    <link rel="stylesheet" href="clean.css?v=63.0">
     <link rel="manifest" href="manifest.webmanifest">
-    <link rel="stylesheet" href="pwa.css?v=62.0">
-    <link rel="stylesheet" href="layout.css?v=62.0">
-    <link rel="stylesheet" href="standard.css?v=62.0">
+    <link rel="stylesheet" href="pwa.css?v=63.0">
+    <link rel="stylesheet" href="layout.css?v=63.0">
+    <link rel="stylesheet" href="fresh.css?v=63.0">
 </head>
 <body class="setup-page">
     <div id="app-container">
-        <p class="fcm-test-banner" role="note">TESTVERSION 1.59.0 · Eigener Spielstandspeicher</p>
+        <p class="fcm-test-banner" role="note">TESTVERSION 2.0.0 · Eigener Spielstandspeicher</p>
         <!-- Kopfzeile mit Safe-Area für iPhone Dynamic Island -->
         <header class="bmh-header">
             <div class="header-top-row">
                 <div class="header-left">
-                    <img src="logo.png?v=62.0" alt="FC Manager Logo" class="header-logo">
+                    <img src="logo.png?v=63.0" alt="FC MANAGER 27" class="header-logo">
                     <div class="club-title-wrap">
                         <h1>FC MANAGER</h1>
-                        <span class="sub-info">RETRO EDITION • SAISON 2026/27</span>
+                        <span class="sub-info">Fresh Edition</span>
                     </div>
                 </div>
                 <div class="header-right">
+                    <button id="fresh-setup-mode" type="button" class="bmh-btn" aria-pressed="false">Dunkel</button>
                     <div class="stat-box">
                         <span class="label">VERSION</span>
-                        <span class="value" id="setup-version">v1.58.0</span>
+                        <span class="value" id="setup-version">v2.0.0</span>
                     </div>
                 </div>
             </div>
@@ -58,15 +59,15 @@
         <div class="bmh-bottom-dock">
             <div class="bmh-footer" style="border-bottom: none;">
                 <span id="setup-status">Bereit für Spielstart.</span>
-                <button id="btn-setup-admin" class="bmh-btn small-btn" style="background:#d4c391;">⚙️ DATEN-IMPORT</button>
+                <button id="btn-setup-admin" class="bmh-btn small-btn" style="background:#d4c391;">Datenverwaltung</button>
             </div>
         </div>
     </div>
 
-    <script src="utils.js?v=62.0"></script>
-    <script src="storage.js?v=62.0"></script>
-    <script src="data.js?v=62.0"></script>
-    <script src="setup.js?v=62.0"></script>
-<script src="pwa.js?v=62.0"></script>
+    <script src="utils.js?v=63.0"></script>
+    <script src="storage.js?v=63.0"></script>
+    <script src="data.js?v=63.0"></script>
+    <script src="setup.js?v=63.0"></script>
+<script src="pwa.js?v=63.0"></script>
 </body>
 </html>

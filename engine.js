@@ -393,9 +393,8 @@ function setupNavigation() {
         const button = event.target.closest('.nav-btn,[data-standard-view]');
         if (button && !button.disabled) openNavigationItem(button.dataset.standardView || button.dataset.view);
     });
-    document.getElementById('office-tabs').addEventListener('click',event=>{
-        const button=event.target.closest('[data-office-view]');
-        if (button) openOfficeTab(button.dataset.officeView);
+    document.getElementById('office-tabs').addEventListener('change',event=>{
+        if (event.target.matches('.fresh-context-select')) openNavigationItem(event.target.value);
     });
     const back = document.getElementById('btn-navigation-back');
     back.innerHTML = navigationIcon('back');
@@ -526,12 +525,14 @@ function renderView(viewName) {
         case 'cups': renderCupsView(viewport); break;
         case 'admin': renderAdminView(viewport); break;
                 case 'interview': renderInterviewView(viewport); break;
-        case 'menu': renderMenuView(viewport); break;
+        case 'menu': renderFunctionSearch(viewport); break;
+        case 'central':
         case 'team':
         case 'planning':
         case 'matches':
         case 'clubhub': renderStandardSection(viewport,viewName); break;
         case 'search': renderFunctionSearch(viewport); break;
+        case 'reports': renderFreshReports(viewport); break;
         case 'training': renderTrainingView(viewport); break;
         case 'trainer': renderTrainerView(viewport); break;
         case 'intl': renderIntlView(viewport); break;
@@ -541,7 +542,7 @@ function renderView(viewName) {
         case 'statistics': renderStatisticsView(viewport); break;
         case 'chronicle': renderChronicleView(viewport); break;    // v1.34: Vereinschronik     // v1.33: Wochenplanung
         case 'matchprep': renderMatchPrepView(viewport); break;   // v1.33: Spielvorbereitung
-        default: renderMenuView(viewport);
+        default: renderOfficeView(viewport);
     }
     updateNavigationControls();
     // Titel gewonnen? Feier mit Pokalbild zeigen – liegt über einer anschließenden Pressekonferenz (erst feiern, dann Interview)

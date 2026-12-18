@@ -487,7 +487,7 @@ function buildTrainingPlanHtml() {
         </div>`).join('');
     return `<div class="fcm-layout-grid" data-layout-region="training">
         <section class="fcm-layout-section" data-layout-section="mode" data-layout-label="Trainingssteuerung" data-layout-half><div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.82rem; color:var(--ic-green); margin-bottom:6px;">👔 WER PLANT DAS TRAINING?</h3>
+            <h3 style="font-size:0.82rem; color:var(--ic-green); margin-bottom:6px;">Trainingssteuerung</h3>
             <div class="train-mode-grid">
                 <button type="button" class="train-mode-btn ${t.mode === 'co' ? 'on' : ''}" data-tmode="co">
                     <strong>🧑‍🏫 CO-TRAINER</strong>
@@ -501,7 +501,7 @@ function buildTrainingPlanHtml() {
             <p style="font-size:0.60rem; color:#444; margin-top:4px;">Trainiert wird an allen Tagen ohne Pflichtspiel. Wirkung: ${Math.round(getTrainingEfficiency() * 100)} %${co ? ` (Co-Trainer ${'★'.repeat(co.quality)})` : ''}.</p>
         </div>
         </section><section class="fcm-layout-section" data-layout-section="team" data-layout-label="Mannschaftswerte" data-layout-fold data-layout-half><div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.82rem; color:var(--ic-green); margin-bottom:6px;">📊 MANNSCHAFTS-WERTE</h3>
+            <h3 style="font-size:0.82rem; color:var(--ic-green); margin-bottom:6px;">Mannschaftswerte</h3>
             ${teamBarHtml('Taktik', '🧠', team.tactics, `Spielstärke ${sg((team.tactics - TRAIN_AI_TEAM.tactics) * 0.0018)} ggü. Liga-Schnitt (${TRAIN_AI_TEAM.tactics} %)`)}
             ${teamBarHtml('Pressing', '⚡', team.pressing, `Spielstärke ${sg((team.pressing - TRAIN_AI_TEAM.pressing) * 0.0012)} ggü. Schnitt (${TRAIN_AI_TEAM.pressing} %) • ${team.pressing > 50 ? 'mehr Laufarbeit im Spiel' : 'normale Laufarbeit'}`)}
             ${teamBarHtml('Standards', '🎯', team.standards, `Torgefahr ${sg((getStandardsGoalMult() - 1) * 100, 0)} % ggü. Schnitt (${TRAIN_AI_TEAM.standards} %)`)}
@@ -509,7 +509,7 @@ function buildTrainingPlanHtml() {
             <p style="font-size:0.58rem; color:#555; margin-top:3px;">Ohne Training fallen Taktik, Pressing und Standards langsam auf ${TRAIN_TEAM_FLOOR} % zurück. Oberhalb von 70 % steigen sie immer langsamer. Die anderen Vereine gelten als durchschnittlich trainiert.</p>
         </div></section>
         <section class="fcm-layout-section" data-layout-section="upcoming" data-layout-label="Trainingstage" data-layout-fold data-layout-half><div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.82rem; color:var(--ic-green); margin-bottom:4px;">🗓️ KOMMENDE TRAININGSTAGE${ev ? ` • bis ${ev.short} ${formatGameDate(ev.date)}` : ''}</h3>
+            <h3 style="font-size:0.82rem; color:var(--ic-green); margin-bottom:4px;">Nächste Einheiten${ev ? ` • bis ${ev.short} ${formatGameDate(ev.date)}` : ''}</h3>
             ${upcoming.length === 0 ? '<p style="font-size:0.70rem;">Bis zum nächsten Spiel ist kein Trainingstag mehr.</p>' : `
             <table class="bmh-table train-table">
                 <thead><tr><th style="width:30%;">TAG</th><th style="width:35%;">VORMITTAG</th><th style="width:35%;">NACHMITTAG</th></tr></thead>
@@ -519,7 +519,7 @@ function buildTrainingPlanHtml() {
         </div></section>
         ${t.mode === 'manual' ? `
         <section class="fcm-layout-section" data-layout-section="week" data-layout-label="Wochenplan"><div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.82rem; color:var(--ic-green); margin-bottom:4px;">✍️ WOCHENPLAN</h3>
+            <h3 style="font-size:0.82rem; color:var(--ic-green); margin-bottom:4px;">Wochenplan</h3>
             <div class="train-week-row train-week-head"><span class="train-wd"></span><span>VORMITTAG</span><span>NACHMITTAG</span></div>
             ${weekRows}
             <div style="display:flex; gap:6px; margin-top:6px;">
@@ -602,7 +602,7 @@ function renderTrainingView(viewport) {
     else if (UI.trainingSubTab === 'units') body = buildTrainingUnitsHtml();
     else body = buildTrainingPlanHtml();
     viewport.innerHTML = `
-        <h2 class="section-title">🏋️ TRAINING • ${t.mode === 'co' ? 'CO-TRAINER PLANT' : 'EIGENER PLAN'}</h2>
+        <h2 class="section-title">Training <span>${t.mode === 'co' ? 'Co-Trainer plant' : 'Eigener Plan'}</span></h2>
         <div class="sub-tab-bar">
             <button type="button" class="sub-tab-btn ${UI.trainingSubTab === 'plan' ? 'active' : ''}" data-ttab="plan">🗓️ PLAN</button>
             <button type="button" class="sub-tab-btn ${UI.trainingSubTab === 'players' ? 'active' : ''}" data-ttab="players">👥 SPIELERWERTE</button>

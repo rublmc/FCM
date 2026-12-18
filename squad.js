@@ -341,7 +341,7 @@ function renderContractsView(viewport) {
     }
 
     viewport.innerHTML = `
-        <h2 class="section-title">✍️ VERTRÄGE, STAB & MITARBEITER</h2>
+        <h2 class="section-title">${UI.contractsSubTab==='staff'?'Personal':'Spielerverträge'}</h2>
         <div class="kpi-grid">
             <div class="kpi-card"><span class="kpi-label">GEHÄLTER SPIELER / STAB & TRAINER</span><span class="kpi-value">${formatMoneyShort(totalAnnualSalary)} / ${formatMoneyShort(staffCost)}</span></div>
             <div class="kpi-card"><span class="kpi-label">KOSTEN PRO LIGA-SPIELTAG</span><span class="kpi-value">${formatMoneyShort(perMatchSalary)}</span></div>
@@ -452,40 +452,9 @@ function renderSquadAndMarketView(viewport) {
     }
 
     viewport.innerHTML = `
-        <h2 class="section-title">Kader <span>${({roster:'Mannschaft',market:'Transfermarkt',deals:'Meine Deals',scout:'Scouting',youth:'Nachwuchs'})[UI.squadSubTab]}</span></h2>
-
-        <div class="sub-tab-bar">
-            <button class="sub-tab-btn ${UI.squadSubTab === 'roster' ? 'active' : ''}" data-subtab="roster">
-                👥KADER (${mySquad.length}/${MAX_SQUAD_USER})
-            </button>
-            <button class="sub-tab-btn ${UI.squadSubTab === 'market' ? 'active' : ''}" data-subtab="market">
-                💰 MARKT
-            </button>
-            <button class="sub-tab-btn ${UI.squadSubTab === 'deals' ? 'active' : ''}" data-subtab="deals">
-                📁 MEINE DEALS${(() => { const n = (GameState.transferOffers || []).filter(o => o.status === 'open').length + getPendingTransfers().filter(pt => pt.dir !== 'aiLoan' && pt.dir !== 'ai').length; return n ? ` (${n})` : ''; })()}
-            </button>
-            <button class="sub-tab-btn ${UI.squadSubTab === 'scout' ? 'active' : ''}" data-subtab="scout">
-                🔭 SCOUT${ensureScouting().jobs.length ? ` (${ensureScouting().jobs.length})` : ''}
-            </button>
-            <button class="sub-tab-btn ${UI.squadSubTab === 'youth' ? 'active' : ''}" data-subtab="youth">
-                🌱 JUGEND
-            </button>
-        </div>
-
+        <h2 class="section-title">${({roster:'Kader',market:'Transfermarkt',deals:'Verhandlungen',scout:'Scouting',youth:'Jugendakademie'})[UI.squadSubTab]}</h2>
         ${tabContentHtml}
     `;
-
-    viewport.querySelectorAll('[data-subtab]').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            if (UI.squadSubTab !== e.currentTarget.dataset.subtab) rememberNavigationPoint();
-            UI.squadSubTab = e.currentTarget.dataset.subtab;
-            activeNegotiation = null;
-            UI.playerCardId = null;
-            UI.viewedPlayerId = null;
-            renderSquadAndMarketView(viewport);
-            updateNavigationControls();
-        });
-    });
 
     if (UI.squadSubTab === 'roster') {
         bindRosterTabEvents(viewport);
@@ -538,6 +507,14 @@ function buildRosterTabHtml(mySquad) {
         <div class="fcm-layout-grid" data-layout-region="roster">
 
         <section class="fcm-layout-section" data-layout-section="sort" data-layout-label="Kader sortieren" data-layout-half><div class="bmh-box" style="padding: 6px;">            <div style="font-size:0.66rem; font-weight:bold; margin-bottom:4px; color:#333;">SORTIEREN NACH:</div>
+            <div class="fresh-roster-controls">
+                <label>Name <input type="search" class="bmh-input" id="fresh-roster-query" value="${escAttr(UI.freshRosterQuery || '')}"></label>
+                <label>Positionsgruppe <select class="bmh-select" id="fresh-roster-group">
+                    ${[['ALL','Alle Positionen'],['TW','Tor'],['DEF','Abwehr'],['MID','Mittelfeld'],['FWD','Angriff']].map(([value,label])=>
+                        `<option value="${value}" ${UI.freshRosterGroup===value?'selected':''}>${label}</option>`).join('')}
+                </select></label>
+            </div>
+            <p class="fresh-roster-count" role="status" id="fresh-roster-count"></p>
             <div class="sort-bar">
                 <button class="sort-btn ${UI.rosterSortBy === 'pos' ? 'active' : ''}" data-sort="pos">POS${arrow('pos')}</button>
                 <button class="sort-btn ${UI.rosterSortBy === 'rating' ? 'active' : ''}" data-sort="rating">STÄRKE${arrow('rating')}</button>
@@ -554,7 +531,7 @@ function buildRosterTabHtml(mySquad) {
             </div>
 
             ${sortedSquad.length === 0 ? '<p>Keine Spieler vorhanden.</p>' : `
-            <table class="bmh-table">
+            <table class="bmh-table fresh-roster-table">
                 <thead>
                     <tr>
                         <th style="width:8%;">ST.</th>
@@ -591,7 +568,7 @@ function buildRosterTabHtml(mySquad) {
                             ? ` • <strong style="color:#a82424;">${getUnavailableLabel(p)}</strong>`
                             : '';
                         return `
-                        <tr class="roster-row" data-pid="${p.id}" style="${rowStyle} cursor:pointer;" title="Spielerkarte öffnen">
+                        <tr class="roster-row" tabindex="0" data-fresh-name="${escAttr(p.name)}" data-fresh-position="${escAttr(p.pos)}" data-pid="${p.id}" style="${rowStyle} cursor:pointer;" title="Spielerkarte öffnen">
                             <td>${statusBadge}</td>
                             <td><strong>${p.pos}</strong>${getSecondPositions(p).length ? `<br><span style="font-size:0.54rem; color:#444;" title="Nebenpositionen">${getSecondPositions(p).join('/')}</span>` : ''}</td>
                             <td class="form-cell">${getFormArrow(p)}</td>
@@ -612,6 +589,24 @@ ${natFlagHtml(p, 11)} <strong title="${escAttr(p.name)}">${youthIcon}${getAbbrev
 }
 
 function bindRosterTabEvents(viewport) {
+    const query=viewport.querySelector('#fresh-roster-query');
+    const group=viewport.querySelector('#fresh-roster-group');
+    const rows=[...viewport.querySelectorAll('.roster-row')];
+    function filterRoster() {
+        UI.freshRosterQuery=query.value;
+        UI.freshRosterGroup=group.value;
+        const name=query.value.trim().toLocaleLowerCase('de');
+        let shown=0;
+        for (const row of rows) {
+            row.hidden=!row.dataset.freshName.toLocaleLowerCase('de').includes(name) || !matchesPosGroup(row.dataset.freshPosition,group.value);
+            shown+=Number(!row.hidden);
+        }
+        viewport.querySelector('#fresh-roster-count').textContent=`${shown} von ${rows.length} Spielern`;
+    }
+    query.addEventListener('input',filterRoster);
+    group.addEventListener('change',filterRoster);
+    filterRoster();
+
     document.querySelectorAll('.sort-btn[data-sort]').forEach(btn => {
         btn.addEventListener('click', (e) => {
             const key = e.currentTarget.dataset.sort;
@@ -625,7 +620,10 @@ function bindRosterTabEvents(viewport) {
         });
     });
 
-    viewport.querySelectorAll('.roster-row').forEach(row => {
+    rows.forEach(row => {
+        row.addEventListener('keydown',event=>{
+            if (event.target===row && ['Enter',' '].includes(event.key)) {event.preventDefault();row.click();}
+        });
         row.addEventListener('click', () => {
             rememberNavigationPoint();
             UI.playerCardId = row.dataset.pid;

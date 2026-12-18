@@ -870,7 +870,7 @@ function renderCalendarView(viewport) {
     const tabBodyHtml = (isBreak && UI.calendarSubTab === 'preseason') ? buildBreakWeeksHtml(brk, true) : buildSeasonCalendarHtml(club, isPreseason);
 
     viewport.innerHTML = `
-        <h2 class="section-title">📅 KALENDER • ${formatGameDate(GameState.meta.currentDate || getCurrentGameDate(), true).toUpperCase()}</h2>
+        <h2 class="section-title">Kalender <span>${formatGameDate(GameState.meta.currentDate || getCurrentGameDate(), true)}</span></h2>
         ${phaseBannerHtml}
         ${buildAgendaCalendarHtml()}
         ${buildIntlCalendarHtml()}
