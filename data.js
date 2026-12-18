@@ -2,9 +2,9 @@
 // FC MANAGER 27 - MODUL: DATA & KONSTANTEN
 // ==========================================
 window.FCM_APP_STARTED = true;
-const GAME_VERSION = "2.0.1";
-const ASSET_VERSION = "63.1";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
-const GAME_BUILD_DATE = "17.12.2026";
+const GAME_VERSION = "2.0.2";
+const ASSET_VERSION = "63.2";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
+const GAME_BUILD_DATE = "18.12.2026";
 
 const FORMATIONS = {
     "4-4-2":   ["TW", "LV", "IV", "IV", "RV", "LM", "ZM", "ZM", "RM", "ST", "ST"],
@@ -130,23 +130,8 @@ const POS_ORDER = {
     "LA": 10, "RA": 11, "ST": 12
 };
 
-const DEFAULT_BENCH_SIZE = 7;
-// DFL, Richtlinien zur Spielordnung, § 3 Nr. 3 und § 4 Nr. 4.
-const BENCH_SIZES_BY_LEAGUE = Object.freeze({ bl1: 9, bl2: 9, de3: 9 });
-// DFB, Durchführungsbestimmungen zur Spielordnung, § 30 Nr. 1 (3. Liga und DFB-Pokal).
-const BENCH_SIZES_BY_CUP = Object.freeze({ 'national:DE': 9 });
-const MAX_BENCH_SIZE = Math.max(DEFAULT_BENCH_SIZE, ...Object.values(BENCH_SIZES_BY_LEAGUE), ...Object.values(BENCH_SIZES_BY_CUP));
+const MAX_BENCH_SIZE = 10;
 
-function getCompetitionBenchSize(mode, leagueId, compId) {
-    if (mode === 'cup') {
-        const cupKey = compId === 'national' ? `national:${GameState.leagues[leagueId]?.country}` : compId;
-        return Object.hasOwn(BENCH_SIZES_BY_CUP, cupKey) ? BENCH_SIZES_BY_CUP[cupKey] : DEFAULT_BENCH_SIZE;
-    }
-    if ((mode === 'league' || mode === 'catchup') && Object.hasOwn(BENCH_SIZES_BY_LEAGUE, leagueId)) {
-        return BENCH_SIZES_BY_LEAGUE[leagueId];
-    }
-    return DEFAULT_BENCH_SIZE;
-}
 
 const FREE_AGENT_POOL = [
     { id: "fa_001", clubId: "free", pos: "IV", name: "Mats Hummels", age: 37, rating: 7.7, salary: 3200000, contractUntil: 2026 },

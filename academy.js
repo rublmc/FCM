@@ -799,7 +799,8 @@ function getYouthMatchSelection(players) {
         starters.push(...ordered.filter(y => (POS_GROUP_OF[y.pos] || 'MID') === group).slice(0, count));
     });
     starters.push(...ordered.filter(y => !starters.includes(y)).slice(0, 11 - starters.length));
-    const bench = ordered.filter(y => !starters.includes(y) && y.pos !== 'TW').slice(0, 4);
+    const reserves = ordered.filter(y => !starters.includes(y));
+    const bench = reserves.filter(y => y.pos !== 'TW').concat(reserves.filter(y => y.pos === 'TW')).slice(0, MAX_BENCH_SIZE);
     return { starters, bench };
 }
 
@@ -830,9 +831,11 @@ function advanceYouthLeague(today, startDate = today) {
             const quality = getStaffQuality('youth');
             const development = getNlzInfo().dev;
             const professionals = getClubPlayers();
-            const substitutes = [...starters].reverse().filter(y => y.pos !== 'TW').slice(0, bench.length);
+            // Die Jugend-Simulation berechnet weiterhin höchstens vier Wechsel.
+            const introduced = bench.filter(y => y.pos !== 'TW').slice(0, 4);
+            const replaced = [...starters].reverse().filter(y => y.pos !== 'TW').slice(0, introduced.length);
             roster.forEach(y => {
-                const minutes = bench.includes(y) ? 25 : substitutes.includes(y) ? 65 : starters.includes(y) ? 90 : 0;
+                const minutes = introduced.includes(y) ? 25 : replaced.includes(y) ? 65 : starters.includes(y) ? 90 : 0;
                 y.minutes += minutes;
                 y.apps += Number(minutes > 0);
                 const mentor = y.plan === 'firstTeam' && professionals.some(p => p.pos === y.pos && p.age >= 26);

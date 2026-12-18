@@ -305,7 +305,7 @@ function natLineupBase(p) {
     return natEffRating(p);
 }
 function natBestXI(ids, prefer = null, fixedFormation = null, vsSlots = null) {
-    const pl = ids.map(natPlayerById).filter(p => p && !(p.virtual ? false : isPlayerInjured(p)));
+    const pl = [...new Set(ids)].map(natPlayerById).filter(p => p && !(p.virtual ? false : isPlayerInjured(p)));
     if (!pl.length) return { xi: [], bench: [], formation: '4-4-2', slots: [], str: 5 };
     const prep = prepLineupSquad(pl, natLineupBase);
     const best = fixedFormation && FORMATIONS[fixedFormation]
@@ -314,7 +314,7 @@ function natBestXI(ids, prefer = null, fixedFormation = null, vsSlots = null) {
     const slots = best.xi;
     const xi = slots.filter(x => x.p).map(x => x.p);
     const inXi = new Set(xi.map(p => p.id));
-    const bench = pl.filter(p => !inXi.has(p.id)).sort((a, b) => natEffRating(b) - natEffRating(a));
+    const bench = pl.filter(p => !inXi.has(p.id)).sort((a, b) => natEffRating(b) - natEffRating(a)).slice(0, MAX_BENCH_SIZE);
     const str = slots.reduce((s2, x) => s2 + x.eff, 0) / 11;
     return { xi, bench, formation: best.formation, slots, str };
 }

@@ -725,11 +725,10 @@ function startLiveSessionInner(opts) {
         });
     }
 
-    const benchSize = getCompetitionBenchSize(mode, opts.catchUp?.leagueId || userLeagueId, opts.cupEv?.compId);
-    ensureValidSquadAssignment(benchSize);
+    ensureValidSquadAssignment();
     const initialFormationSnapshot = GameState.tactics.formation || "4-4-2";
     const initialLineupSnapshot = Array.isArray(GameState.tactics.lineup) ? [...GameState.tactics.lineup] : new Array(11).fill(null);
-    const initialBenchSnapshot = Array.isArray(GameState.tactics.bench) ? [...GameState.tactics.bench] : new Array(benchSize).fill(null);
+    const initialBenchSnapshot = Array.isArray(GameState.tactics.bench) ? [...GameState.tactics.bench] : new Array(MAX_BENCH_SIZE).fill(null);
     const minutesPlayedMap = {};
     if (userMatchRef) {
         GameState.tactics.lineup.filter(Boolean).forEach(pid => { minutesPlayedMap[pid] = 0; });
@@ -742,7 +741,6 @@ function startLiveSessionInner(opts) {
 
     liveMatchState = {
         mode,
-        benchSize,
         matchday: mode === 'catchup' ? opts.catchUp.md : currentMd,
         isCatchUp: mode === 'catchup',
         catchUpRef: mode === 'catchup' ? opts.catchUp : null,
@@ -1285,7 +1283,7 @@ function getLiveSideXI(clubId) {
         st.xiCache = st.xiCache || {};
         if (!st.xiCache[clubId]) {
             let list;
-            const lu = isExtClub(clubId) ? null : getAiLineup(clubId, getActiveBenchSize());
+            const lu = isExtClub(clubId) ? null : getAiLineup(clubId);
             if (!lu || lu.xi.filter(x => x.p).length < 7) {
                 const used = new Set();
                 list = LIVE_FALLBACK_POS.map((pos, i) => {
@@ -1905,7 +1903,7 @@ function tickLiveMatchday(silentRender = false) {
 }
 
 function performManualLiveSub(pitchSlotIdx, benchIdx) {
-    if (!liveMatchState || !Number.isInteger(benchIdx) || benchIdx < 0 || benchIdx >= getActiveBenchSize()) return;
+    if (!liveMatchState || !Number.isInteger(benchIdx) || benchIdx < 0 || benchIdx >= MAX_BENCH_SIZE) return;
     if (liveMatchState.phase === 'PREMATCH') {
         // Vor dem Anpfiff: Aufstellung frei ändern (kein Wechsel, kein Ticker-Eintrag)
         const lineup = GameState.tactics.lineup, bench = GameState.tactics.bench;

@@ -374,13 +374,9 @@ function renderLiveTickerView(viewport) {
         const coords = getFormationCoords(formation);
         const formationOptions = buildFormationOptionsHtml(formation);
 
-        const availBench = [];
-        getActiveBench().forEach((pid, bIdx) => {
-            if (!pid) return;
-            const p = squad.find(pl => pl.id === pid);
-            if (p && !st.injuredIds.includes(p.id) && !st.sentOffIds.includes(p.id) && !st.subbedOutIds.includes(p.id)) {
-                availBench.push({ player: p, benchIdx: bIdx });
-            }
+        const availableBench = getActiveBench().map(pid => {
+            if (!pid || st.injuredIds.includes(pid) || st.sentOffIds.includes(pid) || st.subbedOutIds.includes(pid)) return null;
+            return squad.find(p => p.id === pid) || null;
         });
 
         const currentOnPitch = GameState.tactics.lineup.filter(Boolean).length;
@@ -498,20 +494,21 @@ function renderLiveTickerView(viewport) {
             pitchOrListHtml = `${slotRowsHtml}${redHintHtml}`;
         }
 
-        const benchHtml = availBench.length === 0
-            ? '<p style="font-size:0.70rem; color:#444;">Keine Wechselspieler mehr auf der Bank.</p>'
-            : availBench.map(item => `
-                <div class="live-sub-row">
-                    <span style="width:22%; font-weight:bold; font-size:0.66rem;">${posListHtml(item.player, selectedSlotPos)}</span>
-                    <span style="flex:1;">${natFlagHtml(item.player, 9)} <strong title="${escAttr(item.player.name)}">${getAbbrevName(item.player.name)}</strong> ${item.player.rating.toFixed(1)} <span style="font-size:0.6rem; color:#555;">⚡${Math.round(getFitness(item.player))}%</span></span>
-                    ${selectedSlotPos ? (() => { const k = positionFitKind(item.player, selectedSlotPos); return `<span style="font-size:0.64rem; white-space:nowrap; text-align:center;" title="${escAttr(POSITION_FIT_LABEL[k])}">als ${selectedSlotPos}<br><b style="${k === 'main' || k === 'second' ? 'color:var(--ic-green);' : 'color:#a82424;'}">${calculateSlotEffectiveRating(item.player, selectedSlotPos).toFixed(1)}</b></span>`; })() : ''}
-                    <button class="mini-action-btn youth btn-exec-live-sub" data-bidx="${item.benchIdx}"
-                            style="width:auto; padding:3px 7px;"
+        const benchHtml = availableBench.map((player, benchIdx) => {
+            if (!player) return `<div class="player-chip empty-bench">Platz ${benchIdx + 1} frei</div>`;
+            const fit = selectedSlotPos ? positionFitKind(player, selectedSlotPos) : null;
+            return `
+                <div class="player-chip live-bench-slot">
+                    <strong class="chip-name" title="${escAttr(player.name)}">${natFlagHtml(player, 9)} ${getAbbrevName(player.name)}</strong>
+                    <span>${posListHtml(player, selectedSlotPos)} · <b>${player.rating.toFixed(1)}</b> · ⚡${Math.round(getFitness(player))}%</span>
+                    ${fit ? `<span title="${escAttr(POSITION_FIT_LABEL[fit])}">Als ${selectedSlotPos} <b class="${fit === 'main' || fit === 'second' ? '' : 'live-bench-mismatch'}">${calculateSlotEffectiveRating(player, selectedSlotPos).toFixed(1)}</b></span>` : ''}
+                    <button type="button" class="mini-action-btn youth btn-exec-live-sub" data-bidx="${benchIdx}"
                             ${!canSubOntoSelected ? 'disabled' : ''}>
-                        🔄 EINWECHSELN
+                        Einwechseln
                     </button>
                 </div>
-            `).join('');
+            `;
+        }).join('');
 
         subContentHtml = `
             <div class="bmh-box" style="padding:8px;">
@@ -562,8 +559,8 @@ ${!UI.liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH
                 ${selectionBarHtml}
                 ${pitchOrListHtml}
 
-                <h4 style="font-size:0.78rem; color:var(--ic-green); margin:8px 0 4px 0;">🪑 ERSATZBANK (${availBench.length} verfügbar)</h4>
-                ${benchHtml}
+                <h4 style="font-size:0.78rem; color:var(--ic-green); margin:8px 0 4px 0;">🪑 ERSATZBANK (${availableBench.filter(Boolean).length}/${MAX_BENCH_SIZE} verfügbar)</h4>
+                <div class="bench-grid match-bench-grid live-bench-grid">${benchHtml}</div>
             </div>
         `;
     }
@@ -853,16 +850,25 @@ function buildMatchDetail(homeId, awayId, seedKey, events) {
     const scorersOf = (side) => (events || []).filter(ev => ev.type === 'goal' && ev.side === side).map(ev => ev.playerName);
     const buildSide = (cid, side) => {
         let xi = [], bench = [];
-        const sq = [...getClubPlayers(cid)].sort((a, b) => (b.rating - a.rating) || (a.id < b.id ? -1 : 1));
+        const sq = getClubPlayers(cid).filter(p => !isPlayerUnavailable(p)).sort((a, b) => (b.rating - a.rating) || (a.id < b.id ? -1 : 1));
         if (isExtClub(cid) || sq.length < 11) {
-            xi = CONF_FALLBACK_POS.map(pos => ({ name: FOREIGN_SURNAMES[rint(FOREIGN_SURNAMES.length)], pos }));
-            bench = Array.from({ length: 5 }, () => ({ name: FOREIGN_SURNAMES[rint(FOREIGN_SURNAMES.length)], pos: 'ZM' }));
+            // Die Konferenzdarstellung verwendet für nicht modellierte Kader eindeutige Platzhalternamen.
+            const names = new Set(scorersOf(side));
+            const placeholder = pos => {
+                const surname = FOREIGN_SURNAMES[rint(FOREIGN_SURNAMES.length)];
+                let name = surname, number = 1;
+                while (names.has(name)) name = `${surname} ${++number}`;
+                names.add(name);
+                return { name, pos };
+            };
+            xi = CONF_FALLBACK_POS.map(placeholder);
+            bench = Array.from({ length: MAX_BENCH_SIZE }, () => placeholder('ZM'));
         } else {
             // v1.27: gleiche Aufstellung (Formation) wie in der Spielberechnung
             const lu = getAiLineup(cid);
             xi = lu.xi.filter(x => x.p).map(x => ({ name: x.p.name, pos: x.pos }));
             bench = lu.bench.map(p => ({ name: p.name, pos: p.pos }));
-            if (xi.length < 11) { xi = sq.slice(0, 11).map(p => ({ name: p.name, pos: p.pos })); bench = sq.slice(11, 18).map(p => ({ name: p.name, pos: p.pos })); }
+            if (xi.length < 11) { xi = sq.slice(0, 11).map(p => ({ name: p.name, pos: p.pos })); bench = sq.slice(11, 11 + MAX_BENCH_SIZE).map(p => ({ name: p.name, pos: p.pos })); }
         }
         // Torschützen müssen auf dem Platz gestanden haben
         const protect = new Set(scorersOf(side));
@@ -873,6 +879,7 @@ function buildMatchDetail(homeId, awayId, seedKey, events) {
             if (idx < 0) return;
             const bi = bench.findIndex(p => p.name === nm);
             const entry = bi >= 0 ? bench.splice(bi, 1)[0] : { name: nm, pos: 'ST' };
+            if (bench.length === MAX_BENCH_SIZE) bench.pop();
             bench.push(xi[idx]);
             xi[idx] = entry;
         });
