@@ -147,7 +147,7 @@ function updateMotivationAfterMatch(minMap, won, draw) {
     if (!Array.isArray(GameState.meta.recentPts)) GameState.meta.recentPts = [];
     GameState.meta.recentPts.push(won ? 3 : (draw ? 1 : 0));
     if (GameState.meta.recentPts.length > 5) GameState.meta.recentPts.shift();
-    const inSquad = new Set([...GameState.tactics.lineup, ...GameState.tactics.bench].filter(Boolean));
+    const inSquad = new Set([...GameState.tactics.lineup, ...getActiveBench()].filter(Boolean));
     squad.forEach(p => {
         const r = roles.get(p.id) || { role: 'backup', expected: 0.05 };
         const mins = minMap[p.id] || 0;

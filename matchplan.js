@@ -228,7 +228,7 @@ function liveContextCoachTick(minLabel,st,mp,userHome) {
             const agg=liveKoAggregate();lead=userHome?agg.hg-agg.ag:agg.ag-agg.hg;
         }
     }
-    const benchReady=GameState.tactics.bench.some(id=>id&&getClubPlayers().some(p=>p.id===id&&p.pos!=='TW'&&!isPlayerUnavailable(p)&&!(st.subbedOutIds||[]).includes(id)));
+    const benchReady=getActiveBench().some(id=>id&&getClubPlayers().some(p=>p.id===id&&p.pos!=='TW'&&!isPlayerUnavailable(p)&&!(st.subbedOutIds||[]).includes(id)));
     const hint=chooseLiveContextHint({remaining:(st.etStage?120:90)-min,lead,mentality:GameState.tactics.mentality,
         opponentMood:st.aiTac?.mood||0,subsLeft:(st.maxSubs||5)-(st.subsUsed||0),stamina:getUserAbsStamina(),benchReady,pressing:getPressing()});
     if(!hint||seen.includes(hint.key))return;
@@ -422,7 +422,7 @@ function applyRotationSuggestions(list) {
         const bi = bench.indexOf(r.inId);
         lineup[r.slot] = r.inId;
         if (bi >= 0) bench[bi] = r.outId;
-        else { const free = bench.indexOf(null); if (free >= 0) bench[free] = r.outId; }
+        else { const free = getActiveBench().indexOf(null); if (free >= 0) bench[free] = r.outId; }
     });
     ensureValidSquadAssignment();
     saveGame();
@@ -631,12 +631,13 @@ function coTrainerLineup() {
     const used = new Set();
     GameState.tactics.lineup = xi.map(x => { if (x.p) { used.add(x.p.id); return x.p.id; } return null; });
     const rest = squad.filter(p => !used.has(p.id)).sort((a, b) => (b.rating - fitnessPenalty(b)) - (a.rating - fitnessPenalty(a)));
-    const bench = new Array(MAX_BENCH_SIZE).fill(null);
+    const benchSize = getActiveBenchSize();
+    const bench = new Array(benchSize).fill(null);
     let bi = 0;
     const gk = rest.find(p => p.pos === 'TW');
     if (gk) bench[bi++] = gk.id;
-    rest.forEach(p => { if (bi < MAX_BENCH_SIZE && p !== gk) bench[bi++] = p.id; });
-    GameState.tactics.bench = bench;
+    rest.forEach(p => { if (bi < benchSize && p !== gk) bench[bi++] = p.id; });
+    GameState.tactics.bench = keepInactiveBenchSlots(bench, used);
     ensureValidSquadAssignment();
     saveGame();
 }
@@ -650,7 +651,7 @@ function renderMatchPrepView(viewport) {
     const isHome = desc ? desc.isHome : true;
     const myStr = parseFloat(calculateTeamStrength()) + getUserTeamStrengthMods(getClubPlayers());
     const oppStr = oppId ? calculateClubMatchStrength(oppId, false) : null;
-    const lu = oppId && !ext ? getAiLineup(oppId) : null;
+    const lu = oppId && !ext ? getAiLineup(oppId, getEventBenchSize(ev, getUserLeagueId())) : null;
     const style = oppId && !ext ? getAiCoachStyleInfo(oppId) : null;
     const club = GameState.clubs[uid];
     let oppRank = null;

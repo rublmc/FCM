@@ -725,9 +725,11 @@ function startLiveSessionInner(opts) {
         });
     }
 
+    const benchSize = getCompetitionBenchSize(mode, opts.catchUp?.leagueId || userLeagueId, opts.cupEv?.compId);
+    ensureValidSquadAssignment(benchSize);
     const initialFormationSnapshot = GameState.tactics.formation || "4-4-2";
     const initialLineupSnapshot = Array.isArray(GameState.tactics.lineup) ? [...GameState.tactics.lineup] : new Array(11).fill(null);
-    const initialBenchSnapshot = Array.isArray(GameState.tactics.bench) ? [...GameState.tactics.bench] : new Array(MAX_BENCH_SIZE).fill(null);
+    const initialBenchSnapshot = Array.isArray(GameState.tactics.bench) ? [...GameState.tactics.bench] : new Array(benchSize).fill(null);
     const minutesPlayedMap = {};
     if (userMatchRef) {
         GameState.tactics.lineup.filter(Boolean).forEach(pid => { minutesPlayedMap[pid] = 0; });
@@ -740,6 +742,7 @@ function startLiveSessionInner(opts) {
 
     liveMatchState = {
         mode,
+        benchSize,
         matchday: mode === 'catchup' ? opts.catchUp.md : currentMd,
         isCatchUp: mode === 'catchup',
         catchUpRef: mode === 'catchup' ? opts.catchUp : null,
@@ -1174,7 +1177,7 @@ function performAutomaticInjurySub(slotIdx, injuredPlayer) {
 
     // Verfügbare Bankspieler suchen
     const benchCandidates = [];
-    GameState.tactics.bench.forEach((pid, bIdx) => {
+    getActiveBench().forEach((pid, bIdx) => {
         if (!pid) return;
         const p = squad.find(pl => pl.id === pid);
         if (p && !liveMatchState.injuredIds.includes(p.id) && !liveMatchState.sentOffIds.includes(p.id) && !liveMatchState.subbedOutIds.includes(p.id)) {
@@ -1220,7 +1223,7 @@ function handleEmergencyGoalkeeperRedCard(gkSlotIdx) {
     let backupGkIdx = -1;
     let backupGk = null;
 
-    GameState.tactics.bench.forEach((pid, bIdx) => {
+    getActiveBench().forEach((pid, bIdx) => {
         if (!pid || backupGk) return;
         const p = squad.find(pl => pl.id === pid);
         if (p && p.pos === "TW") {
@@ -1282,7 +1285,7 @@ function getLiveSideXI(clubId) {
         st.xiCache = st.xiCache || {};
         if (!st.xiCache[clubId]) {
             let list;
-            const lu = isExtClub(clubId) ? null : getAiLineup(clubId);
+            const lu = isExtClub(clubId) ? null : getAiLineup(clubId, getActiveBenchSize());
             if (!lu || lu.xi.filter(x => x.p).length < 7) {
                 const used = new Set();
                 list = LIVE_FALLBACK_POS.map((pos, i) => {
@@ -1758,7 +1761,7 @@ function tickLiveMatchday(silentRender = false) {
                 // Im Live-Modus: Verletzten Spieler vom Platz nehmen, KEIN heimlicher Bank-Wechsel -> Manager entscheidet per In-App-Benachrichtigung!
                 snapshotPlayerGrade(victimObj.player.id, victimObj.slotIdx);
                 GameState.tactics.lineup[victimObj.slotIdx] = null;
-                const canSub = liveMatchState.subsUsed < liveMatchState.maxSubs && GameState.tactics.bench.some(Boolean);
+                const canSub = liveMatchState.subsUsed < liveMatchState.maxSubs && getActiveBench().some(Boolean);
                 const subHint = canSub
                     ? `Position ist frei – wechsle jetzt einen Ersatzspieler ein (${liveMatchState.subsUsed}/${liveMatchState.maxSubs} Wechsel genutzt).`
                     : `Kein Wechsel mehr möglich – Team spielt in Unterzahl weiter!`;
@@ -1902,7 +1905,7 @@ function tickLiveMatchday(silentRender = false) {
 }
 
 function performManualLiveSub(pitchSlotIdx, benchIdx) {
-    if (!liveMatchState) return;
+    if (!liveMatchState || !Number.isInteger(benchIdx) || benchIdx < 0 || benchIdx >= getActiveBenchSize()) return;
     if (liveMatchState.phase === 'PREMATCH') {
         // Vor dem Anpfiff: Aufstellung frei ändern (kein Wechsel, kein Ticker-Eintrag)
         const lineup = GameState.tactics.lineup, bench = GameState.tactics.bench;
@@ -2086,7 +2089,7 @@ function finalizeLiveMatchdayInner() {
     const um = st.userMatch;
     const squad = getClubPlayers();
     const minMap = st.minutesPlayedMap || {};
-    const benchAllSet = new Set(GameState.tactics.bench.filter(Boolean));
+    const benchAllSet = new Set(getActiveBench().filter(Boolean));
     let ticketIncome = 0;
     let visitors = 0;
     let sponsorIncome = 0;
@@ -2308,7 +2311,7 @@ function restoreLineupAfterLive(st, squad) {
     if (st.initialFormation && isValidFormation(st.initialFormation)) GameState.tactics.formation = st.initialFormation;
     UI.liveFormationEditMode = false;
     const baseLineup = Array.isArray(st.initialLineup) && st.initialLineup.length === 11 ? [...st.initialLineup] : [...GameState.tactics.lineup];
-    const baseBench = Array.isArray(st.initialBench) && st.initialBench.length === MAX_BENCH_SIZE ? [...st.initialBench] : [...GameState.tactics.bench];
+    const baseBench = Array.isArray(st.initialBench) ? [...st.initialBench] : [...GameState.tactics.bench];
     const squadById = new Map(squad.map(p => [p.id, p]));
     const restoredUsed = new Set();
     const restoreId = (pid) => {

@@ -94,7 +94,7 @@ function natLiveResultToRes(lr) {
 function natDefaultTactics(real) {
     const t = JSON.parse(JSON.stringify(real || {}));
     t.lineup = new Array(11).fill(null);
-    t.bench = new Array(MAX_BENCH_SIZE).fill(null);
+    t.bench = new Array(DEFAULT_BENCH_SIZE).fill(null);
     t.formation = (GameState.intl.userFormation && FORMATIONS[GameState.intl.userFormation]) ? GameState.intl.userFormation : '4-4-2';
     t.mentality = 'normal';
     t.aggression = 'normal';
@@ -140,7 +140,7 @@ function natCtxEnter(cfg) {
     const ids = new Set(squads[me]);
     GameState.tactics.lineup = GameState.tactics.lineup.map(id => (id && ids.has(id) ? id : null));
     GameState.tactics.bench = (GameState.tactics.bench || []).map(id => (id && ids.has(id) ? id : null));
-    while (GameState.tactics.bench.length < MAX_BENCH_SIZE) GameState.tactics.bench.push(null);
+    while (GameState.tactics.bench.length < DEFAULT_BENCH_SIZE) GameState.tactics.bench.push(null);
     ensureValidSquadAssignment();
     if (GameState.tactics.lineup.filter(Boolean).length < 11) autoPickBestLineup(false);
     UI.selectedSwapSource = null;

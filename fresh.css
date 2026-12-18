@@ -180,3 +180,28 @@ html[data-layout-density="compact"] #app-container :is(.fresh-destination,.fresh
 #app-container table th { font-weight:700; }
 
 @media (min-width:769px) { #app-container select.bmh-select { font-size:.76rem; } }
+
+/* Die Spieltagsbank bleibt Teil des normal verschiebbaren Aufstellungsblocks. */
+.match-bench-grid[data-bench-size="9"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.match-bench-grid .player-chip {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-content: center;
+    min-height: 44px;
+}
+
+.match-bench-grid .chip-name {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.match-bench-grid .empty-bench {
+    display: flex;
+    text-align: center;
+}
+

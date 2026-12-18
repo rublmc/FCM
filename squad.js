@@ -473,7 +473,7 @@ function renderSquadAndMarketView(viewport) {
 
 function buildRosterTabHtml(mySquad) {
     const activeIds = new Set(GameState.tactics.lineup.filter(Boolean));
-    const benchIds = new Set(GameState.tactics.bench.filter(Boolean));
+    const benchIds = new Set(getActiveBench().filter(Boolean));
 
     const sortedSquad = [...mySquad].sort((a, b) => {
         let cmp = 0;
@@ -1220,7 +1220,7 @@ function buildPlayerCardHtml(p) {
     if (isPlayerSuspended(p)) { status = getUnavailableLabel(p); statusCls = 'expiring'; }
     else if (isPlayerInjured(p)) { status = getUnavailableLabel(p); statusCls = 'expiring'; }
     const inLineup = GameState.tactics.lineup.includes(p.id);
-    const onBench = GameState.tactics.bench.includes(p.id);
+    const onBench = getActiveBench().includes(p.id);
     const role = inLineup ? 'Startelf' : (onBench ? 'Ersatzbank' : 'Tribüne');
     const offers = getOpenOffersForPlayer(p.id);
     const club = GameState.clubs[GameState.activeClubId];

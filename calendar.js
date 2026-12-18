@@ -297,7 +297,7 @@ function advanceBreakWeek() {
             const winBonusMot = myGoals > oppGoals ? 4 : (myGoals === oppGoals ? 1 : -2);
             const totalMotDelta = (b.motivationDelta || 6) + winBonusMot;
             const lineupSet = new Set(GameState.tactics.lineup.filter(Boolean));
-            const benchSet = new Set(GameState.tactics.bench.filter(Boolean));
+            const benchSet = new Set(getActiveBench().filter(Boolean));
             squad.forEach(p => {
                 if (lineupSet.has(p.id)) {
                     p.seasonMinutes = (p.seasonMinutes || 0) + 90;

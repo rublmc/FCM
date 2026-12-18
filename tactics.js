@@ -238,17 +238,34 @@ function getLineupStatus() {
     };
 }
 
-function ensureValidSquadAssignment() {
+function getEventBenchSize(ev, leagueId) {
+    return getCompetitionBenchSize(ev?.type || 'league', ev?.ref?.leagueId || leagueId, ev?.compId);
+}
+
+function getActiveBenchSize() {
+    const leagueId = GameState.clubs[GameState.activeClubId]?.leagueId;
+    if (liveMatchState) {
+        return liveMatchState.benchSize ?? getCompetitionBenchSize(liveMatchState.mode, liveMatchState.userLeagueId || leagueId, liveMatchState.cupCtx?.compId);
+    }
+    if (GameState.natCtx) return DEFAULT_BENCH_SIZE;
+    return getEventBenchSize(getNextUserEvent(), leagueId);
+}
+
+function getActiveBench() {
+    return (GameState.tactics.bench || []).slice(0, getActiveBenchSize());
+}
+
+function ensureValidSquadAssignment(benchSize = getActiveBenchSize()) {
     const squad = getClubPlayers();
     const squadMap = new Map(squad.map(p => [p.id, p]));
 
     if (!Array.isArray(GameState.tactics.lineup) || GameState.tactics.lineup.length !== 11) {
         GameState.tactics.lineup = new Array(11).fill(null);
     }
-    if (!Array.isArray(GameState.tactics.bench) || GameState.tactics.bench.length !== MAX_BENCH_SIZE) {
-        const oldBench = Array.isArray(GameState.tactics.bench) ? GameState.tactics.bench : [];
-        GameState.tactics.bench = new Array(MAX_BENCH_SIZE).fill(null).map((_, i) => oldBench[i] || null);
-    }
+    const oldBench = Array.isArray(GameState.tactics.bench) ? GameState.tactics.bench : [];
+    // A smaller matchday squad does not overwrite nominees kept for other competitions.
+    const storedSize = Math.min(MAX_BENCH_SIZE, Math.max(oldBench.length, benchSize));
+    GameState.tactics.bench = Array.from({ length: storedSize }, (_, i) => oldBench[i] || null);
 
     const seen = new Set();
     GameState.tactics.lineup = GameState.tactics.lineup.map(id => {
@@ -269,12 +286,12 @@ function ensureValidSquadAssignment() {
         return null;
     });
 
-    if (GameState.tactics.lineup.filter(Boolean).length === 0 && GameState.tactics.bench.filter(Boolean).length === 0 && squad.some(p => !isPlayerUnavailable(p))) {
-        autoPickBestLineup(false);
+    if (GameState.tactics.lineup.filter(Boolean).length === 0 && !GameState.tactics.bench.slice(0, benchSize).some(Boolean) && squad.some(p => !isPlayerUnavailable(p))) {
+        autoPickBestLineup(false, benchSize);
     }
 }
 
-function autoPickBestLineup(notify = true) {
+function autoPickBestLineup(notify = true, benchSize = getActiveBenchSize()) {
     const squad = [...getClubPlayers()]
         .filter(p => !isPlayerUnavailable(p))
         .sort((a, b) => (b.rating - fitnessPenalty(b)) - (a.rating - fitnessPenalty(a)));
@@ -285,18 +302,18 @@ function autoPickBestLineup(notify = true) {
     const assigned = assignFormationXI(prep, slots);
     const usedIds = new Set();
     const newLineup = assigned.map(x => { if (x.p) { usedIds.add(x.p.id); return x.p.id; } return null; });
-    const newBench = new Array(MAX_BENCH_SIZE).fill(null);
+    const newBench = new Array(benchSize).fill(null);
     const remaining = squad.filter(p => !usedIds.has(p.id));
     let benchIdx = 0;
 
     const backupGk = remaining.find(p => p.pos === "TW");
-    if (backupGk && benchIdx < MAX_BENCH_SIZE) {
+    if (backupGk && benchIdx < benchSize) {
         newBench[benchIdx++] = backupGk.id;
         usedIds.add(backupGk.id);
     }
 
     for (const p of remaining) {
-        if (benchIdx >= MAX_BENCH_SIZE) break;
+        if (benchIdx >= benchSize) break;
         if (!usedIds.has(p.id)) {
             newBench[benchIdx++] = p.id;
             usedIds.add(p.id);
@@ -304,14 +321,22 @@ function autoPickBestLineup(notify = true) {
     }
 
     GameState.tactics.lineup = newLineup;
-    GameState.tactics.bench = newBench;
+    GameState.tactics.bench = keepInactiveBenchSlots(newBench, usedIds);
     UI.selectedSwapSource = null;
     saveGame();
-    if (notify) setStatus("Beste 11 & 7er-Bank aufgestellt!");
+    if (notify) setStatus(`Beste Elf und Ersatzbank (${benchSize} Plätze) aufgestellt!`);
+}
+
+function keepInactiveBenchSlots(active, usedIds) {
+    const seen = new Set([...usedIds, ...active.filter(Boolean)]);
+    return active.concat((GameState.tactics.bench || []).slice(active.length).map(id => seen.has(id) ? null : id));
 }
 
 function performPlayerSwap(src, tgt) {
     if (!src || !tgt) return;
+    const benchSize = getActiveBenchSize();
+    if ([src, tgt].some(slot => slot.zone === 'bench' &&
+        (!Number.isInteger(slot.index) || slot.index < 0 || slot.index >= benchSize))) return;
 
     if (src.zone === tgt.zone && src.index === tgt.index && src.playerId === tgt.playerId) {
         UI.selectedSwapSource = null;
@@ -391,7 +416,7 @@ function performPlayerSwap(src, tgt) {
         bench[src.index] = tgt.playerId;
     }
 
-    ensureValidSquadAssignment();
+    ensureValidSquadAssignment(benchSize);
     UI.selectedSwapSource = null;
     saveGame();
     setStatus("Spielerwechsel durchgeführt!");
@@ -432,7 +457,9 @@ function calculateTeamStrength() {
 // GRAFISCHE TAKTIK-VIEW (SPIELFELD + BANK + TRIBÜNE)
 // ==========================================
 function renderTacticsView(viewport) {
-    ensureValidSquadAssignment();
+    const benchSize = getActiveBenchSize();
+    ensureValidSquadAssignment(benchSize);
+    const matchBench = GameState.tactics.bench.slice(0, benchSize);
     const squad = getClubPlayers();
     const formation = GameState.tactics.formation || "4-4-2";
     const slots = getFormationSlots(formation);
@@ -440,7 +467,7 @@ function renderTacticsView(viewport) {
     const teamStrength = calculateTeamStrength();
 
     const lineupSet = new Set(GameState.tactics.lineup.filter(Boolean));
-    const benchSet = new Set(GameState.tactics.bench.filter(Boolean));
+    const benchSet = new Set(matchBench.filter(Boolean));
     const standsPlayers = squad
         .filter(p => !lineupSet.has(p.id) && !benchSet.has(p.id))
         .sort((a, b) => b.rating - a.rating);
@@ -498,7 +525,7 @@ function renderTacticsView(viewport) {
         const k = positionFitKind(p, selSlotPos);
         return `<span title="Stärke als ${selSlotPos}: ${POSITION_FIT_LABEL[k]}" style="${k === 'main' || k === 'second' ? '' : 'color:#a82424;'}">${eff.toFixed(1)}</span>`;
     };
-    const benchSlotsHtml = GameState.tactics.bench.map((pid, idx) => {
+    const benchSlotsHtml = matchBench.map((pid, idx) => {
         const player = squad.find(p => p.id === pid);
         const isSelected = UI.selectedSwapSource && UI.selectedSwapSource.zone === 'bench' && UI.selectedSwapSource.index === idx;
 
@@ -601,10 +628,10 @@ function renderTacticsView(viewport) {
 
         <div class="bmh-box" style="padding:8px;">
             <div class="squad-zone-header">
-                <span><span class="zone-badge bench">ERSATZBANK</span> (${benchSet.size}/${MAX_BENCH_SIZE})</span>
+                <span><span class="zone-badge bench">ERSATZBANK</span> (${benchSet.size}/${benchSize})</span>
                 <span style="font-size:0.66rem; color:#444;">Spieltags-Kader</span>
             </div>
-            <div class="bench-grid">
+            <div class="bench-grid match-bench-grid" data-bench-size="${benchSize}">
                 ${benchSlotsHtml}
             </div>
         </div>

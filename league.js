@@ -210,11 +210,11 @@ function calculateClubMatchStrength(clubId, isHome) {
 const aiStrCache = new Map();
 const aiFormationPick = new Map();     // clubId -> { formation, tick }
 let aiStrCacheTick = null;
-function getAiLineup(clubId) {
+function getAiLineup(clubId, benchSize = getCompetitionBenchSize('league', GameState.clubs[clubId]?.leagueId)) {
     const tick = (GameState.meta.tick || 0) + ':' + (GameState.meta.currentDate || '');
     if (aiStrCacheTick !== tick) { aiStrCache.clear(); aiStrCacheTick = tick; }
     const vsKey = aiCounterTarget(clubId);
-    const cKey = vsKey ? clubId + '|' + vsKey.join(',') : clubId;
+    const cKey = `${clubId}|${benchSize}|${vsKey?.join(',') || ''}`;
     if (aiStrCache.has(cKey)) return aiStrCache.get(cKey);
     const avail = getClubPlayers(clubId).filter(p => !isPlayerUnavailable(p));
     if (avail.length === 0) { const empty = { str: 1.0, formation: '4-4-2', xi: [], bench: [] }; aiStrCache.set(cKey, empty); return empty; }
@@ -256,7 +256,7 @@ function getAiLineup(clubId) {
     const bench = avail.filter(p => !inXi.has(p.id)).sort((a, b) => (b.pos === 'TW') - (a.pos === 'TW') || b.rating - a.rating);
     // Bank: ein Ersatztorwart + die 6 Stärksten
     const gk2 = bench.find(p => p.pos === 'TW');
-    const benchList = (gk2 ? [gk2] : []).concat(bench.filter(p => p !== gk2).sort((a, b) => b.rating - a.rating)).slice(0, MAX_BENCH_SIZE);
+    const benchList = (gk2 ? [gk2] : []).concat(bench.filter(p => p !== gk2).sort((a, b) => b.rating - a.rating)).slice(0, benchSize);
     const res = { str, formation: best.formation, xi: best.xi, bench: benchList, counter: Boolean(vs) };
     aiStrCache.set(cKey, res);
     return res;

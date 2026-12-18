@@ -375,7 +375,7 @@ function renderLiveTickerView(viewport) {
         const formationOptions = buildFormationOptionsHtml(formation);
 
         const availBench = [];
-        GameState.tactics.bench.forEach((pid, bIdx) => {
+        getActiveBench().forEach((pid, bIdx) => {
             if (!pid) return;
             const p = squad.find(pl => pl.id === pid);
             if (p && !st.injuredIds.includes(p.id) && !st.sentOffIds.includes(p.id) && !st.subbedOutIds.includes(p.id)) {

@@ -86,7 +86,7 @@ function buildSetPiecesHtml() {
     const sp = ensureSetPieces();
     const sq = getClubPlayers();
     const lineupIds = new Set((GameState.tactics.lineup || []).filter(Boolean));
-    const benchIds = new Set((GameState.tactics.bench || []).filter(Boolean));
+    const benchIds = new Set(getActiveBench().filter(Boolean));
     const cand = sq.filter(p => p.pos !== 'TW' && (lineupIds.has(p.id) || benchIds.has(p.id)))
         .sort((a, b) => (lineupIds.has(b.id) - lineupIds.has(a.id)) || (b.rating - a.rating));
     const rows = Object.keys(SET_PIECE_KINDS).map(k => {
