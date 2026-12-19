@@ -79,7 +79,7 @@ function renderLiveAfterTick(logBefore) {
     if (st.activeSubTab === 'livetactics') full = major;
     else if (st.activeSubTab === 'stats') full = major || st.minute % 3 === 0;
     else if (st.activeSubTab === 'livetable') full = major || st.minute % 5 === 0;
-    if (full) {
+    if (full || (st.minute === 1 && ['ticker','overview','stats'].includes(st.activeSubTab))) {
         renderHeader();
         renderView('liveticker');
     } else {
@@ -118,6 +118,8 @@ function renderLiveTickerView(viewport) {
 
     const st = liveMatchState;
     const um = st.userMatch;
+    // The engine seeds possession before kick-off. Mask only the display until the first tick.
+    const shownStats = st.phase === 'PREMATCH' || !st.minute ? {...st.stats,homePossession:null} : st.stats;
     if (st.phase === 'HALFTIME' && !halftimeOpened.has(st)) {
         halftimeOpened.add(st);
         st.activeSubTab = 'overview';
@@ -284,7 +286,7 @@ function renderLiveTickerView(viewport) {
     if (st.activeSubTab === 'lineups') {
         subContentHtml = liveLineupSummaryHtml(st);
     } else if (st.activeSubTab === 'overview' && st.phase !== 'HALFTIME') {
-        subContentHtml = um ? `<section class="ng-match-panel">${classicMatchStatisticsHtml(st.stats,st.metrics)}</section>` : '';
+        subContentHtml = um ? `<section class="ng-match-panel">${classicMatchStatisticsHtml(shownStats,st.metrics)}</section>` : '';
     } else if (st.activeSubTab === 'ticker') {
         subContentHtml = `
             <div class="classic-feed"><div class="ticker-feed-box" role="log" aria-label="Liveticker">
@@ -298,10 +300,10 @@ function renderLiveTickerView(viewport) {
                 }).join('')}
                 ${st.tickerLog.length > LIVE_TICKER_MAX_ROWS ? `<div class="ticker-item info"><span class="ticker-min">…</span><span data-ng-style="ng-7623f05545">${st.tickerLog.length - LIVE_TICKER_MAX_ROWS} ältere Einträge ausgeblendet.</span></div>` : ''}
             </div>
-            ${um ? classicMatchStatisticsHtml(st.stats,st.metrics,true) : ''}</div>
+            ${um ? classicMatchStatisticsHtml(shownStats,st.metrics,true) : ''}</div>
         `;
     } else if (st.activeSubTab === 'stats') {
-        subContentHtml = um ? classicMatchStatisticsHtml(st.stats,st.metrics) : '<div class="bmh-box">Keine Spielstatistik verfügbar.</div>';
+        subContentHtml = um ? classicMatchStatisticsHtml(shownStats,st.metrics) : '<div class="bmh-box">Keine Spielstatistik verfügbar.</div>';
     } else if (st.activeSubTab === 'conference') {
         subContentHtml = buildConferenceHtml(st, leagueName);
     } else if (st.activeSubTab === 'livetable' && st.mode === 'friendly') {
@@ -331,7 +333,7 @@ function renderLiveTickerView(viewport) {
         subContentHtml = `
             <div class="bmh-box" data-ng-style="ng-885d720aa4">
                 <h3 data-ng-style="ng-afd68b10ca">📊 LIVE-BLITZTABELLE (${leagueName})</h3>
-                <table class="bmh-table">
+                <table class="bmh-table blitz-table">
                     <thead>
                         <tr>
                             <th data-ng-style="ng-0d8e8d76b7">PL</th>
@@ -356,7 +358,7 @@ function renderLiveTickerView(viewport) {
                             return `
                                 <tr class="${isUser ? 'table-row-user' : ''}">
                                     <td><span class="rank-badge ${badgeClass}">${rank}</span> ${moveHtml}</td>
-                                    <td title="${row.name}">${row.name}</td>
+                                    <td title="${escAttr(row.name)}">${escHtml(row.name)}</td>
                                     <td>${row.played}</td>
                                     <td>${row.gd > 0 ? '+' + row.gd : row.gd}</td>
                                     <td data-ng-style="ng-5fcc5996cb">${row.gf}:${row.ga}</td>

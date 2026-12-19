@@ -567,7 +567,7 @@ function buildTrainingPlayersHtml() {
                             <td><strong>${p.pos}</strong></td>
                             <td title="${escAttr(p.name)}">${getShortName(p.name)}${isPlayerInjured(p) ? ' 🚑' : ''}<br><span data-ng-style="ng-1c4d84f36a">${p.rating.toFixed(1)} • ⚡${Math.round(getFitness(p))}%</span></td>
                             ${keys.map(k => cell(p, k)).join('')}
-                            <td style="font-weight:bold; color:${b > 0.005 ? 'var(--ic-green)' : (b < -0.005 ? '#a82424' : '#555')};">${b >= 0 ? '+' : ''}${b.toFixed(2)}</td>
+                            <td style="font-weight:bold; color:${b > 0.005 ? 'var(--ic-green)' : (b < -0.005 ? 'var(--bad)' : '#555')};">${b >= 0 ? '+' : ''}${b.toFixed(2)}</td>
                         </tr>`;
                     }).join('')}
                 </tbody>

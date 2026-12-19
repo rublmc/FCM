@@ -408,7 +408,7 @@ function formationMatchupBadge(slotsMine, slotsOpp) {
     const d = formationMatchup(slotsMine, slotsOpp) - formationMatchup(slotsOpp, slotsMine);
     const txt = formationMatchupText(slotsMine, slotsOpp);
     if (Math.abs(d) < 0.01) return `<span title="${escAttr(txt)}">⚖️ Systemduell ausgeglichen</span>`;
-    return `<span style="color:${d > 0 ? 'var(--ic-green)' : '#a82424'};" title="${escAttr(txt)}">${d > 0 ? '✅ Systemvorteil' : '⚠️ Systemnachteil'} ${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(2).replace('.', ',')}${txt ? ` (${txt})` : ''}</span>`;
+    return `<span style="color:${d > 0 ? 'var(--ic-green)' : 'var(--bad)'};" title="${escAttr(txt)}">${d > 0 ? '✅ Systemvorteil' : '⚠️ Systemnachteil'} ${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(2).replace('.', ',')}${txt ? ` (${txt})` : ''}</span>`;
 }
 
 // Positions-Lernen allgemein (Verein & Nationalmannschaft). where = Text für die Nachricht

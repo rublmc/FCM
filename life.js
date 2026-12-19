@@ -357,7 +357,7 @@ function buildSeasonFanEventsHtml() {
                 <div data-ng-style="ng-725297c13d">
                     <strong>${ev.icon} ${ev.title}</strong> <span data-ng-style="ng-5fcc5996cb">(${formatMoneyShort(ev.cost)})</span><br>
                     <span data-ng-style="ng-1c4d84f36a">${ev.desc}</span><br>
-                    <span style="font-size:var(--caption); color:${booked ? 'var(--ic-green)' : '#a82424'}; font-weight:bold;">${booked ? '✅ Gebucht' : (chk.ok ? '' : chk.reason)}${done ? ` • diese Saison ${done}× durchgeführt` : ''}</span>
+                    <span style="font-size:var(--caption); color:${booked ? 'var(--ic-green)' : 'var(--bad)'}; font-weight:bold;">${booked ? '✅ Gebucht' : (chk.ok ? '' : chk.reason)}${done ? ` • diese Saison ${done}× durchgeführt` : ''}</span>
                 </div>
                 ${action}
             </div>`;

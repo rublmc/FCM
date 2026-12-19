@@ -1,5 +1,5 @@
 // The personal preview has a dedicated path and a separate career database.
-const FCM_TEST_BUILD = /(?:^|\/)test-v(1581?|1590|2000|2010|2020|2100|2200|2210|2300)\//.exec(location.pathname)?.[1] || (/\/FCM-TEST\//i.test(location.pathname) ? '2300' : undefined);
+const FCM_TEST_BUILD = /(?:^|\/)test-v(1581?|1590|2000|2010|2020|2100|2200|2210|2300|2301)\//.exec(location.pathname)?.[1] || (/\/FCM-TEST\//i.test(location.pathname) ? '2301' : undefined);
 const FCM_TEST_MODE = Boolean(FCM_TEST_BUILD);
 if (FCM_TEST_MODE) document.documentElement.dataset.fcmTest = 'true';
 

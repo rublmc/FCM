@@ -197,7 +197,7 @@ function buildCoachTabHtml() {
         <div class="bmh-box" data-ng-style="ng-44cd1236df">
             <h3 data-ng-style="ng-5f0433c16b">🏛️ ZULETZT IM PRÄSIDIUM</h3>
             <table class="bmh-table finance-table"><tbody>
-                ${hist.length ? hist.map(l => `<tr><td data-ng-style="ng-2e34953e3b">${l.reason}</td><td style="text-align:right; font-weight:bold; color:${l.d >= 0 ? 'var(--ic-green)' : '#a82424'};">${l.d >= 0 ? '+' : ''}${l.d}</td></tr>`).join('') : '<tr><td>Noch keine Veränderungen.</td></tr>'}
+                ${hist.length ? hist.map(l => `<tr><td data-ng-style="ng-2e34953e3b">${l.reason}</td><td style="text-align:right; font-weight:bold; color:${l.d >= 0 ? 'var(--ic-green)' : 'var(--bad)'};">${l.d >= 0 ? '+' : ''}${l.d}</td></tr>`).join('') : '<tr><td>Noch keine Veränderungen.</td></tr>'}
             </tbody></table>
         </div>`;
 }

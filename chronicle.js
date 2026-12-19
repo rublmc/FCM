@@ -370,7 +370,7 @@ function buildChemistryBoxHtml() {
     const bar = (v) => `<div class="progress-bar-wrap" data-ng-style="ng-9d16820f46"><div class="progress-bar-fill" style="width:${Math.round(v)}%; background:${v >= 75 ? '#246b35' : (v >= 50 ? 'var(--ib-gold)' : '#a82424')};"></div></div>`;
     return `
         <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <div data-ng-style="ng-41f999b3fb"><strong data-ng-style="ng-5fcc5996cb">🤝 EINGESPIELTHEIT</strong><span style="font-size:var(--caption); font-weight:bold; color:${bonus >= 0 ? 'var(--ic-green)' : '#a82424'};">${bonus >= 0 ? '+' : ''}${bonus.toFixed(2)} Stärke</span></div>
+            <div data-ng-style="ng-41f999b3fb"><strong data-ng-style="ng-5fcc5996cb">🤝 EINGESPIELTHEIT</strong><span style="font-size:var(--caption); font-weight:bold; color:${bonus >= 0 ? 'var(--ic-green)' : 'var(--bad)'};">${bonus >= 0 ? '+' : ''}${bonus.toFixed(2)} Stärke</span></div>
             <div class="chem-grid">
                 <div><span class="chron-sub">Eingespielte Elf (Rotation)</span>${bar(ch.cohesion)}<strong>${Math.round(ch.cohesion)} %</strong></div>
                 <div><span class="chron-sub">Eingewöhnung der Startelf</span>${bar(avg)}<strong>${Math.round(avg)} %</strong></div>

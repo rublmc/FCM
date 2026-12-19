@@ -168,17 +168,17 @@ function buildSettingsHtml() {
     const soundBody = `
         <div class="setting-row">
             <div>
-                <strong>Ton einschalten</strong><br>
+                <strong>Ton</strong><br>
                 <span>Stadion, Torjubel, Pfiffe, Kabinen-Ansprache & Verhandlungen<br>Status: ${SoundFX.statusLabel()}</span>
             </div>
-            ${toggle('set-sound', s.sound)}
+            <button id="set-sound" type="button" role="switch" aria-label="Ton" aria-checked="${s.sound}"><span>${s.sound?'Ein':'Aus'}</span></button>
         </div>
         ${Object.entries(PACKAGE_AUDIO_CATEGORIES).map(([category,label])=>{
             const profile=PackageAudio.settings(category);
-            return `<div class="setting-row"><label><input type="checkbox" data-audio-enabled="${category}" ${profile.enabled?'checked':''}> ${label}</label>
-                <label>Lautstärke <input type="range" min="0" max="1" step="0.05" value="${profile.volume}" data-audio-volume="${category}" aria-label="Lautstärke ${label}"></label></div>`;
+            return `<div class="setting-row audio-channel"><label><input type="checkbox" data-audio-enabled="${category}" ${profile.enabled?'checked':''}> ${label}</label>
+                <input type="range" min="0" max="1" step="0.05" value="${profile.volume}" data-audio-volume="${category}" aria-label="Lautstärke ${label}"></div>`;
         }).join('')}
-        <div class="setting-row">
+        <div class="setting-row audio-channel">
             <label>Stadion-Grundsound <select id="stadium-sound-242">
                 <option value="">Automatisch · Sound 242 bevorzugen</option>
                 ${PackageAudio.ambienceChoices().map(item=>`<option value="${escAttr(item.id)}" ${getSetting('stadiumSound242')===item.id?'selected':''}>${escHtml(item.name)}${PackageAudio.sound242(item)?' · 242':''}</option>`).join('')}

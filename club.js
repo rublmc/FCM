@@ -147,7 +147,7 @@ function buildFinanceDetailHtml() {
     const row = (k) => {
         const v = items[k];
         const cat = FINANCE_CATEGORIES[k];
-        return `<tr><td>${cat.icon} ${cat.label}</td><td style="text-align:right; color:${v >= 0 ? 'var(--ic-green)' : '#a82424'}; font-weight:bold;">${v >= 0 ? '+' : ''}${formatMoneyShort(v)}</td></tr>`;
+        return `<tr><td>${cat.icon} ${cat.label}</td><td style="text-align:right; color:${v >= 0 ? 'var(--ic-green)' : 'var(--bad)'}; font-weight:bold;">${v >= 0 ? '+' : ''}${formatMoneyShort(v)}</td></tr>`;
     };
     const prev = f.lastSeason;
     return `
@@ -162,8 +162,8 @@ function buildFinanceDetailHtml() {
                     <tr class="fin-head"><td colspan="2">AUSGABEN</td></tr>
                     ${expense.map(row).join('') || '<tr><td colspan="2">Noch keine Ausgaben.</td></tr>'}
                     <tr class="fin-sum"><td>Summe Ausgaben</td><td data-ng-style="ng-7209cdf5cd">${formatMoneyShort(sumOut)}</td></tr>
-                    <tr class="fin-sum"><td>Saldo Saison bisher</td><td style="text-align:right; color:${sumIn + sumOut >= 0 ? 'var(--ic-green)' : '#a82424'};">${sumIn + sumOut >= 0 ? '+' : ''}${formatMoneyShort(sumIn + sumOut)}</td></tr>
-                    <tr class="fin-total"><td>🏦 AKTUELLER KONTOSTAND</td><td style="text-align:right; color:${club.budget >= 0 ? 'var(--ic-green)' : '#a82424'};">${formatMoneyShort(club.budget)}</td></tr>
+                    <tr class="fin-sum"><td>Saldo Saison bisher</td><td style="text-align:right; color:${sumIn + sumOut >= 0 ? 'var(--ic-green)' : 'var(--bad)'};">${sumIn + sumOut >= 0 ? '+' : ''}${formatMoneyShort(sumIn + sumOut)}</td></tr>
+                    <tr class="fin-total"><td>🏦 AKTUELLER KONTOSTAND</td><td style="text-align:right; color:${club.budget >= 0 ? 'var(--ic-green)' : 'var(--bad)'};">${formatMoneyShort(club.budget)}</td></tr>
                 </tbody>
             </table>
             ${club.budget < 0 ? '<p data-ng-style="ng-6703ae6a88"><strong>⚠️ Konto im Minus!</strong> Verkaufe Spieler oder senke Kosten.</p>' : ''}
@@ -209,7 +209,7 @@ function buildFanDetailHtml() {
     ensureBoardPress();
     const bm = GameState.board, pm = GameState.press;
     const bar = (v) => `<div class="progress-bar-wrap" data-ng-style="ng-8e37df2c24"><div class="progress-bar-fill" style="width:${Math.round(v)}%; background:${v >= 60 ? '#246b35' : (v >= 40 ? 'var(--ib-gold)' : '#a82424')};"></div></div>`;
-    const logRows = (arr) => arr.length ? arr.slice(0, 5).map(l => `<tr><td>${l.reason}</td><td style="text-align:right; font-weight:bold; color:${l.d >= 0 ? 'var(--ic-green)' : '#a82424'};">${l.d >= 0 ? '+' : ''}${l.d}</td></tr>`).join('') : '<tr><td>Noch keine Veränderungen.</td></tr>';
+    const logRows = (arr) => arr.length ? arr.slice(0, 5).map(l => `<tr><td>${l.reason}</td><td style="text-align:right; font-weight:bold; color:${l.d >= 0 ? 'var(--ic-green)' : 'var(--bad)'};">${l.d >= 0 ? '+' : ''}${l.d}</td></tr>`).join('') : '<tr><td>Noch keine Veränderungen.</td></tr>';
     return `
         <div class="bmh-box" data-ng-style="ng-44cd1236df">
             <h3 data-ng-style="ng-6cd8392614">🏛️ PRÄSIDIUM: ${Math.round(bm.mood)}% (${getBoardMoodInfo().label})</h3>
@@ -226,7 +226,7 @@ function buildFanDetailHtml() {
             <p data-ng-style="ng-62098d2003">Wirkung: Zuschauer ${getFanOccupancyBonus() >= 0 ? '+' : ''}${Math.round(getFanOccupancyBonus() * 100)}% • Fanartikel ×${getFanMerchMult().toFixed(2)} • Heimstärke ${getFanHomeBonus() >= 0 ? '+' : ''}${getFanHomeBonus().toFixed(2)}</p>
             ${tips.length ? `<p data-ng-style="ng-7d108aeb7b">${tips.join('<br>')}</p>` : ''}
             <table class="bmh-table finance-table"><tbody>
-                ${f.log.length ? f.log.map(l => `<tr><td>${l.reason}</td><td style="text-align:right; font-weight:bold; color:${l.d >= 0 ? 'var(--ic-green)' : '#a82424'};">${l.d >= 0 ? '+' : ''}${l.d}</td></tr>`).join('') : '<tr><td>Noch keine Veränderungen.</td></tr>'}
+                ${f.log.length ? f.log.map(l => `<tr><td>${l.reason}</td><td style="text-align:right; font-weight:bold; color:${l.d >= 0 ? 'var(--ic-green)' : 'var(--bad)'};">${l.d >= 0 ? '+' : ''}${l.d}</td></tr>`).join('') : '<tr><td>Noch keine Veränderungen.</td></tr>'}
             </tbody></table>
         </div>`;
 }
