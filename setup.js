@@ -100,7 +100,7 @@ function renderSetup() {
         viewport.innerHTML = `
             <div class="fresh-welcome">
                 <section class="fresh-fixture fresh-start-hero">
-                    <p class="fresh-eyebrow">Sound &amp; Data Edition</p><h2>FC MANAGER 27</h2>
+                    <p class="fresh-eyebrow">Next Generation</p><h2>FC MANAGER 27</h2>
                     <p>${hasSavegame ? escHtml(activeMeta.manager+' · '+activeMeta.club) : 'Übernimm einen Verein und plane deine erste Saison.'}</p>
                     ${hasSavegame ? `<button id="btn-continue-game" class="bmh-btn primary">Spielstand fortsetzen</button>` :
                         `<button id="btn-new-game" class="bmh-btn primary" >Neues Spiel</button>`}
@@ -169,12 +169,12 @@ function renderSetup() {
         viewport.innerHTML = `
             <h2 class="section-title">SCHRITT 1 / 4: MANAGER-PROFIL</h2>
             <div class="bmh-box">
-                <p style="margin-bottom: 8px;">Wie lautet dein Name als Trainer & Manager?</p>
+                <p data-ng-style="ng-7f3cbaf643">Wie lautet dein Name als Trainer & Manager?</p>
                 <input type="text" id="input-manager-name" class="bmh-input" placeholder="z.B. Michi" value="${escAttr(GameState.meta.managerName || '')}" maxlength="24">
-                <p id="setup-name-hint" class="setup-hint" style="display:none;">⚠️ Bitte gib deinen Manager-Namen ein.</p>
-                <div style="display:flex; gap:8px; margin-top:8px;">
-                    <button id="btn-step1-back" class="bmh-btn" style="flex:1;">◀ ZURÜCK</button>
-                    <button id="btn-step1-next" class="bmh-btn primary" style="flex:2;">WEITER ZUM LAND ▶</button>
+                <p id="setup-name-hint" class="setup-hint" data-ng-style="ng-c8be1ccba6">⚠️ Bitte gib deinen Manager-Namen ein.</p>
+                <div data-ng-style="ng-13f134191f">
+                    <button id="btn-step1-back" class="bmh-btn" data-ng-style="ng-7623f05545">◀ ZURÜCK</button>
+                    <button id="btn-step1-next" class="bmh-btn primary" data-ng-style="ng-331e925370">WEITER ZUM LAND ▶</button>
                 </div>
             </div>
         `;
@@ -222,7 +222,7 @@ function renderSetup() {
         viewport.innerHTML = `
             <h2 class="section-title">SCHRITT 3 / 4: LAND WÄHLEN</h2>
             <div class="bmh-box">
-                <p style="margin-bottom: 10px;">Hallo <strong>${escHtml(GameState.meta.managerName)}</strong>! In welchem Land möchtest du deine Karriere starten?</p>
+                <p data-ng-style="ng-2d98adf5c6">Hallo <strong>${escHtml(GameState.meta.managerName)}</strong>! In welchem Land möchtest du deine Karriere starten?</p>
                 ${countries.map(code => {
                     const leagueCount = Object.values(GameState.leagues).filter(l => (l.country || "DE") === code).length;
                     const clubCount = Object.values(GameState.clubs).filter(c => {
@@ -230,13 +230,13 @@ function renderSetup() {
                         return lg && (lg.country || "DE") === code;
                     }).length;
                     return `
-                        <button class="bmh-btn country-select-btn" data-country="${code}" style="width:100%; text-align:left; margin-bottom:8px; padding: 12px; display:flex; justify-content:space-between; align-items:center;">
-                            <span style="font-size:0.9rem;">${COUNTRY_NAMES[code] || code}</span>
-                            <span style="font-size:0.75rem; color:var(--ic-green2);">${leagueCount} Ligen • ${clubCount} Vereine ▶</span>
+                        <button class="bmh-btn country-select-btn" data-country="${code}" data-ng-style="ng-a49744f787">
+                            <span data-ng-style="ng-6646d47208">${COUNTRY_NAMES[code] || code}</span>
+                            <span data-ng-style="ng-3bc712f7e1">${leagueCount} Ligen • ${clubCount} Vereine ▶</span>
                         </button>
                     `;
                 }).join('')}
-                <button id="btn-step2-back" class="bmh-btn" style="width:100%; margin-top:4px;">◀ ZURÜCK</button>
+                <button id="btn-step2-back" class="bmh-btn" data-ng-style="ng-c499059e8d">◀ ZURÜCK</button>
             </div>
         `;
 
@@ -275,14 +275,14 @@ function renderSetup() {
             const clubsInLeague = Object.values(GameState.clubs).filter(c => c.leagueId === league.id);
             return `
                 <div class="bmh-box">
-                    <h3 style="margin-bottom:8px; color:var(--ic-green);">🏆 ${league.name}</h3>
+                    <h3 data-ng-style="ng-c12e00704d">🏆 ${league.name}</h3>
                     ${clubsInLeague.map(c => {
                         const ratings = squadRatings.get(c.id);
                         const avgRating = ratings ? (ratings.sum / ratings.count).toFixed(1) : '-';
                         return `
-                            <button class="bmh-btn club-pick-btn" data-club="${c.id}" style="width:100%; text-align:left; margin-bottom:6px; padding: 9px; display:flex; justify-content:space-between; align-items:center;">
-                                <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:62%;">${c.name}</span>
-                                <span style="font-size:0.72rem; color:var(--ic-green);">Ø ${avgRating} | ${formatMoneyShort(c.budget)} ▶</span>
+                            <button class="bmh-btn club-pick-btn" data-club="${c.id}" data-ng-style="ng-f7b72c9488">
+                                <span data-ng-style="ng-89e893274a">${c.name}</span>
+                                <span data-ng-style="ng-c9b64bc905">Ø ${avgRating} | ${formatMoneyShort(c.budget)} ▶</span>
                             </button>
                         `;
                     }).join('')}
@@ -293,7 +293,7 @@ function renderSetup() {
         viewport.innerHTML = `
             <h2 class="section-title">SCHRITT 4 / 4: VEREIN WÄHLEN</h2>
             ${leaguesHtml}
-            <button id="btn-step3-back" class="bmh-btn" style="width:100%; margin-bottom:12px;">◀ ZURÜCK ZUR LÄNDERAUSWAHL</button>
+            <button id="btn-step3-back" class="bmh-btn" data-ng-style="ng-448491d087">◀ ZURÜCK ZUR LÄNDERAUSWAHL</button>
         `;
 
         let creatingCareer = false;
@@ -353,11 +353,11 @@ function renderSlotsPage(viewport) {
     const sizeKB = (id) => Math.round(((storeGet(slotKey(id)) || '').length) / 1024);
     viewport.innerHTML = `
         <h2 class="section-title">💾 SPIELSTÄNDE (${slots.length})</h2>
-        <div class="bmh-box" style="font-size:0.70rem;">
+        <div class="bmh-box" data-ng-style="ng-5fcc5996cb">
             Jedes neue Spiel bekommt einen eigenen Spielstand. Gespeichert wird automatisch nach jedem Spieltag und jeder Woche.
             <strong>Zum Schutz vor dem Löschen durch Safari</strong> sichere wichtige Spielstände zusätzlich als <strong>Backup-Datei</strong> (z. B. in „Dateien“ oder iCloud).
         </div>
-        ${slots.length === 0 ? '<div class="bmh-box"><p style="font-size:0.78rem;">Noch keine Spielstände vorhanden.</p></div>' : slots.map(s => `
+        ${slots.length === 0 ? '<div class="bmh-box"><p data-ng-style="ng-5fcc5996cb">Noch keine Spielstände vorhanden.</p></div>' : slots.map(s => `
             <div class="slot-card ${s.id === activeId ? 'active' : ''}">
                 <div class="slot-head">
                     <strong>${escHtml(s.club)}</strong>
@@ -375,12 +375,12 @@ function renderSlotsPage(viewport) {
                 </div>
             </div>`).join('')}
         <div class="bmh-box">
-            <h3 style="margin-bottom:6px;">📂 BACKUP-DATEI LADEN</h3>
-            <p style="font-size:0.70rem; margin-bottom:6px;">Lädt einen gesicherten Spielstand (.json) als neuen Eintrag in die Liste – z. B. nachdem Safari die Daten gelöscht hat.</p>
+            <h3 data-ng-style="ng-6c002e2180">📂 BACKUP-DATEI LADEN</h3>
+            <p data-ng-style="ng-20acc54642">Lädt einen gesicherten Spielstand (.json) als neuen Eintrag in die Liste – z. B. nachdem Safari die Daten gelöscht hat.</p>
             <input type="file" id="slot-backup-upload" accept=".json,application/json" class="bmh-input">
         </div>
-        ${slots.length > 1 ? `<button id="btn-slots-delete-old" type="button" class="bmh-btn danger" style="width:100%; margin-bottom:8px;">🗑️ ALLE AUSSER DEM ZULETZT GESPIELTEN LÖSCHEN</button>` : ''}
-        <button id="btn-slots-back" type="button" class="bmh-btn primary" style="width:100%;">◀ ZURÜCK ZUM HAUPTMENÜ</button>
+        ${slots.length > 1 ? `<button id="btn-slots-delete-old" type="button" class="bmh-btn danger" data-ng-style="ng-e3802d33ac">🗑️ ALLE AUSSER DEM ZULETZT GESPIELTEN LÖSCHEN</button>` : ''}
+        <button id="btn-slots-back" type="button" class="bmh-btn primary" data-ng-style="ng-cad980f4b7">◀ ZURÜCK ZUM HAUPTMENÜ</button>
     `;
 
     const back = () => { setupStep = 0; loadGameState(); renderSetup(); };
@@ -458,14 +458,14 @@ function renderWorldChoice(viewport) {
     const tops = all.filter(c => TOP_COUNTRIES.includes(c));
     if (worldChoice.custom.length === 0) worldChoice.custom = [...tops];
     const opt = (mode, title, desc) => `
-        <button type="button" class="bmh-btn world-opt ${worldChoice.mode === mode ? 'primary' : ''}" data-mode="${mode}" style="width:100%; text-align:left; margin-bottom:6px; padding:10px;">
+        <button type="button" class="bmh-btn world-opt ${worldChoice.mode === mode ? 'primary' : ''}" data-mode="${mode}" data-ng-style="ng-62c1a7223b">
             <strong>${worldChoice.mode === mode ? '◉' : '○'} ${title}</strong><br>
-            <span style="font-size:0.68rem; font-weight:normal;">${desc}</span>
+            <span data-ng-style="ng-1d8ede155f">${desc}</span>
         </button>`;
     viewport.innerHTML = `
         <h2 class="section-title">SCHRITT 2 / 4: SPIELWELT</h2>
         <div class="bmh-box">
-            <p style="font-size:0.76rem; margin-bottom:8px;">Welche Länder sollen <strong>selbst spielbar</strong> sein? Alle anderen Länder laufen im Hintergrund mit – für den Europapokal, Transfers und die Tabellen.</p>
+            <p data-ng-style="ng-5a623256c1">Welche Länder sollen <strong>selbst spielbar</strong> sein? Alle anderen Länder laufen im Hintergrund mit – für den Europapokal, Transfers und die Tabellen.</p>
             ${opt('all', `ALLE LÄNDER (${all.length})`, all.map(c => COUNTRY_NAMES[c] || c).join(' • '))}
             ${opt('top', `NUR TOP-LIGEN (${tops.length})`, tops.map(c => COUNTRY_NAMES[c] || c).join(' • ') || 'Keine Top-Liga in der Datenbank')}
             ${opt('custom', 'EIGENE AUSWAHL', 'Wähle die Länder einzeln aus')}
@@ -477,10 +477,10 @@ function renderWorldChoice(viewport) {
                         return `<label class="world-check ${on ? 'on' : ''}"><input type="checkbox" class="world-cb" value="${c}" ${on ? 'checked' : ''}> ${COUNTRY_NAMES[c] || c}<br><span>${s.leagues} Liga${s.leagues === 1 ? '' : 'en'} • ${s.clubs} Vereine</span></label>`;
                     }).join('')}
                 </div>` : ''}
-            <p id="world-hint" class="setup-hint" style="display:none;">⚠️ Bitte wähle mindestens ein Land aus.</p>
-            <div style="display:flex; gap:8px; margin-top:8px;">
-                <button id="btn-world-back" type="button" class="bmh-btn" style="flex:1;">◀ ZURÜCK</button>
-                <button id="btn-world-next" type="button" class="bmh-btn primary" style="flex:2;">WEITER ZUM LAND ▶</button>
+            <p id="world-hint" class="setup-hint" data-ng-style="ng-c8be1ccba6">⚠️ Bitte wähle mindestens ein Land aus.</p>
+            <div data-ng-style="ng-13f134191f">
+                <button id="btn-world-back" type="button" class="bmh-btn" data-ng-style="ng-7623f05545">◀ ZURÜCK</button>
+                <button id="btn-world-next" type="button" class="bmh-btn primary" data-ng-style="ng-331e925370">WEITER ZUM LAND ▶</button>
             </div>
         </div>`;
     viewport.querySelectorAll('.world-opt').forEach(b => b.addEventListener('click', (e) => {

@@ -3,9 +3,9 @@ const FRESH_SECTIONS = {
         ['today','Übersicht','office'], ['calendar','Kalender','calendar'], ['tasks','Aufgaben','office']]},
     team: {label:'Team',icon:'squad',entries:[
         ['squad','Kader','squad'], ['tactics','Aufstellung und Taktik','tactics'], ['training','Training','training'],
-        ['standards','Standards','tactics'], ['leadership','Mannschaftsführung','tactics']]},
+        ['leadership','Mannschaftsführung','tactics']]},
     planning: {label:'Transfers',icon:'market',entries:[
-        ['market','Transfermarkt','market'], ['playersearch','Spielersuche','scout'], ['scout','Scouting','scout'],
+        ['market','Spielersuche und Scouting','scout'],
         ['deals','Verhandlungen','deals'], ['contracts','Verträge','contracts'], ['loans','Leihen','deals']]},
     matches: {label:'Wettbewerb',icon:'cups',entries:[
         ['matchprep','Spieltag','matchprep'], ['fixtures','Spielplan','calendar'], ['league','Tabellen','league'],
@@ -66,7 +66,7 @@ function standardShortcutsHtml() {
 }
 function freshViewDestination(view) {
     if (view==='office') return 'today';
-    if (view==='squad') return ({roster:'squad',youth:'youth'})[UI.squadSubTab] || UI.squadSubTab;
+    if (view==='squad') return ({roster:'squad',youth:'youth',scout:'market'})[UI.squadSubTab] || UI.squadSubTab;
     if (view==='contracts' && UI.contractsSubTab==='staff') return 'staff';
     if (view==='cups' && UI.selectedCupViewId!=='national') return 'eurocups';
     if (view==='league' && UI.leagueSubTab==='fixtures') return 'fixtures';

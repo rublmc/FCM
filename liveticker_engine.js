@@ -489,8 +489,7 @@ function applyHalfTimeTeamTalk(talkId) {
     if (!PackageAudio.half(talk.id, reason => {
         st.halfAudioWaiting = false;
         if (st !== liveMatchState || st.phase !== 'HALFTIME' || reason === 'cancel') return;
-        if (reason === 'ended' || reason === 'skip') startSecondHalf();
-        else renderView('liveticker');
+        renderView('liveticker');
     })) {
         st.halfAudioWaiting = false;
         SoundFX.playTeamTalk(talk.id);
@@ -2360,7 +2359,7 @@ function finalizeLiveMatchdayUi(st, um, currentMd) {
             side:isHome?'home':'away', phase:'FULLTIME', score:result==='win'?'leading':result==='loss'?'trailing':'level',
             goalDifference:gf-ga, minute:st.minute};
         if (result==='win') PackageAudio.play('chants',['victory'],postAudio);
-        else if (ga-gf>=3) PackageAudio.play('chants',['protest','poorPerformance'],postAudio);
+        else if (result==='loss') PackageAudio.play('chants',ga-gf>=3?['defeat','protest','poorPerformance']:['defeat'],postAudio);
         const ictx = { kind: 'post', result, bigWin: gf - ga >= 3, bigLoss: ga - gf >= 3, cup: st.mode === 'cup', home: um.neutral ? null : isHome, narrow: Math.abs(gf - ga) === 1 };
         if (shouldTriggerInterview('post', ictx)) startInterview(ictx, () => switchToView('office'));
     }

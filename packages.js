@@ -115,8 +115,8 @@ const PackageStore = (() => {
         for (const [key, value] of Object.entries(data)) requireValue(!Object.hasOwn(rules,key) || rules[key](value), 'Ungültige Referenzdaten: ' + key);
     }
 
-    function compatible(range) {
-        const current = GAME_VERSION.split('.').map(Number);
+    function compatible(range, version = GAME_VERSION) {
+        const current = version.split('.').map(Number);
         const terms = Array.isArray(range) ? range : [range];
         return terms.some(text => {
             if (typeof text !== 'string' || !text.trim()) return false;
@@ -171,7 +171,7 @@ const PackageStore = (() => {
             'Manifest fehlt oder ist ungültig.');
         const type = manifest.packageType;
         requireValue(!expected || expected === type, 'Dieser Pakettyp passt hier nicht.');
-        requireValue(compatible(manifest.compatibleGameVersions), 'Paket ist mit dieser Spielversion nicht kompatibel.');
+        requireValue(compatible(manifest.compatibleGameVersions) || compatible(manifest.compatibleGameVersions,'2.1.0'), 'Paket ist mit dieser Spielversion nicht kompatibel.');
         requireValue(manifest.entryPoint === entries[type], 'Unbekannter Einstiegspunkt für dieses Paket.');
         const data = readJson(manifest.entryPoint, type === 'database' ? 40*1024*1024 : 4*1024*1024);
         const files = Object.create(null), warnings = [];
@@ -232,6 +232,29 @@ const PackageStore = (() => {
             archive:zip.archive, archiveName:file.name || manifest.packageId+'.zip', size:file.size, importedAt:new Date().toISOString() };
     }
 
+    async function migrateLegacyCrests(crests) {
+        const key='graphics:legacy-crests';
+        if (!Object.keys(crests).length) return true;
+        await init();
+        if (records.has(key)) return true;
+        const manifest={schemaVersion:1,packageType:'graphics',packageId:'legacy-crests',
+            name:'Bisherige Vereinswappen',version:'1.0.0',compatibleGameVersions:['2.1.x','2.2.x'],entryPoint:'graphicsmap.json'};
+        const data={clubs:{}}, entries={'manifest.json':JSON.stringify(manifest)};
+        for (const [id,uri] of Object.entries(crests)) {
+            const match=/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(uri);
+            requireValue(validId(id) && match,'Altes Wappen konnte nicht sicher gelesen werden.');
+            const file='graphics/clubs/'+Object.keys(data.clubs).length+'.'+match[1];
+            data.clubs[id]=file;
+            entries[file]=Uint8Array.from(atob(match[2]),char=>char.charCodeAt(0));
+        }
+        entries['graphicsmap.json']=JSON.stringify(data);
+        const item=await inspect(PackageZip.createStored(entries),'graphics');
+        item.key=key;
+        await transaction(store=>store.put(item));
+        records.set(key,item);
+        return true;
+    }
+
     function clearUrls(key) {
         for (const [id,url] of urls) if (id.startsWith(key+'|')) { URL.revokeObjectURL(url); urls.delete(id); }
     }
@@ -248,7 +271,7 @@ const PackageStore = (() => {
             await transaction(store=>store.put(item));
             clearUrls(item.key);
             records.set(item.key,item);
-            if (item.key==='sound' && typeof PackageAudio !== 'undefined') PackageAudio.stopAll(true);
+            if (item.key==='sound' && typeof PackageAudio !== 'undefined') PackageAudio.resetPackage();
             return item;
         } catch (e) {
             throw Error(e.name==='QuotaExceededError' ? 'Zu wenig Browserspeicher. Das bisherige Paket bleibt erhalten.' : e.message);
@@ -262,7 +285,7 @@ const PackageStore = (() => {
             await transaction(store=>store.delete(key));
             records.delete(key);
             clearUrls(key);
-            if (key==='sound' && typeof PackageAudio !== 'undefined') PackageAudio.stopAll(true);
+            if (key==='sound' && typeof PackageAudio !== 'undefined') PackageAudio.resetPackage();
         } finally { busy = false; }
     }
 
@@ -274,8 +297,11 @@ const PackageStore = (() => {
         return urls.get(id);
     }
     function image(group,id) {
-        const map=records.get('graphics')?.data[group];
-        return map && Object.hasOwn(map,id) ? url('graphics',map[id]) : '';
+        for (const key of ['graphics','graphics:legacy-crests']) {
+            const map=records.get(key)?.data[group];
+            if (map && Object.hasOwn(map,id)) return url(key,map[id]);
+        }
+        return '';
     }
     function download(blob,name) {
         const href=URL.createObjectURL(blob);
@@ -287,7 +313,7 @@ const PackageStore = (() => {
         a.remove();
         setTimeout(()=>URL.revokeObjectURL(href),30000);
     }
-    return { init, install, remove, inspect, image, url, download, types,
+    return { init, install, remove, inspect, image, url, download, types, migrateLegacyCrests,
         all:()=>[...records.values()], get:key=>records.get(key) };
 })();
 
@@ -334,9 +360,3 @@ function bindPackageManager(root, rerender) {
     });
 }
 
-function packagePlayerPortrait(player) {
-    const source=PackageStore.image('players',player.id);
-    return source
-        ? `<img class="package-portrait" src="${escAttr(source)}" alt="" width="44" height="44" loading="lazy">`
-        : '<span class="package-portrait package-portrait-placeholder" aria-hidden="true">●</span>';
-}

@@ -459,7 +459,7 @@ function renderTacticsView(viewport) {
         swapBannerHtml = `
             <div class="swap-banner">
                 <span>🔄 <strong>${selLabel}</strong> gewählt – Ziel antippen!</span>
-                <button id="btn-cancel-swap" class="bmh-btn danger small-btn" style="padding:3px 6px;">✕</button>
+                <button id="btn-cancel-swap" class="bmh-btn danger small-btn" data-ng-style="ng-7935d6db37">✕</button>
             </div>
         `;
     }
@@ -501,7 +501,7 @@ function renderTacticsView(viewport) {
         if (!selSlotPos) return p.rating.toFixed(1);
         const eff = calculateSlotEffectiveRating(p, selSlotPos);
         const k = positionFitKind(p, selSlotPos);
-        return `<span title="Stärke als ${selSlotPos}: ${POSITION_FIT_LABEL[k]}" style="${k === 'main' || k === 'second' ? '' : 'color:#a82424;'}">${eff.toFixed(1)}</span>`;
+        return `<span title="Stärke als ${selSlotPos}: ${POSITION_FIT_LABEL[k]}" style="${k === 'main' || k === 'second' ? '' : 'color:var(--bad);'}">${eff.toFixed(1)}</span>`;
     };
     const benchSlotsHtml = matchBench.map((pid, idx) => {
         const player = squad.find(p => p.id === pid);
@@ -533,7 +533,7 @@ function renderTacticsView(viewport) {
     }).join('');
 
     const standsHtml = standsPlayers.length === 0
-        ? `<p style="font-size:0.74rem; color:#444;">Alle Spieler sind in der Startelf oder auf der Bank.</p>`
+        ? `<p data-ng-style="ng-1c4d84f36a">Alle Spieler sind in der Startelf oder auf der Bank.</p>`
         : `<div class="bench-grid">
             ${standsPlayers.map(player => {
                 const isSelected = UI.selectedSwapSource && UI.selectedSwapSource.zone === 'stands' && UI.selectedSwapSource.playerId === player.id;
@@ -550,7 +550,7 @@ function renderTacticsView(viewport) {
                          data-index=""
                          data-playerid="${player.id}"
                          title="${escAttr(unavailable ? `${player.name}: ${getUnavailableLabel(player)}` : player.name)}">
-                        <span class="chip-pos ${unavailable ? '' : 'chip-pos-multi'}" style="${unavailable ? 'background:#a82424; color:#fff; width:auto; padding:0 2px;' : ''}">${badgeTxt}</span>
+                        <span class="chip-pos ${unavailable ? '' : 'chip-pos-multi'}" style="${unavailable ? 'background:#a82424; color:var(--ink); width:auto; padding:0 2px;' : ''}">${badgeTxt}</span>
                           <span class="chip-name">${natFlagHtml(player, 8)} ${getAbbrevName(player.name)}</span>
                           <span class="chip-form">${getFormArrow(player)}</span>
                           <span class="chip-rating">${unavailable ? player.rating.toFixed(1) : chipRating(player)}</span>
@@ -564,11 +564,11 @@ function renderTacticsView(viewport) {
     const lineupWarningHtml = !lineupStatus.ok ? `
         <div class="locked-banner">
             <strong>⚠️ STARTELF UNVOLLSTÄNDIG (${lineupStatus.onPitch}/${lineupStatus.required})</strong>
-            <p style="font-size:0.7rem; margin-top:2px;">${lineupStatus.tooFew ? lineupStatus.reason : `Das nächste Pflichtspiel kann erst angepfiffen werden, wenn ${lineupStatus.required} Spieler auf dem Platz stehen. Ziehe Ersatzspieler von Bank oder Tribüne auf die freien Positionen.`}</p>
+            <p data-ng-style="ng-a11b87cfd3">${lineupStatus.tooFew ? lineupStatus.reason : `Das nächste Pflichtspiel kann erst angepfiffen werden, wenn ${lineupStatus.required} Spieler auf dem Platz stehen. Ziehe Ersatzspieler von Bank oder Tribüne auf die freien Positionen.`}</p>
         </div>
     ` : '';
     const unavailableHtml = unavailableList.length > 0 ? `
-        <div class="bmh-box" style="padding:6px 8px; font-size:0.68rem; background:#fff3bf; border-color:#b58900;">
+        <div class="bmh-box" data-ng-style="ng-80c6e463ac">
             <strong>🏥 NICHT EINSATZFÄHIG:</strong><br>
             ${unavailableList.map(p => `• ${p.name} (${p.pos}): ${getUnavailableLabel(p)}`).join('<br>')}
         </div>
@@ -589,7 +589,7 @@ function renderTacticsView(viewport) {
         ` : ''}
         <div class="squad-zone-header">
             <span><span class="zone-badge xi">STARTELF</span> (${lineupSet.size}/11) ${GameState.tactics.formation === 'custom' ? '• ✏️ ' + describeCustomFormation() : ''}</span>
-            <span style="font-size:0.68rem; color:#333;">${UI.tacticsEditMode ? 'Positionen verschieben' : 'Tippen oder Ziehen zum Wechseln'}</span>
+            <span data-ng-style="ng-1c4d84f36a">${UI.tacticsEditMode ? 'Positionen verschieben' : 'Tippen oder Ziehen zum Wechseln'}</span>
         </div>
         <p class="form-legend"><span class="form-up">▲</span> in Form &nbsp; <span class="form-flat">►</span> normal &nbsp; <span class="form-down">▼</span> Formtief – die Form ändert sich nach jedem Spiel</p>
 
@@ -604,10 +604,10 @@ function renderTacticsView(viewport) {
             ${pitchNodesHtml}
         </div>
 
-        <div class="bmh-box" style="padding:8px;">
+        <div class="bmh-box" data-ng-style="ng-44cd1236df">
             <div class="squad-zone-header">
                 <span><span class="zone-badge bench">ERSATZBANK</span> (${benchSet.size}/${MAX_BENCH_SIZE})</span>
-                <span style="font-size:0.66rem; color:#444;">Spieltags-Kader</span>
+                <span data-ng-style="ng-1c4d84f36a">Spieltags-Kader</span>
             </div>
             <div class="bench-grid match-bench-grid">
                 ${benchSlotsHtml}
@@ -615,32 +615,32 @@ function renderTacticsView(viewport) {
         </div>
 
 
-        <div class="bmh-box" style="padding:8px;">
+        <div class="bmh-box" data-ng-style="ng-44cd1236df">
             <div class="squad-zone-header">
                 <span><span class="zone-badge stands">TRIBÜNE</span> (${standsPlayers.length})</span>
-                <span style="font-size:0.66rem; color:#444;">Nicht nominiert</span>
+                <span data-ng-style="ng-1c4d84f36a">Nicht nominiert</span>
             </div>
             ${standsHtml}
         </div>
 
         </section>
-        <section class="fcm-layout-section" data-layout-section="formation" data-layout-label="Formation" data-layout-half>        <div class="bmh-box" style="padding:8px;">
-            <div style="display:flex; gap:6px; align-items:center; margin-bottom:6px;">
-                <select id="tactic-formation" class="bmh-select" style="margin-bottom:0; flex:1;">
+        <section class="fcm-layout-section" data-layout-section="formation" data-layout-label="Formation" data-layout-half>        <div class="bmh-box" data-ng-style="ng-44cd1236df">
+            <div data-ng-style="ng-a45d1c8e89">
+                <select id="tactic-formation" class="bmh-select" data-ng-style="ng-b059368c21">
                     ${formationOptions}
                 </select>
                 <button id="btn-auto-lineup" class="bmh-btn primary small-btn">⚡ BESTE 11</button>
             </div>
-            <div style="display:flex; gap:6px; margin-bottom:6px;">
-                <button id="btn-edit-formation" type="button" class="bmh-btn ${UI.tacticsEditMode ? 'gold-btn' : ''} small-btn" style="flex:1;">${UI.tacticsEditMode ? '✅ FORMATION FERTIG' : '✏️ EIGENE FORMATION'}</button>
-                ${GameState.tactics.formation === 'custom' ? `<button id="btn-reset-formation" type="button" class="bmh-btn small-btn" style="flex:1;">↩ ZURÜCK ZU ${GameState.tactics.lastStandardFormation || '4-4-2'}</button>` : ''}
+            <div data-ng-style="ng-8eb4757385">
+                <button id="btn-edit-formation" type="button" class="bmh-btn ${UI.tacticsEditMode ? 'gold-btn' : ''} small-btn" data-ng-style="ng-7623f05545">${UI.tacticsEditMode ? '✅ FORMATION FERTIG' : '✏️ EIGENE FORMATION'}</button>
+                ${GameState.tactics.formation === 'custom' ? `<button id="btn-reset-formation" type="button" class="bmh-btn small-btn" data-ng-style="ng-7623f05545">↩ ZURÜCK ZU ${GameState.tactics.lastStandardFormation || '4-4-2'}</button>` : ''}
             </div>
 
-</div></section><section class="fcm-layout-section" data-layout-section="approach" data-layout-label="Ausrichtung und Einsatz" data-layout-half><div class="bmh-box" style="padding:8px;">
-            <div style="display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:6px;">
+</div></section><section class="fcm-layout-section" data-layout-section="approach" data-layout-label="Ausrichtung und Einsatz" data-layout-half><div class="bmh-box" data-ng-style="ng-44cd1236df">
+            <div data-ng-style="ng-6d6c26940a">
                 <div>
-                    <label style="font-size:0.65rem; font-weight:bold; display:block; margin-bottom:2px;">AUSRICHTUNG</label>
-                    <select id="tactic-mentality" class="bmh-select" style="margin-bottom:0; font-size:0.72rem; padding:4px;">
+                    <label data-ng-style="ng-a1f6138df8">AUSRICHTUNG</label>
+                    <select id="tactic-mentality" class="bmh-select" data-ng-style="ng-30e987331a">
                         <option value="ultra_def" ${GameState.tactics.mentality === 'ultra_def' ? 'selected' : ''}>Abwehrriegel</option>
                         <option value="defensive" ${GameState.tactics.mentality === 'defensive' ? 'selected' : ''}>Defensiv</option>
                         <option value="normal" ${GameState.tactics.mentality === 'normal' ? 'selected' : ''}>Normal</option>
@@ -649,8 +649,8 @@ function renderTacticsView(viewport) {
                     </select>
                 </div>
                 <div>
-                    <label style="font-size:0.65rem; font-weight:bold; display:block; margin-bottom:2px;">EINSATZ</label>
-                    <select id="tactic-aggression" class="bmh-select" style="margin-bottom:0; font-size:0.72rem; padding:4px;">
+                    <label data-ng-style="ng-a1f6138df8">EINSATZ</label>
+                    <select id="tactic-aggression" class="bmh-select" data-ng-style="ng-30e987331a">
                         <option value="soft" ${GameState.tactics.aggression === 'soft' ? 'selected' : ''}>Schonen (-3%)</option>
                         <option value="normal" ${GameState.tactics.aggression === 'normal' ? 'selected' : ''}>Normal (0%)</option>
                         <option value="hard" ${GameState.tactics.aggression === 'hard' ? 'selected' : ''}>Hart (+3%)</option>
@@ -659,22 +659,22 @@ function renderTacticsView(viewport) {
             </div>
         </div></section>
         <section class="fcm-layout-section" data-layout-section="pressing" data-layout-label="Pressing" data-layout-half>
-          <div class="bmh-box" style="padding:8px;">
+          <div class="bmh-box" data-ng-style="ng-44cd1236df">
                 <div>
-                    <label style="font-size:0.65rem; font-weight:bold; display:block; margin-bottom:2px;">PRESSING</label>
-                    <select id="tactic-pressing" class="bmh-select" style="margin-bottom:0; font-size:0.72rem; padding:4px;">${Object.keys(PRESSING_LEVELS).map(k => `<option value="${k}" ${getPressing() === k ? 'selected' : ''}>${PRESSING_LEVELS[k].icon} ${PRESSING_LEVELS[k].label}</option>`).join('')}</select>
+                    <label data-ng-style="ng-a1f6138df8">PRESSING</label>
+                    <select id="tactic-pressing" class="bmh-select" data-ng-style="ng-30e987331a">${Object.keys(PRESSING_LEVELS).map(k => `<option value="${k}" ${getPressing() === k ? 'selected' : ''}>${PRESSING_LEVELS[k].icon} ${PRESSING_LEVELS[k].label}</option>`).join('')}</select>
                 </div>
-            <p style="font-size:0.6rem; color:#444; margin-top:4px;">${PRESSING_LEVELS[getPressing()].icon} ${PRESSING_LEVELS[getPressing()].desc}. Pressing-Training: ${Math.round(getTrainingTeam().pressing)} %.</p>
+            <p data-ng-style="ng-6155d6657c">${PRESSING_LEVELS[getPressing()].icon} ${PRESSING_LEVELS[getPressing()].desc}. Pressing-Training: ${Math.round(getTrainingTeam().pressing)} %.</p>
         </div>
 
 </section>
         ${buildTacticalPanel()}
-<section class="fcm-layout-section" data-layout-section="standards" data-layout-label="Standardsituationen" data-layout-half><details id="tactics-standards" class="bmh-box" style="padding:8px;">
-            <summary style="cursor:pointer; padding:8px 0; font-weight:bold;">STANDARDSITUATIONEN</summary>
+<section class="fcm-layout-section" data-layout-section="standards" data-layout-label="Standardsituationen" data-layout-half><details id="tactics-standards" class="bmh-box" data-ng-style="ng-44cd1236df">
+            <summary data-ng-style="ng-fa7e74f7f1">STANDARDSITUATIONEN</summary>
             ${buildSetPiecesHtml()}
         </details>
-        </section><section class="fcm-layout-section" data-layout-section="captain" data-layout-label="Kapitän" data-layout-half><details id="tactics-captain" class="bmh-box" style="padding:8px;">
-            <summary style="cursor:pointer; padding:8px 0; font-weight:bold;">KAPITÄN</summary>
+        </section><section class="fcm-layout-section" data-layout-section="captain" data-layout-label="Kapitän" data-layout-half><details id="tactics-captain" class="bmh-box" data-ng-style="ng-44cd1236df">
+            <summary data-ng-style="ng-fa7e74f7f1">KAPITÄN</summary>
             ${buildCaptainBoxHtml()}
         </details>
         </section><section class="fcm-layout-section" data-layout-section="chemistry" data-layout-label="Eingespieltheit" data-layout-fold data-layout-half>${buildChemistryBoxHtml()}</section></div>

@@ -93,5 +93,34 @@ const PackageZip = (() => {
         }
         return { entries, extract, archive: bytes };
     }
-    return { read, decoder, validPath };
+    function createStored(files) {
+        const encoder=new TextEncoder(), chunks=[], directory=[];
+        let cursor=0;
+        for (const [name,data] of Object.entries(files)) {
+            check(validPath(name));
+            const nameBytes=encoder.encode(name);
+            const bytes=typeof data==='string'?encoder.encode(data):data;
+            const crc=~updateCrc(0xffffffff,bytes)>>>0;
+            const make=(size,signature)=>{
+                const raw=new Uint8Array(size);
+                const view=new DataView(raw.buffer);
+                view.setUint32(0,signature,true);
+                return {raw,w:(i,v)=>view.setUint16(i,v,true),d:(i,v)=>view.setUint32(i,v,true)};
+            };
+            const local=make(30,0x04034b50);
+            local.w(4,20);local.w(6,0x800);local.d(14,crc);local.d(18,bytes.length);local.d(22,bytes.length);local.w(26,nameBytes.length);
+            const entry=make(46,0x02014b50);
+            entry.w(4,20);entry.w(6,20);entry.w(8,0x800);entry.d(16,crc);entry.d(20,bytes.length);entry.d(24,bytes.length);
+            entry.w(28,nameBytes.length);entry.d(42,cursor);
+            chunks.push(local.raw,nameBytes,bytes);
+            directory.push(entry.raw,nameBytes);
+            cursor+=local.raw.length+nameBytes.length+bytes.length;
+        }
+        const end=new Uint8Array(22), view=new DataView(end.buffer);
+        view.setUint32(0,0x06054b50,true);
+        view.setUint16(8,directory.length/2,true);view.setUint16(10,directory.length/2,true);
+        view.setUint32(12,directory.reduce((sum,b)=>sum+b.length,0),true);view.setUint32(16,cursor,true);
+        return new File([...chunks,...directory,end],'FCM27_bisherige_Wappen.zip',{type:'application/zip'});
+    }
+    return { read, decoder, validPath, createStored };
 })();

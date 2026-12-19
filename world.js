@@ -842,9 +842,9 @@ function buildAiCoachWorldHtml(){
     const w=ensureAiCoachWorld();
     if(!w)return '';
     const own=GameState.clubs[GameState.activeClubId],local=aiCareerClubList().filter(c=>c.leagueId===own.leagueId&&c.id!==own.id);
-    const rows=local.map(c=>{const p=getAiCareerCoach(c.id);return p?`<div class="fixture-row" style="font-size:.65rem;"><span style="flex:1;"><strong>${escHtml(c.name)}</strong><br>${escHtml(p.name)} • seit ${escHtml(p.since)}</span><span>${escHtml(AI_COACH_STYLES[p.style]?.label||p.style)}<br>Ruf ${p.rep}/100</span></div>`:'';}).join('');
-    const news=w.news.slice(0,8).map(e=>`<p style="font-size:.66rem;">${escHtml(e.season)} • ${escHtml(e.coach)}: ${escHtml(getAnyClubName(e.clubId))} – ${e.type==='dismissal'?'entlassen':e.type==='move'?'Vereinswechsel':'verpflichtet'}</p>`).join('');
-    return `<div class="bmh-box" style="padding:8px;"><h3 style="font-size:.78rem;">🎓 KI-TRAINERKARRIEREN</h3><p style="font-size:.62rem;">Fiktive Trainerprofile der simulierten Fußballwelt. Trainer behalten ihre Philosophie auch bei einem Vereinswechsel.</p>${rows}<strong style="font-size:.7rem;">TRAINERKARUSSELL</strong>${news||'<p style="font-size:.66rem;">Noch keine Trainerwechsel.</p>'}</div>`;
+    const rows=local.map(c=>{const p=getAiCareerCoach(c.id);return p?`<div class="fixture-row" data-ng-style="ng-5fcc5996cb"><span data-ng-style="ng-7623f05545"><strong>${escHtml(c.name)}</strong><br>${escHtml(p.name)} • seit ${escHtml(p.since)}</span><span>${escHtml(AI_COACH_STYLES[p.style]?.label||p.style)}<br>Ruf ${p.rep}/100</span></div>`:'';}).join('');
+    const news=w.news.slice(0,8).map(e=>`<p data-ng-style="ng-5fcc5996cb">${escHtml(e.season)} • ${escHtml(e.coach)}: ${escHtml(getAnyClubName(e.clubId))} – ${e.type==='dismissal'?'entlassen':e.type==='move'?'Vereinswechsel':'verpflichtet'}</p>`).join('');
+    return `<div class="bmh-box" data-ng-style="ng-44cd1236df"><h3 data-ng-style="ng-5fcc5996cb">🎓 KI-TRAINERKARRIEREN</h3><p data-ng-style="ng-5fcc5996cb">Fiktive Trainerprofile der simulierten Fußballwelt. Trainer behalten ihre Philosophie auch bei einem Vereinswechsel.</p>${rows}<strong data-ng-style="ng-5fcc5996cb">TRAINERKARUSSELL</strong>${news||'<p data-ng-style="ng-5fcc5996cb">Noch keine Trainerwechsel.</p>'}</div>`;
 }
 
  // v1.49: Ruf beruht auf langfristiger sportlicher Leistung; kein direktes Geld oder Stärke-Boost.
@@ -892,7 +892,7 @@ function buildClubReputationHtml(){
     const own=GameState.clubs[GameState.activeClubId];
     const list=aiCareerClubList().filter(c=>c.leagueId===own.leagueId).sort((a,b)=>getClubReputation(b.id)-getClubReputation(a.id)||String(a.id).localeCompare(String(b.id)));
     const rising=aiCareerClubList().filter(c=>(w.reputation[c.id]?.history?.length||0)>=2).map(c=>({c,delta:w.reputation[c.id].history.slice(0,3).reduce((s,h)=>s+h.delta,0)})).filter(x=>x.delta>0).sort((a,b)=>b.delta-a.delta).slice(0,5);
-    return `<div class="bmh-box" style="padding:8px;"><h3 style="font-size:.78rem;">🌍 VEREINSREPUTATION</h3><p style="font-size:.66rem;">Ruf deines Vereins: <strong>${getClubReputation(own.id)}/100</strong>. Sportliche Erfolge und Aufstiege steigern langfristig die Attraktivität; Misserfolge kosten Ansehen.</p>
-    ${list.map(c=>`<div class="fixture-row" style="font-size:.65rem;"><span style="flex:1;">${escHtml(c.name)}</span><strong>${getClubReputation(c.id)}/100</strong></div>`).join('')}
-    <strong style="font-size:.7rem;">AUFSTREBENDE VEREINE (ALLE GELADENEN LIGEN)</strong>${rising.length?rising.map(x=>`<p style="font-size:.65rem;">${escHtml(x.c.name)}: +${x.delta} Rufpunkte</p>`).join(''):'<p style="font-size:.65rem;">Nach mindestens zwei Spielzeiten sichtbar.</p>'}</div>`;
+    return `<div class="bmh-box" data-ng-style="ng-44cd1236df"><h3 data-ng-style="ng-5fcc5996cb">🌍 VEREINSREPUTATION</h3><p data-ng-style="ng-5fcc5996cb">Ruf deines Vereins: <strong>${getClubReputation(own.id)}/100</strong>. Sportliche Erfolge und Aufstiege steigern langfristig die Attraktivität; Misserfolge kosten Ansehen.</p>
+    ${list.map(c=>`<div class="fixture-row" data-ng-style="ng-5fcc5996cb"><span data-ng-style="ng-7623f05545">${escHtml(c.name)}</span><strong>${getClubReputation(c.id)}/100</strong></div>`).join('')}
+    <strong data-ng-style="ng-5fcc5996cb">AUFSTREBENDE VEREINE (ALLE GELADENEN LIGEN)</strong>${rising.length?rising.map(x=>`<p data-ng-style="ng-5fcc5996cb">${escHtml(x.c.name)}: +${x.delta} Rufpunkte</p>`).join(''):'<p data-ng-style="ng-5fcc5996cb">Nach mindestens zwei Spielzeiten sichtbar.</p>'}</div>`;
 }

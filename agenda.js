@@ -152,7 +152,7 @@ function agendaQuickPickHtml(type, targetId, btnClass = '') {
     const days = getFreeAgendaDays(type, 6);
     const T = AGENDA_TYPES[type];
     const planned = ensureAgenda().find(a => a.type === type && !a.done && (!targetId || a.playerId === targetId));
-    if (planned) return `<p style="font-size:0.64rem; margin-top:4px;">📅 ${T.label} geplant: <strong>${formatGameDate(planned.iso, true)}</strong></p>`;
+    if (planned) return `<p data-ng-style="ng-4c62e1c5c3">📅 ${T.label} geplant: <strong>${formatGameDate(planned.iso, true)}</strong></p>`;
     if (!days.length) return '';
     return `<div class="agenda-quick ${btnClass}"><span>📅 ${T.label} am:</span>${days.map(d => `<button type="button" class="sort-btn btn-ag-quick" data-type="${type}" data-iso="${d}" data-pid="${targetId || ''}">${formatGameDate(d)}</button>`).join('')}</div>`;
 }
@@ -324,14 +324,14 @@ function showDayRunOverlay() {
             <div class="dayrun-grid">${run.days.map((d, i) => `
                 <div class="dayrun-day" id="dr-${i}">
                     <div class="dayrun-head"><strong>${d.dow}</strong> ${d.label}</div>
-                    <div class="dayrun-items">${d.items.length ? d.items.map(it => `<div class="${it.match ? 'dr-match' : (it.strong ? 'dr-strong' : '')}">${it.icon} ${escHtml(it.text)}</div>`).join('') : '<div style="opacity:0.6;">–</div>'}</div>
+                    <div class="dayrun-items">${d.items.length ? d.items.map(it => `<div class="${it.match ? 'dr-match' : (it.strong ? 'dr-strong' : '')}">${it.icon} ${escHtml(it.text)}</div>`).join('') : '<div data-ng-style="ng-8e2aee9a5d">–</div>'}</div>
                 </div>`).join('')}
             </div>
-            <div style="display:flex; gap:6px; margin-top:8px;">
-                <button id="btn-dayrun-skip" type="button" class="bmh-btn small-btn" style="flex:1;">⏩ ALLES ZEIGEN</button>
-                <button id="btn-dayrun-ok" type="button" class="bmh-btn gold-btn small-btn" style="flex:1;">✓ WEITER</button>
+            <div data-ng-style="ng-f7b3c4db11">
+                <button id="btn-dayrun-skip" type="button" class="bmh-btn small-btn" data-ng-style="ng-7623f05545">⏩ ALLES ZEIGEN</button>
+                <button id="btn-dayrun-ok" type="button" class="bmh-btn gold-btn small-btn" data-ng-style="ng-7623f05545">✓ WEITER</button>
             </div>
-            <label style="display:block; font-size:0.6rem; margin-top:5px; color:#ddd;"><input type="checkbox" id="chk-dayrun-off"> Wochenablauf künftig nicht mehr automatisch zeigen (jederzeit im 📅 Kalender abrufbar)</label>
+            <label data-ng-style="ng-5d12249439"><input type="checkbox" id="chk-dayrun-off"> Wochenablauf künftig nicht mehr automatisch zeigen (jederzeit im 📅 Kalender abrufbar)</label>
         </div>`;
     document.body.appendChild(div);
     let i = 0;
@@ -441,13 +441,13 @@ function buildAgendaCalendarHtml() {
         getBirthdaysOn(iso).forEach(p => list.push(`🎂 ${escHtml(p.name)} hat Geburtstag (wird ${(p.age || 25) + (iso > today ? 1 : 0)})`));
         const w = getIntlWindowOn(iso);
         if (w) list.push('🌍 Länderspielpause – Nationalspieler sind unterwegs');
-        ensureAgenda().filter(a => a.iso === iso).forEach(a => list.push(`${(AGENDA_TYPES[a.type] || {}).icon || '📅'} <strong>${escHtml(a.title)}</strong>${a.done ? ` – ${escHtml(a.result || 'erledigt')}` : ` <button type="button" class="mini-action-btn btn-ag-del" data-id="${a.id}" style="width:auto; padding:1px 6px;">✕</button>`}`));
+        ensureAgenda().filter(a => a.iso === iso).forEach(a => list.push(`${(AGENDA_TYPES[a.type] || {}).icon || '📅'} <strong>${escHtml(a.title)}</strong>${a.done ? ` – ${escHtml(a.result || 'erledigt')}` : ` <button type="button" class="mini-action-btn btn-ag-del" data-id="${a.id}" data-ng-style="ng-224b120730">✕</button>`}`));
         const why = agendaDayBlockReason(iso);
         detail = `
             <div class="agenda-detail">
                 <strong>${formatGameDate(iso, true)}</strong>
-                ${list.length ? `<div style="margin-top:3px;">${list.map(x => `<div>${x}</div>`).join('')}</div>` : '<div style="opacity:0.7; margin-top:3px;">Normaler Trainingstag.</div>'}
-                ${why ? `<p style="font-size:0.6rem; color:#555; margin-top:4px;">${why}</p>` : `<button type="button" id="btn-ag-new" class="bmh-btn primary small-btn" style="width:100%; margin-top:5px;">➕ TERMIN AN DIESEM TAG</button>`}
+                ${list.length ? `<div data-ng-style="ng-b7ecdfaf5a">${list.map(x => `<div>${x}</div>`).join('')}</div>` : '<div data-ng-style="ng-b4793a1db4">Normaler Trainingstag.</div>'}
+                ${why ? `<p data-ng-style="ng-6155d6657c">${why}</p>` : `<button type="button" id="btn-ag-new" class="bmh-btn primary small-btn" data-ng-style="ng-f344982213">➕ TERMIN AN DIESEM TAG</button>`}
             </div>`;
     }
     let dialog = '';
@@ -456,56 +456,56 @@ function buildAgendaCalendarHtml() {
         const own = [...getClubPlayers()].filter(p => !p.loanFrom).sort((a, b) => (a.contractUntil - b.contractUntil) || (b.rating - a.rating));
         const market = GameState.players.filter(p => p.clubId !== GameState.activeClubId && isOnTransferMarket(p)).sort((a, b) => b.rating - a.rating).slice(0, 40);
         const staff = (GameState.staffOffers || []).slice().sort((a, b) => b.quality - a.quality);
-        const sel = (id, opts) => `<select id="${id}" class="bmh-select" style="font-size:0.68rem; margin:3px 0;">${opts}</select>`;
+        const sel = (id, opts) => `<select id="${id}" class="bmh-select" data-ng-style="ng-58fe9f25bb">${opts}</select>`;
         const picker = (T) => {
             if (T.pick === 'own') return sel('ag-pick-own', own.map(p => `<option value="${p.id}">${escHtml(getAbbrevName(p.name))} (${p.pos}) – Vertrag bis ${p.contractUntil}</option>`).join(''));
-            if (T.pick === 'market') return market.length ? sel('ag-pick-market', market.map(p => `<option value="${p.id}">${escHtml(getAbbrevName(p.name))} (${p.pos}, ${p.rating.toFixed(1)}) – ${escHtml(p.clubId === 'free' ? 'vereinslos' : getAnyClubName(p.clubId))}</option>`).join('')) + '<p style="font-size:0.58rem; color:var(--ic-mint);">Tipp: Auch auf jeder Spielerkarte kannst du ein Treffen festlegen.</p>' : '<p style="font-size:0.62rem;">Keine Spieler auf dem Transfermarkt.</p>';
-            if (T.pick === 'staff') return staff.length ? sel('ag-pick-staff', staff.map(o => `<option value="${o.id}">${escHtml(o.name)} – ${(STAFF_ROLES[o.role] || {}).title || o.role} ${'★'.repeat(o.quality)} (${formatMoneyShort(o.salary)})</option>`).join('')) : '<p style="font-size:0.62rem;">Keine Kandidaten.</p>';
+            if (T.pick === 'market') return market.length ? sel('ag-pick-market', market.map(p => `<option value="${p.id}">${escHtml(getAbbrevName(p.name))} (${p.pos}, ${p.rating.toFixed(1)}) – ${escHtml(p.clubId === 'free' ? 'vereinslos' : getAnyClubName(p.clubId))}</option>`).join('')) + '<p data-ng-style="ng-1c3908cc39">Tipp: Auch auf jeder Spielerkarte kannst du ein Treffen festlegen.</p>' : '<p data-ng-style="ng-5fcc5996cb">Keine Spieler auf dem Transfermarkt.</p>';
+            if (T.pick === 'staff') return staff.length ? sel('ag-pick-staff', staff.map(o => `<option value="${o.id}">${escHtml(o.name)} – ${(STAFF_ROLES[o.role] || {}).title || o.role} ${'★'.repeat(o.quality)} (${formatMoneyShort(o.salary)})</option>`).join('')) : '<p data-ng-style="ng-5fcc5996cb">Keine Kandidaten.</p>';
             return '';
         };
         const grp = UI.agendaGroup && AGENDA_GROUPS[UI.agendaGroup] ? UI.agendaGroup : 'talks';
         dialog = `
-            <div class="negotiation-box" style="margin-top:6px;">
-                <div style="display:flex; justify-content:space-between; align-items:center;"><h3 style="margin:0;">📅 TERMIN AM ${formatGameDate(iso, true).toUpperCase()}</h3>
-                <button id="btn-ag-close" type="button" class="bmh-btn danger small-btn" style="padding:2px 6px;">✕</button></div>
+            <div class="negotiation-box" data-ng-style="ng-2fd7789b39">
+                <div data-ng-style="ng-41f999b3fb"><h3 data-ng-style="ng-1da9facb4d">📅 TERMIN AM ${formatGameDate(iso, true).toUpperCase()}</h3>
+                <button id="btn-ag-close" type="button" class="bmh-btn danger small-btn" data-ng-style="ng-1cda620a33">✕</button></div>
                 <div class="agenda-group-tabs">${Object.keys(AGENDA_GROUPS).map(g => `<button type="button" class="sort-btn btn-ag-grp ${g === grp ? 'active' : ''}" data-grp="${g}">${AGENDA_GROUPS[g].icon} ${AGENDA_GROUPS[g].label}</button>`).join('')}</div>
                 ${Object.keys(AGENDA_TYPES).filter(k => AGENDA_TYPES[k].group === grp).map(k => {
                     const T = AGENDA_TYPES[k];
                     const why = agendaTypeBlockReason(iso, k);
                     return `<div class="agenda-type-card ${why ? 'blocked' : ''}">
-                        <div style="display:flex; justify-content:space-between; gap:4px;"><strong style="color:var(--ic-gold);">${T.icon} ${T.label}</strong><span style="font-size:0.66rem;">${T.cost ? formatMoneyShort(T.cost) : 'kostenlos'}</span></div>
-                        <p style="font-size:0.64rem; color:var(--ic-mint); margin:2px 0;">${T.desc}</p>
-                        ${why ? `<p style="font-size:0.6rem; color:#ffa8a8;">${escHtml(why)}</p>` : `${picker(T)}<button type="button" class="bmh-btn primary small-btn btn-ag-add" data-type="${k}" style="width:100%;">✅ EINTRAGEN</button>`}
+                        <div data-ng-style="ng-e52de6e907"><strong data-ng-style="ng-4efc3c2fd0">${T.icon} ${T.label}</strong><span data-ng-style="ng-5fcc5996cb">${T.cost ? formatMoneyShort(T.cost) : 'kostenlos'}</span></div>
+                        <p data-ng-style="ng-0d83fa7ce0">${T.desc}</p>
+                        ${why ? `<p data-ng-style="ng-7cadcd97c5">${escHtml(why)}</p>` : `${picker(T)}<button type="button" class="bmh-btn primary small-btn btn-ag-add" data-type="${k}" data-ng-style="ng-cad980f4b7">✅ EINTRAGEN</button>`}
                     </div>`;
                 }).join('')}
             </div>`;
     }
     const upcoming = ensureAgenda().filter(a => !a.done);
     return `
-        <div class="bmh-box" style="padding:8px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                <h3 style="font-size:0.82rem; color:var(--ic-green); margin:0;">${heading}</h3>
-                <span>${GameState.meta.dayRunOff ? '<button type="button" id="btn-ag-dayrun-on" class="sort-btn" style="padding:2px 6px; font-size:0.6rem;">👁️ WOCHENABLAUF AN</button>' : ''}
-                ${GameState.meta.lastDayRun ? '<button type="button" id="btn-ag-replay" class="sort-btn" style="padding:2px 6px; font-size:0.6rem;">▶ LETZTE WOCHE</button>' : ''}</span>
+        <div class="bmh-box" data-ng-style="ng-44cd1236df">
+            <div data-ng-style="ng-a047252ca4">
+                <h3 data-ng-style="ng-731feaea86">${heading}</h3>
+                <span>${GameState.meta.dayRunOff ? '<button type="button" id="btn-ag-dayrun-on" class="sort-btn" data-ng-style="ng-be74719ad4">👁️ WOCHENABLAUF AN</button>' : ''}
+                ${GameState.meta.lastDayRun ? '<button type="button" id="btn-ag-replay" class="sort-btn" data-ng-style="ng-be74719ad4">▶ LETZTE WOCHE</button>' : ''}</span>
             </div>
             <div class="agenda-month-nav">
                 <span>
-                    <button type="button" class="sort-btn btn-ag-mode ${monthMode ? '' : 'active'}" data-mode="14" style="padding:2px 6px;">14 TAGE</button>
-                    <button type="button" class="sort-btn btn-ag-mode ${monthMode ? 'active' : ''}" data-mode="month" style="padding:2px 6px;">MONAT</button>
+                    <button type="button" class="sort-btn btn-ag-mode ${monthMode ? '' : 'active'}" data-mode="14" data-ng-style="ng-1cda620a33">14 TAGE</button>
+                    <button type="button" class="sort-btn btn-ag-mode ${monthMode ? 'active' : ''}" data-mode="month" data-ng-style="ng-1cda620a33">MONAT</button>
                 </span>
                 ${monthMode ? `<span>
-                    <button type="button" class="sort-btn btn-ag-month" data-d="-1" style="padding:2px 8px;">◀</button>
-                    <button type="button" class="sort-btn btn-ag-month" data-d="0" style="padding:2px 6px;">HEUTE</button>
-                    <button type="button" class="sort-btn btn-ag-month" data-d="1" style="padding:2px 8px;">▶</button>
+                    <button type="button" class="sort-btn btn-ag-month" data-d="-1" data-ng-style="ng-b361b0fb7e">◀</button>
+                    <button type="button" class="sort-btn btn-ag-month" data-d="0" data-ng-style="ng-1cda620a33">HEUTE</button>
+                    <button type="button" class="sort-btn btn-ag-month" data-d="1" data-ng-style="ng-b361b0fb7e">▶</button>
                 </span>` : ''}
             </div>
-            ${monthMode ? `<div class="agenda-grid" style="margin-bottom:-3px;">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(x => `<span style="font-size:0.56rem; text-align:center; font-weight:bold;">${x}</span>`).join('')}</div>` : ''}
+            ${monthMode ? `<div class="agenda-grid" data-ng-style="ng-130cfba246">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(x => `<span data-ng-style="ng-a2b70c36b2">${x}</span>`).join('')}</div>` : ''}
             <div class="agenda-grid">${cells.join('')}</div>
-            <div class="agenda-legend"><span><i style="background:#d3f9d8;"></i>Liga</span><span><i style="background:#fff3bf;"></i>Pokal/Europa</span><span><i style="background:#ffe8cc;"></i>Testspiel</span><span><i style="background:#2b6cb0;"></i>Trainingslager</span><span>✅❌➖ Ergebnis</span><span>🎂 Geburtstag</span><span>🌍 Länderspiele</span></div>
-            <p style="font-size:0.58rem; color:#444; margin:3px 0 0 0;">Tippe auf einen Tag für Details und neue Termine.</p>
+            <div class="agenda-legend"><span><i data-ng-style="ng-0f9da4218e"></i>Liga</span><span><i data-ng-style="ng-0f9da4218e"></i>Pokal/Europa</span><span><i data-ng-style="ng-0f9da4218e"></i>Testspiel</span><span><i data-ng-style="ng-0f9da4218e"></i>Trainingslager</span><span>✅❌➖ Ergebnis</span><span>🎂 Geburtstag</span><span>🌍 Länderspiele</span></div>
+            <p data-ng-style="ng-fbdde5c335">Tippe auf einen Tag für Details und neue Termine.</p>
             ${detail}
             ${dialog}
-            ${upcoming.length ? `<p style="font-size:0.64rem; margin-top:5px;"><strong>Geplante Termine:</strong> ${upcoming.slice(0, 6).map(a => `${(AGENDA_TYPES[a.type] || {}).icon || '📅'} ${formatGameDate(a.iso)} ${escHtml(a.title)}`).join(' • ')}</p>` : ''}
+            ${upcoming.length ? `<p data-ng-style="ng-b1e0293b41"><strong>Geplante Termine:</strong> ${upcoming.slice(0, 6).map(a => `${(AGENDA_TYPES[a.type] || {}).icon || '📅'} ${formatGameDate(a.iso)} ${escHtml(a.title)}`).join(' • ')}</p>` : ''}
         </div>`;
 }
 

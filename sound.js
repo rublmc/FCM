@@ -1342,8 +1342,10 @@ const SoundFX = {
     },
 
     // Pfiffe: Anpfiff (1 lang), Halbzeit (2), Abpfiff (3, der letzte lang mit abfallender Luft)
-    playWhistle(kind) {
-        if (!PackageAudio.enabled('events') || PackageAudio.play('events',[kind],PackageAudio.context(null))) return;
+    playWhistle(kind, fallback=false) {
+        if (!PackageAudio.enabled('events')) return;
+        if (!fallback && PackageAudio.play('events',[kind],PackageAudio.context(null),
+            {onDone:reason=>{if(reason==='error') this.playWhistle(kind,true);}})) return;
         if (!this.ensure()) return;
         const play = name => { if (this.enabled() && !this.eventsMuted) this.playRemoteSfx(name); };
         if (kind === 'kickoff') play('long');
@@ -1607,7 +1609,7 @@ const SoundFX = {
 
     // Moderner, warmer Bestätigungston (Broadcast-/Marimba-Klang)
     playUi(kind) {
-        if (!this.ensure()) return;
+        if (!PackageAudio.enabled('ui') || PackageAudio.play('ui',[kind==='cancel'?'cancel':'confirm'],PackageAudio.context(null)) || !this.ensure()) return;
         const t0 = this.ctx.currentTime;
         const notes = kind === 'cancel' ? [660, 495] : [587.33, 880];
         notes.forEach((f, i) => {

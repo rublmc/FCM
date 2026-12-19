@@ -4,23 +4,24 @@
 // ==========================================
 
 const CREST_KEY = 'fcm_crests_v1';
+let legacyCrestRaw, legacyCrestMap;
 function readCrests() {
-    try { return JSON.parse(storeGet(CREST_KEY) || '{}') || {}; } catch (_) { return {}; }
-}
-function validateCrestPack(pack) {
-    if (!pack || pack.version !== 1 || !pack.crests || typeof pack.crests !== 'object' || Array.isArray(pack.crests)) throw Error('Ungültiges Wappenpaket');
-    const entries = Object.entries(pack.crests);
-    if (entries.length > 2000) throw Error('Zu viele Wappen');
-    const result = Object.create(null);
-    let bytes = 0;
-    for (const [id, src] of entries) {
-        if (!/^[a-zA-Z0-9_.:-]{1,100}$/.test(id) || ['__proto__','constructor','prototype'].includes(id)) throw Error('Ungültige Vereins-ID');
-        if (typeof src !== 'string' || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(src) || src.length > 150000) throw Error('Nur PNG, JPEG oder WebP bis 150 KB je Wappen');
-        bytes += src.length;
-        if (bytes > 8000000) throw Error('Wappenpaket zu groß');
-        result[id] = src;
+    const raw=storeGet(CREST_KEY);
+    if (raw!==legacyCrestRaw) {
+        legacyCrestRaw=raw;
+        try { legacyCrestMap=JSON.parse(raw || '{}') || {}; } catch (_) { legacyCrestMap={}; }
     }
-    return result;
+    return legacyCrestMap || {};
+}
+async function migrateExistingCrests() {
+    const fallback=readCrests();
+    if (!Object.keys(fallback).length) return;
+    try {
+        if (await PackageStore.migrateLegacyCrests(fallback)) await storeRemove(CREST_KEY);
+    } catch (error) {
+        // Keep the byte-identical old mapping and continue to render it.
+        console.warn('Wappen bleiben im bisherigen Speicher:',error.message);
+    }
 }
 function clubCrestSource(club) {
     if (!club) return 'logo.png';
@@ -40,15 +41,6 @@ function clubCrestHtml(club) {
     if (!club) return '';
     return '<img class="club-crest-inline" alt="" loading="lazy" width="22" height="24" src="'+clubCrestSource(club)+'">';
 }
-async function importCrestFile(file) {
-    if (!file || file.size > 8500000) throw Error('Datei zu groß oder fehlt');
-    const validated = validateCrestPack(JSON.parse(await file.text()));
-    const merged = {...readCrests(),...validated};
-    if (JSON.stringify(merged).length > 8500000) throw Error('Gesamtes Wappenarchiv zu groß');
-    if (!(await storeSet(CREST_KEY, JSON.stringify(merged)))) throw Error('Wappen konnten nicht gespeichert werden');
-    return Object.keys(validated).length;
-}
-
 const SETTINGS_KEY = 'fcm_settings';
 const SETTINGS_DEFAULTS = {
     sound: true,       // Sounds an/aus
@@ -185,7 +177,16 @@ function buildSettingsHtml() {
             const profile=PackageAudio.settings(category);
             return `<div class="setting-row"><label><input type="checkbox" data-audio-enabled="${category}" ${profile.enabled?'checked':''}> ${label}</label>
                 <label>Lautstärke <input type="range" min="0" max="1" step="0.05" value="${profile.volume}" data-audio-volume="${category}" aria-label="Lautstärke ${label}"></label></div>`;
-        }).join('')}`;
+        }).join('')}
+        <div class="setting-row">
+            <label>Stadion-Grundsound <select id="stadium-sound-242">
+                <option value="">Automatisch · Sound 242 bevorzugen</option>
+                ${PackageAudio.ambienceChoices().map(item=>`<option value="${escAttr(item.id)}" ${getSetting('stadiumSound242')===item.id?'selected':''}>${escHtml(item.name)}${PackageAudio.sound242(item)?' · 242':''}</option>`).join('')}
+            </select></label>
+            <label>Schleifen-Crossfade <select id="stadium-crossfade">
+                ${[[0,'Nach Paketangabe'],[220,'220 ms'],[400,'400 ms']].map(([value,label])=>`<option value="${value}" ${Number(getSetting('stadiumCrossfade')||0)===value?'selected':''}>${label}</option>`).join('')}
+            </select></label>
+        </div>`;
     const screenBody = `
         <div class="setting-row">
             <div>
@@ -195,12 +196,12 @@ function buildSettingsHtml() {
             ${toggle('set-wakelock', s.wakeLock)}
         </div>`;
     const diffBody = `
-        <div class="setting-row" style="flex-direction:column; align-items:stretch;">
+        <div class="setting-row" data-ng-style="ng-8c2171059e">
             <div>
                 <strong>Stufe wählen</strong><br>
                 <span>${getDifficulty().desc}</span>
             </div>
-            <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:4px; margin-top:5px;">
+            <div data-ng-style="ng-49ee9dfa4f">
                 ${Object.keys(DIFFICULTY_LEVELS).map(k => `<button type="button" class="bmh-btn small-btn btn-difficulty ${s.difficulty === k ? 'gold-btn' : ''}" data-d="${k}">${DIFFICULTY_LEVELS[k].icon} ${DIFFICULTY_LEVELS[k].label}</button>`).join('')}
             </div>
         </div>`;
@@ -226,13 +227,13 @@ function buildSettingsHtml() {
             </div>
             ${toggle('set-trnews', s.transferNews !== false)}
         </div>`;
-    const sel = (id, val, opts) => `<select id="${id}" class="bmh-select" style="margin:2px 0 0 0; font-size:0.68rem; padding:3px;">${opts.map(([v, l]) => `<option value="${v}" ${v === val ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    const sel = (id, val, opts) => `<select id="${id}" class="bmh-select" data-ng-style="ng-f3e6617389">${opts.map(([v, l]) => `<option value="${v}" ${v === val ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
     const coBody = `
-        <div class="setting-row" style="flex-direction:column; align-items:stretch;">
+        <div class="setting-row" data-ng-style="ng-8c2171059e">
             <div><strong>📅 Wochenplanung (montags)</strong><br><span>Termine, Training, Belastung und Rotationsvorschläge für die Woche</span></div>
             ${sel('set-weekplan', s.weekPlan || 'needed', [['always', 'jeden Montag zeigen'], ['needed', 'nur bei Handlungsbedarf'], ['co', 'Co-Trainer übernimmt']])}
         </div>
-        <div class="setting-row" style="flex-direction:column; align-items:stretch;">
+        <div class="setting-row" data-ng-style="ng-8c2171059e">
             <div><strong>⚽ Spielvorbereitung</strong><br><span>Gegneranalyse und eigene Lage vor jedem Pflichtspiel</span></div>
             ${sel('set-matchprep', s.matchPrep || 'always', [['always', 'vor jedem Spiel zeigen'], ['needed', 'nur bei Handlungsbedarf'], ['co', 'überspringen']])}
         </div>
@@ -244,29 +245,19 @@ function buildSettingsHtml() {
             <div><strong>🐢 Schlussphase in Zeitlupe</strong><br><span>Bei knappem Spielstand läuft der Live-Ticker ab der 85. Minute langsamer (nur bei 2x/4x)</span></div>
             ${toggle('set-dramaslow', s.dramaSlow !== false)}
         </div>
-        <p style="font-size:0.6rem; color:#555;">Das Training plant der Co-Trainer unter 🏋️ TRAINING („Co-Trainer“).</p>`;
-    const crestBody = `<div class="setting-row"><div><strong>Vereinswappen</strong><br><span>Lokales JSON-Paket (version: 1, crests: Vereins-ID → Bild-Data-URL). Nur Bilder mit Nutzungsrecht.</span></div></div><input id="crest-import" type="file" accept=".json,application/json" class="bmh-input"><button id="crest-clear" class="bmh-btn">Eigene Wappen entfernen</button>`;
+        <p data-ng-style="ng-1c4d84f36a">Das Training plant der Co-Trainer unter 🏋️ TRAINING („Co-Trainer“).</p>`;
     return `
         <div class="bmh-box settings-box">
-            <h3 style="font-size:0.84rem; color:var(--ic-green); margin-bottom:4px;">⚙️ EINSTELLUNGEN</h3>
+            <h3 data-ng-style="ng-6cd8392614">⚙️ EINSTELLUNGEN</h3>
             ${section('sound', '🔊', 'Sound', s.sound ? 'an' : 'aus', soundBody)}
             ${section('screen', '📱', 'Bildschirm', s.wakeLock ? 'bleibt an' : 'normal', screenBody)}
             ${section('difficulty', '🎚️', 'Schwierigkeit', getDifficulty().label, diffBody)}
             ${section('media', '🎙️', 'Interviews & Ansprachen', `${s.interviews ? 'Interviews an' : 'Interviews aus'} • ${s.preTalk ? 'Ansprache an' : 'Ansprache aus'}`, mediaBody)}
             ${section('coach', '🧑‍🏫', 'Co-Trainer & Tempo', `${({ always: 'Woche: immer', needed: 'Woche: bei Bedarf', co: 'Woche: Co-Trainer' })[s.weekPlan || 'needed']}${s.coLineup ? ' • Co stellt auf' : ''}`, coBody)}
-            ${section('crests', '🛡️', 'Vereinswappen', '', crestBody)}
+
         </div>`;
 }
 function bindSettings(rerender) {
-    const crestInput = document.getElementById('crest-import');
-    if (crestInput) crestInput.addEventListener('change', async () => {
-        try { const n = await importCrestFile(crestInput.files[0]); renderHeader(); rerender(); setStatus(n+' Wappen importiert'); }
-        catch(e) { alert(e.message); }
-    });
-    const crestClear = document.getElementById('crest-clear');
-    if (crestClear) crestClear.addEventListener('click', async () => {
-        if (confirm('Alle lokal importierten Wappen entfernen?') && await storeRemove(CREST_KEY)) { renderHeader(); rerender(); }
-    });
     // Abschnitte auf- und zuklappen (Zustand bleibt gespeichert)
     document.querySelectorAll('.set-head').forEach(head => {
         const flip = () => {
@@ -299,6 +290,10 @@ function bindSettings(rerender) {
         if (getSetting('sound')) SoundFX.playUi('on');
         rerender();
     });
+    for (const [id,key] of [['stadium-sound-242','stadiumSound242'],['stadium-crossfade','stadiumCrossfade']]) {
+        const input=document.getElementById(id);
+        if(input) input.onchange=()=>{setSetting(key,input.value);PackageAudio.stopAll();SoundFX.syncAmbience();};
+    }
     document.querySelectorAll('[data-audio-enabled],[data-audio-volume]').forEach(control=>control.onchange=()=>{
         const category=control.dataset.audioEnabled || control.dataset.audioVolume;
         const profile={...(getSetting('packageAudio') || {})};
@@ -329,11 +324,11 @@ function renderAdminView(viewport) {
     viewport.innerHTML = `
         <h2 class="section-title">Einstellungen</h2>
         <div class="bmh-box version-box">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                <span><strong>FC MANAGER 27</strong><br>Sound &amp; Data Edition</span>
+            <div data-ng-style="ng-a047252ca4">
+                <span><strong>FC MANAGER 27</strong><br>Next Generation</span>
                 <span class="version-pill">v${GAME_VERSION}</span>
             </div>
-            <p style="font-size:0.64rem; color:#444; margin-top:4px;">Stand: ${GAME_BUILD_DATE} • Spielstand-Format: v${GameState.meta.coreVersion || '-'} • Saison ${GameState.meta.season}</p>
+            <p data-ng-style="ng-6155d6657c">Stand: ${GAME_BUILD_DATE} • Spielstand-Format: v${GameState.meta.coreVersion || '-'} • Saison ${GameState.meta.season}</p>
         </div>
         <section class="bmh-box fresh-preferences"><h3>Darstellung</h3>
             <label for="fresh-color-mode">Farbmodus</label>
@@ -351,24 +346,24 @@ function renderAdminView(viewport) {
         </div>
         </section><section class="fcm-layout-section" data-layout-section="backup" data-layout-label="Speichern und Backup" data-layout-half><div class="bmh-box">
             <h3>💾 Speichern & Backup</h3>
-            <p style="font-size:0.72rem; margin:6px 0;">
+            <p data-ng-style="ng-f93fa746ea">
                 ✅ <strong>Autosave aktiv:</strong> nach jedem Spieltag, jeder Pausenwoche und jeder Aktion.<br>
                 Letzter Autosave: <strong>${GameState.meta.lastAutosave ? new Date(GameState.meta.lastAutosave).toLocaleString('de-DE') + ' (' + (GameState.meta.lastAutosaveLabel || '') + ')' : '–'}</strong><br>
                 Letztes Datei-Backup: <strong>${GameState.meta.lastFileBackup ? new Date(GameState.meta.lastFileBackup).toLocaleString('de-DE') : 'noch nie'}</strong><br>
                 Dauerhafter Speicher vom Browser bestätigt: <strong>${FCMStore.persisted === true ? '✅ ja' : (FCMStore.persisted === false ? '❌ nein' : 'unbekannt')}</strong>
             </p>
-            <p style="font-size:0.64rem; color:#a82424; margin-bottom:6px;">Löscht Safari die Website-Daten (Verlauf löschen, Speicher knapp oder 7 Tage nicht geöffnet), ist auch der Autosave weg. Sicher ist nur eine Backup-Datei in „Dateien“/iCloud.</p>
-            <button id="btn-admin-backup" type="button" class="bmh-btn gold-btn" style="width:100%;">💾 JETZT BACKUP-DATEI ERSTELLEN</button>
+            <p data-ng-style="ng-a43f6c7890">Löscht Safari die Website-Daten (Verlauf löschen, Speicher knapp oder 7 Tage nicht geöffnet), ist auch der Autosave weg. Sicher ist nur eine Backup-Datei in „Dateien“/iCloud.</p>
+            <button id="btn-admin-backup" type="button" class="bmh-btn gold-btn" data-ng-style="ng-cad980f4b7">💾 JETZT BACKUP-DATEI ERSTELLEN</button>
         </div>
         </section><section class="fcm-layout-section" data-layout-section="data" data-layout-label="Datenbank" data-layout-half><div class="bmh-box">
             ${packageManagerHtml()}
-            <p style="font-size:0.72rem; margin:6px 0;">Spielwelt: ${Array.isArray(GameState.meta.playableCountries) ? GameState.meta.playableCountries.map(c => COUNTRY_FLAGS[c] || c).join(' ') + ' spielbar, Rest im Hintergrund' : 'alle Länder spielbar'}<br>Datenbank: ${Object.keys(GameState.leagues).length} Ligen • ${Object.keys(GameState.clubs).length} Vereine • ${GameState.players.length} Spieler<br>Spielstand & Datenbank: <strong>${storeUsageKB()} KB</strong><br>Speicherort: ${storeModeLabel()}</p>
-            <button id="btn-reset-db" type="button" class="bmh-btn danger" style="width:100%;">🗑️ ALLES LÖSCHEN (alle Spielstände & Länderpakete)</button>
+            <p data-ng-style="ng-f93fa746ea">Spielwelt: ${Array.isArray(GameState.meta.playableCountries) ? GameState.meta.playableCountries.map(c => COUNTRY_FLAGS[c] || c).join(' ') + ' spielbar, Rest im Hintergrund' : 'alle Länder spielbar'}<br>Datenbank: ${Object.keys(GameState.leagues).length} Ligen • ${Object.keys(GameState.clubs).length} Vereine • ${GameState.players.length} Spieler<br>Spielstand & Datenbank: <strong>${storeUsageKB()} KB</strong><br>Speicherort: ${storeModeLabel()}</p>
+            <button id="btn-reset-db" type="button" class="bmh-btn danger" data-ng-style="ng-cad980f4b7">🗑️ ALLES LÖSCHEN (alle Spielstände & Länderpakete)</button>
         </div>
         </section>
         </div>
         <div class="bmh-box">
-            <button id="btn-back-to-start" type="button" class="bmh-btn" style="width:100%;">🏠 ZUM STARTBILDSCHIRM / SPIELSTÄNDE / NEUES SPIEL</button>
+            <button id="btn-back-to-start" type="button" class="bmh-btn" data-ng-style="ng-cad980f4b7">🏠 ZUM STARTBILDSCHIRM / SPIELSTÄNDE / NEUES SPIEL</button>
         </div>
     `;
     const mode=viewport.querySelector('#fresh-color-mode');

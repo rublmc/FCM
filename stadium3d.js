@@ -417,6 +417,7 @@ function stadiumSizeLabel(cap) {
     return '🏟️ MEGA-ARENA – geschlossenes Oval mit drei Steilrängen und Flutlichtkranz';
 }
 
+let closeStadiumPreview = () => {};
 function showStadiumView(club) {
     if (document.getElementById('stadium-overlay')) return;
     const st = club.stadium || {};
@@ -436,8 +437,8 @@ function showStadiumView(club) {
                 <button id="btn-st3d-auto" type="button" class="bmh-btn small-btn" style="flex:1;">🔄 AUTO</button>
                 <button id="btn-st3d-right" type="button" class="bmh-btn small-btn" style="flex:1;" aria-label="Nach rechts drehen">DREHEN ▶</button>
             </div>
-            <p style="font-size:0.58rem; color:#ddd; margin:3px 0 0 0;">Tipp: Mit dem Finger über das Bild wischen, um das Stadion zu drehen.</p>
-            <div class="trophy-title" style="font-size:0.86rem; margin-top:6px;">${(st.capacity || 0).toLocaleString('de-DE')} PLÄTZE</div>
+            <p style="font-size:var(--caption); color:#ddd; margin:3px 0 0 0;">Tipp: Mit dem Finger über das Bild wischen, um das Stadion zu drehen.</p>
+            <div class="trophy-title" style="font-size:var(--table-text); margin-top:6px;">${(st.capacity || 0).toLocaleString('de-DE')} PLÄTZE</div>
             <div class="trophy-sub" id="stadium3d-sub">${stadiumSizeLabel(st.capacity || 0)} • Steh ${(st.standing || 0).toLocaleString('de-DE')} / Sitz ${(st.seated || 0).toLocaleString('de-DE')} • ${st.roof ? '🏗️ komplett überdacht' : 'Teildach über der Haupttribüne'}${st.vipLevel ? ` • VIP-Stufe ${st.vipLevel}` : ''}</div>
             ${canPreviewRoof ? '<button id="btn-stadium-roofprev" type="button" class="bmh-btn small-btn" style="width:100%; margin-top:6px;">👁️ VORSCHAU: MIT KOMPLETT-ÜBERDACHUNG</button>' : ''}
             <button id="btn-stadium-close" type="button" class="bmh-btn gold-btn" style="width:100%; padding:10px; margin-top:8px;">✕ SCHLIESSEN</button>
@@ -453,7 +454,7 @@ function showStadiumView(club) {
     // Drehen: Knöpfe, automatisch, Wischen
     let auto = false, raf = null, last = 0;
     const loop = (t) => {
-        if (!auto || !document.getElementById('stadium-overlay')) return;
+        if (!auto || document.hidden || !div.isConnected) { setAuto(false); return; }
         if (t - last > 45) { UI.st3dAngle += 0.025; draw(); last = t; }        // ca. 20 Bilder/Sekunde (Retro & schonend für den Akku)
         raf = requestAnimationFrame(loop);
     };
@@ -461,7 +462,8 @@ function showStadiumView(club) {
         auto = on;
         const b = document.getElementById('btn-st3d-auto');
         if (b) b.textContent = on ? '⏸ STOPP' : '🔄 AUTO';
-        if (on) raf = requestAnimationFrame(loop); else if (raf) cancelAnimationFrame(raf);
+        if (raf !== null) cancelAnimationFrame(raf);
+        raf = on && !document.hidden ? requestAnimationFrame(loop) : null;
     };
     const turn = (d) => { setAuto(false); UI.st3dAngle += d; draw(); };
     document.getElementById('btn-st3d-left').addEventListener('click', () => turn(-Math.PI / 8));
@@ -489,7 +491,15 @@ function showStadiumView(club) {
             prev.textContent = on ? '👁️ ZURÜCK ZUM AKTUELLEN STADION' : '👁️ VORSCHAU: MIT KOMPLETT-ÜBERDACHUNG';
         });
     }
-    const close = () => { setAuto(false); div.remove(); };
+    const hide = () => { if (document.hidden) setAuto(false); };
+    const close = () => {
+        setAuto(false);
+        document.removeEventListener('visibilitychange',hide);
+        div.remove();
+        closeStadiumPreview = () => {};
+    };
+    closeStadiumPreview = close;
+    document.addEventListener('visibilitychange',hide);
     document.getElementById('btn-stadium-close').addEventListener('click', close);
     div.addEventListener('click', (e) => { if (e.target === div) close(); });
 }

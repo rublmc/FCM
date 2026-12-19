@@ -17,34 +17,38 @@
     <link rel="icon" type="image/png" href="app-icon-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="app-icon-180.png">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="theme-color" content="#f0f4f8">
-    <script src="appearance.js?v=64.0"></script>
-    <link rel="stylesheet" href="style.css?v=64.0">
-    <link rel="stylesheet" href="interface.css?v=64.0">
-    <link rel="stylesheet" href="clean.css?v=64.0">
+    <meta name="theme-color" content="#f4f6f8">
+    <script src="appearance.js?v=65.0"></script>
+
+
+
     <link rel="manifest" href="manifest.webmanifest">
-    <link rel="stylesheet" href="pwa.css?v=64.0">
-    <link rel="stylesheet" href="layout.css?v=64.0">
-    <link rel="stylesheet" href="fresh.css?v=64.0">
+
+
+
+
+    <link rel="stylesheet" href="geometry.css?v=65.0">
+    <link rel="stylesheet" href="components.css?v=65.0">
+    <link rel="stylesheet" href="next.css?v=65.0">
 </head>
 <body class="setup-page">
     <div id="app-container">
-        <p class="fcm-test-banner" role="note">TESTVERSION 2.0.0 · Eigener Spielstandspeicher</p>
+        <p class="fcm-test-banner" role="note">TESTVERSION 2.2.0 · Eigener Spielstandspeicher</p>
         <!-- Kopfzeile mit Safe-Area für iPhone Dynamic Island -->
         <header class="bmh-header">
             <div class="header-top-row">
                 <div class="header-left">
-                    <img src="logo.png?v=64.0" alt="FC MANAGER 27" class="header-logo">
+                    <img src="logo.png?v=65.0" alt="FC MANAGER 27" class="header-logo">
                     <div class="club-title-wrap">
                         <h1>FC MANAGER</h1>
-                        <span class="sub-info">Sound &amp; Data Edition</span>
+                        <span class="sub-info">Next Generation</span>
                     </div>
                 </div>
                 <div class="header-right">
                     <button id="fresh-setup-mode" type="button" class="bmh-btn" aria-pressed="false">Dunkel</button>
                     <div class="stat-box">
                         <span class="label">VERSION</span>
-                        <span class="value" id="setup-version">v2.1.0</span>
+                        <span class="value" id="setup-version">v2.2.0</span>
                     </div>
                 </div>
             </div>
@@ -57,22 +61,22 @@
 
         <!-- Fixierte Fußzeile -->
         <div class="bmh-bottom-dock">
-            <div class="bmh-footer" style="border-bottom: none;">
+            <div class="bmh-footer" data-ng-style="ng-e19d95e034">
                 <span id="setup-status">Bereit für Spielstart.</span>
-                <button id="btn-setup-admin" class="bmh-btn small-btn" style="background:#d4c391;">Datenverwaltung</button>
+                <button id="btn-setup-admin" class="bmh-btn small-btn" data-ng-style="ng-0f9da4218e">Datenverwaltung</button>
             </div>
         </div>
     </div>
 
-    <script src="utils.js?v=64.0"></script>
-    <script src="storage.js?v=64.0"></script>
-    <script src="data.js?v=64.0"></script>
-    <script src="vendor/pako-inflate.js?v=64.0"></script>
-    <script src="zipdata.js?v=64.0"></script>
-    <script src="package_audio.js?v=64.0"></script>
-    <script src="packages.js?v=64.0"></script>
-    <script src="fictional.js?v=64.0"></script>
-    <script src="setup.js?v=64.0"></script>
-<script src="pwa.js?v=64.0"></script>
+    <script src="utils.js?v=65.0"></script>
+    <script src="storage.js?v=65.0"></script>
+    <script src="data.js?v=65.0"></script>
+    <script src="vendor/pako-inflate.js?v=65.0"></script>
+    <script src="zipdata.js?v=65.0"></script>
+    <script src="package_audio.js?v=65.0"></script>
+    <script src="packages.js?v=65.0"></script>
+    <script src="fictional.js?v=65.0"></script>
+    <script src="setup.js?v=65.0"></script>
+<script src="pwa.js?v=65.0"></script>
 </body>
 </html>

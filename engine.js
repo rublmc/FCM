@@ -18,6 +18,7 @@ window.addEventListener('pagehide', () => { PackageAudio.stopAll(); flushPending
 function startGameAfterStorage() {
     applyWakeLock();
     applyTheme();
+    migrateExistingCrests();
     if (!getActiveSlotId()) {
         window.location.href = 'start.html';
         return;
@@ -311,6 +312,10 @@ function switchToView(viewName, {subTab,restore,tabState} = {}) {
     if (GameState.natCtx && !['tactics','liveticker'].includes(viewName)) viewName = liveMatchState ? 'liveticker' : 'tactics';
     if (!restore && (UI.currentView !== viewName || (subTab && UI.squadSubTab !== subTab) || (tabState && Object.keys(tabState).some(key => UI[key] !== tabState[key])))) rememberNavigationPoint();
     if (UI.currentView === 'liveticker' && viewName !== 'liveticker') PackageAudio.stopAll();
+    if (UI.currentView !== viewName) {
+        if (UI.marketSearchTimer) { clearTimeout(UI.marketSearchTimer); UI.marketSearchTimer=null; persistMarketPreferences(); }
+        if (viewName !== 'stadium') closeStadiumPreview();
+    }
     UI.currentView = viewName;
     if (OFFICE_VIEWS.includes(viewName)) UI.officeLastView=viewName;
     UI.selectedSwapSource = null;

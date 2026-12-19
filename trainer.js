@@ -267,11 +267,11 @@ function showPendingCelebration() {
             ${buildTrophySvg(t.type, t.clubId, { caption: `${t.club} • ${t.season}`, number: captain ? (hashString(captain.id) % 23) + 1 : 10 })}
             <div class="trophy-title">${t.name}</div>
             <div class="trophy-sub">${captain ? `Kapitän ${captain.name} stemmt den Pokal in den Nachthimmel!` : 'Die Mannschaft feiert!'}</div>
-            <button id="btn-trophy-close" type="button" class="bmh-btn gold-btn" style="width:100%; padding:10px; margin-top:8px;">🎉 WEITER FEIERN</button>
+            <button id="btn-trophy-close" type="button" class="bmh-btn gold-btn" data-ng-style="ng-ee60237d44">🎉 WEITER FEIERN</button>
         </div>`;
     document.body.appendChild(div);
     SoundFX.ensureCrowd();
-    if (!PackageAudio.play('chants',['title'],PackageAudio.context(null)) && !SoundFX.playBuf('roar', { gain: 1 })) SoundFX.playUi('on');
+    if (!PackageAudio.play('chants',['title',t.type==='league'?'leagueTitle':'cupTitle'],PackageAudio.context(null)) && !SoundFX.playBuf('roar', { gain: 1 })) SoundFX.playUi('on');
     setTimeout(() => SoundFX.playBuf('applause', { gain: 0.8 }), 2200);
     document.getElementById('btn-trophy-close').addEventListener('click', () => {
         GameState.pendingCelebrations.shift();
@@ -300,7 +300,7 @@ function buildCareerHtml() {
             <div class="career-station ${s.to ? '' : 'current'}">
                 <div class="career-head">
                     <span class="career-kit" style="background:linear-gradient(90deg, ${c1} 0 50%, ${c2} 50% 100%);"></span>
-                    <div style="flex:1; min-width:0;"><strong>${careerEscape(s.club)}</strong><br><span>${careerEscape(s.league)} • ${careerEscape(s.from)} – ${careerEscape(s.to || 'heute')}${s.departure ? ' • '+careerEscape(s.departure):''}</span></div>
+                    <div data-ng-style="ng-725297c13d"><strong>${careerEscape(s.club)}</strong><br><span>${careerEscape(s.league)} • ${careerEscape(s.from)} – ${careerEscape(s.to || 'heute')}${s.departure ? ' • '+careerEscape(s.departure):''}</span></div>
                     ${s.to ? '' : '<span class="sponsor-tag">AKTUELL</span>'}
                 </div>
                 <div class="career-stats">
@@ -308,14 +308,14 @@ function buildCareerHtml() {
                 </div>
                 ${s.titles.length ? `<div class="career-titles">${s.titles.map(t => `🏆 ${t.name} (${t.season})`).join('<br>')}</div>` : ''}
                 ${s.seasons.length ? `
-                    <table class="bmh-table finance-table" style="margin-top:4px;">
-                        <tbody>${s.seasons.map(se => `<tr><td style="white-space:normal;"><strong>${se.season}</strong> • ${se.league}${se.cups && se.cups.length ? `<br><span style="font-size:0.58rem; color:#555;">${se.cups.join(' • ')}</span>` : ''}</td><td style="text-align:right; font-weight:bold; white-space:nowrap;">${se.rank}. Platz${se.promoted ? ' ⬆️' : ''}${se.relegated ? ' ⬇️' : ''}</td></tr>`).join('')}</tbody>
-                    </table>` : '<p style="font-size:0.62rem; color:#555; margin-top:4px;">Erste Saison läuft – die Platzierung wird zum Saisonende eingetragen.</p>'}
+                    <table class="bmh-table finance-table" data-ng-style="ng-a3a5568692">
+                        <tbody>${s.seasons.map(se => `<tr><td data-ng-style="ng-2e34953e3b"><strong>${se.season}</strong> • ${se.league}${se.cups && se.cups.length ? `<br><span data-ng-style="ng-1c4d84f36a">${se.cups.join(' • ')}</span>` : ''}</td><td data-ng-style="ng-b5e2f243b3">${se.rank}. Platz${se.promoted ? ' ⬆️' : ''}${se.relegated ? ' ⬇️' : ''}</td></tr>`).join('')}</tbody>
+                    </table>` : '<p data-ng-style="ng-6155d6657c">Erste Saison läuft – die Platzierung wird zum Saisonende eingetragen.</p>'}
             </div>`;
     }).join('');
     return `
-        <div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.84rem; color:var(--ic-green); margin-bottom:6px;">🎓 ${GameState.meta.managerName || 'Trainer'}</h3>
+        <div class="bmh-box" data-ng-style="ng-44cd1236df">
+            <h3 data-ng-style="ng-afd68b10ca">🎓 ${GameState.meta.managerName || 'Trainer'}</h3>
             <div class="kpi-grid">
                 <div class="kpi-card"><span class="kpi-label">TRAINERRUF</span><span class="kpi-value">${profile.rep}/100</span><small>${profile.label}</small></div>
                 <div class="kpi-card"><span class="kpi-label">BESTE SAISONPLATZIERUNG</span><span class="kpi-value">${profile.bestRank === null ? "–" : profile.bestRank + ". Platz"}</span></div>
@@ -324,10 +324,10 @@ function buildCareerHtml() {
                 <div class="kpi-card"><span class="kpi-label">PFLICHTSPIELE</span><span class="kpi-value">${tot.g} (${tot.w}-${tot.d}-${tot.l})</span></div>
                 <div class="kpi-card"><span class="kpi-label">PUNKTE / SPIEL • TORE</span><span class="kpi-value">${ppg} • ${tot.gf}:${tot.ga}</span></div>
             </div>
-            <p style="font-size:0.66rem; color:#333;">${expectation ? `Vorstandsziel: <strong>Platz ${expectation.rank} oder besser</strong> • ` : ""}Vertrag bis <strong>${coach.untilYear}</strong> • ${formatMoneyShort(coach.salary)}/J. • Präsidium ${getBoardMoodInfo().icon} ${Math.round(GameState.board.mood)}%</p>
+            <p data-ng-style="ng-1c4d84f36a">${expectation ? `Vorstandsziel: <strong>Platz ${expectation.rank} oder besser</strong> • ` : ""}Vertrag bis <strong>${coach.untilYear}</strong> • ${formatMoneyShort(coach.salary)}/J. • Präsidium ${getBoardMoodInfo().icon} ${Math.round(GameState.board.mood)}%</p>
         </div>
-        <div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.80rem; color:var(--ic-green); margin-bottom:6px;">🧭 STATIONEN</h3>
+        <div class="bmh-box" data-ng-style="ng-44cd1236df">
+            <h3 data-ng-style="ng-afd68b10ca">🧭 STATIONEN</h3>
             ${stationHtml}
         </div>
         ${buildNationalCareerHtml()}`;
@@ -338,9 +338,9 @@ function buildTitlesHtml() {
     const titles = c.titles.filter(t => t.type !== 'promo');
     const promos = c.titles.filter(t => t.type === 'promo');
     return `
-        <div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.84rem; color:var(--ic-green); margin-bottom:6px;">🏆 TROPHÄENSCHRANK (${titles.length})</h3>
-            ${titles.length === 0 ? '<p style="font-size:0.72rem;">Noch kein Titel – Meisterschaft, Pokal und Europapokal warten! Bei jedem Titel gibt es eine Feier mit Pokalbild.</p>' : `
+        <div class="bmh-box" data-ng-style="ng-44cd1236df">
+            <h3 data-ng-style="ng-afd68b10ca">🏆 TROPHÄENSCHRANK (${titles.length})</h3>
+            ${titles.length === 0 ? '<p data-ng-style="ng-5fcc5996cb">Noch kein Titel – Meisterschaft, Pokal und Europapokal warten! Bei jedem Titel gibt es eine Feier mit Pokalbild.</p>' : `
             <div class="trophy-grid">
                 ${[...titles].reverse().map((t, i) => `
                     <button type="button" class="trophy-tile" data-tidx="${titles.length - 1 - i}">
@@ -348,12 +348,12 @@ function buildTitlesHtml() {
                         <strong>${t.name}</strong><span>${t.club} • ${t.season}</span>
                     </button>`).join('')}
             </div>
-            <p style="font-size:0.58rem; color:#555; margin-top:4px;">👆 Tippe auf einen Titel, um die Feier noch einmal zu sehen.</p>`}
+            <p data-ng-style="ng-6155d6657c">👆 Tippe auf einen Titel, um die Feier noch einmal zu sehen.</p>`}
         </div>
         ${promos.length ? `
-        <div class="bmh-box" style="padding:8px;">
-            <h3 style="font-size:0.80rem; color:var(--ic-green); margin-bottom:4px;">⬆️ AUFSTIEGE (${promos.length})</h3>
-            <p style="font-size:0.70rem; line-height:1.5;">${promos.map(t => `⬆️ ${t.club}: ${t.name} (${t.season})`).join('<br>')}</p>
+        <div class="bmh-box" data-ng-style="ng-44cd1236df">
+            <h3 data-ng-style="ng-6cd8392614">⬆️ AUFSTIEGE (${promos.length})</h3>
+            <p data-ng-style="ng-b75f1ec48e">${promos.map(t => `⬆️ ${t.club}: ${t.name} (${t.season})`).join('<br>')}</p>
         </div>` : ''}`;
 }
 
@@ -528,8 +528,8 @@ function buildCareerMarketHtml() {
     const notice=GameState.career.dismissal?.clubId===GameState.activeClubId
         ? '<p><strong>⚠️ Dein Präsidium plant einen Trainerwechsel.</strong> Nutze die Trainerbörse für einen Neustart.</p>' : '';
     return '<div class="bmh-box"><h3>TRAINERBÖRSE • '+p.rep+'/100</h3><p>'+p.label+'</p>'+notice+
-        '<p style="font-size:0.7rem">'+careerEscape(block || 'Du kannst jetzt einen neuen Trainervertrag unterschreiben. Deine bisherige Karriere bleibt erhalten.')+'</p>'+
-        '<p style="font-size:0.65rem">Internationale Angebote folgen auf nachgewiesene sportliche Erfolge. Ein Wechsel ist einmal je Saison zum Vorbereitungsbeginn möglich.</p></div>'+
+        '<p data-ng-style="ng-12e1c604e5">'+careerEscape(block || 'Du kannst jetzt einen neuen Trainervertrag unterschreiben. Deine bisherige Karriere bleibt erhalten.')+'</p>'+
+        '<p data-ng-style="ng-12e1c604e5">Internationale Angebote folgen auf nachgewiesene sportliche Erfolge. Ein Wechsel ist einmal je Saison zum Vorbereitungsbeginn möglich.</p></div>'+
         (offers.length?offers.map((x,j)=>'<div class="bmh-box"><strong>'+careerEscape(x.name)+'</strong><br><span>'+careerEscape(x.league)+' • Profil '+x.score+'/100</span><br><small>'+x.reason+'</small>'+
             '<p>'+careerEscape(formatMoneyShort(x.salary))+'/J. • '+x.years+' Jahr(e) • '+careerEscape(COACH_GOALS[x.goal].label)+'</p>'+
             '<button type="button" class="bmh-btn career-accept" data-offer="'+j+'" '+(block?'disabled':'')+'>VERTRAG ANNEHMEN</button></div>').join(''):'<div class="bmh-box">Aktuell keine passenden Vereine.</div>');

@@ -250,7 +250,9 @@ function negoSubmit(score, offerLabel, hintBuilder) {
     n.log.push({ round: n.round, mood, offer: offerLabel, quote: pickQuote(n.voice, quoteKey, n), hint, conceded: concededNow });
     n.lastMood = mood;
     const audioEvent=({quit:'rejected',angry:'lowOffer',positive:'positive'})[mood];
-    if (!PackageAudio.play('negotiation',[accepted?'accepted':audioEvent],PackageAudio.context(null))) SoundFX.playNegotiation(accepted ? 'happy' : mood);
+    const standardAudio=()=>SoundFX.playNegotiation(accepted?'happy':mood);
+    if (!PackageAudio.play('negotiation',[accepted?'accepted':audioEvent],PackageAudio.context(null),
+        {onDone:reason=>{if(reason==='error') standardAudio();}})) standardAudio();
     n.status = accepted ? 'accepted' : (mood === 'quit' ? 'aborted' : 'open');
     if (n.status === 'aborted' && n.key) blockNego(n.key, 3);
     return n;
@@ -318,7 +320,7 @@ function buildNegotiationPanelHtml(opts) {
                     <span class="nego-mood" style="background:${m.color};">${m.icon} ${m.label}</span>
                 </div>
                 <div class="nego-quote">„${e.quote}“</div>
-                ${e.conceded ? `<div class="nego-hint" style="background:var(--ib-mint); color:var(--ic-green);">🤝 ${e.mood === 'happy' ? 'Die Gegenseite gibt nach und akzeptiert dein Angebot!' : 'Die Gegenseite kommt dir ein gutes Stück entgegen.'}</div>` : ''}
+                ${e.conceded ? `<div class="nego-hint" data-ng-style="ng-f6f4248cc9">🤝 ${e.mood === 'happy' ? 'Die Gegenseite gibt nach und akzeptiert dein Angebot!' : 'Die Gegenseite kommt dir ein gutes Stück entgegen.'}</div>` : ''}
                 ${e.hint ? `<div class="nego-hint">💡 ${e.hint}</div>` : ''}
             </div>
         `;
@@ -329,31 +331,31 @@ function buildNegotiationPanelHtml(opts) {
         const left = n.maxRounds - n.round;
         footerHtml = `
             ${opts.optionsHtml}
-            <p style="font-size:0.64rem; color:var(--ic-mint); margin-top:6px;">Noch ${left} ${left === 1 ? 'Versuch' : 'Versuche'} – zu schwache Angebote können zum Abbruch führen!</p>
-            <div style="display:flex; gap:6px; margin-top:6px;">
-                <button id="btn-nego-submit" type="button" class="bmh-btn primary" style="flex:2;">📨 ${opts.submitLabel || 'ANGEBOT VORLEGEN'}</button>
-                <button id="btn-nego-cancel" type="button" class="bmh-btn danger" style="flex:1;">ABBRUCH</button>
+            <p data-ng-style="ng-6f1e956921">Noch ${left} ${left === 1 ? 'Versuch' : 'Versuche'} – zu schwache Angebote können zum Abbruch führen!</p>
+            <div data-ng-style="ng-df3c5c9e84">
+                <button id="btn-nego-submit" type="button" class="bmh-btn primary" data-ng-style="ng-331e925370">📨 ${opts.submitLabel || 'ANGEBOT VORLEGEN'}</button>
+                <button id="btn-nego-cancel" type="button" class="bmh-btn danger" data-ng-style="ng-7623f05545">ABBRUCH</button>
             </div>
         `;
     } else if (n.status === 'accepted') {
         footerHtml = `
             <div class="nego-result success">✅ ${opts.successText || 'Einigung erzielt!'}</div>
-            <button id="btn-nego-close" type="button" class="bmh-btn gold-btn" style="width:100%; margin-top:6px;">SCHLIESSEN</button>
+            <button id="btn-nego-close" type="button" class="bmh-btn gold-btn" data-ng-style="ng-e9fdaa7e34">SCHLIESSEN</button>
         `;
     } else {
         footerHtml = `
             <div class="nego-result fail">🚪 ${opts.abortText || 'Die Verhandlungen sind gescheitert.'}</div>
-            <button id="btn-nego-close" type="button" class="bmh-btn gold-btn" style="width:100%; margin-top:6px;">SCHLIESSEN</button>
+            <button id="btn-nego-close" type="button" class="bmh-btn gold-btn" data-ng-style="ng-e9fdaa7e34">SCHLIESSEN</button>
         `;
     }
 
     return `
         <div class="negotiation-box">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                <h3 style="margin:0;">${opts.title}</h3>
+            <div data-ng-style="ng-a047252ca4">
+                <h3 data-ng-style="ng-1da9facb4d">${opts.title}</h3>
                 <span class="nego-dots">${dots}</span>
             </div>
-            <div style="margin:6px 0;">${opts.infoHtml || ''}</div>
+            <div data-ng-style="ng-8cc0fe2a19">${opts.infoHtml || ''}</div>
             ${logHtml}
             ${footerHtml}
         </div>
@@ -372,8 +374,8 @@ function bindNegotiationPanel(handlers) {
 function negoSelectHtml(id, label, options, selectedValue) {
     return `
         <div>
-            <label for="${id}" style="font-size:0.62rem; display:block; margin-bottom:2px;">${label}</label>
-            <select id="${id}" class="bmh-select" style="margin-bottom:0; font-size:0.72rem; padding:4px;">
+            <label for="${id}" data-ng-style="ng-d59be64d2f">${label}</label>
+            <select id="${id}" class="bmh-select" data-ng-style="ng-30e987331a">
                 ${options.map(o => `<option value="${o.value}" ${String(o.value) === String(selectedValue) ? 'selected' : ''}>${o.label}</option>`).join('')}
             </select>
         </div>

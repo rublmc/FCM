@@ -96,8 +96,8 @@ function learnPositionsAfterMatch(posMinutes) {
 function buildPositionsHtml(p, own = true) {
     const all = getPlayerPositions(p);
     const parts = all.map((pos, i) => {
-        if (i === 0) return `<strong>${pos}</strong> <span style="color:#555;">(Haupt)</span>`;
-        return `<strong>${pos}</strong>${isLearnedPosition(p, pos) ? ' <span style="color:#2b8a3e;">(gelernt)</span>' : ''}`;
+        if (i === 0) return `<strong>${pos}</strong> <span data-ng-style="ng-e3f916eccd">(Haupt)</span>`;
+        return `<strong>${pos}</strong>${isLearnedPosition(p, pos) ? ' <span data-ng-style="ng-0f231ccf98">(gelernt)</span>' : ''}`;
     }).join(' • ');
     let learnHtml = '';
     if (own && p.posProg && all.length < MAX_PLAYER_POSITIONS) {
@@ -176,7 +176,7 @@ function buildSkillsHtml(p, own = true) {
     const sk = getPlayerSkills(p);
     const learned = new Set(Array.isArray(p.skL) ? p.skL : []);
     const rows = sk.length
-        ? sk.map(k => `${PLAYER_SKILLS[k].icon} <strong>${PLAYER_SKILLS[k].label}</strong>${learned.has(k) ? ' <span style="color:#2b8a3e;">(gelernt)</span>' : ''} – <span>${PLAYER_SKILLS[k].desc}</span>`).join('<br>')
+        ? sk.map(k => `${PLAYER_SKILLS[k].icon} <strong>${PLAYER_SKILLS[k].label}</strong>${learned.has(k) ? ' <span data-ng-style="ng-0f231ccf98">(gelernt)</span>' : ''} – <span>${PLAYER_SKILLS[k].desc}</span>`).join('<br>')
         : '<span>Noch keine besonderen Fähigkeiten.</span>';
     return `<div class="pc-trait"><strong>⭐ Fähigkeiten (${sk.length}/${MAX_PLAYER_SKILLS}):</strong><br>${rows}${own && sk.length < MAX_PLAYER_SKILLS ? '<br><span>Durch passendes Training kann er weitere lernen (🏋️ TRAINING → 📖 EINHEITEN).</span>' : ''}</div>`;
 }
@@ -306,7 +306,7 @@ function applyPositionPenalty(r, p, slotPos) {
 function posListHtml(p, slotPos = null) {
     const all = getPlayerPositions(p);
     const k = slotPos ? positionFitKind(p, slotPos) : 'main';
-    const col = k === 'main' || k === 'second' ? '' : ' style="color:#a82424;"';
+    const col = k === 'main' || k === 'second' ? '' : ' data-ng-style="ng-c0eb8cbdd5"';
     return `<span class="pos-list"${col} title="Positionen: ${all.join(', ')}"><b>${all[0] || p.pos}</b>${all.length > 1 ? '<small>/' + all.slice(1).join('/') + '</small>' : ''}</span>`;
 }
 

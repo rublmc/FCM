@@ -189,10 +189,10 @@ function buildNextEventBannerHtmlInner(showUpcoming = true) {
     if (phase === 'preseason') {
         return `
             <div class="open-window-banner">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                <div data-ng-style="ng-a047252ca4">
                     <div>
                         <strong>🗓️ SAISONVORBEREITUNG (WOCHE ${GameState.meta.preseasonWeek}/4)</strong><br>
-                        <span style="font-size:0.68rem;">Der 1. Spieltag beginnt nach den 4 Vorbereitungswochen.</span>
+                        <span data-ng-style="ng-5fcc5996cb">Der 1. Spieltag beginnt nach den 4 Vorbereitungswochen.</span>
                     </div>
                     <button id="btn-banner-calendar" type="button" class="bmh-btn primary small-btn">📅 KALENDER</button>
                 </div>
@@ -203,10 +203,10 @@ function buildNextEventBannerHtmlInner(showUpcoming = true) {
         const wb = GameState.winterBreak;
         return `
             <div class="open-window-banner">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                <div data-ng-style="ng-a047252ca4">
                     <div>
                         <strong>❄️ WINTERPAUSE (WOCHE ${wb ? wb.currentWeek : 1}/${wb ? wb.totalWeeks : 1})</strong><br>
-                        <span style="font-size:0.68rem;">Rückrundenstart: ${formatGameDate(getMatchdayDate(getUserLeagueId(), GameState.meta.matchday), true)}</span>
+                        <span data-ng-style="ng-5fcc5996cb">Rückrundenstart: ${formatGameDate(getMatchdayDate(getUserLeagueId(), GameState.meta.matchday), true)}</span>
                     </div>
                     <button id="btn-banner-calendar" type="button" class="bmh-btn primary small-btn">📅 KALENDER</button>
                 </div>
@@ -215,11 +215,11 @@ function buildNextEventBannerHtmlInner(showUpcoming = true) {
     }
     if (isSeasonComplete()) {
         return `
-            <div class="bmh-box" style="padding:10px; background:var(--ib-green); color:#fff; border-color:var(--ibd-gold); text-align:center;">
-                <p style="font-size:0.82rem; color:var(--ic-gold); font-weight:bold;">🏆 SAISON ${GameState.meta.season} BEENDET!</p>
-                <p style="font-size:0.72rem; margin:4px 0 8px 0;">Alle Liga- und Pokalspiele sind absolviert. Jetzt Stärkeentwicklung & Saisonübergang starten!</p>
+            <div class="bmh-box" data-ng-style="ng-6df86c1488">
+                <p data-ng-style="ng-9304dd9a75">🏆 SAISON ${GameState.meta.season} BEENDET!</p>
+                <p data-ng-style="ng-87d0eb30cb">Alle Liga- und Pokalspiele sind absolviert. Jetzt Stärkeentwicklung & Saisonübergang starten!</p>
                 ${buildIntlSeasonEndHintHtml()}
-                <button id="btn-finish-season" type="button" class="bmh-btn" style="width:100%; background:var(--ib-gold); color:#111;">🏆 SAISON ABSCHLIESSEN</button>
+                <button id="btn-finish-season" type="button" class="bmh-btn" data-ng-style="ng-74d9e1d999">🏆 SAISON ABSCHLIESSEN</button>
             </div>
         `;
     }
@@ -235,20 +235,20 @@ function buildNextEventBannerHtmlInner(showUpcoming = true) {
         return `<section class="retro-match"><small>NÄCHSTES SPIEL · ${escHtml(formatGameDate(d.date))} · ${escHtml(d.title||'')}</small><div class="retro-versus">${teams.map(c=>`<div><img alt="" src="${clubCrestSource(c)}"><strong>${escHtml(c?.name||'–')}</strong></div>`).join('<b>VS</b>')}</div><button id="btn-banner-play" type="button" class="bmh-btn primary">⚽ SPIELEN</button></section>`;
     }
     const mainHtml = d ? `
-        <div style="font-size:0.75rem;">
-            ${typeof clubCrestHtml === "function" ? clubCrestHtml(opponent) : ""}<span style="font-size:0.64rem; font-weight:bold; color:var(--ic-green);">NÄCHSTES SPIEL • ${formatGameDate(d.date)}${englishWeek ? ' • 🔁 ENGLISCHE WOCHE' : ''}</span><br>
+        <div data-ng-style="ng-5fcc5996cb">
+            ${typeof clubCrestHtml === "function" ? clubCrestHtml(opponent) : ""}<span data-ng-style="ng-a8afb8dea4">NÄCHSTES SPIEL • ${formatGameDate(d.date)}${englishWeek ? ' • 🔁 ENGLISCHE WOCHE' : ''}</span><br>
             <strong>${d.icon ? d.icon + ' ' : ''}${d.title}</strong><br>
             ${d.opp ? `${d.isHome === null ? '🏟️ NEUTRAL' : (d.isHome ? '🏟️ HEIM' : '🚌 AUSWÄRTS')} vs. <strong>${d.opp}</strong>` : 'spielfrei'}
         </div>
-    ` : `<div style="font-size:0.75rem;"><strong>📅 Restliche Pokal-/Nachholspiele anderer Vereine</strong><br>Erst danach ist die Saison abgeschlossen.</div>`;
+    ` : `<div data-ng-style="ng-5fcc5996cb"><strong>📅 Restliche Pokal-/Nachholspiele anderer Vereine</strong><br>Erst danach ist die Saison abgeschlossen.</div>`;
     return `
-        <div class="bmh-box" style="padding:8px; background:var(--ib-pale); border-color:var(--ibd-green2);">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+        <div class="bmh-box" data-ng-style="ng-554e67e9a0">
+            <div data-ng-style="ng-a047252ca4">
                 ${mainHtml}
                 <button id="btn-banner-play" type="button" class="bmh-btn primary small-btn">⚽ ${d ? 'SPIELEN' : 'WEITER'}</button>
             </div>
             ${upcoming.length > 0 ? `
-                <div style="margin-top:6px; border-top:1px dashed var(--ibd-green2); padding-top:4px; font-size:0.64rem; color:var(--ic-green);">
+                <div data-ng-style="ng-6672e8d2d5">
                     ${upcoming.map(u => `${u.icon} ${formatGameDate(u.date)} • ${u.label}: ${u.isHome === null ? '' : (u.isHome ? 'H ' : 'A ')}${u.opp}`).join('<br>')}
                 </div>
             ` : ''}

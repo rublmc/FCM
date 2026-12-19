@@ -258,12 +258,12 @@ function buildHalftimeGradesHtml() {
     const line = (r) => `<span class="grade-line">${gradeBadgeHtml(r.grade)} ${getShortName(r.name)} <em>(${r.pos})</em></span>`;
     return `
         <div class="ht-grades">
-            <strong style="font-size:0.70rem;">📝 NOTEN ZUR HALBZEIT</strong>
-            <div style="display:flex; gap:8px; margin-top:3px; flex-wrap:wrap;">
-                <div style="flex:1; min-width:120px;"><span style="font-size:0.60rem; color:var(--ic-lime);">STARK</span><br>${best.map(line).join('<br>')}</div>
-                <div style="flex:1; min-width:120px;"><span style="font-size:0.60rem; color:#ff8787;">SCHWACH</span><br>${worst.length ? worst.map(line).join('<br>') : '<span style="font-size:0.64rem;">–</span>'}</div>
+            <strong data-ng-style="ng-5fcc5996cb">📝 NOTEN ZUR HALBZEIT</strong>
+            <div data-ng-style="ng-c817485e1f">
+                <div data-ng-style="ng-fac4c8fa89"><span data-ng-style="ng-319d8f5107">STARK</span><br>${best.map(line).join('<br>')}</div>
+                <div data-ng-style="ng-fac4c8fa89"><span data-ng-style="ng-7cadcd97c5">SCHWACH</span><br>${worst.length ? worst.map(line).join('<br>') : '<span data-ng-style="ng-5fcc5996cb">–</span>'}</div>
             </div>
-            <p style="font-size:0.58rem; color:var(--ic-sage2); margin-top:3px;">Alle Noten findest du unter 📋 TAKTIK → NOTEN. Wer schwächelt, kann ausgewechselt werden.</p>
+            <p data-ng-style="ng-8bfc7d803f">Alle Noten findest du unter 📋 TAKTIK → NOTEN. Wer schwächelt, kann ausgewechselt werden.</p>
         </div>`;
 }
 
@@ -292,8 +292,8 @@ function buildGradesReportHtml(grades) {
     if (!Array.isArray(grades) || grades.length === 0) return '';
     const motm = grades.find(r => r.mins >= 45) || grades[0];
     return `
-        <div class="match-events-list" style="margin-top:4px;">
-            <strong style="color:var(--ic-gold);">📝 NOTEN</strong> <span style="font-size:0.60rem;">(1,0 = Weltklasse • 6,0 = ungenügend)</span><br>
+        <div class="match-events-list" data-ng-style="ng-a3a5568692">
+            <strong data-ng-style="ng-4efc3c2fd0">📝 NOTEN</strong> <span data-ng-style="ng-5fcc5996cb">(1,0 = Weltklasse • 6,0 = ungenügend)</span><br>
             ${grades.map(r => `<span class="grade-chip ${gradeClass(r.grade)}">${gradeLabel(r.grade)} ${getShortName(r.name)}</span>`).join(' ')}
             ${motm ? `<br>⭐ <strong>Spieler des Spiels:</strong> ${motm.name} (${gradeLabel(motm.grade)})` : ''}
         </div>`;

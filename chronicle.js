@@ -235,7 +235,7 @@ function renderChronicleView(viewport) {
     const all = Object.keys(c.players).map(id => ({ id, ...c.players[id], active: Boolean(GameState.players.find(p => p.id === id && p.clubId === GameState.activeClubId)) }));
     let body = '';
     if (tab === 'seasons') {
-        body = c.seasons.length === 0 ? '<p style="font-size:0.72rem;">Die erste Saison läuft noch – am Saisonende wird sie hier eingetragen.</p>' : `
+        body = c.seasons.length === 0 ? '<p data-ng-style="ng-5fcc5996cb">Die erste Saison läuft noch – am Saisonende wird sie hier eingetragen.</p>' : `
             <table class="bmh-table chron-table"><thead><tr><th>SAISON</th><th>PLATZ</th><th>PKT • TORE</th><th>BESTE</th></tr></thead><tbody>
             ${[...c.seasons].reverse().map(s => `<tr>
                 <td><strong>${s.season}</strong><br><span class="chron-sub">${escHtml(s.league)}</span></td>
@@ -251,7 +251,7 @@ function renderChronicleView(viewport) {
     } else if (tab === 'records') {
         const R = c.records;
         const fmtRes = (r) => r ? `<strong>${r.gf}:${r.ga}</strong> ${r.home ? 'gegen' : 'bei'} ${escHtml(r.opp)} (${formatGameDate(r.date)})` : '–';
-        const list = (arr, key, unit) => arr.length ? `<ol class="chron-list">${arr.map(e => `<li><span>${e.y ? '🌱 ' : ''}${escHtml(e.n)} <span class="chron-sub">${e.pos} • ${e.s}${e.l !== e.s ? '–' + String(e.l).slice(-5) : ''}</span>${e.active ? '' : ' <span class="chron-sub">(ehem.)</span>'}</span><strong>${e[key]} ${unit}</strong></li>`).join('')}</ol>` : '<p style="font-size:0.68rem;">Noch keine Daten.</p>';
+        const list = (arr, key, unit) => arr.length ? `<ol class="chron-list">${arr.map(e => `<li><span>${e.y ? '🌱 ' : ''}${escHtml(e.n)} <span class="chron-sub">${e.pos} • ${e.s}${e.l !== e.s ? '–' + String(e.l).slice(-5) : ''}</span>${e.active ? '' : ' <span class="chron-sub">(ehem.)</span>'}</span><strong>${e[key]} ${unit}</strong></li>`).join('')}</ol>` : '<p data-ng-style="ng-5fcc5996cb">Noch keine Daten.</p>';
         body = `
             <div class="chron-two">
                 <div><h4 class="chron-h">⚽ REKORDTORSCHÜTZEN</h4>${list(all.filter(e => e.g > 0).sort((a, b) => b.g - a.g || a.a - b.a).slice(0, 10), 'g', 'Tore')}</div>
@@ -270,15 +270,15 @@ function renderChronicleView(viewport) {
                 <tr><td>🏟️ Pflichtspiele in der Chronik</td><td><strong>${c.matches || 0}</strong></td></tr>
             </tbody></table>
             <h4 class="chron-h">🌟 VEREINSLEGENDEN</h4>
-            ${(() => { const L = getClubLegends(c); return L.length ? `<div class="chron-legends">${L.map(e => `<span class="chron-legend">${e.y ? '🌱' : '⭐'} <strong>${escHtml(e.n)}</strong><br><span class="chron-sub">${e.a} Spiele • ${e.g} Tore • ${e.s}${e.l !== e.s ? '–' + String(e.l).slice(-5) : ''}</span></span>`).join('')}</div>` : '<p style="font-size:0.66rem;">Legende wird man ab 150 Pflichtspielen, 60 Toren oder als Eigengewächs mit 80 Spielen.</p>'; })()}`;
+            ${(() => { const L = getClubLegends(c); return L.length ? `<div class="chron-legends">${L.map(e => `<span class="chron-legend">${e.y ? '🌱' : '⭐'} <strong>${escHtml(e.n)}</strong><br><span class="chron-sub">${e.a} Spiele • ${e.g} Tore • ${e.s}${e.l !== e.s ? '–' + String(e.l).slice(-5) : ''}</span></span>`).join('')}</div>` : '<p data-ng-style="ng-5fcc5996cb">Legende wird man ab 150 Pflichtspielen, 60 Toren oder als Eigengewächs mit 80 Spielen.</p>'; })()}`;
     } else {
         const filt = UI.chronStoryFilter || 'all';
         const stories = c.stories.filter(s => filt === 'all' || (filt === 'big' && s.big) || (filt === 'season' && s.season === GameState.meta.season));
         body = `
-            <div style="display:flex; gap:4px; margin-bottom:6px;">
-                ${[['all', 'ALLE'], ['big', '⭐ GROSSE MOMENTE'], ['season', 'DIESE SAISON']].map(([k, l]) => `<button type="button" class="sort-btn ${filt === k ? 'active' : ''}" data-chf="${k}" style="flex:1;">${l}</button>`).join('')}
+            <div data-ng-style="ng-accb83c461">
+                ${[['all', 'ALLE'], ['big', '⭐ GROSSE MOMENTE'], ['season', 'DIESE SAISON']].map(([k, l]) => `<button type="button" class="sort-btn ${filt === k ? 'active' : ''}" data-chf="${k}" data-ng-style="ng-7623f05545">${l}</button>`).join('')}
             </div>
-            ${stories.length ? stories.map(s => `<div class="chron-story ${s.big ? 'big' : ''}"><span class="chron-ic">${s.icon}</span><div><strong>${escHtml(s.title)}</strong> <span class="chron-sub">${s.date ? formatGameDate(s.date) : s.season}</span><br><span>${escHtml(s.text)}</span></div></div>`).join('') : '<p style="font-size:0.7rem;">Noch keine Geschichten – das Spiel schreibt sie selbst: Joker-Helden, Last-Minute-Siege, Comebacks, Jubiläen …</p>'}`;
+            ${stories.length ? stories.map(s => `<div class="chron-story ${s.big ? 'big' : ''}"><span class="chron-ic">${s.icon}</span><div><strong>${escHtml(s.title)}</strong> <span class="chron-sub">${s.date ? formatGameDate(s.date) : s.season}</span><br><span>${escHtml(s.text)}</span></div></div>`).join('') : '<p data-ng-style="ng-5fcc5996cb">Noch keine Geschichten – das Spiel schreibt sie selbst: Joker-Helden, Last-Minute-Siege, Comebacks, Jubiläen …</p>'}`;
     }
     viewport.innerHTML = `
         <h2 class="section-title">Vereinschronik <span>${escHtml(club ? club.name : '')}</span></h2>
@@ -287,7 +287,7 @@ function renderChronicleView(viewport) {
             <button type="button" class="sub-tab-btn ${tab === 'records' ? 'active' : ''}" data-cht="records">🏅 REKORDE</button>
             <button type="button" class="sub-tab-btn ${tab === 'stories' ? 'active' : ''}" data-cht="stories">📰 GESCHICHTEN</button>
         </div>
-        <div class="bmh-box" style="padding:8px;">${body}</div>`;
+        <div class="bmh-box" data-ng-style="ng-44cd1236df">${body}</div>`;
     const rerender = () => renderChronicleView(viewport);
     viewport.querySelectorAll('[data-cht]').forEach(b => b.addEventListener('click', (e) => { UI.chronTab = e.currentTarget.dataset.cht; rerender(); }));
     viewport.querySelectorAll('[data-chf]').forEach(b => b.addEventListener('click', (e) => { UI.chronStoryFilter = e.currentTarget.dataset.chf; rerender(); }));
@@ -371,16 +371,16 @@ function buildChemistryBoxHtml() {
     const avg = getXIChemAvg();
     const bonus = getChemistryBonus();
     const newbies = squad.filter(p => getPlayerChem(p) < 70).sort((a, b) => getPlayerChem(a) - getPlayerChem(b));
-    const bar = (v) => `<div class="progress-bar-wrap" style="margin:2px 0;"><div class="progress-bar-fill" style="width:${Math.round(v)}%; background:${v >= 75 ? '#246b35' : (v >= 50 ? 'var(--ib-gold)' : '#a82424')};"></div></div>`;
+    const bar = (v) => `<div class="progress-bar-wrap" data-ng-style="ng-9d16820f46"><div class="progress-bar-fill" style="width:${Math.round(v)}%; background:${v >= 75 ? '#246b35' : (v >= 50 ? 'var(--ib-gold)' : '#a82424')};"></div></div>`;
     return `
-        <div class="bmh-box" style="padding:8px;">
-            <div style="display:flex; justify-content:space-between; align-items:center;"><strong style="font-size:0.78rem;">🤝 EINGESPIELTHEIT</strong><span style="font-size:0.66rem; font-weight:bold; color:${bonus >= 0 ? 'var(--ic-green)' : '#a82424'};">${bonus >= 0 ? '+' : ''}${bonus.toFixed(2)} Stärke</span></div>
+        <div class="bmh-box" data-ng-style="ng-44cd1236df">
+            <div data-ng-style="ng-41f999b3fb"><strong data-ng-style="ng-5fcc5996cb">🤝 EINGESPIELTHEIT</strong><span style="font-size:var(--caption); font-weight:bold; color:${bonus >= 0 ? 'var(--ic-green)' : '#a82424'};">${bonus >= 0 ? '+' : ''}${bonus.toFixed(2)} Stärke</span></div>
             <div class="chem-grid">
                 <div><span class="chron-sub">Eingespielte Elf (Rotation)</span>${bar(ch.cohesion)}<strong>${Math.round(ch.cohesion)} %</strong></div>
                 <div><span class="chron-sub">Eingewöhnung der Startelf</span>${bar(avg)}<strong>${Math.round(avg)} %</strong></div>
             </div>
-            ${newbies.length ? `<p style="font-size:0.64rem; margin-top:4px;">🆕 Noch nicht eingewöhnt: ${newbies.slice(0, 6).map(p => `${escHtml(getShortName(p.name))} <strong>${Math.round(getPlayerChem(p))} %</strong>`).join(' • ')}</p>` : ''}
-            <p style="font-size:0.58rem; color:#555; margin-top:3px;">Wer oft mit derselben Elf spielt, harmoniert besser – starke Rotation kostet Eingespieltheit, schont aber die Kräfte. Neuzugänge gewöhnen sich durch Einsätze, Testspiele und Training ein (im Trainingslager schneller).</p>
+            ${newbies.length ? `<p data-ng-style="ng-4c62e1c5c3">🆕 Noch nicht eingewöhnt: ${newbies.slice(0, 6).map(p => `${escHtml(getShortName(p.name))} <strong>${Math.round(getPlayerChem(p))} %</strong>`).join(' • ')}</p>` : ''}
+            <p data-ng-style="ng-a4f5006bd4">Wer oft mit derselben Elf spielt, harmoniert besser – starke Rotation kostet Eingespieltheit, schont aber die Kräfte. Neuzugänge gewöhnen sich durch Einsätze, Testspiele und Training ein (im Trainingslager schneller).</p>
         </div>`;
 }
 

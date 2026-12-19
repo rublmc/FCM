@@ -1,13 +1,14 @@
 const PACKAGE_AUDIO_CATEGORIES = {
     teamTalk:'Kabinenansprachen', negotiation:'Verhandlungen', ambience:'Stadionatmosphäre',
-    chants:'Fangesänge', announcer:'Stadionsprecher', events:'Spielereignisse'
+    chants:'Fangesänge', announcer:'Stadionsprecher', events:'Spielereignisse', ui:'Benutzeroberfläche'
 };
 const PACKAGE_AUDIO_EVENTS = {
     teamTalk: ['praise','praiseStrong','overconfidence','motivate','calm','encourage','dissatisfied','performanceCriticism','effort','wakeUp','disappointed','defenceCriticism','midfieldCriticism','finishingCriticism','noChances','slowStart','timid','goodAttack','goodMidfield','protectLead','invitePressure','fullThrottle','tactical'],
     negotiation: ['rejected','lowOffer','positive','accepted'],
     ambience: ['stadium.loop'],
-    chants: ['chant','cheer','clap','drums','victory','title','protest','poorPerformance'],
+    chants: ['chant','cheer','clap','drums','victory','defeat','title','leagueTitle','cupTitle','protest','poorPerformance'],
     announcer: ['goal','announcement'],
+    ui: ['click','confirm','cancel'],
     events: ['goal','chance','corner','card','injury','kickoff','halftime','fulltime','clap','drums','cheer','victory','title','poorPerformance']
 };
 const soundToken = value=>String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -51,6 +52,8 @@ function isSupportedPackageSound(sound) {
 const PackageAudio = (() => {
     const cooldowns=new Map(), previous=new Map();
     const active=new Map();
+    const bags=new Map();
+    let chantTimer=null;
     let ambienceKey='';
     let audition=null;
     const normalize=soundToken;
@@ -111,41 +114,84 @@ const PackageAudio = (() => {
         return Object.entries(conditions).every(([key,v])=>Object.hasOwn(predicates,key)&&predicates[key](v));
     }
 
+    function installed() {
+        const pack=PackageStore.get('sound');
+        return Array.isArray(pack?.data)?pack.data:pack?.data?.sounds || [];
+    }
+
+    function sound242(sound) {
+        const isNumber = value => /^0*242$/.test(String(value ?? ''));
+        const stem = value => String(value || '').split(/[\\/]/).pop().replace(/\.[^.]*$/, '');
+        const fileMatches = value => /(?:^|[^a-z0-9])(?:s(?:ound)?[-_ ]*)?0*242(?:$|[^0-9])/i.test(stem(value));
+        return isNumber(sound.soundNumber) || isNumber(sound.number) ||
+            /^(?:(?:fcm[-_])?sound[-_ ]*|s)?0*242$/i.test(sound.id) || fileMatches(sound.file) || fileMatches(sound.originalFile);
+    }
+
+    function ambienceChoices() {
+        return installed().filter(sound=>sound.enabled && isSupportedPackageSound(sound) && packageSoundRoute(sound).category==='ambience');
+    }
+
     function select(category,events,ctx) {
         if (!enabled(category)) return null;
-        const pack=PackageStore.get('sound');
-        const list=Array.isArray(pack?.data)?pack.data:pack?.data?.sounds || [];
         const now=Date.now();
-        const matches=list.flatMap(sound=>{
+        const matches=installed().flatMap(sound=>{
             if (!sound.enabled || !isSupportedPackageSound(sound)) return [];
             const route=packageSoundRoute(sound);
             if (route.category!==category || !events.includes(route.event) || (route.size && route.size!==ctx.stadiumSize) ||
                 (route.side && route.side!==ctx.side) || (sound.opponentClubId && sound.opponentClubId!==ctx.opponentClubId) ||
                 !hasClub(sound,route,ctx) || !matchesConditions(sound,ctx) ||
-                (cooldowns.has(sound.id) && now-cooldowns.get(sound.id)<(sound.cooldownMs??2500))) return [];
-            const priority=(sound.priority??0)+((sound.clubId||sound.clubName||route.hint)?150:0)+(route.side?10:0)+(route.size?10:0);
-            return [{sound,priority}];
+                (category!=='ambience' && cooldowns.has(sound.id) && now-cooldowns.get(sound.id)<(sound.cooldownMs??2500))) return [];
+            const specificity=(sound.clubId||sound.clubName||route.hint?5:1)*(route.side?2:1)*(route.size?2:1);
+            return [{sound,priority:(sound.priority??0)*specificity,weight:specificity*(1+(sound.priority??0)/24)}];
         });
         if (!matches.length) return null;
-        const best=Math.max(...matches.map(x=>x.priority));
-        let pool=matches.filter(x=>x.priority===best);
-        if (pool.length>1) pool=pool.filter(x=>x.sound.id!==previous.get(category));
-        return pool[Math.floor(random()*pool.length)];
+        const key=[category,events.join(','),ctx.clubId,ctx.side,ctx.stadiumSize].join('|');
+        if (category==='ambience') {
+            const option=getSetting('stadiumSound242');
+            const chosen=matches.find(x=>x.sound.id===option) || matches.find(x=>sound242(x.sound));
+            if (chosen) return {...chosen,key,restart:false};
+        }
+        let bag=bags.get(key);
+        let pool=matches.filter(x=>!bag?.has(x.sound.id));
+        const restart=!pool.length;
+        if (restart) pool=matches;
+        if (pool.length>1) pool=pool.filter(x=>x.sound.id!==previous.get(key));
+        let draw=random()*pool.reduce((sum,x)=>sum+x.weight,0);
+        const choice=pool.find(x=>(draw-=x.weight)<0) || pool.at(-1);
+        return {...choice,key,restart};
     }
 
+    function remember(choice) {
+        if (!bags.has(choice.key) && bags.size>=256) {
+            const first=bags.keys().next().value;
+            bags.delete(first);
+            previous.delete(first);
+        }
+        if (choice.restart || !bags.has(choice.key)) bags.set(choice.key,new Set());
+        bags.get(choice.key).add(choice.sound.id);
+        previous.set(choice.key,choice.sound.id);
+        cooldowns.set(choice.sound.id,Date.now());
+        if (cooldowns.size>2500) cooldowns.delete(cooldowns.keys().next().value);
+    }
     function duck() {
         const bed=active.get('ambience');
-        if (bed) bed.audio.volume=bed.volume * (active.has('foreground') ? 0.30 : 1);
+        if (bed) bed.setLevel(bed.volume * (['events','chants','announcer','teamTalk'].some(channel=>active.has(channel)) ? 0.32 : 1));
     }
     function stopAll(resumeTalk=false) {
-        for (const [channel,current] of [...active]) current.finish(channel==='talk'&&resumeTalk?'skip':'cancel');
+        clearTimeout(chantTimer);
+        chantTimer=null;
+        for (const [channel,current] of [...active]) current.finish(channel==='teamTalk'&&resumeTalk?'skip':'cancel');
         ambienceKey='';
         audition=null;
+    }
+    function resetPackage() {
+        stopAll(true);
+        bags.clear(); previous.clear(); cooldowns.clear();
     }
     function play(category,events,ctx,options={}) {
         const choice=select(category,events,ctx);
         if (!choice) return false;
-        const channel=options.loop?'ambience':category==='teamTalk'?'talk':'foreground';
+        const channel=category;
         const current=active.get(channel);
         if (current && !options.wait && current.priority>=choice.priority) return false;
         if (current) current.finish('cancel');
@@ -154,23 +200,38 @@ const PackageAudio = (() => {
         let audio;
         try { audio=new Audio(source); } catch (_) { return false; }
         const volume=Math.min(1,settings(category).volume*(choice.sound.volume??1));
-        audio.volume=volume;
-        audio.loop=Boolean(options.loop);
+        let front=audio, incoming=null, fadeTimer=null, monitor=null, gain=volume;
+        let fraction=0, fading=false;
+        const localFade=Number(getSetting('stadiumCrossfade'));
+        const fadeMs=options.loop?Math.min(800,Math.max(0,Number.isFinite(localFade)&&localFade>0?localFade:(choice.sound.loopCrossfadeMs||0))):0;
+        function setMediaGain(media,value) {
+            if (!media) return;
+            media.volume=Math.min(1,Math.max(0,value));
+        }
+        function setLevel(value) {
+            gain=value;
+            setMediaGain(front,gain*(1-fraction));
+            setMediaGain(incoming,gain*fraction);
+        }
+        setLevel(volume);
+        audio.loop=Boolean(options.loop && !fadeMs);
         let timer, done=false;
         function finish(reason) {
             if (done) return;
             done=true;
             clearTimeout(timer);
             active.delete(channel);
-            audio.pause();
+            clearInterval(monitor);
+            clearInterval(fadeTimer);
+            front.pause();
+            incoming?.pause();
             if (channel==='ambience' && reason==='error') audition=ambienceKey;
             duck();
             options.onDone?.(reason);
         }
-        active.set(channel,{audio,volume,priority:choice.priority,finish});
-        previous.set(category,choice.sound.id);
-        cooldowns.set(choice.sound.id,Date.now());
-        if (!audio.loop) {
+        active.set(channel,{volume,priority:choice.priority,finish,setLevel});
+        remember(choice);
+        if (!options.loop) {
             const updateTimeout=()=>{
                 const seconds=Number.isFinite(audio.duration)&&audio.duration>0?audio.duration:60;
                 clearTimeout(timer);
@@ -181,6 +242,39 @@ const PackageAudio = (() => {
             audio.addEventListener('ended',()=>finish('ended'),{once:true});
         }
         audio.addEventListener('error',()=>finish('error'),{once:true});
+        if (options.loop && fadeMs) {
+            const recycle=element=>element.addEventListener('ended',()=>{
+                if (done || fading || front!==element) return;
+                element.currentTime=0;
+                Promise.resolve(element.play()).catch(()=>finish('error'));
+            });
+            recycle(audio);
+            monitor=setInterval(()=>{
+                if (done || fading || front.paused || !Number.isFinite(front.duration) || front.duration<fadeMs/500 ||
+                    (front.duration-front.currentTime)*1000>fadeMs+45) return;
+                fading=true;
+                try { incoming=new Audio(source); } catch (_) { fading=false; return; }
+                const newAudio=incoming;
+                setMediaGain(newAudio,0);
+                Promise.resolve(newAudio.play()).then(()=>{
+                    if (done) { newAudio.pause(); return; }
+                    const started=performance.now();
+                    fadeTimer=setInterval(()=>{
+                        fraction=Math.min(1,(performance.now()-started)/fadeMs);
+                        setLevel(gain);
+                        if (fraction<1) return;
+                        clearInterval(fadeTimer);
+                        front.pause();
+                        front=newAudio;
+                        incoming=null;
+                        fraction=0;
+                        fading=false;
+                        recycle(front);
+                        setLevel(gain);
+                    },30);
+                }).catch(()=>{ incoming=null; fading=false; fraction=0; setLevel(gain); });
+            },45);
+        }
         duck();
         const start=()=>{
             try { Promise.resolve(audio.play()).catch(()=>finish('error')); }
@@ -222,6 +316,7 @@ const PackageAudio = (() => {
     }
     function syncAmbience(st,shouldRun) {
         if (!shouldRun || !enabled('ambience')) {
+            clearTimeout(chantTimer); chantTimer=null;
             active.get('ambience')?.finish('cancel');
             ambienceKey='';
             audition=null;
@@ -230,7 +325,16 @@ const PackageAudio = (() => {
         const key=st.userMatch.homeId+'|'+st.userMatch.awayId;
         ambienceKey=key;
         if (audition===key) return false;
-        return active.has('ambience') || play('ambience',['stadium.loop'],context('home'),{loop:true});
+        const playing=active.has('ambience') || play('ambience',['stadium.loop'],context('home'),{loop:true});
+        if (playing && !chantTimer && enabled('chants')) {
+            chantTimer=setTimeout(()=>{
+                chantTimer=null;
+                if (liveMatchState!==st || st.isPaused || !active.has('ambience')) return;
+                play('chants',['chant','clap','drums','cheer'],context(random()<.72?'home':'away'));
+                syncAmbience(st,true);
+            },18000+random()*26000);
+        }
+        return playing;
     }
     function ticker(type,side,text,explicitEvent) {
         if (typeof SoundFX!=='undefined' && SoundFX.eventsMuted) return false;
@@ -239,11 +343,13 @@ const PackageAudio = (() => {
         if (!event || !['home','away'].includes(side)) return false;
         const ctx=context(side);
         if (event==='goal') {
-            const played=play('announcer',['goal'],ctx) || play('chants',['cheer','chant'],ctx);
-            if (played) return true;
+            const spoken=play('announcer',['goal'],ctx);
+            const crowd=play('chants',['cheer','chant'],ctx);
+            const fallback=spoken||crowd ? undefined : reason=>{ if(reason==='error') SoundFX.playTickerEvent(type,text); };
+            return play('events',[event],ctx,{onDone:fallback}) || spoken || crowd;
         }
-        return play('events',[event],ctx);
+        return play('events',[event],ctx,{onDone:reason=>{if(reason==='error') SoundFX.playTickerEvent(type,text);}});
     }
-    return {settings,enabled,context,select,play,half,prematch,ticker,syncAmbience,stopAll,
-        skipHalf:()=>active.get('talk')?.finish('skip') };
+    return {settings,enabled,context,select,play,half,prematch,ticker,syncAmbience,stopAll,resetPackage,ambienceChoices,sound242,
+        skipHalf:()=>active.get('teamTalk')?.finish('skip') };
 })();
