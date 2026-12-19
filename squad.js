@@ -512,90 +512,62 @@ function buildRosterTabHtml(mySquad) {
     const cardPlayer = UI.playerCardId ? mySquad.find(p => p.id === UI.playerCardId) : null;
     const sellDialogHtml = cardPlayer ? buildPlayerCardHtml(cardPlayer) : (activeNegotiation && activeNegotiation.kind === 'sale' ? buildSaleNegotiationHtml() : '');
 
+    const numbers = squadShirtNumbers(mySquad);
+    const average = key => mySquad.length ? new Intl.NumberFormat('de-DE',{maximumFractionDigits:1})
+        .format(mySquad.reduce((sum,p)=>sum+Number(p[key]),0)/mySquad.length) : '–';
+    const value = mySquad.reduce((sum,p)=>sum+calculateMarketValue(p),0);
+    const sort = (key,label) => `<button type="button" class="sort-btn ${UI.rosterSortBy===key?'active':''}" data-sort="${key}">${label}${arrow(key)}</button>`;
     return `
         ${sellDialogHtml}
-        <div class="fcm-layout-grid" data-layout-region="roster">
-
-        <section class="fcm-layout-section" data-layout-section="sort" data-layout-label="Kader sortieren" data-layout-half><div class="bmh-box" data-ng-style="ng-64a30a59ef">            <div data-ng-style="ng-832c93ace7">SORTIEREN NACH:</div>
-            <div class="fresh-roster-controls">
+        <div class="fcm-layout-grid ng-roster" data-layout-region="roster">
+        <section class="fcm-layout-section" data-layout-section="sort" data-layout-label="Kadersuche und Sortierung">
+            <dl class="ng-roster-summary">
+                ${[['Kadergröße',mySquad.length],['Ø-Alter',average('age')],['Ø-Stärke',average('rating')],['Teamwert',formatMoneyShort(value)]]
+                    .map(([label,number])=>`<div><dt>${label}</dt><dd>${number}</dd></div>`).join('')}
+            </dl>
+            <div class="ng-roster-filters">
                 <label>Name <input type="search" class="bmh-input" id="fresh-roster-query" value="${escAttr(UI.freshRosterQuery || '')}"></label>
-                <label>Positionsgruppe <select class="bmh-select" id="fresh-roster-group">
-                    ${[['ALL','Alle Positionen'],['TW','Tor'],['DEF','Abwehr'],['MID','Mittelfeld'],['FWD','Angriff']].map(([value,label])=>
+                <label>Position <select class="bmh-select" id="fresh-roster-group">
+                    ${[['ALL','Alle Positionen'],['TW','Tor'],['DEF','Abwehr'],['MID','Mittelfeld'],['FWD','Angriff'],...Object.keys(MARKET_POS_LABELS)
+                        .filter(pos=>pos!=='TW').map(pos=>[pos,MARKET_POS_LABELS[pos]])].map(([value,label])=>
                         `<option value="${value}" ${UI.freshRosterGroup===value?'selected':''}>${label}</option>`).join('')}
                 </select></label>
             </div>
-            <p class="fresh-roster-count" role="status" id="fresh-roster-count"></p>
-            <div class="sort-bar">
-                <button class="sort-btn ${UI.rosterSortBy === 'pos' ? 'active' : ''}" data-sort="pos">POS${arrow('pos')}</button>
-                <button class="sort-btn ${UI.rosterSortBy === 'rating' ? 'active' : ''}" data-sort="rating">STÄRKE${arrow('rating')}</button>
-                <button class="sort-btn ${UI.rosterSortBy === 'salary' ? 'active' : ''}" data-sort="salary">GEHALT${arrow('salary')}</button>
-                <button class="sort-btn ${UI.rosterSortBy === 'contract' ? 'active' : ''}" data-sort="contract">VERTRAG${arrow('contract')}</button>
-                <button class="sort-btn ${UI.rosterSortBy === 'nat' ? 'active' : ''}" data-sort="nat">LAND${arrow('nat')}</button>
+            <div class="ng-roster-tools">
+                <p class="fresh-roster-count" role="status" id="fresh-roster-count"></p>
+                <details><summary>Sortierung</summary><div class="sort-bar">
+                    ${sort('pos','Position')}${sort('rating','Stärke')}${sort('salary','Gehalt')}${sort('contract','Vertrag')}${sort('nat','Land')}
+                </div></details>
             </div>
-
-</div></section><section class="fcm-layout-section" data-layout-section="squad" data-layout-label="Kaderliste"><div class="bmh-box" data-ng-style="ng-885d720aa4">
-            <div data-ng-style="ng-6978e5e0ca">
-                <span><span class="zone-badge xi">11</span> Startelf (${activeIds.size})</span>
-                <span><span class="zone-badge bench">BK</span> Bank (${benchIds.size})</span>
-                <span><span class="zone-badge stands">TR</span> Tribüne (${Math.max(0, mySquad.length - activeIds.size - benchIds.size)})</span>
-            </div>
-
-            ${sortedSquad.length === 0 ? '<p>Keine Spieler vorhanden.</p>' : `
-            <table class="bmh-table fresh-roster-table">
-                <thead>
-                    <tr>
-                        <th data-ng-style="ng-3b0b62baa8">ST.</th>
-                        <th data-ng-style="ng-b630719e5d">POS</th>
-                        <th data-ng-style="ng-3b0b62baa8" title="Aktuelle Form">FORM</th>
-                        <th data-ng-style="ng-e91408609a">NAME</th>
-                        <th data-ng-style="ng-3b30d0389e">STÄ</th>
-                        <th data-ng-style="ng-226a9d6195">GEH.</th>
-                        <th data-ng-style="ng-40080dbd75">SP/⚽</th>
-                        <th data-ng-style="ng-40080dbd75">AKT.</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${sortedSquad.map(p => {
-                        let statusBadge = `<span class="zone-badge stands">TR</span>`;
-                        let rowStyle = "";
-                        const suspCount = p.suspendedMatches || 0;
-                        if (suspCount > 0) {
-                            statusBadge = `<span class="zone-badge" data-ng-style="ng-c0118073b4">🟥${suspCount}</span>`;
-                            rowStyle = "background:#ffe3e3;";
-                        } else if ((p.injuredMatches || 0) > 0) {
-                            statusBadge = `<span class="zone-badge" data-ng-style="ng-c0118073b4">🚑${p.injuredMatches}</span>`;
-                            rowStyle = "background:#fff0e0;";
-                        } else if (activeIds.has(p.id)) {
-                            statusBadge = `<span class="zone-badge xi">11</span>`;
-                            rowStyle = "background:var(--ib-pale);";
-                        } else if (benchIds.has(p.id)) {
-                            statusBadge = `<span class="zone-badge bench">BK</span>`;
-                            rowStyle = "background:#f5efd6;";
-                        }
-                        const youthIcon = p.isYouthProduct ? "🌱" : "";
-                        const mot = p.motivation || 78;
-                        const suspNote = isPlayerUnavailable(p)
-                            ? ` • <strong data-ng-style="ng-c0eb8cbdd5">${getUnavailableLabel(p)}</strong>`
-                            : '';
-                        return `
-                        <tr class="roster-row" tabindex="0" data-fresh-name="${escAttr(p.name)}" data-fresh-position="${escAttr(p.pos)}" data-pid="${p.id}" style="${rowStyle} cursor:pointer;" title="Spielerkarte öffnen">
-                            <td>${statusBadge}</td>
-                            <td><strong>${p.pos}</strong>${getSecondPositions(p).length ? `<br><span data-ng-style="ng-1c4d84f36a" title="Nebenpositionen">${getSecondPositions(p).join('/')}</span>` : ''}</td>
-                            <td class="form-cell">${getFormArrow(p)}</td>
-                            <td title="${escAttr(p.name)} (${p.age} J. | Mot: ${mot}%)">
-${natFlagHtml(p, 11)} <strong title="${escAttr(p.name)}">${youthIcon}${getAbbrevName(p.name)}</strong> ${isPlayerCalledUp(p) ? '<span class="intl-badge" title="Für die nächsten Länderspiele nominiert">🌍</span>' : ''}${traitBadgeHtml(p)}${skillIconsHtml(p)}${p.lifeEvent && (GameState.meta.tick || 0) - p.lifeEvent.tick <= 6 ? `<span title="Privat: ${p.lifeEvent.title}">${p.lifeEvent.icon}</span>` : ''}<br>
-<span data-ng-style="ng-1c4d84f36a">${p.age}J • ${getMotivationIcon(mot)}${mot}%${p.wantsOut ? '🚪' : ((p.unhappyWeeks || 0) >= 3 ? '⚠️' : '')} • <span title="Kondition: ${fitnessLabel(p)}" style="${getFitness(p) < 70 ? 'color:var(--bad); font-weight:bold;' : ''}">⚡${Math.round(getFitness(p))}%</span> • ${p.loanFrom ? '🔁bis ' + (p.loanUntil || '') : "'" + String(p.contractUntil).slice(-2)}${suspNote}</span>
-                            </td>
-                            <td><strong>${p.rating.toFixed(1)}</strong></td>
-                            <td>${formatMoneyShort(p.salary)}</td>
-                            <td data-ng-style="ng-5fcc5996cb">${p.seasonApps || 0}/${p.seasonGoals || 0}</td>
-                            <td><button type="button" class="mini-action-btn ${p.transferListed ? 'sell' : ''} btn-open-card" data-pid="${p.id}">${p.transferListed ? '📋' + (getOpenOffersForPlayer(p.id).length || '') : 'INFO'}</button></td>
-                        </tr>
-                    `}).join('')}
-                </tbody>
-            </table>`}
-        </div>
-</section></div>    `;
+        </section>
+        <section class="fcm-layout-section ng-squad-sheet" data-layout-section="squad" data-layout-label="Kaderliste">
+            <div class="ng-roster-zones"><span>Startelf <b>${activeIds.size}</b></span><span>Bank <b>${benchIds.size}</b></span>
+                <span>Tribüne <b>${Math.max(0,mySquad.length-activeIds.size-benchIds.size)}</b></span></div>
+            <table class="ng-roster-table">
+                <thead><tr><th scope="col">Nr.</th><th scope="col">Spieler</th><th scope="col">Pos.</th>
+                    <th scope="col">Stärke</th><th scope="col">Form</th><th scope="col">Fitness</th>
+                    <th scope="col" class="ng-roster-wide">Gehalt</th><th scope="col" class="ng-roster-wide">Spiele/Tore</th>
+                </tr></thead>
+                <tbody>${sortedSquad.map(p => {
+                    const status = isPlayerUnavailable(p) ? getUnavailableLabel(p) : activeIds.has(p.id) ? 'Startelf' : benchIds.has(p.id) ? 'Ersatzbank' : 'Tribüne';
+                    const fitness = Math.round(getFitness(p));
+                    const note = [status,p.loanFrom?'Leihe':'',p.transferListed?'Transferliste':'',
+                        isPlayerCalledUp(p)?'Nationalteam':'',p.isYouthProduct?'Eigengewächs':''].filter(Boolean).join(' · ');
+                    const position = [p.pos,...getSecondPositions(p)].join(' / ');
+                    return `<tr class="roster-row" tabindex="0" data-fresh-name="${escAttr(p.name)}"
+                        data-fresh-position="${escAttr(p.pos)}" data-pid="${escAttr(p.id)}">
+                        <td><span class="ng-shirt-number">${numbers.get(p.id) ?? '–'}</span></td>
+                        <td><strong>${escHtml(p.name)}</strong><small class="${isPlayerUnavailable(p)?'ng-unavailable':''}">${escHtml(note)}</small></td>
+                        <td title="${escAttr(position)}">${escHtml(p.pos)}</td>
+                        <td><b class="ng-rating">${p.rating.toFixed(1)}</b></td>
+                        <td class="form-cell">${getFormArrow(p)}</td>
+                        <td>${fitness}%</td><td class="ng-roster-wide">${formatMoneyShort(p.salary)}</td>
+                        <td class="ng-roster-wide">${p.seasonApps || 0}/${p.seasonGoals || 0}</td>
+                    </tr>`;
+                }).join('')}</tbody>
+            </table>
+            ${mySquad.length ? '' : '<p>Keine Spieler vorhanden.</p>'}
+        </section></div>`;
 }
 
 function bindRosterTabEvents(viewport) {
@@ -653,7 +625,7 @@ function matchesPosGroup(pos, filter) {
     if (filter === 'DEF') return ['LV', 'IV', 'RV'].includes(pos);
     if (filter === 'MID') return ['DM', 'ZM', 'LM', 'RM', 'OM'].includes(pos);
     if (filter === 'FWD') return ['LA', 'RA', 'ST'].includes(pos);
-    return true;
+    return pos === filter;
 }
 
 // ==========================================
@@ -773,7 +745,7 @@ function buildMarketFiltersHtml() {
     const active = ['marketAgeMin', 'marketAgeMax', 'marketMinRating', 'marketMaxFee', 'marketContractMax'].filter(k => UI[k] !== '' && UI[k] !== undefined && UI[k] !== null).length
         + ['marketStatus', 'marketLeague', 'marketNat'].filter(k => UI[k] && UI[k] !== 'ALL').length;
     return `
-        <input id="market-name-search" type="search" class="bmh-input" placeholder="🔎 Spielername suchen (z. B. Müller)" value="${escAttr(UI.marketNameSearch || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" data-ng-style="ng-a61b43850e">
+        <input id="market-name-search" type="search" class="bmh-input" placeholder="Spielername suchen" aria-label="Spielername" value="${escAttr(UI.marketNameSearch || '')}" autocomplete="off" autocapitalize="off" spellcheck="false" data-ng-style="ng-a61b43850e">
         <div class="market-filter-grid">
             <label>POSITION${sel('mkt-exact-pos', UI.marketExactPos || 'ALL', posOpts)}</label>
             <label>SUCHBEREICH${sel('mkt-scope', UI.marketScope || 'market', [['market', 'Nur Transfermarkt'], ['all', 'Alle Spieler']])}</label>
@@ -827,10 +799,14 @@ function buildTransferMarketTabHtml() {
             ${newsHtml}`;
     }
     return `
-        ${buildTransferWindowBannerHtml(true)}
+        <header class="ng-page-heading ng-transfer-overview"><div>
+            <h3>Transferbudget</h3><p>${formatMoneyShort(getBoardBudgetStatus()?.left ?? club.budget)}</p>
+        </div><span class="ng-rating">${isTransferWindowOpen()?'Fenster offen':'Fenster geschlossen'}</span></header>
+        <details class="ng-live-more"><summary>Transferregeln und Termine</summary>${buildTransferWindowBannerHtml(true)}</details>
         ${isTransferEmbargo() ? `<div class="locked-banner"><strong>🔴 TRANSFERSPERRE</strong><p data-ng-style="ng-a11b87cfd3">Kontostand ${formatMoneyShort(GameState.clubs[GameState.activeClubId].budget)} – nur ablösefreie Spieler möglich, bis der Kontostand wieder über ${formatMoneyShort(getFinanceStatus().lim.embargo)} liegt.</p></div>` : ''}
         ${negotiationHtml}
-<div class="fcm-layout-grid" data-layout-region="market"><section class="fcm-layout-section" data-layout-section="search" data-layout-label="Spielersuche und Filter">        <div class="bmh-box" data-ng-style="ng-64a30a59ef">
+<div class="fcm-layout-grid" data-layout-region="market"><section class="fcm-layout-section" data-layout-section="search" data-layout-label="Spielersuche und Filter">        <div class="ng-transfer-search"><h3>Spieler finden</h3>
+            ${buildMarketFiltersHtml()}
             <div class="filter-bar">
                 <button class="filter-btn ${UI.marketPosFilter === 'ALL' && (UI.marketExactPos || 'ALL') === 'ALL' ? 'active' : ''}" data-posf="ALL">ALLE</button>
                 <button class="filter-btn ${UI.marketPosFilter === 'TW' ? 'active' : ''}" data-posf="TW">TW</button>
@@ -838,7 +814,6 @@ function buildTransferMarketTabHtml() {
                 <button class="filter-btn ${UI.marketPosFilter === 'MID' ? 'active' : ''}" data-posf="MID">MIT</button>
                 <button class="filter-btn ${UI.marketPosFilter === 'FWD' ? 'active' : ''}" data-posf="FWD">STU</button>
             </div>
-            ${buildMarketFiltersHtml()}
             <div data-ng-style="ng-accb83c461">
                 <button class="sort-btn ${UI.marketSortBy === 'rating' ? 'active' : ''}" data-msort="rating" data-ng-style="ng-7623f05545">STÄRKE</button>
                 <button class="sort-btn ${UI.marketSortBy === 'fee' ? 'active' : ''}" data-msort="fee" data-ng-style="ng-7623f05545">PREIS</button>

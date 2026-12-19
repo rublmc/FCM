@@ -167,12 +167,18 @@ function updateNavigationControls() {
     if (back) back.disabled = locked || !navigationStack.length;
     const active = standardActiveSection(view);
     const bar = document.getElementById('office-tabs');
+    const headerLabel = document.querySelector('.ng-mobile-view-label');
+    if (headerLabel) {
+        headerLabel.textContent = view === 'tactics' ? 'Taktik' : view === 'admin' ? 'Einstellungen'
+            : (active ? FRESH_SECTIONS[active].label : 'FC MANAGER 27');
+    }
     const destination = freshViewDestination(view);
     bar.hidden = locked || !active || Boolean(FRESH_SECTIONS[view]);
     if (!bar.hidden) {
         bar.setAttribute('aria-label',FRESH_SECTIONS[active].label);
         const entries=FRESH_SECTIONS[active].entries;
         const options=entries.map(([id,label])=>`<option value="${id}"${id===destination?' selected':''}>${escHtml(label)}</option>`).join('');
+        bar.classList.toggle('ng-short-tabs',entries.length<=5);
         bar.innerHTML = `<select class="bmh-select fresh-context-select" aria-label="Unterbereich wählen">${options}</select>
             <div class="fresh-context-buttons">${entries.map(([id,label])=>
                 `<button type="button" class="office-tab ${id===destination?'active':''}" data-standard-view="${id}"${id===destination?' aria-current="page"':''}>${escHtml(label)}</button>`).join('')}</div>`;

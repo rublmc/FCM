@@ -1513,10 +1513,10 @@ function renderIntlView(viewport) {
     else if (UI.intlSubTab === 'tour') body = buildIntlTourHtml();
     else if (UI.intlSubTab === 'rank') body = buildIntlRankHtml();
     else body = buildIntlOverviewHtml();
-    const tabs = [['overview', '🏠 ÜBERSICHT'], ['squad', '📋 KADER'], ['games', '⚽ SPIELE'], ['tour', `🏆 ${t.tour ? t.tour.short : 'EM / WM'}`], ['rank', '🌐 RANGLISTE']];
+    const tabs = [['overview','Überblick'],['squad','Kader'],['games','Spiele'],['tour',t.tour ? t.tour.short : 'EM / WM'],['rank','Rangliste']];
     viewport.innerHTML = `
-        <h2 class="section-title">🌍 NATIONALTEAM${t.user ? ` • ${natName(t.user.nat).toUpperCase()}` : ''}</h2>
-        <div class="sub-tab-bar intl-tabs">${tabs.map(([k, l]) => `<button type="button" class="sub-tab-btn ${UI.intlSubTab === k ? 'active' : ''}" data-itab="${k}">${l}</button>`).join('')}</div>
+        ${sectionHeaderHtml('Nationalmannschaften', 'intl', t.user ? natName(t.user.nat) : '')}
+        ${sectionPickerHtml('Nationalmannschaften','data-itab',tabs,UI.intlSubTab)}
         ${body}<button class="bmh-btn small-btn" id="btn-international-stats">Internationale Statistiken</button>`;
     const rerender = () => renderIntlView(viewport);
     viewport.querySelector('#btn-international-stats')?.addEventListener('click',()=>{

@@ -464,6 +464,11 @@ function renderTacticsView(viewport) {
         `;
     }
 
+    const numbers = squadShirtNumbers(squad);
+    const club = GameState.clubs[GameState.activeClubId];
+    const event = getNextUserEvent();
+    const rival = GameState.natCtx || !event ? null : GameState.clubs[getEventOpponent(event)];
+    const away = !GameState.natCtx && event && describeUserEvent(event)?.isHome === false;
     const armbandId = getArmbandId();
     const plan = tacticalPlan();
     const pitchNodesHtml = slots.map((slotPos, idx) => {
@@ -484,13 +489,14 @@ function renderTacticsView(viewport) {
                  data-index="${idx}"
                  data-playerid="${player ? player.id : ''}"
                  title="${escAttr(player?.name || 'Freie Position')}${role?' · '+escAttr(TACTICAL_ROLES[role.id][0]):''}${isMismatch?' · Ungewohnte Position':''}">
-                <div class="pitch-node-top">
-                    <span class="pitch-node-pos">${slotPos} ${arrow}</span>
-                    <span class="pitch-node-form">${isMismatch ? '! ' : ''}${player ? getFormArrow(player) : ''}</span>
-                    <span class="pitch-node-rating">${player ? effRating.toFixed(1) : '--'}</span>
-                </div>
-                ${player ? secondPosHtml(player, slotPos) : ''}
-<div class="pitch-node-name">${player ? (player.id === armbandId ? '<span class="cap-badge" title="Kapitän">C</span>' : '') + getShortName(player.name) + (getFitness(player) < 70 ? ' 😓' : '') : '+ FREI'}</div>
+                <span class="pitch-node-pos ng-pitch-position">${slotPos} ${arrow}</span>
+                ${player ? lineupJerseyHtml(club,numbers.get(player.id),{goalkeeper:slotPos==='TW',away,rival}) : '<span class="ng-pitch-open">+</span>'}
+                <span class="ng-pitch-caption">
+                    <span class="pitch-node-name">${player ? escHtml(getShortName(player.name)) : 'Frei'}</span>
+                    ${player ? `<span class="pitch-node-rating">${effRating.toFixed(1)}</span>
+                        ${player.id===armbandId ? '<span class="ng-pitch-status" title="Kapitän">C</span>' : ''}
+                        ${isMismatch || getFitness(player)<70 ? '<span class="ng-pitch-status" title="Position oder Fitness prüfen">!</span>' : ''}` : ''}
+                </span>
             </div>
         `;
     }).join('');
@@ -576,7 +582,11 @@ function renderTacticsView(viewport) {
 
     const expandedTactics = ["tactics-standards", "tactics-captain"].filter(id => viewport.querySelector("#" + id)?.open);
     viewport.innerHTML = `
-        <h2 class="section-title">Aufstellung und Taktik <span>Ø ${teamStrength}</span></h2>
+        ${sectionHeaderHtml('Aufstellung und Taktik','tactics','Durchschnittsstärke '+teamStrength)}
+        <nav class="ng-tactics-tabs" aria-label="Taktikbereiche">
+            ${[['lineup','Formation'],['approach','Taktikstil'],['standards','Standards']].map(([id,label])=>
+                `<button type="button" class="bmh-btn" data-tactic-jump="${id}">${label}</button>`).join('')}
+        </nav>
         ${lineupWarningHtml}
         ${unavailableHtml}
         <div class="fcm-layout-grid" data-layout-region="tactics">
@@ -591,11 +601,14 @@ function renderTacticsView(viewport) {
             <span><span class="zone-badge xi">STARTELF</span> (${lineupSet.size}/11) ${GameState.tactics.formation === 'custom' ? '• ✏️ ' + describeCustomFormation() : ''}</span>
             <span data-ng-style="ng-1c4d84f36a">${UI.tacticsEditMode ? 'Positionen verschieben' : 'Tippen oder Ziehen zum Wechseln'}</span>
         </div>
-        <p class="form-legend"><span class="form-up">▲</span> in Form &nbsp; <span class="form-flat">►</span> normal &nbsp; <span class="form-down">▼</span> Formtief – die Form ändert sich nach jedem Spiel</p>
+        <div class="ng-formation-control">
+            <label for="tactic-formation">Formation</label>
+            <select id="tactic-formation" class="bmh-select">${formationOptions}</select>
+        </div>
 
         ${UI.tacticsExpert ? `<p class="tactical-pitch-legend">Gestrichelt: Defensivlinie · Schattiert: Pressingzone · Seitenlinien: Angriffsbreite</p>
             <label class="tactical-delegate"><input type="checkbox" id="tactical-arrows" ${UI.tacticalArrows?'checked':''}> Rollenanweisungen auf dem Feld anzeigen</label>` : ''}
-        <div class="pitch-board ${UI.tacticsEditMode ? 'edit-mode' : ''}">
+        <div class="pitch-board ng-pitch ${UI.tacticsEditMode ? 'edit-mode' : ''}">
             ${UI.tacticsExpert ? `<div aria-hidden="true" class="tactical-pitch-layer line-${escAttr(plan.line)} press-${getPressing()} width-${escAttr(plan.width)}"><i></i><b></b><span></span></div>` : ''}
             <div class="pitch-halfline"></div>
             <div class="pitch-circle"></div>
@@ -626,9 +639,6 @@ function renderTacticsView(viewport) {
         </section>
         <section class="fcm-layout-section" data-layout-section="formation" data-layout-label="Formation" data-layout-half>        <div class="bmh-box" data-ng-style="ng-44cd1236df">
             <div data-ng-style="ng-a45d1c8e89">
-                <select id="tactic-formation" class="bmh-select" data-ng-style="ng-b059368c21">
-                    ${formationOptions}
-                </select>
                 <button id="btn-auto-lineup" class="bmh-btn primary small-btn">⚡ BESTE 11</button>
             </div>
             <div data-ng-style="ng-8eb4757385">
@@ -681,6 +691,13 @@ function renderTacticsView(viewport) {
     `;
 
     expandedTactics.forEach(id => { const panel = viewport.querySelector("#" + id); if (panel) panel.open = true; });
+    viewport.querySelectorAll('[data-tactic-jump]').forEach(button=>button.addEventListener('click',()=>{
+        if (ManagerLayout.editing()) return;
+        const section = viewport.querySelector('[data-layout-section="'+button.dataset.tacticJump+'"]');
+        if (button.dataset.tacticJump === 'standards') viewport.querySelector('#tactics-standards').open = true;
+        section?.scrollIntoView({block:'start'});
+    }));
+
 
     document.getElementById('tactic-formation').addEventListener('change', (e) => {
         GameState.tactics.formation = e.target.value;

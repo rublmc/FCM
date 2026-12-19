@@ -309,7 +309,7 @@ function renderStatisticsView(viewport) {
             ${club ? '' : statisticsSelect('league','Liga',options.map(l=>[l.id,l.name]),league?.id)}</div>`;
         body = club ? buildStatisticsClub(f) : buildStatisticsLeague(f,seasons,league);
     }
-    viewport.innerHTML = `<section class="statistics-center"><h2 class="section-title">STATISTIKZENTRUM</h2>
+    viewport.innerHTML = `<section class="statistics-center">${sectionHeaderHtml('Statistikzentrum', 'statistics')}
         <nav class="statistics-fields" aria-label="Statistikbereiche">${tabs.map(([key,label]) =>
         `<button class="bmh-btn small-btn ${f.tab===key?'primary':''}" aria-pressed="${f.tab===key}" data-stat-tab="${key}">${label}</button>`).join('')}</nav>
         ${['alltime','seasons','clubs'].includes(f.tab) ? '<p>Nur gespeicherte Ergebnisse. Fehlende frühere Saisons oder Werte erscheinen als Lücke.</p>' : ''}

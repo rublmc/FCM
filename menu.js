@@ -40,7 +40,7 @@ function buildActionBoxHtml(max = 6) {
     if (!items.length) return `<div class="action-box ok">✅ <strong>Alles erledigt</strong> – nichts Dringendes zu tun.</div>`;
     const shown = UI.actionBoxAll ? items : items.slice(0, max);
     return `<div class="action-box">
-        <div class="action-head">🔔 HANDLUNGSBEDARF <span class="action-count">${items.length}</span></div>
+        <div class="action-head">${navigationIcon('matchprep')} Aufgaben <span class="action-count">${items.length}</span></div>
         ${shown.map((it, i) => `<button type="button" class="action-row sev${it.sev}" data-ai="${items.indexOf(it)}"><span class="ai-ic">${it.icon}</span><span class="ai-tx">${it.text}</span><span class="ai-go">›</span></button>`).join('')}
         ${items.length > max ? `<button type="button" class="action-more" id="btn-action-more">${UI.actionBoxAll ? '▴ weniger' : `▾ alle ${items.length} anzeigen`}</button>` : ''}
     </div>`;

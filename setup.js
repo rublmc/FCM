@@ -98,13 +98,16 @@ function renderSetup() {
 
     if (setupStep === 0) {
         viewport.innerHTML = `
-            <div class="fresh-welcome">
-                <section class="fresh-fixture fresh-start-hero">
+            <div class="ng-career-home">
+                <section class="ng-career-hero">
+                    <img width="960" height="540" src="stadium-neutral.svg" alt="">
+                    <div class="ng-career-info">
                     <p class="fresh-eyebrow">Next Generation</p><h2>FC MANAGER 27</h2>
                     <p>${hasSavegame ? escHtml(activeMeta.manager+' · '+activeMeta.club) : 'Übernimm einen Verein und plane deine erste Saison.'}</p>
                     ${hasSavegame ? `<button id="btn-continue-game" class="bmh-btn primary">Spielstand fortsetzen</button>` :
                         `<button id="btn-new-game" class="bmh-btn primary" >Neues Spiel</button>`}
                     ${hasSavegame ? `<p>${escHtml(describeSlotProgress(activeMeta))}</p>` : ''}
+                    </div>
                 </section>
                 <section class="bmh-box fresh-start-actions">
                     <h3>Spielstände und Daten</h3>

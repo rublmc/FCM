@@ -202,7 +202,8 @@ function renderStadiumView(viewport) {
     }
     const upgrades = STADIUM_UPGRADES.map(up => ({ up, offer: getUpgradeOffer(club, up) }));
     viewport.innerHTML = `
-        <h2 class="section-title">Stadion <span>${escHtml(getStadiumDisplayName(club))}</span></h2>${GameState.sponsors.naming ? `<p data-ng-style="ng-8fcf9b11f6">Traditionsname: ${escHtml(st.name)} • Namenssponsor ${escHtml(GameState.sponsors.naming.name)} bis ${GameState.sponsors.naming.untilYear}</p>` : ''}
+        <header class="ng-page-heading"><h2>Stadion</h2></header>
+        ${stadiumVisualHtml(club,{caption:getStadiumDisplayName(club)})}${GameState.sponsors.naming ? `<p data-ng-style="ng-8fcf9b11f6">Traditionsname: ${escHtml(st.name)} • Namenssponsor ${escHtml(GameState.sponsors.naming.name)} bis ${GameState.sponsors.naming.untilYear}</p>` : ''}
 <div class="fcm-layout-grid" data-layout-region="stadium"><section class="fcm-layout-section" data-layout-section="stadium" data-layout-label="Stadion und Kapazität">        <button id="btn-view-stadium" type="button" class="bmh-btn primary" data-ng-style="ng-44284f0981">🏟️ STADION ANSEHEN</button>
         <div class="kpi-grid">
             <div class="kpi-card">

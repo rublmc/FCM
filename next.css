@@ -248,3 +248,232 @@ body .fcm-layout-handlebar,.setting-row { gap:8px; }
 .next-half-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
 .next-half-summary span { display:grid; font-size:var(--caption); background:var(--subtle); border-radius:6px; padding:4px 6px; color:var(--muted); }
 .next-half-summary b { color:var(--ink); }
+
+/* Match-day surfaces. The palette and interaction states come from the shared tokens above. */
+.ng-wordmark { display:none; }
+#app-container[data-view="office"] .header-top-row {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:0;
+}
+#app-container[data-view="office"] .header-left { display:contents; }
+#app-container[data-view="office"] :is(.header-logo,.club-title-wrap,#header-date-box,#header-budget-box,#btn-navigation-back,#btn-next-day) { display:none; }
+#app-container[data-view="office"] .ng-wordmark { display:flex; align-items:baseline; gap:.3em; font-weight:900; font-style:italic; font-size:clamp(.9rem,4vw,1.35rem); }
+.ng-wordmark em { color:var(--good); }
+.ng-wordmark small { margin-inline-start:.35em; font-style:normal; font-weight:600; }
+#app-container[data-view="office"] .standard-tools { display:flex; grid-column:2; grid-row:1; }
+#app-container[data-view="office"] .header-right { display:contents; }
+#app-container[data-view="office"] #btn-header-settings { grid-column:3; grid-row:1; }
+#app-container[data-view="office"] .header-top-row { grid-template-columns:minmax(0,1fr) auto auto; }
+#app-container[data-view="liveticker"] .bmh-header { display:none; }
+#app-container[data-view="liveticker"] .bmh-bottom-dock { display:none; }
+#app-container[data-view="office"] #status-message:empty { display:none; }
+.ng-dashboard { display:grid; gap:9px; }
+.ng-club-card,.ng-fixture,.ng-squad-sheet,.ng-match-panel,.ng-page-heading,.ng-transfer-search {
+    min-width:0; border:1px solid var(--line); border-radius:12px; background:var(--surface);
+}
+.ng-club-identity { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px; padding:9px; }
+.ng-club-identity .club-crest { width:46px; height:46px; }
+.ng-club-identity h1 { font-size:1.04rem; font-weight:820; letter-spacing:-.025em; margin:0; overflow-wrap:anywhere; }
+.ng-club-identity p,.ng-club-identity time { font-size:.75rem; color:var(--muted); margin:0; }
+.ng-stadium { min-width:0; position:relative; margin:0 0 10px; overflow:hidden; border-radius:10px; background:#172838; }
+.ng-stadium img { width:100%; height:clamp(170px,42vw,320px); display:block; object-fit:cover; object-position:50% 62%; }
+.ng-stadium-compact img { height:clamp(98px,29vw,190px); }
+.ng-stadium figcaption { position:absolute; inset:auto 0 0; padding:6px 10px; color:white; background:#122033df; font-size:.8rem; font-weight:730; }
+.ng-club-card .ng-stadium { margin:0; border-radius:0 0 11px 11px; }
+.ng-dashboard-strip { display:grid; grid-template-columns:1fr 1.26fr 1fr; gap:6px; }
+.ng-dashboard-strip .kpi-card { display:grid; place-content:center; width:100%; min-width:0; min-height:49px; padding:4px; }
+.ng-dashboard-strip .kpi-value { font-size:.93rem; }
+.ng-form-dots { display:flex; gap:2px; flex-wrap:wrap; justify-content:center; font-size:.75rem; color:var(--muted); }
+.ng-form-dots i { display:grid; place-items:center; width:14px; height:14px; font-size:.62rem; font-style:normal; border-radius:50%; font-weight:800; }
+.ng-form-dots .S { background:var(--good-bg); color:var(--good); }
+.ng-form-dots .U { background:var(--warn-bg); color:var(--warn); }
+.ng-form-dots .N { background:var(--bad-bg); color:var(--bad); }
+.ng-fixture { display:grid; gap:6px; padding:8px; }
+.ng-fixture h2 { font-size:1rem; margin:1px 2px; }
+.ng-fixture-main { display:grid; justify-items:center; gap:5px; background:var(--subtle); border-radius:7px; padding:7px; }
+.ng-fixture-main :is(p,time),.ng-fixture-empty { margin:0; color:var(--muted); font-size:.78rem; }
+.ng-fixture-teams { width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:5px; text-align:center; }
+.ng-fixture-teams div { display:grid; justify-items:center; min-width:0; font-size:.8rem; }
+.ng-fixture-teams strong { overflow-wrap:anywhere; }
+.ng-fixture-teams .club-crest { width:36px; height:36px; }
+.ng-fixture-teams > span { color:var(--muted); font-weight:800; font-size:.8rem; }
+.ng-advance { width:100%; }
+.ng-dashboard .action-box { padding:4px 7px; }
+.ng-dashboard .action-row { min-height:44px; }
+.ng-dashboard .office-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.ng-roster { gap:8px; }
+.ng-roster-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); margin:0 0 7px; padding:6px 0; background:var(--surface); border-radius:10px; border:1px solid var(--line); }
+.ng-roster-summary div { text-align:center; padding:2px 3px; border-inline-end:1px solid var(--line); overflow-wrap:anywhere; }
+.ng-roster-summary div:last-child { border:0; }
+.ng-roster-summary dt { color:var(--muted); font-size:.72rem; }
+.ng-roster-summary dd { margin:2px 0 0; font-size:clamp(.9rem,3.8vw,1.2rem); font-weight:850; }
+.ng-roster-filters { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.ng-roster-filters label { min-width:0; color:var(--muted); font-size:.75rem; }
+.ng-roster-filters :is(input,select) { width:100%; display:block; }
+.ng-roster-tools { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:4px 12px; }
+.ng-roster-tools p { margin:0; font-size:.75rem; color:var(--muted); }
+.ng-roster-tools details { flex:1; }
+.ng-roster-tools summary { text-align:end; min-height:44px; }
+.ng-roster-zones { display:flex; flex-wrap:wrap; justify-content:space-between; padding:7px; gap:5px; font-size:.75rem; color:var(--muted); }
+.ng-roster-table { border-collapse:collapse; width:100%; table-layout:auto; }
+.ng-roster-table :is(th,td) { text-align:left; font-size:.8rem; padding:5px 3px; border-top:1px solid var(--line); }
+.ng-roster-table th { color:var(--muted); background:var(--subtle); font-size:.72rem; }
+.ng-roster-table td:nth-child(2) { width:100%; overflow-wrap:anywhere; }
+.ng-roster-table tr { min-height:44px; height:44px; cursor:pointer; }
+.ng-roster-table tr:hover td { background:var(--subtle); }
+.ng-roster-table small { display:block; font-size:.72rem; }
+.ng-roster-table .ng-unavailable { color:var(--bad); }
+.ng-shirt-number,.ng-rating { display:inline-block; padding:1px 4px; border-radius:4px; text-align:center; }
+.ng-shirt-number { background:var(--subtle); font-weight:800; }
+.ng-rating { color:var(--action-ink); background:var(--action); font-variant-numeric:tabular-nums; }
+.ng-roster-table [hidden] { display:none; }
+.ng-roster-wide { display:none; }
+.ng-formation-control { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px; align-items:center; padding:5px 9px; background:var(--surface); border:1px solid var(--line); border-radius:9px; margin:0 0 7px; }
+.ng-formation-control label { font-weight:730; }
+#app-container .ng-pitch { background:repeating-linear-gradient(0deg,#234b35 0 10%,#28583b 10% 20%); min-height:406px; margin-block:0 8px; border-color:#769a72; }
+#app-container .ng-pitch .pitch-node {
+    display:grid; justify-items:center; align-content:center; padding:0; gap:0; min-width:44px;
+    width:clamp(47px,15%,88px); border:0; background:none; box-shadow:none; color:#fff;
+}
+#app-container .ng-pitch .pitch-node:is(.selected-swap,.mismatch) .ng-pitch-caption { box-shadow:0 0 0 2px #b9f547; }
+#app-container .ng-pitch .pitch-node.mismatch:not(.selected-swap) .ng-pitch-caption { box-shadow:0 0 0 1px #ffbd62; }
+.ng-pitch-position { position:absolute; top:0; left:0; padding:1px 2px; border-radius:3px; background:#12251b; font-size:.63rem; }
+.ng-jersey { width:clamp(26px,9vw,42px); height:auto; display:block; margin-inline:auto; pointer-events:none; }
+.ng-jersey text { font-size:19px; font-weight:850; line-height:1; }
+.ng-pitch-caption { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:0 3px; min-width:0; max-width:100%; padding:2px; background:#131b24; border-radius:4px; }
+#app-container .ng-pitch-caption .pitch-node-name { font-size:.69rem; font-weight:730; line-height:1.1; color:#fff; white-space:normal; overflow-wrap:anywhere; text-align:center; }
+.ng-pitch-caption .pitch-node-rating { font-size:.68rem; padding:0 3px; color:#142016; background:#b9f547; border-radius:3px; }
+.ng-pitch-status { font-weight:900; color:#ffe19b; font-size:.69rem; }
+.ng-pitch-open { padding:2px 7px; background:#112619; border-radius:5px; font-size:1.15rem; }
+.ng-live { display:grid; gap:8px; }
+.ng-live-heading { display:flex; gap:8px; justify-content:center; align-items:center; margin:0; min-height:37px; font-size:1.05rem; }
+.ng-live-heading svg,.ng-locker-header svg,.next-halftime .teamtalk-btn svg { width:21px; height:21px; }
+.ng-match-competition { text-align:center; color:var(--muted); margin:0; font-size:.8rem; }
+.ng-live-score { display:grid; justify-items:center; align-content:center; gap:3px; }
+.ng-live-score .live-score-digits { font-size:clamp(1.7rem,8vw,2.4rem); line-height:1.1; }
+.ng-live-score small { color:var(--muted); }
+.ng-live .next-score { padding:3px 0; }
+.ng-live .next-match { padding:8px; }
+.ng-live .next-live-tabs { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:2px; padding:3px; background:var(--surface); border:1px solid var(--line); border-radius:9px; }
+.ng-live .next-live-tabs button { font-size:clamp(.7rem,2.8vw,.9rem); padding:3px 1px; min-width:0; overflow-wrap:anywhere; }
+.ng-live .next-live-tabs button.active { border-bottom:3px solid var(--action); background:var(--subtle); color:var(--ink); }
+.ng-live-more { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding-inline:5px; }
+.ng-live-more summary { min-height:44px; color:var(--muted); }
+.ng-live-lineups { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.ng-live-lineups ul { list-style:none; margin:0; padding:0; }
+.ng-live-lineups li { display:grid; grid-template-columns:auto 1fr; gap:5px; padding:5px 0; border-top:1px solid var(--line); font-size:.8rem; overflow-wrap:anywhere; }
+.ng-match-panel { padding:8px; }
+.ng-match-panel h3 { margin:0 0 7px; }
+.ng-locker-header { border-inline-start:3px solid var(--action); padding:2px 8px; }
+.ng-locker-header p { margin:3px 0; font-size:.82rem; color:var(--muted); }
+.ng-live .next-halftime .teamtalk-grid { grid-template-columns:1fr; }
+.ng-live .next-halftime .teamtalk-btn { display:grid; grid-template-columns:25px minmax(0,1fr) 14px; align-items:center; gap:7px; padding:6px 7px; }
+.ng-live .teamtalk-btn small { display:block; line-height:1.22; }
+.ng-live .teamtalk-btn i { border:1px solid var(--line-strong); border-radius:50%; width:13px; height:13px; }
+.ng-live .teamtalk-btn.selected i { border:4px solid var(--action); }
+.ng-live .next-half-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.ng-live #btn-start-second-half { grid-column:1/-1; }
+.ng-page-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px; margin:0 0 8px; }
+.ng-page-heading :is(h2,h3,p) { margin:0; }
+.ng-page-heading p { font-size:.8rem; color:var(--muted); }
+.ng-page-heading svg { width:24px; height:24px; flex:none; }
+.ng-transfer-search { padding:8px; }
+.ng-transfer-search h3 { margin:0 0 6px; }
+.ng-transfer-search .filter-bar { margin-block:5px; }
+.ng-admin-entry { display:grid; gap:7px; margin-bottom:9px; }
+@media (min-width:880px) {
+    .ng-roster-wide { display:table-cell; }
+    .ng-roster-table td:nth-child(2) { width:60%; }
+    .ng-dashboard { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); align-items:start; }
+    .ng-dashboard .ng-club-card { grid-row:1 / 3; }
+    .ng-dashboard .fcm-layout-grid { grid-column:1 / -1; }
+    .ng-dashboard-strip,.ng-fixture { grid-column:2; }
+}
+@media (max-width:360px) {
+    .ng-wordmark small { font-size:.65rem; }
+    .ng-roster-table :is(th,td) { padding-inline:2px; }
+    .ng-roster-table th { font-size:.65rem; }
+    .ng-club-identity { grid-template-columns:auto minmax(0,1fr); }
+    .ng-club-identity time { grid-column:2; }
+}
+#app-container .ng-transfer-search #market-name-search { width:100%; min-height:44px; margin-bottom:8px; }
+.ng-transfer-overview p { font-size:1.16rem; font-weight:850; color:var(--ink); }
+@media (max-width:767px) {
+    #app-container .ng-short-tabs .fresh-context-select { display:none; }
+    #app-container .ng-short-tabs .fresh-context-buttons { display:flex; gap:3px; flex-wrap:wrap; width:100%; }
+    #app-container .ng-short-tabs .office-tab { flex:1 1 auto; font-size:.75rem; min-height:44px; padding:4px 5px; }
+    #app-container[data-view="office"] .ng-short-tabs { display:none; }
+}
+.ng-club-identity .club-crest-inline { width:46px; height:46px; margin:0; }
+.ng-fixture-teams .club-crest-inline { width:36px; height:36px; margin:0; }
+.ng-dashboard .action-head { display:flex; align-items:center; gap:5px; }
+.ng-dashboard .action-head svg { width:17px; height:17px; }
+#app-container .ng-pitch .pitch-node { width:clamp(50px,18%,88px); }
+.ng-pitch-caption { width:100%; min-height:25px; padding:2px; }
+#app-container .ng-pitch-caption .pitch-node-name { width:100%; min-width:0; line-height:1.04; padding:0; hyphens:auto; }
+#app-container .ng-pitch { min-height:420px; }
+.ng-live .next-live-tabs { margin:0; }
+.ng-live .next-halftime { gap:5px; padding:7px; }
+.ng-live .next-halftime-performance summary { min-height:44px; }
+.ng-live .next-half-actions { gap:4px; }
+.ng-live .next-half-actions #btn-start-second-half { grid-row:1; }
+.ng-live .next-match-controls .speed-btn { min-height:44px; }
+.ng-pause-note { color:var(--muted); font-size:.8rem; margin:0; }
+.ng-destinations .fresh-route { background:var(--surface); }
+@media (max-width:767px) {
+    #app-container[data-view]:not([data-view="office"]):not([data-view="liveticker"]) .header-top-row {
+        display:flex; flex-wrap:nowrap; gap:1px;
+    }
+    #app-container:not([data-view="office"]) .header-right { display:flex; flex-wrap:nowrap; }
+    #app-container:not([data-view="office"]) #header-budget-box { display:none; }
+    #app-container:not([data-view="office"]) #header-date-box { display:none; }
+    #app-container .bmh-nav .nav-btn.active:not(:disabled) {
+       background:var(--subtle); color:var(--action); border-color:transparent; border-top-color:var(--action);
+    }
+}
+@media (max-width:360px) {
+    #app-container .ng-pitch .pitch-node { width:clamp(44px,17%,64px); }
+    #app-container .ng-pitch-caption .pitch-node-name { font-size:.65rem; }
+}
+
+.ng-tactics-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; margin-bottom:5px; }
+.ng-tactics-tabs .bmh-btn { padding:5px; }
+.ng-career-home { display:grid; gap:9px; }
+.ng-career-hero { position:relative; border:1px solid var(--line); overflow:hidden; border-radius:12px; background:#172838; min-width:0; }
+.ng-career-hero img { display:block; object-fit:cover; width:100%; height:clamp(100px,32vw,240px); object-position:50% 62%; }
+.ng-career-info { padding:10px; background:var(--surface); color:var(--ink); }
+.ng-career-info :is(h2,p) { margin:2px 0 7px; }
+@media (min-width:880px) {
+    .ng-career-home { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); align-items:start; }
+    .ng-career-hero { grid-row:1 / 3; }
+}
+
+.ng-mobile-view-label { display:none; }
+@media (max-width:767px) {
+    #app-container[data-view]:not([data-view="office"]):not([data-view="liveticker"]) .header-left { display:contents; }
+    #app-container[data-view]:not([data-view="office"]):not([data-view="liveticker"]) :is(.header-logo,.club-title-wrap) { display:none; }
+    #app-container[data-view]:not([data-view="office"]):not([data-view="liveticker"]) .ng-mobile-view-label {
+        display:block; font-size:1.04rem; font-weight:800; min-width:0; flex:1; padding-inline:5px; overflow-wrap:anywhere;
+    }
+    #app-container[data-view="tactics"] .ng-page-heading { padding:5px 8px; }
+    #app-container[data-view="tactics"] .ng-page-heading h2 { font-size:1.04rem; }
+    #app-container[data-view="tactics"] .bmh-bottom-dock:not(:has(.nav-locked)) .bmh-footer,
+    #app-container[data-view="squad"] .bmh-bottom-dock:not(:has(.nav-locked)) .bmh-footer { display:none; }
+    #app-container .ng-pitch { min-height:390px; }
+    #app-container :is([data-layout-region="tactics"],.ng-roster) { margin-top:1px; }
+}
+.ng-section-picker {
+    display:flex; flex-wrap:wrap; gap:4px; background:var(--surface);
+    border:1px solid var(--line); border-radius:9px; margin:0 0 8px; padding:4px;
+}
+.ng-section-picker .bmh-btn {
+    flex:1 1 auto; min-height:44px; background:var(--surface); color:var(--ink);
+    border-color:transparent; font-size:.8rem; padding:5px 8px;
+}
+.ng-section-picker .bmh-btn[aria-pressed="true"] { background:var(--action); color:var(--action-ink); }
+.ng-calendar-columns { display:grid; gap:8px; align-items:start; }
+.ng-calendar-columns > * { min-width:0; }
+.ng-account-summary .ng-account-balance { grid-column:1/-1; text-align:start; border-inline-start:4px solid var(--action); }
+.ng-account-balance .kpi-value { font-size:clamp(1.25rem,5vw,1.8rem); margin-block:3px; }
+@media (min-width:880px) {
+    .ng-calendar-columns { grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); }
+}

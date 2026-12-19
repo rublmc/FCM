@@ -281,12 +281,8 @@ function renderChronicleView(viewport) {
             ${stories.length ? stories.map(s => `<div class="chron-story ${s.big ? 'big' : ''}"><span class="chron-ic">${s.icon}</span><div><strong>${escHtml(s.title)}</strong> <span class="chron-sub">${s.date ? formatGameDate(s.date) : s.season}</span><br><span>${escHtml(s.text)}</span></div></div>`).join('') : '<p data-ng-style="ng-5fcc5996cb">Noch keine Geschichten – das Spiel schreibt sie selbst: Joker-Helden, Last-Minute-Siege, Comebacks, Jubiläen …</p>'}`;
     }
     viewport.innerHTML = `
-        <h2 class="section-title">Vereinschronik <span>${escHtml(club ? club.name : '')}</span></h2>
-        <div class="sub-tab-bar">
-            <button type="button" class="sub-tab-btn ${tab === 'seasons' ? 'active' : ''}" data-cht="seasons">📅 SAISONS</button>
-            <button type="button" class="sub-tab-btn ${tab === 'records' ? 'active' : ''}" data-cht="records">🏅 REKORDE</button>
-            <button type="button" class="sub-tab-btn ${tab === 'stories' ? 'active' : ''}" data-cht="stories">📰 GESCHICHTEN</button>
-        </div>
+        ${sectionHeaderHtml('Vereinschronik', 'chronicle', club?.name || '')}
+        ${sectionPickerHtml('Chronik', 'data-cht', [['seasons','Saisons'],['records','Rekorde'],['stories','Geschichten']], tab)}
         <div class="bmh-box" data-ng-style="ng-44cd1236df">${body}</div>`;
     const rerender = () => renderChronicleView(viewport);
     viewport.querySelectorAll('[data-cht]').forEach(b => b.addEventListener('click', (e) => { UI.chronTab = e.currentTarget.dataset.cht; rerender(); }));

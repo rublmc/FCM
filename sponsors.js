@@ -530,7 +530,7 @@ function renderSponsorsView(viewport) {
         renderSlotSection('naming', '🏟️ STADIONNAME', 'HS', GameState.sponsors.naming, GameState.sponsors.offersNaming || [])
     ].join('');
     viewport.innerHTML = `
-        <h2 class="section-title">Sponsoren</h2>
+        ${sectionHeaderHtml('Sponsoren', 'sponsors')}
         ${windowBannerHtml}
         ${negotiationHtml}
         ${activeRows.length ? `<div class="bmh-box" data-ng-style="ng-885d720aa4"><h3 data-ng-style="ng-6cd8392614">Aktive Verträge</h3>${activeRows.join('')}</div>` : ''}

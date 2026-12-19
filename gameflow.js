@@ -111,11 +111,11 @@ function describeUserEvent(ev) {
         const md = GameState.schedule[lid]?.matchdays.find(x => x.matchday === ev.slot);
         const m = md?.matches.find(x => x.homeId === uid || x.awayId === uid);
         if (!m) return { short: `ST ${ev.slot}`, title: `${ev.slot}. Spieltag (spielfrei)`, date: ev.date, opp: null, isHome: null };
-        return { short: `ST ${ev.slot}`, title: `${ev.slot}. Spieltag`, date: ev.date, opp: getAnyClubName(m.homeId === uid ? m.awayId : m.homeId), isHome: m.homeId === uid };
+        return { short: `ST ${ev.slot}`, title: `${ev.slot}. Spieltag`, date: ev.date, time: m.kickoffTime, opp: getAnyClubName(m.homeId === uid ? m.awayId : m.homeId), isHome: m.homeId === uid };
     }
     if (ev.type === 'catchup') {
         const cu = ev.ref;
-        return { short: 'NACHHOL.', title: `Nachholspiel (ST ${cu.md})`, date: cu.date, opp: getAnyClubName(cu.homeId === uid ? cu.awayId : cu.homeId), isHome: cu.homeId === uid };
+        return { short: 'NACHHOL.', title: `Nachholspiel (ST ${cu.md})`, date: cu.date, time: cu.kickoffTime, opp: getAnyClubName(cu.homeId === uid ? cu.awayId : cu.homeId), isHome: cu.homeId === uid };
     }
     const comp = GameState.cups.comps[ev.compId];
     const r = comp.rounds[ev.roundIdx];
@@ -124,6 +124,7 @@ function describeUserEvent(ev) {
         short: comp.short,
         title: `${comp.name} – ${r.name}`,
         date: r.date,
+        time: m?.kickoffTime,
         opp: m ? getAnyClubName(m.homeId === uid ? m.awayId : m.homeId) : null,
         isHome: m ? (m.neutral ? null : m.homeId === uid) : null,
         icon: comp.icon

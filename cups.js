@@ -1124,7 +1124,7 @@ function renderCupsView(viewport) {
         : `Prämien je erreichter Runde: ${NATIONAL_CUP_PRIZES.map(formatMoneyShort).join(' / ')} • Pokalsieg +${formatMoneyShort(NATIONAL_CUP_WINNER_BONUS)}`;
 
     viewport.innerHTML = `
-        <h2 class="section-title">🏆 POKAL & EUROPAPOKAL ${GameState.meta.season}</h2>
+        ${sectionHeaderHtml('Pokal und Europa', 'cups', GameState.meta.season)}
         <div class="sub-tab-bar" style="grid-template-columns: repeat(${order.length}, 1fr);">${tabsHtml}</div>
         <div class="bmh-box" data-ng-style="ng-44cd1236df">
             <div data-ng-style="ng-a047252ca4">
@@ -1134,11 +1134,8 @@ function renderCupsView(viewport) {
             ${comp.winner ? `<p data-ng-style="ng-4c62e1c5c3">🏆 Sieger: <strong>${getAnyClubName(comp.winner)}</strong></p>` : ''}
             <p data-ng-style="ng-6155d6657c">${prizeInfo} (Richtwerte)</p>
         </div>
-        <div class="sub-tab-bar" style="grid-template-columns: repeat(${comp.type === 'euro' ? 3 : 2}, 1fr);">
-            <button type="button" class="sub-tab-btn ${UI.cupsSubTab === 'rounds' ? 'active' : ''}" data-cupsub="rounds">📋 SPIELE</button>
-            <button type="button" class="sub-tab-btn ${UI.cupsSubTab === 'bracket' ? 'active' : ''}" data-cupsub="bracket">🌳 TURNIERBAUM</button>
-            ${comp.type === 'euro' ? `<button type="button" class="sub-tab-btn ${UI.cupsSubTab === 'table' ? 'active' : ''}" data-cupsub="table">📊 LIGAPHASE</button>` : ''}
-        </div>
+        ${sectionPickerHtml('Wettbewerbsübersicht','data-cupsub',
+            [['rounds','Spiele'],['bracket','Turnierbaum'],...(comp.type==='euro'?[['table','Ligaphase']]:[])],UI.cupsSubTab)}
         ${bodyHtml}
     `;
 

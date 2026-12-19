@@ -322,14 +322,9 @@ function bindSettings(rerender) {
 // ==========================================
 function renderAdminView(viewport) {
     viewport.innerHTML = `
-        <h2 class="section-title">Einstellungen</h2>
-        <div class="bmh-box version-box">
-            <div data-ng-style="ng-a047252ca4">
-                <span><strong>FC MANAGER 27</strong><br>Next Generation</span>
-                <span class="version-pill">v${GAME_VERSION}</span>
-            </div>
-            <p data-ng-style="ng-6155d6657c">Stand: ${GAME_BUILD_DATE} • Spielstand-Format: v${GameState.meta.coreVersion || '-'} • Saison ${GameState.meta.season}</p>
-        </div>
+        <header class="ng-page-heading"><div><h2>Einstellungen</h2>
+            <p>FC MANAGER 27 · Next Generation · v${GAME_VERSION}</p></div>${navigationIcon('settings')}</header>
+        <div class="ng-admin-entry">
         <section class="bmh-box fresh-preferences"><h3>Darstellung</h3>
             <label for="fresh-color-mode">Farbmodus</label>
             <select id="fresh-color-mode" class="bmh-select">
@@ -338,6 +333,7 @@ function renderAdminView(viewport) {
         </section>
         ${buildAppearanceSettings()}
         ${ManagerLayout.settingsHtml()}
+        </div>
         <div class="fcm-layout-grid" data-layout-region="administration">
         <section class="fcm-layout-section" data-layout-section="settings" data-layout-label="Spieleinstellungen">${buildSettingsHtml()}</section>
         <section class="fcm-layout-section" data-layout-section="offline" data-layout-label="App und Offline" data-layout-half><div class="bmh-box fcm-app-entry">

@@ -666,7 +666,9 @@ function renderMatchPrepView(viewport) {
     const mode = getSetting('matchPrep') || 'always';
     const diff = oppStr !== null ? myStr - oppStr : 0;
     viewport.innerHTML = `
-        <h2 class="section-title">⚽ SPIELVORBEREITUNG${desc ? ` • ${escHtml(desc.title)}` : ''}</h2>
+        ${sectionHeaderHtml('Spielvorbereitung','matchprep',desc?.title || '')}
+        ${isHome === null || !oppId ? '' : stadiumVisualHtml(isHome ? club : GameState.clubs[oppId],{compact:true,
+            caption:isHome ? getStadiumDisplayName(club) : GameState.clubs[oppId]?.stadium?.name || ''})}
         <div class="bmh-box" data-ng-style="ng-44cd1236df">
             <div class="prep-head"><strong>${escHtml(club.name)}</strong><span>${isHome ? '🏟️ Heim' : '🚌 Auswärts'}</span><strong>${escHtml(desc && desc.opp ? desc.opp : 'Gegner')}</strong></div>
             <p data-ng-style="ng-ee1da350e6">📅 ${ev ? formatGameDate(ev.date, true) : ''}</p>

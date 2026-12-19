@@ -146,8 +146,63 @@ const PackageStore = (() => {
             const view = new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
             return [view.getUint32(16),view.getUint32(20)].every(n=>n>0&&n<=4096);
         }
-        if (ext==='webp') return ascii(0,4)==='RIFF' && ascii(8,4)==='WEBP';
+        if (ext==='webp') return ascii(0,4)==='RIFF' && ascii(8,4)==='WEBP' && bytes.length>=20;
         return bytes[0]===255 && bytes[1]===216 && bytes[2]===255;
+    }
+
+    function stadiumDimensions(media) {
+        const {bytes,type} = media;
+        const view = new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+        if (type === 'image/png') return [view.getUint32(16),view.getUint32(20)];
+        if (type === 'image/webp') {
+            for (let offset=12;offset+8<=bytes.length;) {
+                const tag = String.fromCharCode(...bytes.subarray(offset,offset+4));
+                const length = view.getUint32(offset+4,true);
+                const start = offset+8;
+                if (start+length>bytes.length) break;
+                if (tag==='VP8X' && length>=10) {
+                    const read24 = at => bytes[at] | bytes[at+1]<<8 | bytes[at+2]<<16;
+                    return [1+read24(start+4),1+read24(start+7)];
+                }
+                if (tag==='VP8L' && length>=5 && bytes[start]===0x2f) {
+                    const size = view.getUint32(start+1,true);
+                    return [1+(size&0x3fff),1+((size>>>14)&0x3fff)];
+                }
+                if (tag==='VP8 ' && length>=10 && bytes[start+3]===0x9d && bytes[start+4]===1 && bytes[start+5]===0x2a) {
+                    return [view.getUint16(start+6,true)&0x3fff,view.getUint16(start+8,true)&0x3fff];
+                }
+                offset = start+length+(length%2);
+            }
+        }
+        if (type === 'image/jpeg') {
+            const frame = new Set([0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf]);
+            let i=2;
+            while (i+3<bytes.length && bytes[i++]===0xff) {
+                while (bytes[i]===0xff) i++;
+                const marker = bytes[i++];
+                if (marker===0xda || marker===0xd9 || i+2>bytes.length) break;
+                const length = view.getUint16(i);
+                if (length<2 || i+length>bytes.length) break;
+                if (frame.has(marker) && length>=7) return [view.getUint16(i+5),view.getUint16(i+3)];
+                i += length;
+            }
+        }
+        return [];
+    }
+
+    async function validateStadiumImage(media) {
+        const [width,height] = stadiumDimensions(media);
+        requireValue(width > 0 && width <= 4096 && height > 0 && height <= 4096,
+            'Stadionbild ist beschädigt oder größer als 4096 × 4096 Pixel.');
+        const url = URL.createObjectURL(new Blob([media.bytes], {type:media.type}));
+        try {
+            const image = new Image();
+            image.src = url;
+            try { await image.decode(); }
+            catch { throw Error('Ein Stadionbild konnte nicht gelesen werden.'); }
+            requireValue(image.naturalWidth > 0 && image.naturalWidth <= 4096 &&
+                image.naturalHeight > 0 && image.naturalHeight <= 4096, 'Stadionbild darf höchstens 4096 × 4096 Pixel groß sein.');
+        } finally { URL.revokeObjectURL(url); }
     }
 
     async function inspect(file, expected) {
@@ -192,17 +247,36 @@ const PackageStore = (() => {
         let count;
         if (type==='database') count=validateDatabase(data);
         else if (type==='graphics') {
-            requireValue(record(data) && (data.clubs || data.players), 'Grafikzuordnungen fehlen.');
+            requireValue(record(data) && (data.clubs || data.players || data.stadiums || data.clubColors), 'Grafikzuordnungen fehlen.');
             count=0;
-            for (const [group, dir] of [['clubs','graphics/clubs/'],['players','graphics/players/']]) {
+            const stadiumFiles = new Set();
+            for (const [group, dir] of [['clubs','graphics/clubs/'],['players','graphics/players/'],['stadiums','graphics/stadiums/']]) {
                 const mapping=data[group] || {};
                 requireValue(record(mapping), 'Ungültige Grafikzuordnung.');
                 for (const [id,path] of Object.entries(mapping)) {
                     requireValue(validId(id), 'Ungültige Grafik-ID: ' + id);
                     loadMedia(path,dir,['png','jpg','jpeg','webp']);
+                    if (group === 'stadiums') stadiumFiles.add(path);
                     count++;
                 }
             }
+            const colors = data.clubColors ?? {};
+            requireValue(record(colors), 'Ungültige Vereinsfarben.');
+            for (const [id, values] of Object.entries(colors)) {
+                requireValue(validId(id) && record(values) && Object.hasOwn(values,'primary') &&
+                    Object.entries(values).every(([key, value]) => ['primary','secondary','away','goalkeeper'].includes(key) &&
+                        typeof value === 'string' && /^#[a-f\d]{6}$/i.test(value)), 'Ungültige Vereinsfarben: '+id);
+                count++;
+            }
+            if (data.sources !== undefined) {
+                requireValue(record(data.sources), 'Ungültige Bildquellen.');
+                for (const [path, metadata] of Object.entries(data.sources)) {
+                    requireValue(Object.hasOwn(files,path) && record(metadata) && Object.entries(metadata).every(([key, value]) =>
+                        ['author','license','url'].includes(key) && typeof value === 'string' && value.length <= 2048),
+                        'Ungültige Bildquelle: '+path);
+                }
+            }
+            for (const path of stadiumFiles) await validateStadiumImage(files[path]);
         } else {
             const list=Array.isArray(data) ? data : data?.sounds;
             requireValue(Array.isArray(list) && list.length <= 2000, 'Soundliste fehlt oder ist zu groß.');
@@ -259,12 +333,42 @@ const PackageStore = (() => {
         for (const [id,url] of urls) if (id.startsWith(key+'|')) { URL.revokeObjectURL(url); urls.delete(id); }
     }
 
+    async function keepMissingCrests(item, previous) {
+        const prior = previous?.data.clubs || {};
+        const missing = Object.entries(prior).filter(([id]) => !Object.hasOwn(item.data.clubs || {},id));
+        if (!missing.length) return item;
+        const data = {...item.data, clubs:{...item.data.clubs}};
+        const entries = {'manifest.json':JSON.stringify(item.manifest)};
+        for (const [path, media] of Object.entries(item.files)) entries[path] = media.bytes;
+        const relocated = new Map();
+        for (const [id, original] of missing) {
+            if (!relocated.has(original)) {
+                let index = relocated.size;
+                const ext = original.split('.').pop().toLowerCase();
+                let path;
+                do {
+                    path = 'graphics/clubs/retained-'+index+'.'+ext;
+                    index++;
+                } while (Object.hasOwn(entries,path));
+                entries[path] = previous.files[original].bytes;
+                relocated.set(original,path);
+                if (previous.data.sources?.[original]) data.sources = {...data.sources,[path]:previous.data.sources[original]};
+            }
+            data.clubs[id] = relocated.get(original);
+        }
+        entries['graphicsmap.json'] = JSON.stringify(data);
+        const merged = await inspect(PackageZip.createStored(entries),'graphics');
+        merged.archiveName = item.archiveName;
+        return merged;
+    }
+
     async function install(file, expected) {
         requireValue(!busy, 'Ein Paket wird bereits verarbeitet.');
         busy = true;
         try {
             requireValue(await init(), 'Lokaler Paketspeicher ist nicht verfügbar.');
-            const item = await inspect(file, expected);
+            let item = await inspect(file, expected);
+            if (item.key === 'graphics') item = await keepMissingCrests(item, records.get('graphics'));
             const storage = await navigator.storage?.estimate?.().catch(()=>null);
             const required = item.size + Object.values(item.files).reduce((sum,media)=>sum+media.bytes.byteLength,0);
             requireValue(!storage?.quota || storage.quota-storage.usage>=required, 'Zu wenig Browserspeicher für dieses Paket.');
@@ -314,6 +418,7 @@ const PackageStore = (() => {
         setTimeout(()=>URL.revokeObjectURL(href),30000);
     }
     return { init, install, remove, inspect, image, url, download, types, migrateLegacyCrests,
+        clubColors:id=>records.get('graphics')?.data.clubColors?.[id] || null,
         all:()=>[...records.values()], get:key=>records.get(key) };
 })();
 

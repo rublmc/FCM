@@ -40,8 +40,8 @@ function freshRow(item) {
 }
 function renderStandardSection(viewport,id) {
     const section = FRESH_SECTIONS[id];
-    viewport.innerHTML = `<h2 class="section-title">${section.label}</h2><div class="fresh-destination-grid">
-        ${FRESH_DESTINATIONS.filter(item=>item.group===id).map(freshRow).join('')}</div>`;
+    viewport.innerHTML = `${sectionHeaderHtml(section.label,section.icon)}<nav class="fresh-destination-grid ng-destinations" aria-label="${escAttr(section.label)}">
+        ${FRESH_DESTINATIONS.filter(item=>item.group===id).map(freshRow).join('')}</nav>`;
 }
 function renderFunctionSearch(viewport) {
     const destinations = FRESH_DESTINATIONS.concat(FRESH_DIRECT.map(([id,label,icon])=>({id,label,icon})));
@@ -90,24 +90,37 @@ function freshJumpTo(selector) {
 }
 
 function buildFreshMatchPreview() {
-    const event=describeUserEvent(getNextUserEvent());
-    if (!event?.opp) {
-        return `<section class="fresh-fixture"><p class="fresh-eyebrow">Spielbetrieb</p>
-            <h3>${GameState.meta.phase==='preseason'?'Saisonvorbereitung':GameState.meta.phase==='winter'?'Winterpause':'Nächste Termine'}</h3>
-            <button type="button" class="bmh-btn" data-standard-view="calendar">Kalender öffnen</button></section>`;
-    }
-    const club=GameState.clubs[GameState.activeClubId];
-    const rival=Object.values(GameState.clubs).find(team=>team.name===event.opp);
-    const teams=[{name:club.name,crest:clubCrestHtml(club)},{name:event.opp,crest:rival?clubCrestHtml(rival):''}];
-    if (event.isHome===false) teams.reverse();
-    return `<section class="fresh-fixture"><p class="fresh-eyebrow">Nächste Begegnung</p>
-      <p>${escHtml(formatGameDate(event.date,true))} · ${escHtml(event.title || '')}</p>
-      <div class="fresh-fixture-teams">
-        ${teams.map(({name,crest})=>`<strong>${crest}${escHtml(name)}</strong>`).join('<span>gegen</span>')}
-      </div>
-      <button type="button" class="bmh-btn" data-standard-view="matchprep">Spiel vorbereiten</button></section>`;
+    const next = getNextUserEvent();
+    const event = describeUserEvent(next);
+    const club = GameState.clubs[GameState.activeClubId];
+    const rivalId = next?.type === 'catchup'
+        ? (next.ref.homeId === club.id ? next.ref.awayId : next.ref.homeId)
+        : next && getEventOpponent(next);
+    const rival = rivalId && (GameState.clubs[rivalId] || {id:rivalId,name:event?.opp});
+    const teams = event?.isHome === false ? [rival,club] : [club,rival];
+    const title = next?.type === 'league'
+        ? [GameState.leagues[club.leagueId]?.name,event?.title].filter(Boolean).join(' · ')
+        : event?.title;
+    return `<section class="ng-fixture" aria-label="Nächstes Spiel">
+        <h2>Nächstes Spiel</h2>
+        ${event?.opp && rival ? `<div class="ng-fixture-main">
+            <p>${escHtml(title || '')}</p>
+            <div class="ng-fixture-teams">
+                ${teams.map(team=>`<div>${clubCrestHtml(team)}<strong>${escHtml(team.name)}</strong></div>`).join('<span>VS</span>')}
+            </div>
+            <time datetime="${escAttr(event.date)}">${escHtml(formatGameDate(event.date,true))}${/^([01]\d|2[0-3]):[0-5]\d$/.test(event.time || '') ? ' · '+escHtml(event.time)+' Uhr' : ''}</time>
+        </div>` : `<p class="ng-fixture-empty">${GameState.meta.phase==='preseason'?'Saisonvorbereitung':GameState.meta.phase==='winter'?'Winterpause':'Keine Begegnung angesetzt'}</p>`}
+        <button type="button" id="btn-dashboard-advance" class="bmh-btn primary ng-advance"></button>
+    </section>`;
 }
 
+function syncDashboardAdvance() {
+    const button = document.getElementById('btn-dashboard-advance');
+    const advance = document.getElementById('btn-next-day');
+    if (!button || !advance) return;
+    button.textContent = advance.textContent;
+    button.disabled = advance.disabled;
+}
 
 function renderFreshReports(viewport) {
     const saved=[...(GameState.matchReports || [])].reverse();

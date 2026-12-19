@@ -87,6 +87,28 @@ function renderLiveAfterTick(logBefore) {
     }
 }
 
+const halftimeOpened = new WeakSet();
+
+function liveLineupSummaryHtml(st) {
+    const m = st.userMatch;
+    if (!m) return '<p>Für dieses Spiel ist keine Aufstellung verfügbar.</p>';
+    const userClub = GameState.activeClubId;
+    const squad = getClubPlayers();
+    const positions = getFormationSlots();
+    const numbers = squadShirtNumbers(squad);
+    const own = GameState.tactics.lineup.map((id,index) => {
+        const player = squad.find(item=>item.id===id);
+        return player && {name:player.name,pos:positions[index],number:numbers.get(id)};
+    }).filter(Boolean);
+    return `<div class="ng-live-lineups">${[[m.homeId,m.homeName],[m.awayId,m.awayName]].map(([id,name])=>{
+        const players = id === userClub ? own : (st.xiCache?.[id] || []);
+        return `<section class="ng-match-panel"><h3>${escHtml(name)}</h3>
+            ${players.length ? `<ul>${players.map(p=>`<li><span>${escHtml(p.pos || '')}</span><b>${p.number ?? ''} ${escHtml(p.name)}</b></li>`).join('')}</ul>`
+                : '<p>Für diese Mannschaft ist keine Aufstellung erfasst.</p>'}
+        </section>`;
+    }).join('')}</div>`;
+}
+
 function renderLiveTickerView(viewport) {
     SoundFX.syncAmbience();
     if (!liveMatchState) {
@@ -96,6 +118,10 @@ function renderLiveTickerView(viewport) {
 
     const st = liveMatchState;
     const um = st.userMatch;
+    if (st.phase === 'HALFTIME' && !halftimeOpened.has(st)) {
+        halftimeOpened.add(st);
+        st.activeSubTab = 'overview';
+    }
     const leagueName = st.mode === 'intl' ? 'Länderspiele' : (st.mode === 'friendly' ? 'Testspiel' : (GameState.leagues[st.userLeagueId]?.name || "Liga"));
     const isCup = st.mode === 'cup';
 
@@ -107,27 +133,28 @@ function renderLiveTickerView(viewport) {
     const crest = id => clubCrestHtml(GameState.clubs[id] || {id,name:getAnyClubName(id)});
     const scoreboardHtml = `
         <section class="next-match" aria-label="Spielstand">
-            <div class="next-match-meta">
-                <span>${escHtml(st.label || leagueName)}</span>
-                <span class="live-minute-pill ${pillClass}">${clockDisplay}</span>
-            </div>
+            <p class="ng-match-competition">${escHtml(st.label || leagueName)}</p>
             ${um ? `<div class="next-score">
                 <div class="next-team">${crest(um.homeId)}<strong class="live-team-name">${escHtml(um.homeName)}</strong></div>
-                <strong class="live-score-digits">${um.homeGoals} : ${um.awayGoals}</strong>
+                <div class="ng-live-score"><strong class="live-score-digits">${um.homeGoals} : ${um.awayGoals}</strong>
+                    <span class="live-minute-pill ${pillClass}">${clockDisplay}</span>
+                    ${st.phase==='HALFTIME' ? `<small>${st.minute}:00${st.stoppageElapsed ? ' +'+st.stoppageElapsed : ''}</small>` : ''}
+                </div>
                 <div class="next-team">${crest(um.awayId)}<strong class="live-team-name">${escHtml(um.awayName)}</strong></div>
             </div>
             ${matchReportDecisionHtml(um)}
-            <div id="live-pressure-slot">${buildLivePressureHtml(st)}</div>
+            ${st.phase === 'HALFTIME' ? '' : `<div id="live-pressure-slot">${buildLivePressureHtml(st)}</div>`}
             ${um.homeGoals||um.awayGoals ? `<details id="fresh-live-scorers" class="next-scorers" ${UI.freshLiveScorersOpen!==false?'open':''}>
                 <summary>Torschützen</summary>${matchReportScorersHtml(um,st.tickerLog)}</details>` : ''}` : ''}
             ${st.userCancelled ? `<div class="next-alert">${escHtml(st.userCancelled.label)} · Spiel abgesagt. Nachholtermin ${st.userCancelled.catchUpDate ? formatGameDate(st.userCancelled.catchUpDate,true) : 'offen'}</div>` : ''}
+            ${um ? '' : `<span class="live-minute-pill ${pillClass}">${clockDisplay}</span>`}
         </section>
         ${isRunning ? `<section class="next-match-controls" aria-label="Spielsteuerung">
             <button type="button" id="btn-live-pause" class="bmh-btn primary">${st.isPaused?'Fortsetzen':'Pause'}</button>
             <div class="next-speed" aria-label="Spieltempo">
                 ${[1,2,4].map(speed=>`<button type="button" class="speed-btn btn-live-speed ${st.speed===speed?'active':''}" data-spd="${speed}">${speed}×</button>`).join('')}
             </div>
-            <button type="button" id="btn-live-skip" class="bmh-btn">Bis zur Pause</button>
+            <button type="button" id="btn-live-skip" class="bmh-btn">${st.phase === 'FIRST_HALF' ? 'Bis zur Halbzeit' : 'Bis zur nächsten Unterbrechung'}</button>
             <button type="button" id="btn-toggle-autopause" class="sort-btn" aria-pressed="${st.autoPause}">Auto-Stopp ${st.autoPause?'an':'aus'}</button>
             <span class="next-match-subs">Wechsel ${st.subsUsed}/${st.maxSubs} · 🟨 ${st.yellowCardIds.length} · 🟥 ${st.sentOffIds.length}</span>
         </section>` : ''}
@@ -164,19 +191,8 @@ function renderLiveTickerView(viewport) {
         `;
     }
 
-    // 2b. Kompaktes Unterbrechungs-Banner (nur bei manueller Pause ohne In-App-Alert)
-    let interruptionHtml = "";
-    if (!inAppAlertHtml && st.isPaused && !st.etBreak && st.phase !== 'HALFTIME' && st.phase !== 'FULLTIME' && st.phase !== 'PREMATCH') {
-        interruptionHtml = `
-            <div class="live-pause-banner" data-ng-style="ng-2e76f3e6d1">
-                <div data-ng-style="ng-07268c2979">${st.pauseReason || '⏸ PAUSE'}</div>
-                <div data-ng-style="ng-c5f72a8bf3">
-                    <button id="btn-resume-from-banner" class="bmh-btn primary small-btn" data-ng-style="ng-331e925370">▶ WEITER (${st.speed}x)</button>
-                    <button id="btn-open-live-tactics" class="bmh-btn gold-btn small-btn" data-ng-style="ng-7623f05545">📋 WECHSEL</button>
-                </div>
-            </div>
-        `;
-    }
+    const interruptionHtml = !inAppAlertHtml && st.isPaused && !st.etBreak && isRunning && st.pauseReason
+        ? `<p class="ng-pause-note" role="status">${escHtml(st.pauseReason)}</p>` : '';
 
     // 2c. Vor dem Anpfiff: Ansprache (überspringbar)
     let prematchHtml = "";
@@ -218,28 +234,30 @@ function renderLiveTickerView(viewport) {
     let halftimeHtml = '';
     if (st.phase === 'HALFTIME') {
         const labels = {none:'Keine Ansprache',wake_up:'Aufrütteln',praise:'Loben',tactical:'Taktisch einstellen',calm:'Ruhe bewahren'};
+        const icons = {none:'settings',wake_up:'training',praise:'titles',tactical:'tactics',calm:'profile'};
+        const ordered = ['wake_up','praise','tactical','calm','none'].map(id=>TEAM_TALK_OPTIONS.find(t=>t.id===id));
         halftimeHtml = `
             <section class="next-halftime" aria-label="Halbzeit">
-                <h3>Halbzeit</h3>
+                <header class="ng-locker-header"><h3>Kabinenansprache</h3><p>Wie stellst du dein Team auf die zweite Halbzeit ein?</p></header>
                 ${um && st.activeSubTab!=='stats'? `<div class="next-half-summary">
                     <span>Schüsse <b>${st.stats.homeShots} : ${st.stats.awayShots}</b></span>
                     <span>Ballbesitz <b>${Math.round(st.stats.homePossession)} : ${100-Math.round(st.stats.homePossession)} %</b></span>
                     <span>Wechsel <b>${st.subsUsed}/${st.maxSubs}</b></span>
                 </div>` : ''}
-                ${um ? `<details class="next-halftime-performance"><summary>Leistung und Spielernoten</summary>${buildHalftimeGradesHtml()}</details>` : ''}
                 <div class="teamtalk-grid" aria-label="Kabinenansprache">
-                    ${TEAM_TALK_OPTIONS.map(t=>`
+                    ${ordered.map(t=>`
                         <button type="button" class="teamtalk-btn btn-select-teamtalk ${st.teamTalkId===t.id?'selected':''}"
                             data-talk="${t.id}" aria-pressed="${st.teamTalkId===t.id}" ${st.halfAudioWaiting?'disabled':''}>
-                            <strong>${labels[t.id]}</strong><small>${t.desc}</small>
+                            ${navigationIcon(icons[t.id])}<span><strong>${labels[t.id]}</strong><small>${escHtml(t.desc)}</small></span><i aria-hidden="true"></i>
                         </button>`).join('')}
                 </div>
                 <div class="next-half-actions">
                     <button id="btn-ht-open-tactics" type="button" class="bmh-btn">Taktik und Wechsel</button>
                     ${st.halfAudioWaiting?'<button id="btn-skip-half-audio" type="button" class="bmh-btn">Ansprache überspringen</button>':''}
                     <button id="btn-start-second-half" type="button" ${!st.teamTalkApplied||st.halfAudioWaiting?'disabled':''}
-                        class="bmh-btn primary">Zweite Halbzeit starten</button>
+                        class="bmh-btn primary">2. Halbzeit starten</button>
                 </div>
+                ${um ? `<details class="next-halftime-performance"><summary>Leistung und Spielernoten</summary>${buildHalftimeGradesHtml()}</details>` : ''}
             </section>`;
     }
 
@@ -263,7 +281,11 @@ function renderLiveTickerView(viewport) {
 
     // 5. Sub-Tabs Inhalt (Ticker | Konferenz | Live-Tabelle | Live-Taktik)
     let subContentHtml = "";
-    if (st.activeSubTab === 'ticker') {
+    if (st.activeSubTab === 'lineups') {
+        subContentHtml = liveLineupSummaryHtml(st);
+    } else if (st.activeSubTab === 'overview' && st.phase !== 'HALFTIME') {
+        subContentHtml = um ? `<section class="ng-match-panel"><h3>Spielstatistik</h3>${classicMatchStatisticsHtml(st.stats,st.metrics)}</section>` : '';
+    } else if (st.activeSubTab === 'ticker') {
         subContentHtml = `
             <div class="ticker-feed-box">
                 ${st.tickerLog.slice(0, LIVE_TICKER_MAX_ROWS).map(item => {
@@ -544,21 +566,25 @@ ${!UI.liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH
         `;
     }
 
+    const matchTabs = [['overview','Überblick'],['stats','Statistik'],['ticker','Ticker'],['lineups','Aufstellung'],['livetactics','Taktik']];
+    const tab = ([key,label]) => `<button type="button" class="sub-tab-btn ${st.activeSubTab===key?'active':''}" data-livetab="${key}" aria-pressed="${st.activeSubTab===key}">${label}</button>`;
     viewport.innerHTML = `
+        <div class="ng-live">
+        <h2 class="ng-live-heading">${navigationIcon('matchprep')} Live-Spiel</h2>
         ${inAppAlertHtml}
         ${scoreboardHtml}
         ${interruptionHtml}
         ${inAppAlertHtml ? '' : buildExtraTimeBreakHtml()}
+        <nav class="next-live-tabs" aria-label="Spielansichten">${matchTabs.map(tab).join('')}</nav>
         ${prematchHtml}
-        ${halftimeHtml}
+        ${st.activeSubTab === 'overview' || st.halfAudioWaiting ? halftimeHtml : ''}
         ${fulltimeHtml}
-
-        <nav class="next-live-tabs" aria-label="Spielansichten">
-            ${[['ticker','Ticker'],['stats','Statistik'],['conference','Konferenz'],['livetable','Tabelle'],['livetactics','Taktik']].map(([key,label])=>
-                `<button type="button" class="sub-tab-btn ${st.activeSubTab===key?'active':''}" data-livetab="${key}" aria-pressed="${st.activeSubTab===key}">${label}</button>`).join('')}
-        </nav>
-
         ${subContentHtml}
+        <details class="ng-live-more" ${['conference','livetable'].includes(st.activeSubTab)?'open':''}>
+            <summary>Weitere Spiele</summary>
+            ${[['conference','Konferenz'],['livetable','Live-Tabelle']].map(tab).join('')}
+        </details>
+        </div>
     `;
 
     for (const [id,key] of [['fresh-live-scorers','freshLiveScorersOpen']]) {
@@ -621,17 +647,6 @@ ${!UI.liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH
     }
 
     bindExtraTimeBreak(() => renderLiveTickerView(viewport));
-    const resumeBannerBtn = document.getElementById('btn-resume-from-banner');
-    if (resumeBannerBtn) resumeBannerBtn.addEventListener('click', () => toggleLivePause());
-
-    const openTacBannerBtn = document.getElementById('btn-open-live-tactics');
-    if (openTacBannerBtn) {
-        openTacBannerBtn.addEventListener('click', () => {
-            st.activeSubTab = 'livetactics';
-            renderLiveTickerView(viewport);
-        });
-    }
-
     // Ansprache vor dem Spiel
     document.querySelectorAll('.btn-select-pretalk').forEach(btn => {
         btn.addEventListener('click', (e) => applyPreMatchTalk(e.currentTarget.dataset.talk));

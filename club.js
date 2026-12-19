@@ -105,10 +105,10 @@ function buildInboxHtml() {
     return `
         <div class="bmh-box inbox-panel" data-ng-style="ng-44cd1236df">
             <div class="inbox-toolbar">
-                <h3 data-ng-style="ng-731feaea86">📬 POSTFACH ${unread > 0 ? `<span class="inbox-unread-pill">${unread} NEU</span>` : ''}</h3>
+                <strong>Nachrichten verwalten</strong>
                 <div data-ng-style="ng-24fbae5249">
-                    <button id="btn-inbox-readall" type="button" class="sort-btn" data-ng-style="ng-7935d6db37" ${unread === 0 ? 'disabled' : ''}>✓ ALLE GELESEN</button>
-                    <button id="btn-inbox-clear" type="button" class="sort-btn" data-ng-style="ng-7935d6db37">🗑️ GELESENE</button>
+                    <button id="btn-inbox-readall" type="button" class="sort-btn" data-ng-style="ng-7935d6db37" ${unread === 0 ? 'disabled' : ''}>Alle als gelesen markieren</button>
+                    <button id="btn-inbox-clear" type="button" class="sort-btn" data-ng-style="ng-7935d6db37">Gelesene löschen</button>
                 </div>
             </div>
             ${tabs}
@@ -250,24 +250,38 @@ function buildOfficeOverviewHtml() {
     const kpi = (target,label,value) => `<button type="button" class="kpi-card clickable" data-goto="${target}">
         <span class="kpi-label">${label}</span><strong class="kpi-value">${value}</strong></button>`;
 
+    const schedule = GameState.schedule[club.leagueId]?.matchdays || [];
+    const played = standings[rank-1]?.played ?? 0;
+    const league = GameState.leagues[club.leagueId]?.name || '';
     return `
-        <div class="office-overview">
-            <h2 class="section-title">Zentrale <span>${formatGameDate(date,true)}</span></h2>
-            ${buildFreshMatchPreview()}
-            ${standardShortcutsHtml()}
-            <div class="fcm-layout-grid" data-layout-region="office">
-
-            <section class="fcm-layout-section" data-layout-section="overview" data-layout-label="Kennzahlen"><div class="kpi-grid office-kpis">
-                ${kpi('league','Tabellenplatz',rank && GameState.meta.phase!=='preseason' ? `${rank}. Platz · ${pointTotal} Pkt.` : 'Vorbereitung')}
-                ${kpi('finance',transfer?'Transferbudget':'Kontostand',formatMoneyShort(transfer?transfer.left:club.budget))}
-                ${kpi('training','Teamfitness',`${getTeamFreshness()} %`)}
-                ${kpi('squad','Mannschafts&shy;motivation',motivation===null ? '–' : `${motivation} %`)}
-                ${kpi('squad','Nicht einsatzbereit',`${injured} verletzt · ${suspended} gesperrt`)}
-                
-            </div>
-    
+        <div class="office-overview ng-dashboard">
+            <section class="ng-club-card" aria-label="Dein Verein">
+                <div class="ng-club-identity">${clubCrestHtml(club)}
+                    <div><h1>${escHtml(club.name)}</h1><p>${escHtml(league)} · ${escHtml(GameState.meta.managerName || '')}</p></div>
+                    <time datetime="${escAttr(date)}">${formatGameDate(date)}</time>
+                </div>
+                ${stadiumVisualHtml(club,{compact:true, caption:getStadiumDisplayName(club)})}
             </section>
+            <div class="ng-dashboard-strip">
+                ${kpi('league','Saison',schedule.length ? `${played}/${schedule.length}` : '–')}
+                ${kpi('finance',transfer?'Transferbudget':'Kontostand',formatMoneyShort(transfer?transfer.left:club.budget))}
+                <button type="button" class="kpi-card clickable" data-goto="reports">
+                    <span class="kpi-label">Form</span>
+                    <span class="ng-form-dots">${form.map(f=>`<i class="${f.res}" title="${f.txt}">${f.res}</i>`).join('') || '–'}</span>
+                </button>
+            </div>
+            ${buildFreshMatchPreview()}
+            <div class="fcm-layout-grid" data-layout-region="office">
             <section class="fcm-layout-section" data-layout-section="tasks" data-layout-label="Offene Aufgaben">${buildActionBoxHtml(6)}</section>
+            <section class="fcm-layout-section" data-layout-section="overview" data-layout-label="Mannschaft und Tabelle">
+                <div class="kpi-grid office-kpis">
+                    ${kpi('league','Tabellenplatz',rank && GameState.meta.phase!=='preseason' ? `${rank}. Platz · ${pointTotal} Pkt.` : 'Vorbereitung')}
+                    ${kpi('training','Teamfitness',`${getTeamFreshness()} %`)}
+                    ${kpi('squad','Mannschaftsstimmung',motivation===null ? '–' : `${motivation} %`)}
+                    ${kpi('squad','Nicht einsatzbereit',`${injured} verletzt · ${suspended} gesperrt`)}
+                </div>
+                ${standardShortcutsHtml()}
+            </section>
             <section class="fcm-layout-section" data-layout-section="form" data-layout-label="Ergebnisse" data-layout-fold data-layout-half><section class="bmh-box office-section">
                 <h3>Form und Ergebnisse</h3>
                 <div class="office-form">${form.map(f=>`<span class="dash-form ${f.res}" aria-label="${f.res==='S'?'Sieg':f.res==='N'?'Niederlage':'Unentschieden'} ${f.txt}">${f.res} · ${f.txt}</span>`).join('') || '<span>Für diesen Verein sind noch keine Ergebnisse erfasst.</span>'}</div>
@@ -297,13 +311,16 @@ function buildOfficeOverviewHtml() {
 function renderOfficeView(viewport) {
     const inbox = UI.currentView === 'inbox';
     viewport.innerHTML = inbox ? `
-        <h2 class="section-title">Postfach</h2>
+        ${sectionHeaderHtml('Postfach','inbox',getUnreadInboxCount() ? getUnreadInboxCount()+' ungelesen' : '')}
         ${activeNegotiation?.kind === 'sale' ? buildSaleNegotiationHtml() : ''}
         ${buildInboxHtml()}
     ` : buildOfficeOverviewHtml();
 
     const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
-    if (!inbox) bindNextEventBanner();
+    if (!inbox) {
+        bind('btn-dashboard-advance', () => document.getElementById('btn-next-day').click());
+        syncDashboardAdvance();
+    }
     const repToggle = document.getElementById('btn-office-report-toggle');
     if (repToggle) {
         const flip = () => { UI.officeReportOpen = !UI.officeReportOpen; renderOfficeView(viewport); };
@@ -437,10 +454,10 @@ function renderFinanceView(viewport) {
     const payroll = getUserPayroll();
     const staffCost = getStaffAnnualCost();
     viewport.innerHTML = `
-        <h2 class="section-title">Finanzen <span>Saison ${GameState.meta.season}</span></h2>
+        ${sectionHeaderHtml('Finanzen','finance','Saison '+GameState.meta.season)}
         ${(() => { const fs = getFinanceStatus(); return `<div class="bmh-box fin-status ${fs.key}" data-ng-style="ng-5fcc5996cb">${fs.icon} <strong>Finanzlage: ${fs.label}</strong>${fs.lim ? `<br><span data-ng-style="ng-5fcc5996cb">Angespannt unter ${formatMoneyShort(fs.lim.warn)} • Transfersperre unter ${formatMoneyShort(fs.lim.embargo)}${club.budget < 0 ? ' • Im Minus fallen Zinsen an (8 % p. a.)' : ''}</span>` : ''}</div>`; })()}
-        <div class="fcm-layout-grid" data-layout-region="finance"><section class="fcm-layout-section" data-layout-section="accounts" data-layout-label="Konten und Gehälter">        <div class="kpi-grid">
-            <div class="kpi-card"><span class="kpi-label">KONTOSTAND</span><span class="kpi-value ${club.budget < 0 ? 'warn' : ''}">${formatMoneyShort(club.budget)}</span></div>
+        <div class="fcm-layout-grid" data-layout-region="finance"><section class="fcm-layout-section" data-layout-section="accounts" data-layout-label="Konten und Gehälter">        <div class="kpi-grid ng-account-summary">
+            <div class="kpi-card ng-account-balance"><span class="kpi-label">KONTOSTAND</span><span class="kpi-value ${club.budget < 0 ? 'warn' : ''}">${formatMoneyShort(club.budget)}</span></div>
             <div class="kpi-card"><span class="kpi-label">BILANZ SAISON</span><span class="kpi-value ${total < 0 ? 'warn' : ''}">${total >= 0 ? '+' : ''}${formatMoneyShort(total)}</span></div>
             <div class="kpi-card clickable" data-fgo="contracts"><span class="kpi-label">GEHÄLTER SPIELER ›</span><span class="kpi-value">${formatMoneyShort(payroll)}/J.</span></div>
             <div class="kpi-card clickable" data-fgo="staff"><span class="kpi-label">STAB & MITARBEITER ›</span><span class="kpi-value">${formatMoneyShort(staffCost)}/J.</span></div>

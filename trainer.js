@@ -366,14 +366,8 @@ function renderTrainerView(viewport) {
     else if (UI.trainerSubTab === 'world') body = buildCareerWorldHtml();
     else body = buildCareerHtml();
     viewport.innerHTML = `
-        <h2 class="section-title">Trainerkarriere <span>${escHtml(GameState.meta.managerName || '')}</span></h2>
-        <div class="sub-tab-bar">
-            <button type="button" class="sub-tab-btn ${UI.trainerSubTab === 'career' ? 'active' : ''}" data-trtab="career">🧭 KARRIERE</button>
-            <button type="button" class="sub-tab-btn ${UI.trainerSubTab === 'titles' ? 'active' : ''}" data-trtab="titles">🏆 ERFOLGE</button>
-            <button type="button" class="sub-tab-btn ${UI.trainerSubTab === 'contract' ? 'active' : ''}" data-trtab="contract">✍️ VERTRAG</button>
-            <button type="button" class="sub-tab-btn ${UI.trainerSubTab === 'market' ? 'active' : ''}" data-trtab="market">💼 TRAINERBÖRSE</button>
-            <button type="button" class="sub-tab-btn ${UI.trainerSubTab === 'world' ? 'active' : ''}" data-trtab="world">🗞️ FUSSBALLWELT</button>
-        </div>
+        ${sectionHeaderHtml('Trainerkarriere', 'trainer', GameState.meta.managerName || '')}
+        ${sectionPickerHtml('Trainerkarriere', 'data-trtab', [['career','Werdegang'],['titles','Erfolge'],['contract','Vertrag'],['market','Angebote'],['world','Fußballwelt']], UI.trainerSubTab)}
         ${body}`;
     const rerender = () => renderTrainerView(viewport);
     viewport.querySelectorAll('[data-trtab]').forEach(b => b.addEventListener('click', (e) => { UI.trainerSubTab = e.currentTarget.dataset.trtab; activeNegotiation = null; rerender(); }));

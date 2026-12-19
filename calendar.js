@@ -872,20 +872,19 @@ function renderCalendarView(viewport) {
     const tabBodyHtml = (isBreak && UI.calendarSubTab === 'preseason') ? buildBreakWeeksHtml(brk, true) : buildSeasonCalendarHtml(club, isPreseason);
 
     viewport.innerHTML = `
-        <h2 class="section-title">Kalender <span>${formatGameDate(GameState.meta.currentDate || getCurrentGameDate(), true)}</span></h2>
+        ${sectionHeaderHtml('Kalender', 'calendar', formatGameDate(GameState.meta.currentDate || getCurrentGameDate(), true))}
         ${phaseBannerHtml}
-        ${buildAgendaCalendarHtml()}
-        ${buildIntlCalendarHtml()}
         ${devReportHtml}
         ${weekReportHtml}
         ${bookingModalHtml}
-        ${isBreak ? `
-            <div class="sub-tab-bar two-tabs">
-                <button type="button" class="sub-tab-btn ${UI.calendarSubTab === 'preseason' ? 'active' : ''}" data-calsub="preseason">${brk.key === 'winter' ? '❄️ WINTERPAUSE' : '🗓️ VORBEREITUNG'}</button>
-                <button type="button" class="sub-tab-btn ${UI.calendarSubTab === 'season_cal' ? 'active' : ''}" data-calsub="season_cal">📅 SAISON-KALENDER</button>
-            </div>
-        ` : ''}
-        ${tabBodyHtml}
+        <div class="ng-calendar-columns">
+            <section aria-label="Spielkalender">
+                ${isBreak ? sectionPickerHtml('Zeitraum','data-calsub',
+                    [['preseason',brk.key==='winter'?'Winterpause':'Vorbereitung'],['season_cal','Saisonkalender']],UI.calendarSubTab) : ''}
+                ${tabBodyHtml}
+            </section>
+            <aside aria-label="Termine und Länderspiele">${buildAgendaCalendarHtml()}${buildIntlCalendarHtml()}</aside>
+        </div>
     `;
 
     bindNextEventBanner();

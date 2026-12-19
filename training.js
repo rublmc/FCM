@@ -602,12 +602,8 @@ function renderTrainingView(viewport) {
     else if (UI.trainingSubTab === 'units') body = buildTrainingUnitsHtml();
     else body = buildTrainingPlanHtml();
     viewport.innerHTML = `
-        <h2 class="section-title">Training <span>${t.mode === 'co' ? 'Co-Trainer plant' : 'Eigener Plan'}</span></h2>
-        <div class="sub-tab-bar">
-            <button type="button" class="sub-tab-btn ${UI.trainingSubTab === 'plan' ? 'active' : ''}" data-ttab="plan">🗓️ PLAN</button>
-            <button type="button" class="sub-tab-btn ${UI.trainingSubTab === 'players' ? 'active' : ''}" data-ttab="players">👥 SPIELERWERTE</button>
-            <button type="button" class="sub-tab-btn ${UI.trainingSubTab === 'units' ? 'active' : ''}" data-ttab="units">📖 EINHEITEN</button>
-        </div>
+        ${sectionHeaderHtml('Training', 'training', t.mode === 'co' ? 'Co-Trainer plant' : 'Eigener Plan')}
+        ${sectionPickerHtml('Training', 'data-ttab', [['plan','Wochenplan'],['players','Spielerwerte'],['units','Einheiten']], UI.trainingSubTab)}
         ${body}`;
     const rerender = () => renderTrainingView(viewport);
     viewport.querySelectorAll('[data-ttab]').forEach(b => b.addEventListener('click', (e) => { UI.trainingSubTab = e.currentTarget.dataset.ttab; rerender(); }));

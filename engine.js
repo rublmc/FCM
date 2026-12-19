@@ -507,6 +507,7 @@ function renderHeader() {
         budgetEl.textContent = formatMoneyShort(club.budget);
     }
 
+    syncDashboardAdvance();
     SoundFX.syncAmbience();
     // Während eines Live-Spiels oder Interviews sind die Kacheln unten gesperrt
     const locked = Boolean(liveMatchState) || Boolean(interviewState) || Boolean(GameState.natCtx);

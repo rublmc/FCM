@@ -1224,7 +1224,7 @@ function renderLeagueView(viewport) {
     }
 
     viewport.innerHTML = `
-        <h2 class="section-title">🏆 LIGA, TABELLE & SPIELTAG</h2>
+        ${sectionHeaderHtml('Liga und Tabellen', 'league')}
 
         ${nextMatchBanner}
 
@@ -1235,11 +1235,7 @@ function renderLeagueView(viewport) {
             </select>
         </div>
 
-        <div class="sub-tab-bar">
-            <button class="sub-tab-btn ${UI.leagueSubTab === 'table' ? 'active' : ''}" data-lsub="table">📊 TABELLE</button>
-            <button class="sub-tab-btn ${UI.leagueSubTab === 'fixtures' ? 'active' : ''}" data-lsub="fixtures">⚽ SPIELTAG</button>
-            <button class="sub-tab-btn ${UI.leagueSubTab === 'scorers' ? 'active' : ''}" data-lsub="scorers">🥅 TORJÄGER</button>
-        </div>
+        ${sectionPickerHtml('Ligastatistik', 'data-lsub', [['table','Tabelle'],['fixtures','Spieltage'],['scorers','Torjäger']], UI.leagueSubTab)}
 
         ${contentHtml}
     `;
