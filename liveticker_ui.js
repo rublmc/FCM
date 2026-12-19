@@ -284,10 +284,10 @@ function renderLiveTickerView(viewport) {
     if (st.activeSubTab === 'lineups') {
         subContentHtml = liveLineupSummaryHtml(st);
     } else if (st.activeSubTab === 'overview' && st.phase !== 'HALFTIME') {
-        subContentHtml = um ? `<section class="ng-match-panel"><h3>Spielstatistik</h3>${classicMatchStatisticsHtml(st.stats,st.metrics)}</section>` : '';
+        subContentHtml = um ? `<section class="ng-match-panel">${classicMatchStatisticsHtml(st.stats,st.metrics)}</section>` : '';
     } else if (st.activeSubTab === 'ticker') {
         subContentHtml = `
-            <div class="ticker-feed-box">
+            <div class="classic-feed"><div class="ticker-feed-box" role="log" aria-label="Liveticker">
                 ${st.tickerLog.slice(0, LIVE_TICKER_MAX_ROWS).map(item => {
                     const clubLabel = getTickerClubLabel(item, st);
                     return `
@@ -298,6 +298,7 @@ function renderLiveTickerView(viewport) {
                 }).join('')}
                 ${st.tickerLog.length > LIVE_TICKER_MAX_ROWS ? `<div class="ticker-item info"><span class="ticker-min">…</span><span data-ng-style="ng-7623f05545">${st.tickerLog.length - LIVE_TICKER_MAX_ROWS} ältere Einträge ausgeblendet.</span></div>` : ''}
             </div>
+            ${um ? classicMatchStatisticsHtml(st.stats,st.metrics,true) : ''}</div>
         `;
     } else if (st.activeSubTab === 'stats') {
         subContentHtml = um ? classicMatchStatisticsHtml(st.stats,st.metrics) : '<div class="bmh-box">Keine Spielstatistik verfügbar.</div>';
@@ -566,11 +567,11 @@ ${!UI.liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH
         `;
     }
 
-    const matchTabs = [['overview','Überblick'],['stats','Statistik'],['ticker','Ticker'],['lineups','Aufstellung'],['livetactics','Taktik']];
+    const matchTabs = [['overview','Überblick'],['stats','Statistik'],['ticker','Ticker'],['lineups','Teams'],['livetactics','Taktik']];
     const tab = ([key,label]) => `<button type="button" class="sub-tab-btn ${st.activeSubTab===key?'active':''}" data-livetab="${key}" aria-pressed="${st.activeSubTab===key}">${label}</button>`;
     viewport.innerHTML = `
         <div class="ng-live">
-        <h2 class="ng-live-heading">${navigationIcon('matchprep')} Live-Spiel</h2>
+        
         ${inAppAlertHtml}
         ${scoreboardHtml}
         ${interruptionHtml}

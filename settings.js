@@ -248,7 +248,7 @@ function buildSettingsHtml() {
         <p data-ng-style="ng-1c4d84f36a">Das Training plant der Co-Trainer unter 🏋️ TRAINING („Co-Trainer“).</p>`;
     return `
         <div class="bmh-box settings-box">
-            <h3 data-ng-style="ng-6cd8392614">⚙️ EINSTELLUNGEN</h3>
+            <h3 data-ng-style="ng-6cd8392614">Spiel und Ton</h3>
             ${section('sound', '🔊', 'Sound', s.sound ? 'an' : 'aus', soundBody)}
             ${section('screen', '📱', 'Bildschirm', s.wakeLock ? 'bleibt an' : 'normal', screenBody)}
             ${section('difficulty', '🎚️', 'Schwierigkeit', getDifficulty().label, diffBody)}
@@ -322,8 +322,8 @@ function bindSettings(rerender) {
 // ==========================================
 function renderAdminView(viewport) {
     viewport.innerHTML = `
-        <header class="ng-page-heading"><div><h2>Einstellungen</h2>
-            <p>FC MANAGER 27 · Next Generation · v${GAME_VERSION}</p></div>${navigationIcon('settings')}</header>
+        <header class="ng-page-heading"><div>
+            <p>FC MANAGER 27 · Classic · v${GAME_VERSION}</p></div>${navigationIcon('settings')}</header>
         <div class="ng-admin-entry">
         <section class="bmh-box fresh-preferences"><h3>Darstellung</h3>
             <label for="fresh-color-mode">Farbmodus</label>

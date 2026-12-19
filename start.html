@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="fresh">
+<html lang="de" data-theme="classic">
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -13,12 +13,54 @@
     <meta name="referrer" content="no-referrer">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>FC Manager - Start</title>
+    <title>FC MANAGER 27 · Classic</title>
     <link rel="icon" type="image/png" href="app-icon-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="app-icon-180.png">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="theme-color" content="#f4f6f8">
-    <script src="appearance.js?v=65.1"></script>
+    <meta name="theme-color" content="#090b0f">
+    <script>
+    // Must run before external resources, including the first stylesheet.
+    window.FCMStart = (() => {
+        let state = 'loading';
+        const deadline = setTimeout(() => fail('Der Start dauert zu lange. Bitte prüfe die Verbindung und schließe andere geöffnete Spielfenster.'), 18000);
+        function fail(reason) {
+            if (state !== 'loading') return;
+            state = 'failed';
+            clearTimeout(deadline);
+            const box = document.createElement('dialog');
+            box.setAttribute('role','alertdialog');
+            box.setAttribute('aria-label','Start fehlgeschlagen');
+            box.style.cssText = 'background:#16191f;color:white;border:1px solid #939da9;border-radius:12px;padding:20px;max-width:min(86vw,410px);font:16px/1.5 system-ui';
+            box.innerHTML = '<strong>FC MANAGER 27 · Start unterbrochen</strong><p></p><button id="boot-retry" style="min-height:44px;padding:8px 18px">Erneut versuchen</button>';
+            box.querySelector('p').textContent = reason;
+            box.querySelector('button').onclick = () => location.reload();
+            box.oncancel = e => e.preventDefault();
+            document.documentElement.append(box);
+            if (box.showModal) box.showModal(); else box.setAttribute('open','');
+        }
+        window.addEventListener('error', event => {
+            if (event.target?.tagName === 'SCRIPT' || event.target?.rel === 'stylesheet' || event.message)
+                fail('Die Programmdateien konnten nicht vollständig geladen werden. Bitte erneut online starten.');
+        },true);
+        return async function start(render) {
+            if (state !== 'loading') return;
+            try {
+                if (GAME_VERSION !== '2.3.0') return fail('Unterschiedliche Versionen geladen. Bitte erneut öffnen.');
+                await Promise.all([storeInit(),PackageStore.init()]);
+                if (state !== 'loading') return;
+                render();
+                state = 'ready';
+                clearTimeout(deadline);
+                window.FCM_START_READY = true;
+                window.dispatchEvent(new Event('fcm-ready'));
+            } catch (error) {
+                fail(error?.name === 'StorageBusy' ? error.message : 'Fehler beim Öffnen. Bitte schließe weitere Spielfenster und versuche es erneut.');
+                console.warn('FCM-Start',error);
+            }
+        };
+    })();
+    </script>
+    <script defer src="appearance.js?v=66.2"></script>
 
 
 
@@ -27,28 +69,21 @@
 
 
 
-    <link rel="stylesheet" href="geometry.css?v=65.1">
-    <link rel="stylesheet" href="components.css?v=65.1">
-    <link rel="stylesheet" href="next.css?v=65.1">
+    <link rel="stylesheet" href="geometry.css?v=66.2">
+    <link rel="stylesheet" href="components.css?v=66.2">
+    <link rel="stylesheet" href="next.css?v=66.2">
 </head>
 <body class="setup-page">
     <div id="app-container">
-        <p class="fcm-test-banner" role="note">TESTVERSION 2.2.1 · Eigener Spielstandspeicher</p>
+
         <!-- Kopfzeile mit Safe-Area für iPhone Dynamic Island -->
         <header class="bmh-header">
             <div class="header-top-row">
-                <div class="header-left">
-                    <img src="logo.png?v=65.1" alt="FC MANAGER 27" class="header-logo">
-                    <div class="club-title-wrap">
-                        <h1>FC MANAGER</h1>
-                        <span class="sub-info">Next Generation</span>
-                    </div>
-                </div>
-                <div class="header-right">
+                <div class="header-left"><span class="fcm-test-banner" role="note">TEST</span><span class="ng-wordmark">FC MANAGER <em>27</em></span></div><div class="header-right">
                     <button id="fresh-setup-mode" type="button" class="bmh-btn" aria-pressed="false">Dunkel</button>
                     <div class="stat-box">
                         <span class="label">VERSION</span>
-                        <span class="value" id="setup-version">v2.2.1</span>
+                        <span class="value" id="setup-version">v2.3.0</span>
                     </div>
                 </div>
             </div>
@@ -68,15 +103,15 @@
         </div>
     </div>
 
-    <script src="utils.js?v=65.1"></script>
-    <script src="storage.js?v=65.1"></script>
-    <script src="data.js?v=65.1"></script>
-    <script src="vendor/pako-inflate.js?v=65.1"></script>
-    <script src="zipdata.js?v=65.1"></script>
-    <script src="package_audio.js?v=65.1"></script>
-    <script src="packages.js?v=65.1"></script>
-    <script src="fictional.js?v=65.1"></script>
-    <script src="setup.js?v=65.1"></script>
-<script src="pwa.js?v=65.1"></script>
+    <script defer src="utils.js?v=66.2"></script>
+    <script defer src="storage.js?v=66.2"></script>
+    <script defer src="data.js?v=66.2"></script>
+    <script defer src="vendor/pako-inflate.js?v=66.2"></script>
+    <script defer src="zipdata.js?v=66.2"></script>
+    <script defer src="package_audio.js?v=66.2"></script>
+    <script defer src="packages.js?v=66.2"></script>
+    <script defer src="fictional.js?v=66.2"></script>
+    <script defer src="setup.js?v=66.2"></script>
+<script defer src="pwa.js?v=66.2"></script>
 </body>
 </html>

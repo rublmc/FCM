@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de" data-theme="fresh">
+<html lang="de" data-theme="classic">
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -13,12 +13,54 @@
     <meta name="referrer" content="no-referrer">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>FC MANAGER 27 · Next Generation</title>
+    <title>FC MANAGER 27 · Classic</title>
     <link rel="icon" type="image/png" href="app-icon-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="app-icon-180.png">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="theme-color" content="#f4f6f8">
-    <script src="appearance.js?v=65.1"></script>
+    <meta name="theme-color" content="#090b0f">
+    <script>
+    // Must run before external resources, including the first stylesheet.
+    window.FCMStart = (() => {
+        let state = 'loading';
+        const deadline = setTimeout(() => fail('Der Start dauert zu lange. Bitte prüfe die Verbindung und schließe andere geöffnete Spielfenster.'), 18000);
+        function fail(reason) {
+            if (state !== 'loading') return;
+            state = 'failed';
+            clearTimeout(deadline);
+            const box = document.createElement('dialog');
+            box.setAttribute('role','alertdialog');
+            box.setAttribute('aria-label','Start fehlgeschlagen');
+            box.style.cssText = 'background:#16191f;color:white;border:1px solid #939da9;border-radius:12px;padding:20px;max-width:min(86vw,410px);font:16px/1.5 system-ui';
+            box.innerHTML = '<strong>FC MANAGER 27 · Start unterbrochen</strong><p></p><button id="boot-retry" style="min-height:44px;padding:8px 18px">Erneut versuchen</button>';
+            box.querySelector('p').textContent = reason;
+            box.querySelector('button').onclick = () => location.reload();
+            box.oncancel = e => e.preventDefault();
+            document.documentElement.append(box);
+            if (box.showModal) box.showModal(); else box.setAttribute('open','');
+        }
+        window.addEventListener('error', event => {
+            if (event.target?.tagName === 'SCRIPT' || event.target?.rel === 'stylesheet' || event.message)
+                fail('Die Programmdateien konnten nicht vollständig geladen werden. Bitte erneut online starten.');
+        },true);
+        return async function start(render) {
+            if (state !== 'loading') return;
+            try {
+                if (GAME_VERSION !== '2.3.0') return fail('Unterschiedliche Versionen geladen. Bitte erneut öffnen.');
+                await Promise.all([storeInit(),PackageStore.init()]);
+                if (state !== 'loading') return;
+                render();
+                state = 'ready';
+                clearTimeout(deadline);
+                window.FCM_APP_LOADED = true;
+                window.dispatchEvent(new Event('fcm-ready'));
+            } catch (error) {
+                fail(error?.name === 'StorageBusy' ? error.message : 'Fehler beim Öffnen. Bitte schließe weitere Spielfenster und versuche es erneut.');
+                console.warn('FCM-Start',error);
+            }
+        };
+    })();
+    </script>
+    <script defer src="appearance.js?v=66.2"></script>
 
 
 
@@ -28,31 +70,32 @@
 
 
 
-    <link rel="stylesheet" href="geometry.css?v=65.1">
-    <link rel="stylesheet" href="components.css?v=65.1">
-    <link rel="stylesheet" href="next.css?v=65.1">
+    <link rel="stylesheet" href="geometry.css?v=66.2">
+    <link rel="stylesheet" href="components.css?v=66.2">
+    <link rel="stylesheet" href="next.css?v=66.2">
 </head>
 <body>
     <div id="app-container">
-        <aside class="standard-sidebar"><a class="fresh-brand" href="index.html"><span>27</span><strong>FC MANAGER<small>Next Generation</small></strong></a><nav class="standard-sidebar-nav" aria-label="Hauptnavigation"></nav></aside>
-        <p class="fcm-test-banner" role="note">TESTVERSION 2.2.1 · Eigener Spielstandspeicher</p>
+        <aside class="standard-sidebar"><span class="ng-wordmark">FC MANAGER <em>27</em></span><nav class="standard-sidebar-nav" aria-label="Hauptnavigation"></nav></aside>
+
         <!-- Kopfzeile mit Safe-Area für iPhone Dynamic Island -->
         <header class="bmh-header">
             <div class="header-top-row">
-                <div class="header-left">
-                    <img src="logo.png?v=65.1" alt="" class="header-logo">
-                    <div class="ng-wordmark">FC MANAGER <em>27</em><small>v2.2.1</small></div>
+                <div class="header-left"><span class="fcm-test-banner" role="note">TEST · 2.3.0</span>
+                    <img src="logo.png?v=66.2" alt="" class="header-logo">
+                    <span class="ng-wordmark">FC MANAGER <em>27</em></span>
                     <div class="club-title-wrap">
                         <h1 id="header-club-name">KEIN VEREIN</h1>
                         <span id="header-league-info" class="sub-info">Bitte Update laden</span>
                     </div>
-                    <span class="ng-mobile-view-label" aria-hidden="true"></span>
+                    
                     <div class="standard-tools">
                         <button class="header-gear" type="button" data-standard-view="search" aria-label="Funktion suchen" title="Funktion suchen"></button>
                         <button class="header-gear" type="button" data-standard-view="inbox" aria-label="Postfach" title="Postfach"></button>
                     </div>
                 </div>
                 <div class="header-right">
+                    <button class="header-gear" type="button" id="classic-menu" aria-label="Alle Bereiche" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 5h16M4 12h16M4 19h16"/></svg></button>
                     <button id="btn-navigation-back" type="button" class="header-gear" aria-label="Zurück" title="Zurück" disabled>‹</button>
                     <button id="btn-header-settings" type="button" class="header-gear" title="Einstellungen">⚙️</button>
                     <button id="header-date-box" type="button" class="stat-box" title="Kalender öffnen" aria-label="Kalender öffnen">
@@ -67,7 +110,11 @@
             </div>
         </header>
 
-        <nav id="office-tabs" class="office-tabs" aria-label="Unterbereiche" hidden></nav>
+        <div id="classic-mast" class="classic-mast"><h1 id="classic-title"></h1><div id="classic-club"></div></div>
+        <dialog id="classic-drawer" aria-label="Alle Bereiche">
+            <header><strong>Alle Bereiche</strong><button type="button" aria-label="Schließen" id="drawer-close">×</button></header>
+            <nav id="office-tabs" aria-label="Unterbereiche"></nav>
+        </dialog>
 
         <!-- Vertikal scrollbarer Hauptbereich -->
         <main id="main-viewport" class="bmh-panel">
@@ -85,91 +132,64 @@
         </div>
     </div>
 
-    <script>
-        window.FCM_SCRIPT_ERROR = null;
-        window.FCM_NETWORK_ERROR = null;
-        window.addEventListener('error', function(ev) {
-            window.FCM_SCRIPT_ERROR = (ev.message || 'JS-Fehler') + (ev.filename ? ' in ' + ev.filename.split('/').pop() : '') + (ev.lineno ? ' (Zeile ' + ev.lineno + ')' : '');
-            var st = document.getElementById('status-message');
-            if (st) st.textContent = 'Fehler: ' + window.FCM_SCRIPT_ERROR;
-        });
-    </script>
-    <script src="utils.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'utils.js';"></script>
-    <script src="storage.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'storage.js';"></script>
-    <script src="settings.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'settings.js';"></script>
-    <script src="crowd.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'crowd.js';"></script>
-    <script src="sound.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'sound.js';"></script>
-    <script src="data.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'data.js';"></script>
-    <script src="vendor/pako-inflate.js?v=65.1"></script>
-    <script src="zipdata.js?v=65.1"></script>
-    <script src="package_audio.js?v=65.1"></script>
-    <script src="packages.js?v=65.1"></script>
-    <script src="fictional.js?v=65.1"></script>
-    <script src="visual.js?v=65.1"></script>
-    <script src="standard.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'standard.js';"></script>
-    <script src="navigation.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'navigation.js';"></script>
-    <script src="engine.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'engine.js';"></script>
-    <script src="world.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'world.js';"></script>
-    <script src="negotiation.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'negotiation.js';"></script>
-    <script src="cups.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'cups.js';"></script>
-    <script src="gameflow.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'gameflow.js';"></script>
-    <script src="life.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'life.js';"></script>
-    <script src="transfers.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'transfers.js';"></script>
-    <script src="loans.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'loans.js';"></script>
-    <script src="stadium.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'stadium.js';"></script>
-    <script src="stadium3d.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'stadium3d.js';"></script>
-    <script src="finance.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'finance.js';"></script>
-    <script src="staff.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'staff.js';"></script>
-    <script src="sponsors.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'sponsors.js';"></script>
-    <script src="grades.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'grades.js';"></script>
-    <script src="interview.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'interview.js';"></script>
-    <script src="coach.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'coach.js';"></script>
-    <script src="motivation.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'motivation.js';"></script>
-    <script src="skills.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'skills.js';"></script>
-    <script src="setpieces.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'setpieces.js';"></script>
-    <script src="training.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'training.js';"></script>
-    <script src="trainer.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'trainer.js';"></script>
-    <script src="intl_data.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'intl_data.js';"></script>
-    <script src="intl.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'intl.js';"></script>
-    <script src="natlive.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'natlive.js';"></script>
-    <script src="calendar.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'calendar.js';"></script>
-    <script src="matchreport.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'matchreport.js';"></script>
-    <script src="matchmetrics.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'matchmetrics.js';"></script>
-    <script src="tactical.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'tactical.js';"></script>
-    <script src="league.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'league.js';"></script>
-    <script src="liveticker_engine.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'liveticker_engine.js';"></script>
-    <script src="liveticker_ui.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'liveticker_ui.js';"></script>
-    <script src="texts.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'texts.js';"></script>
-    <script src="agenda.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'agenda.js';"></script>
-    <script src="squad.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'squad.js';"></script>
-    <script src="international.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'international.js';"></script>
-    <script src="statistics.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'statistics.js';"></script>
-    <script src="chronicle.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'chronicle.js';"></script>
-    <script src="academy.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'academy.js';"></script>
-    <script src="matchplan.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'matchplan.js';"></script>
-    <script src="captain.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'captain.js';"></script>
-    <script src="tactics.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'tactics.js';"></script>
-    <script src="menu.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'menu.js';"></script>
-    <script src="club.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'club.js';"></script>
-    <script>
-        if (!window.FCM_APP_LOADED) {
-            var vp = document.getElementById('main-viewport');
-            var reason = window.FCM_NETWORK_ERROR
-                ? 'Netzwerk/404-Fehler beim Laden von <code>' + window.FCM_NETWORK_ERROR + '</code> (stelle sicher, dass alle 44 JS-Module im Hauptverzeichnis von GitHub liegen).'
-                : (window.FCM_SCRIPT_ERROR
-                    ? 'JavaScript-Syntax-/Laufzeitfehler: <strong>' + window.FCM_SCRIPT_ERROR + '</strong>'
-                    : 'Ein Modul wurde nicht vollständig ausgeführt (möglicherweise beschädigte/abgeschnittene Datei auf GitHub).');
-            if (vp) {
-                vp.innerHTML = '<div class="bmh-box" data-ng-style="ng-1eb6d8ac1c">' +
-                    '<h3 data-ng-style="ng-c0eb8cbdd5">⚠️ DIAGNOSE: SPIELMODULE NICHT VOLLSTÄNDIG AKTIV</h3>' +
-                    '<p data-ng-style="ng-9f0cf3317e">' + reason + '</p>' +
-                    '<p data-ng-style="ng-a3e18b717a">Prüfe auf GitHub unter <strong>rublmc/FCM</strong>, ob alle Dateien aus dem ZIP im Main-Ordner hochgeladen wurden.</p>' +
-                    '<button onclick="location.href=\'start.html\'" class="bmh-btn primary" data-ng-style="ng-9a4010d5a1">◀ ZURÜCK ZUM STARTBILDSCHIRM</button>' +
-                    '</div>';
-            }
-        }
-    </script>
-<script src="layout.js?v=65.1" onerror="window.FCM_NETWORK_ERROR = 'layout.js';"></script>
-<script src="pwa.js?v=65.1"></script>
+    <script defer src="utils.js?v=66.2"></script>
+    <script defer src="storage.js?v=66.2"></script>
+    <script defer src="settings.js?v=66.2"></script>
+    <script defer src="crowd.js?v=66.2"></script>
+    <script defer src="sound.js?v=66.2"></script>
+    <script defer src="data.js?v=66.2"></script>
+    <script defer src="vendor/pako-inflate.js?v=66.2"></script>
+    <script defer src="zipdata.js?v=66.2"></script>
+    <script defer src="package_audio.js?v=66.2"></script>
+    <script defer src="packages.js?v=66.2"></script>
+    <script defer src="fictional.js?v=66.2"></script>
+    <script defer src="visual.js?v=66.2"></script>
+    <script defer src="standard.js?v=66.2"></script>
+    <script defer src="navigation.js?v=66.2"></script>
+    <script defer src="engine.js?v=66.2"></script>
+    <script defer src="world.js?v=66.2"></script>
+    <script defer src="negotiation.js?v=66.2"></script>
+    <script defer src="cups.js?v=66.2"></script>
+    <script defer src="gameflow.js?v=66.2"></script>
+    <script defer src="life.js?v=66.2"></script>
+    <script defer src="transfers.js?v=66.2"></script>
+    <script defer src="loans.js?v=66.2"></script>
+    <script defer src="stadium.js?v=66.2"></script>
+    <script defer src="stadium3d.js?v=66.2"></script>
+    <script defer src="finance.js?v=66.2"></script>
+    <script defer src="staff.js?v=66.2"></script>
+    <script defer src="sponsors.js?v=66.2"></script>
+    <script defer src="grades.js?v=66.2"></script>
+    <script defer src="interview.js?v=66.2"></script>
+    <script defer src="coach.js?v=66.2"></script>
+    <script defer src="motivation.js?v=66.2"></script>
+    <script defer src="skills.js?v=66.2"></script>
+    <script defer src="setpieces.js?v=66.2"></script>
+    <script defer src="training.js?v=66.2"></script>
+    <script defer src="trainer.js?v=66.2"></script>
+    <script defer src="intl_data.js?v=66.2"></script>
+    <script defer src="intl.js?v=66.2"></script>
+    <script defer src="natlive.js?v=66.2"></script>
+    <script defer src="calendar.js?v=66.2"></script>
+    <script defer src="matchreport.js?v=66.2"></script>
+    <script defer src="matchmetrics.js?v=66.2"></script>
+    <script defer src="tactical.js?v=66.2"></script>
+    <script defer src="league.js?v=66.2"></script>
+    <script defer src="liveticker_engine.js?v=66.2"></script>
+    <script defer src="liveticker_ui.js?v=66.2"></script>
+    <script defer src="texts.js?v=66.2"></script>
+    <script defer src="agenda.js?v=66.2"></script>
+    <script defer src="squad.js?v=66.2"></script>
+    <script defer src="international.js?v=66.2"></script>
+    <script defer src="statistics.js?v=66.2"></script>
+    <script defer src="chronicle.js?v=66.2"></script>
+    <script defer src="academy.js?v=66.2"></script>
+    <script defer src="matchplan.js?v=66.2"></script>
+    <script defer src="captain.js?v=66.2"></script>
+    <script defer src="tactics.js?v=66.2"></script>
+    <script defer src="menu.js?v=66.2"></script>
+    <script defer src="club.js?v=66.2"></script>
+<script defer src="layout.js?v=66.2"></script>
+<script defer src="pwa.js?v=66.2"></script>
 </body>
 </html>

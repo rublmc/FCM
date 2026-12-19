@@ -76,7 +76,7 @@ function matchReportDecisionHtml(match) {
     return match.et ? '<p class="match-decision">Nach Verlängerung</p>' : '';
 }
 
-function classicMatchStatisticsHtml(stats, metrics) {
+function classicMatchStatisticsHtml(stats, metrics, compact = false) {
     const possession = stats?.homePossession;
     const rows = [
         ['Ballbesitz', possession, Number.isFinite(possession) ? 100 - possession : null, ' %'],
@@ -88,13 +88,15 @@ function classicMatchStatisticsHtml(stats, metrics) {
         ['Gelbe Karten', stats?.homeYellows, stats?.awayYellows],
         ['Rote Karten', stats?.homeReds, stats?.awayReds]
     ];
+    if (compact) rows.splice(4);
     const has = (h, a) => Number.isFinite(h) || Number.isFinite(a);
-    if (has(stats?.homeBallWins, stats?.awayBallWins)) rows.push(['Ballgewinne', stats?.homeBallWins, stats?.awayBallWins]);
+    if (!compact && has(stats?.homeBallWins, stats?.awayBallWins)) rows.push(['Ballgewinne', stats?.homeBallWins, stats?.awayBallWins]);
     if (!rows.some(([,h,a]) => has(h, a))) return '';
     const value = (n, unit) => Number.isFinite(n) ? `${n}${unit}` : '<span aria-label="Nicht erfasst">–</span>';
     const missing = rows.some(([,h,a]) => !Number.isFinite(h) || !Number.isFinite(a));
     return `<table class="classic-match-stats"><caption>Spielstatistik</caption>
         <thead><tr><th scope="col">Heim</th><th scope="col">Wert</th><th scope="col">Gast</th></tr></thead>
-        <tbody>${rows.map(([label, home, away, unit = '']) => `<tr><td>${value(home, unit)}</td><th scope="row">${label}</th><td>${value(away, unit)}</td></tr>`).join('')}</tbody>
+        <tbody>${rows.map(([label, home, away, unit = '']) => `<tr><td>${value(home, unit)}</td><th scope="row">${label}${Number.isFinite(home)&&Number.isFinite(away)&&home+away>0 ?
+                `<span class="comparison-bar" aria-hidden="true"><i style="width:${100*home/(home+away)}%"></i></span>` : ''}</th><td>${value(away, unit)}</td></tr>`).join('')}</tbody>
         ${missing ? '<tfoot><tr><td colspan="3">– Nicht erfasst</td></tr></tfoot>' : ''}</table>`;
 }

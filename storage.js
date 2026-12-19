@@ -31,7 +31,7 @@ function idbRequest(req) {
 
 // Muss vor dem ersten Lesen aufgerufen werden (Startbildschirm & Spiel)
 function storeInit() {
-    return new Promise((resolve) => {
+    return new Promise((resolve,reject) => {
         let idb = null;
         try { idb = (typeof indexedDB !== 'undefined') ? indexedDB : null; } catch (e) { idb = null; }
         if (!idb) {
@@ -47,13 +47,20 @@ function storeInit() {
             migrateLegacySave().catch(() => {}).then(() => resolve('ls'));
             return;
         }
+        let blocked = false;
+        openReq.onblocked = () => {
+            blocked = true;
+            reject(Object.assign(Error('Lokaler Speicher blockiert. Schließe weitere Spielfenster und versuche es erneut.'),{name:'StorageBusy'}));
+        };
         openReq.onupgradeneeded = () => {
             const db = openReq.result;
             if (!db.objectStoreNames.contains(FCM_IDB_STORE)) db.createObjectStore(FCM_IDB_STORE);
         };
-        openReq.onerror = () => { FCMStore.mode = 'ls'; migrateLegacySave().catch(() => {}).then(() => resolve('ls')); };
+        openReq.onerror = () => reject(openReq.error);
         openReq.onsuccess = async () => {
+            if (blocked) return openReq.result.close();
             FCMStore.db = openReq.result;
+            FCMStore.db.onversionchange = () => openReq.result.close();
             FCMStore.mode = 'idb';
             try {
                 // Alle gespeicherten Einträge (Spielstände, Datenbank, Index) in EINER Transaktion laden – schneller Start auf dem iPhone
@@ -81,8 +88,7 @@ function storeInit() {
                     try { localStorage.removeItem(fallbackKey(key)); } catch (e) { /* ignorieren */ }
                 }
             } catch (e) {
-                console.error('IndexedDB-Fehler, nutze localStorage', e);
-                FCMStore.mode = 'ls';
+                return reject(e);
             }
             try { await migrateLegacySave(); } catch (e) { console.error('Migration fehlgeschlagen', e); }
             resolve(FCMStore.mode);

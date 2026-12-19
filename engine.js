@@ -2,7 +2,7 @@
 // FC MANAGER 27 - MODUL: CORE ENGINE & NAVIGATION
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
-    Promise.all([storeInit(), PackageStore.init()]).then(startGameAfterStorage);
+    FCMStart(startGameAfterStorage);
 });
 
 // Ausstehende Änderungen sichern, bevor Safari die Seite pausiert oder schließt
@@ -402,9 +402,6 @@ function setupNavigation() {
         const button = event.target.closest('.nav-btn,[data-standard-view]');
         if (button && !button.disabled) openNavigationItem(button.dataset.standardView || button.dataset.view);
     });
-    document.getElementById('office-tabs').addEventListener('change',event=>{
-        if (event.target.matches('.fresh-context-select')) openNavigationItem(event.target.value);
-    });
     const back = document.getElementById('btn-navigation-back');
     back.innerHTML = navigationIcon('back');
     back.addEventListener('click',goBack);
@@ -519,7 +516,8 @@ function renderHeader() {
 }
 
 function renderView(viewName) {
-    document.getElementById('app-container').dataset.view = viewName;
+    const app = document.getElementById('app-container');
+    if (app.dataset.view !== viewName) app.dataset.view = viewName;
     const viewport = document.getElementById('main-viewport');
     switch (viewName) {
         case 'inbox':

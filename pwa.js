@@ -90,10 +90,22 @@
         } catch (_) { if (manual) notice = 'Update-Prüfung fehlgeschlagen. Bitte später erneut versuchen.'; }
         finally { checking = false; render(); }
     }
+    // Automatic activation only on the idle start screen, never during a career.
+    function idleStart() {
+        return window.FCM_START_READY && typeof setupStep !== 'undefined' && setupStep === 0 && !setupNewGame &&
+            document.visibilityState === 'visible' && !document.querySelector('dialog[open],[aria-busy="true"]') &&
+            !FCMStore.pending.size && !backupExportPending;
+    }
+    function tryIdleUpdate() {
+        if (registration?.waiting && idleStart()) applyUpdate(true);
+    }
+    window.addEventListener('pageshow', () => { tryIdleUpdate(); checkUpdate(); });
+    window.addEventListener('fcm-ready', tryIdleUpdate, {once:true});
     function watchWorker(worker) {
         if (!worker) return;
         worker.addEventListener('statechange', () => {
             if (worker.state === 'installed' && registration?.waiting) notice = 'Eine neue Version ist bereit. Installiere sie nach dem Speichern.';
+            if (worker.state === 'installed') setTimeout(tryIdleUpdate,0);
             if (worker.state === 'redundant' && !navigator.serviceWorker.controller) offlineText = 'Offline-Vorbereitung fehlgeschlagen. Bitte erneut online öffnen.';
             render();
         });
@@ -104,6 +116,7 @@
             registration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
             registration.addEventListener('updatefound', () => watchWorker(registration.installing));
             watchWorker(registration.installing);
+            tryIdleUpdate();
             render();
             await readOfflineStatus();
             await checkUpdate();
@@ -122,7 +135,8 @@
         } catch (_) { notice = 'Offline-Daten nicht vollständig. Bitte online erneut prüfen oder ein Update installieren.'; }
         finally { busy = false; await readOfflineStatus(); render(); }
     }
-    async function applyUpdate() {
+    async function applyUpdate(automatic = false) {
+        automatic = automatic === true;
         if (busy || !registration?.waiting) return;
         if ((typeof setupNewGame !== 'undefined' && setupNewGame) ||
             (typeof packSync !== 'undefined' && packSync.running) ||
@@ -136,6 +150,9 @@
             }
             if (typeof storeFlush === 'function' && !(await storeFlush())) throw new Error('Spielstand konnte nicht bestätigt werden.');
             if (typeof hasPendingSave === 'function' && hasPendingSave()) throw new Error('Weitere Änderungen stehen noch aus.');
+            if (automatic && !idleStart()) { busy = false; return; }
+            const shell = document.getElementById('app-container');
+            if (shell) shell.inert = true;
             updateRequested = true;
             const result = await requestWorker(registration.waiting, 'FCM_ACTIVATE_UPDATE');
             if (!result?.accepted) throw new Error(result?.reason === 'other-clients'
@@ -143,12 +160,12 @@
                 : 'Das Update konnte nicht aktiviert werden.');
             notice = 'Update wird aktiviert …'; render();
             activationTimer = setTimeout(() => {
-                updateRequested = false; busy = false;
+                updateRequested = false; busy = false; document.getElementById('app-container')?.removeAttribute('inert');
                 notice = 'Neustart noch nicht bestätigt. Bitte schließe die App vollständig und öffne sie erneut.';
                 render();
             }, 15000);
         } catch (error) {
-            updateRequested = false; busy = false;
+            updateRequested = false; busy = false; document.getElementById('app-container')?.removeAttribute('inert');
             notice = error.message + ' Das Spiel wird nicht neu geladen.'; render();
         }
     }
@@ -230,7 +247,7 @@
     window.addEventListener('online', () => { readOfflineStatus(); checkUpdate(); });
     window.addEventListener('offline', () => { render(); readOfflineStatus(); });
     document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') { readOfflineStatus(); checkUpdate(); }
+        if (document.visibilityState === 'visible') { tryIdleUpdate(); readOfflineStatus(); checkUpdate(); }
     });
     // The title/admin view is re-rendered by the existing game; keep only the small status label current.
     const host = document.getElementById('setup-viewport') || document.getElementById('main-viewport');

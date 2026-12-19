@@ -35,7 +35,7 @@ function standardLabel(id) {
 function freshRow(item) {
     return `<button type="button" class="fresh-destination" data-standard-view="${item.id}">
         <span class="fresh-destination-icon">${navigationIcon(item.icon)}</span>
-        <span>${escHtml(item.label)}</span><span class="fresh-row-arrow" aria-hidden="true">→</span>
+        <span>${escHtml(item.label).replace("Mannschaftsführung","Mannschafts<wbr>führung").replace("Nationalmannschaften","National<wbr>mannschaften").replace("Spielvorbereitung","Spiel<wbr>vorbereitung")}</span><span class="fresh-row-arrow" aria-hidden="true">→</span>
     </button>`;
 }
 function renderStandardSection(viewport,id) {
@@ -45,7 +45,7 @@ function renderStandardSection(viewport,id) {
 }
 function renderFunctionSearch(viewport) {
     const destinations = FRESH_DESTINATIONS.concat(FRESH_DIRECT.map(([id,label,icon])=>({id,label,icon})));
-    viewport.innerHTML = `<h2 class="section-title">Funktionssuche</h2>
+    viewport.innerHTML = `
         <input id="standard-search-input" class="bmh-input" type="search" aria-label="Funktion suchen" placeholder="z. B. Training oder Finanzen">
         <div class="fresh-destination-grid" id="standard-search-results"></div>`;
     const input=viewport.querySelector('input');
@@ -106,7 +106,7 @@ function buildFreshMatchPreview() {
         ${event?.opp && rival ? `<div class="ng-fixture-main">
             <p>${escHtml(title || '')}</p>
             <div class="ng-fixture-teams">
-                ${teams.map(team=>`<div>${clubCrestHtml(team)}<strong>${escHtml(team.name)}</strong></div>`).join('<span>VS</span>')}
+                ${teams.map(team=>`<div>${clubCrestHtml(team)}<strong>${escHtml(team.name)}</strong></div>`).join('<span>–</span>')}
             </div>
             <time datetime="${escAttr(event.date)}">${escHtml(formatGameDate(event.date,true))}${/^([01]\d|2[0-3]):[0-5]\d$/.test(event.time || '') ? ' · '+escHtml(event.time)+' Uhr' : ''}</time>
         </div>` : `<p class="ng-fixture-empty">${GameState.meta.phase==='preseason'?'Saisonvorbereitung':GameState.meta.phase==='winter'?'Winterpause':'Keine Begegnung angesetzt'}</p>`}
@@ -124,7 +124,7 @@ function syncDashboardAdvance() {
 
 function renderFreshReports(viewport) {
     const saved=[...(GameState.matchReports || [])].reverse();
-    viewport.innerHTML=`<h2 class="section-title">Spielberichte</h2>
+    viewport.innerHTML=`
       <div class="fresh-reports">${saved.length ? saved.map((report,index)=>{
         const m=report.match;
         const label=m ? `${m.homeName} ${m.homeGoals} : ${m.awayGoals} ${m.awayName}` : (report.label || 'Spieltag');

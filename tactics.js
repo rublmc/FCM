@@ -531,7 +531,7 @@ function renderTacticsView(viewport) {
                  data-index="${idx}"
                  data-playerid="${player.id}">
                   <span class="chip-pos chip-pos-multi">${posListHtml(player, selSlotPos)}</span>
-                  <span class="chip-name">${natFlagHtml(player, 8)} ${getAbbrevName(player.name)}</span>
+                  <span class="chip-name" title="${escAttr(player.name)}">${escHtml(getShortName(player.name))}</span>
                   <span class="chip-form">${getFormArrow(player)}</span>
                   <span class="chip-rating">${chipRating(player)}</span>
             </div>
@@ -557,7 +557,7 @@ function renderTacticsView(viewport) {
                          data-playerid="${player.id}"
                          title="${escAttr(unavailable ? `${player.name}: ${getUnavailableLabel(player)}` : player.name)}">
                         <span class="chip-pos ${unavailable ? '' : 'chip-pos-multi'}" style="${unavailable ? 'background:#a82424; color:var(--ink); width:auto; padding:0 2px;' : ''}">${badgeTxt}</span>
-                          <span class="chip-name">${natFlagHtml(player, 8)} ${getAbbrevName(player.name)}</span>
+                          <span class="chip-name" title="${escAttr(player.name)}">${escHtml(getShortName(player.name))}</span>
                           <span class="chip-form">${getFormArrow(player)}</span>
                           <span class="chip-rating">${unavailable ? player.rating.toFixed(1) : chipRating(player)}</span>
                     </div>
@@ -583,10 +583,7 @@ function renderTacticsView(viewport) {
     const expandedTactics = ["tactics-standards", "tactics-captain"].filter(id => viewport.querySelector("#" + id)?.open);
     viewport.innerHTML = `
         ${sectionHeaderHtml('Aufstellung und Taktik','tactics','Durchschnittsstärke '+teamStrength)}
-        <nav class="ng-tactics-tabs" aria-label="Taktikbereiche">
-            ${[['lineup','Formation'],['approach','Taktikstil'],['standards','Standards']].map(([id,label])=>
-                `<button type="button" class="bmh-btn" data-tactic-jump="${id}">${label}</button>`).join('')}
-        </nav>
+        
         ${lineupWarningHtml}
         ${unavailableHtml}
         <div class="fcm-layout-grid" data-layout-region="tactics">
@@ -601,9 +598,18 @@ function renderTacticsView(viewport) {
             <span><span class="zone-badge xi">STARTELF</span> (${lineupSet.size}/11) ${GameState.tactics.formation === 'custom' ? '• ✏️ ' + describeCustomFormation() : ''}</span>
             <span data-ng-style="ng-1c4d84f36a">${UI.tacticsEditMode ? 'Positionen verschieben' : 'Tippen oder Ziehen zum Wechseln'}</span>
         </div>
-        <div class="ng-formation-control">
+        <div class="ng-formation-control"><div>
             <label for="tactic-formation">Formation</label>
-            <select id="tactic-formation" class="bmh-select">${formationOptions}</select>
+            <select id="tactic-formation" class="bmh-select">${formationOptions}</select></div>                <div>
+                    <label for="tactic-mentality" data-ng-style="ng-a1f6138df8">Mentalität</label>
+                    <select id="tactic-mentality" class="bmh-select" data-ng-style="ng-30e987331a">
+                        <option value="ultra_def" ${GameState.tactics.mentality === 'ultra_def' ? 'selected' : ''}>Abwehrriegel</option>
+                        <option value="defensive" ${GameState.tactics.mentality === 'defensive' ? 'selected' : ''}>Defensiv</option>
+                        <option value="normal" ${GameState.tactics.mentality === 'normal' ? 'selected' : ''}>Normal</option>
+                        <option value="offensive" ${GameState.tactics.mentality === 'offensive' ? 'selected' : ''}>Offensiv</option>
+                        <option value="all_out" ${GameState.tactics.mentality === 'all_out' ? 'selected' : ''}>Brechstange</option>
+                    </select>
+                </div>
         </div>
 
         ${UI.tacticsExpert ? `<p class="tactical-pitch-legend">Gestrichelt: Defensivlinie · Schattiert: Pressingzone · Seitenlinien: Angriffsbreite</p>
@@ -636,28 +642,22 @@ function renderTacticsView(viewport) {
             ${standsHtml}
         </div>
 
-        </section>
+        <nav class="ng-tactics-tabs" aria-label="Taktikbereiche">
+            ${[['lineup','Formation'],['approach','Taktikstil'],['standards','Standards']].map(([id,label])=>
+                `<button type="button" class="bmh-btn" data-tactic-jump="${id}">${label}</button>`).join('')}
+        </nav></section>
         <section class="fcm-layout-section" data-layout-section="formation" data-layout-label="Formation" data-layout-half>        <div class="bmh-box" data-ng-style="ng-44cd1236df">
             <div data-ng-style="ng-a45d1c8e89">
-                <button id="btn-auto-lineup" class="bmh-btn primary small-btn">⚡ BESTE 11</button>
+                <button id="btn-auto-lineup" class="bmh-btn primary small-btn">Beste Elf</button>
             </div>
             <div data-ng-style="ng-8eb4757385">
-                <button id="btn-edit-formation" type="button" class="bmh-btn ${UI.tacticsEditMode ? 'gold-btn' : ''} small-btn" data-ng-style="ng-7623f05545">${UI.tacticsEditMode ? '✅ FORMATION FERTIG' : '✏️ EIGENE FORMATION'}</button>
+                <button id="btn-edit-formation" type="button" class="bmh-btn ${UI.tacticsEditMode ? 'gold-btn' : ''} small-btn" data-ng-style="ng-7623f05545">${UI.tacticsEditMode ? '✅ FORMATION FERTIG' : 'Eigene Formation'}</button>
                 ${GameState.tactics.formation === 'custom' ? `<button id="btn-reset-formation" type="button" class="bmh-btn small-btn" data-ng-style="ng-7623f05545">↩ ZURÜCK ZU ${GameState.tactics.lastStandardFormation || '4-4-2'}</button>` : ''}
             </div>
 
 </div></section><section class="fcm-layout-section" data-layout-section="approach" data-layout-label="Ausrichtung und Einsatz" data-layout-half><div class="bmh-box" data-ng-style="ng-44cd1236df">
             <div data-ng-style="ng-6d6c26940a">
-                <div>
-                    <label data-ng-style="ng-a1f6138df8">AUSRICHTUNG</label>
-                    <select id="tactic-mentality" class="bmh-select" data-ng-style="ng-30e987331a">
-                        <option value="ultra_def" ${GameState.tactics.mentality === 'ultra_def' ? 'selected' : ''}>Abwehrriegel</option>
-                        <option value="defensive" ${GameState.tactics.mentality === 'defensive' ? 'selected' : ''}>Defensiv</option>
-                        <option value="normal" ${GameState.tactics.mentality === 'normal' ? 'selected' : ''}>Normal</option>
-                        <option value="offensive" ${GameState.tactics.mentality === 'offensive' ? 'selected' : ''}>Offensiv</option>
-                        <option value="all_out" ${GameState.tactics.mentality === 'all_out' ? 'selected' : ''}>Brechstange</option>
-                    </select>
-                </div>
+
                 <div>
                     <label data-ng-style="ng-a1f6138df8">EINSATZ</label>
                     <select id="tactic-aggression" class="bmh-select" data-ng-style="ng-30e987331a">

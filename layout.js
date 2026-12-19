@@ -120,7 +120,7 @@ const ManagerLayout = (() => {
         const launch = control('Layout bearbeiten','edit');
         launch.disabled = navigationLocked() || (view==='tactics' && UI.tacticsEditMode);
         toolbar.append(launch);
-        root.before(toolbar);
+        root.after(toolbar);
         launch.addEventListener('click',()=>begin(root,toolbar,launch));
         for (const id of order(defaultOrder,fields(view).order)) {
             const node = byId.get(id);
@@ -167,6 +167,7 @@ const ManagerLayout = (() => {
         const menu = view==='menu';
         const originalTiles = menu ? [...root.querySelectorAll('[data-layout-tile]')] : [];
         const originalLists = [...root.querySelectorAll('.menu-grid')].map(list=>[list,tileNodes(list)]);
+        root.before(toolbar);
         const rootTop = root.getBoundingClientRect().top;
         const locked = lockOutside(root,toolbar);
         edit = {root,toolbar,launch,view,viewport,sections,menu,originalLists,locked,groups:[],reset:false,drag:null};
@@ -393,6 +394,7 @@ const ManagerLayout = (() => {
         root.classList.remove('fcm-layout-editing');
         toolbar.classList.remove('fcm-layout-editing-toolbar');
         toolbar.replaceChildren(launch);
+        root.after(toolbar);
         edit = null;
         viewport.scrollTop = top;
         if (root.isConnected) launch.focus({preventScroll:true});

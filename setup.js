@@ -29,7 +29,7 @@ const COUNTRY_NAMES = {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-    Promise.all([storeInit(), PackageStore.init()]).then(startSetupAfterStorage);
+    FCMStart(startSetupAfterStorage);
 });
 
 function startSetupAfterStorage() {
@@ -100,10 +100,10 @@ function renderSetup() {
         viewport.innerHTML = `
             <div class="ng-career-home">
                 <section class="ng-career-hero">
-                    <img width="960" height="540" src="stadium-neutral.svg" alt="">
+                    <img width="960" height="540" src="arena.webp" alt="">
                     <div class="ng-career-info">
-                    <p class="fresh-eyebrow">Next Generation</p><h2>FC MANAGER 27</h2>
-                    <p>${hasSavegame ? escHtml(activeMeta.manager+' · '+activeMeta.club) : 'Übernimm einen Verein und plane deine erste Saison.'}</p>
+                    <h2><span class="ng-wordmark">FC MANAGER <em>27</em></span></h2>
+                    <p>${hasSavegame ? escHtml(activeMeta.manager+' · '+activeMeta.club) : 'Übernimm einen Verein und plane deine Saison.'}</p>
                     ${hasSavegame ? `<button id="btn-continue-game" class="bmh-btn primary">Spielstand fortsetzen</button>` :
                         `<button id="btn-new-game" class="bmh-btn primary" >Neues Spiel</button>`}
                     ${hasSavegame ? `<p>${escHtml(describeSlotProgress(activeMeta))}</p>` : ''}
@@ -350,6 +350,12 @@ function renderSetup() {
     }
 }
 
+function describeSlotProgress(s) {
+    if (!s) return '';
+    const ph = s.phase === 'preseason' ? `Vorbereitung W${s.preseasonWeek ?? "–"}` : (s.phase === 'winter' ? 'Winterpause' : `Spieltag ${s.matchday ?? "–"}`);
+    return `Saison ${s.season || "–"} • ${ph}`;
+}
+
 function renderSlotsPage(viewport) {
     const slots = [...getSlotIndex()].sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
     const activeId = getActiveSlotId();
@@ -368,7 +374,7 @@ function renderSlotsPage(viewport) {
                 </div>
                 <div class="slot-info">
                     👤 ${escHtml(s.manager)} • ${escHtml(s.league || '')}<br>
-                    📅 ${describeSlotProgress(s)}${s.budget ? ` • 💶 ${formatMoneyShort(s.budget)}` : ''}<br>
+                    📅 ${escHtml(describeSlotProgress(s))}${s.budget ? ` • 💶 ${formatMoneyShort(s.budget)}` : ''}<br>
                     💾 Gespeichert: ${s.savedAt ? new Date(s.savedAt).toLocaleString('de-DE') : '–'} • ${sizeKB(s.id)} KB
                 </div>
                 <div class="slot-actions">

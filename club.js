@@ -100,7 +100,7 @@ function buildInboxHtml() {
     const sorted = pinned.concat(all.filter(m => !pinned.includes(m)));
     const inbox = flt === 'all' ? sorted : sorted.filter(m => inboxGroupOf(m) === flt);
     const cnt = (g) => all.filter(m => !m.read && inboxGroupOf(m) === g).length;
-    const tabs = `<div class="inbox-filter">${[['all', '📬', 'ALLE', unread]].concat(Object.keys(INBOX_GROUPS).map(g => [g, INBOX_GROUPS[g].icon, INBOX_GROUPS[g].label, cnt(g)])).map(([k, ic, lb, n]) => `<button type="button" class="sort-btn ${flt === k ? 'active' : ''}" data-ifilter="${k}">${ic} ${lb}${n ? ` <b>${n}</b>` : ''}</button>`).join('')}</div>`;
+    const tabs = `<div class="inbox-filter">${[['all', '📬', 'ALLE', unread]].concat(Object.keys(INBOX_GROUPS).map(g => [g, INBOX_GROUPS[g].icon, INBOX_GROUPS[g].label, cnt(g)])).map(([k, ic, lb, n]) => `<button type="button" class="sort-btn ${flt === k ? 'active' : ''}" data-ifilter="${k}">${lb}${n ? ` <b>${n}</b>` : ''}</button>`).join('')}</div>`;
     const list = UI.inboxShowAll ? inbox : inbox.slice(0, 10);
     return `
         <div class="bmh-box inbox-panel" data-ng-style="ng-44cd1236df">
@@ -253,15 +253,29 @@ function buildOfficeOverviewHtml() {
     const schedule = GameState.schedule[club.leagueId]?.matchdays || [];
     const played = standings[rank-1]?.played ?? 0;
     const league = GameState.leagues[club.leagueId]?.name || '';
+    const first = Math.max(0,Math.min(rank-3,standings.length-5));
+    const headlines = (GameState.inbox || []).slice(0,4);
     return `
         <div class="office-overview ng-dashboard">
             <section class="ng-club-card" aria-label="Dein Verein">
-                <div class="ng-club-identity">${clubCrestHtml(club)}
-                    <div><h1>${escHtml(club.name)}</h1><p>${escHtml(league)} · ${escHtml(GameState.meta.managerName || '')}</p></div>
+                ${stadiumVisualHtml(club,{compact:true, caption:getStadiumDisplayName(club)})}
+                <div class="ng-club-identity">
+                    <div><h2>${escHtml(club.name)}</h2><p>${escHtml(league)} · ${escHtml(GameState.meta.managerName || '')}</p></div>
                     <time datetime="${escAttr(date)}">${formatGameDate(date)}</time>
                 </div>
-                ${stadiumVisualHtml(club,{compact:true, caption:getStadiumDisplayName(club)})}
             </section>
+            ${buildFreshMatchPreview()}
+            <div class="classic-pair">
+                <section class="classic-panel"><h3><button data-standard-view="league">Tabellenstand ${navigationIcon('league')}</button></h3>
+                    <table class="classic-league"><thead><tr><th>Pl.</th><th>Verein</th><th>Sp.</th><th>Tore</th><th>Pkt.</th></tr></thead>
+                    <tbody>${standings.slice(first,first+5).map((row,i)=>`<tr class="${row.clubId===club.id?'user-row':''}">
+                        <td>${first+i+1}</td><td><span>${clubCrestHtml(GameState.clubs[row.clubId])}${escHtml(row.name)}</span></td>
+                        <td>${row.played}</td><td>${row.gf}:${row.ga}</td><td><b>${row.points}</b></td></tr>`).join('')}</tbody></table>
+                </section>
+                <section class="classic-panel news"><h3><button data-standard-view="inbox">Vereinsnews ${navigationIcon('inbox')}</button></h3>
+                    ${headlines.map(msg=>`<button type="button" data-standard-view="inbox" class="news-line${msg.read?'':' unread'}">${escHtml(String(msg.title || 'Nachricht').replace(/<[^>]*>/g,''))}</button>`).join('') || '<p>Keine neuen Nachrichten.</p>'}
+                </section>
+            </div>
             <div class="ng-dashboard-strip">
                 ${kpi('league','Saison',schedule.length ? `${played}/${schedule.length}` : '–')}
                 ${kpi('finance',transfer?'Transferbudget':'Kontostand',formatMoneyShort(transfer?transfer.left:club.budget))}
@@ -270,7 +284,6 @@ function buildOfficeOverviewHtml() {
                     <span class="ng-form-dots">${form.map(f=>`<i class="${f.res}" title="${f.txt}">${f.res}</i>`).join('') || '–'}</span>
                 </button>
             </div>
-            ${buildFreshMatchPreview()}
             <div class="fcm-layout-grid" data-layout-region="office">
             <section class="fcm-layout-section" data-layout-section="tasks" data-layout-label="Offene Aufgaben">${buildActionBoxHtml(6)}</section>
             <section class="fcm-layout-section" data-layout-section="overview" data-layout-label="Mannschaft und Tabelle">
@@ -416,7 +429,7 @@ function renderOfficeView(viewport) {
     });
 }
 
-window.FCM_APP_LOADED = true;
+
 
 // ==========================================
 // v1.29: FINANZEN als eigene Ansicht (vorher im Büro versteckt)

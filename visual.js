@@ -62,8 +62,7 @@ function lineupJerseyHtml(club, number, options) {
 }
 
 function sectionHeaderHtml(title, icon, detail = '') {
-    return `<header class="ng-page-heading"><div><h2>${escHtml(title)}</h2>
-        ${detail ? `<p>${escHtml(detail)}</p>` : ''}</div>${navigationIcon(icon)}</header>`;
+    return detail ? `<div class="classic-context">${navigationIcon(icon)}<span>${escHtml(detail)}</span></div>` : '';
 }
 
 function sectionPickerHtml(label, control, entries, active) {

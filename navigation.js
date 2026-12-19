@@ -2,7 +2,7 @@ const NAV_ITEMS = {
     menu: ['Menü','M3 11 12 3l9 8v10h-6v-7H9v7H3z'],
     office: ['Büro','M3 21V5h18v16z M8 8v2m4-2v2m4-2v2M8 13v2m8-2v2m-5 6v-5h2v5'],
     squad: ['Kader','M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-2a4 4 0 0 0-3-4'],
-    tactics: ['Taktik','M8 5H5v16h14V5h-3M8 3h8v4H8zM8 11h1m3 0h4m-8 4h1m3 0h4'],
+    tactics: ['Taktik','M2 4h20v16H2zM12 4v16M2 8h4v8H2m20 0h-4V8h4M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0'],
     matchprep: ['Spielvorbereitung','M8 5H5v16h14V5h-3M8 3h8v4H8zM8 13l3 3 5-6'],
     deals: ['Meine Deals','M2 9l5-3 5 2 5-2 5 3-5 9-4-2-2 2-6-4z M12 8l-3 4 3 1 3-2 4 4'],
     staff: ['Trainerstab','M4 4h16v12H4z M8 20h8m-4-4v4M8 12l3-4 3 3 2-2'],
@@ -95,7 +95,9 @@ function rememberNavigationPoint() {
     }
     navigationStack.push({view,state,top:document.getElementById('main-viewport').scrollTop});
     if (navigationStack.length > 45) navigationStack.shift();
-    updateNavigationControls();
+    // The following render synchronizes navigation. In-place player panels only need Back.
+    const back = document.getElementById('btn-navigation-back');
+    if (back) back.disabled = false;
 }
 
 function goBack() {
@@ -149,14 +151,45 @@ function openOfficeTab(id) {
     switchToView(id);
 }
 
+const CLASSIC_LINKS = [
+    ['today','Zentrale','menu'],['squad','Kader','squad'],['tactics','Aufstellung','tactics'],
+    ['training','Training','training'],['market','Transfers','market'],['fixtures','Spieltage','calendar'],
+    ['matches','Wettbewerbe','cups'],['clubhub','Verein','stadium'],['finance','Finanzen','finance'],
+    ['settings','Einstellungen','settings']
+];
 function renderNavigationShortcuts() {
-    const buttons = Object.entries(FRESH_SECTIONS).map(([group,section])=>{
-        const target = group==='central' ? 'today' : group;
-        return `<button type="button" class="nav-btn" data-view="${target}" data-fresh-section="${group}">
-            <span class="nav-icon">${navigationIcon(section.icon)}</span><span>${section.label}</span></button>`;
-    }).join('');
-    document.querySelectorAll('.bmh-nav,.standard-sidebar-nav').forEach(nav=>{nav.innerHTML=buttons;});
+    const buttons = list => list.map(([target,label,icon])=>`<button type="button" class="nav-btn" data-view="${target}">
+        <span class="nav-icon">${navigationIcon(icon)}</span><span>${label}</span></button>`).join('');
+    document.querySelector('.bmh-nav').innerHTML = buttons(CLASSIC_LINKS.slice(0,6));
+    document.querySelector('.standard-sidebar-nav').innerHTML = buttons(CLASSIC_LINKS);
+    const drawer = document.getElementById('classic-drawer');
+    document.getElementById('office-tabs').innerHTML =
+        `<div class="drawer-tools">${FRESH_DIRECT.map(([id,label,icon])=>freshRow({id,label,icon})).join('')}</div>` +
+        Object.entries(FRESH_SECTIONS).map(([group,section])=>`<section><h3>${section.label}</h3>
+            <div class="drawer-group">${FRESH_DESTINATIONS.filter(item=>item.group===group).map(freshRow).join('')}</div></section>`).join('');
+    document.getElementById('classic-menu').onclick = () => {
+        if (!navigationLocked() && !drawer.open) drawer.showModal();
+    };
+    document.getElementById('drawer-close').onclick = () => drawer.close();
+    drawer.onclick = event => {
+        if (event.target===drawer || event.target.closest('[data-standard-view]')) drawer.close();
+    };
     updateNavigationControls();
+}
+
+function updateClassicTitle(view,destination) {
+    const club = GameState.clubs[GameState.activeClubId];
+    const title = document.getElementById('classic-title');
+    const custom = {office:'Zentrale',admin:'Einstellungen',inbox:'Postfach',search:'Suche',interview:'Interview',
+        liveticker:'Live-Spiel',natlive:'Nationalteam',weekplan:'Wochenplan',tactics:'Aufstellung'};
+    const label = custom[view] || (UI.squadSubTab==='scout' && view==='squad' ? 'Scouting' :
+        destination==='market' ? 'Transfermarkt' : FRESH_SECTIONS[view]?.label || standardLabel(destination) || 'FC MANAGER 27');
+    if (title.textContent!==label) title.textContent=label;
+    const crest = document.getElementById('classic-club');
+    if (club && crest.dataset.src!==clubCrestSource(club)) {
+        crest.dataset.src=clubCrestSource(club);
+        crest.innerHTML=clubCrestHtml(club);
+    }
 }
 
 function updateNavigationControls() {
@@ -166,34 +199,22 @@ function updateNavigationControls() {
     const back = document.getElementById('btn-navigation-back');
     if (back) back.disabled = locked || !navigationStack.length;
     const active = standardActiveSection(view);
-    const bar = document.getElementById('office-tabs');
-    const headerLabel = document.querySelector('.ng-mobile-view-label');
-    if (headerLabel) {
-        headerLabel.textContent = view === 'tactics' ? 'Taktik' : view === 'admin' ? 'Einstellungen'
-            : (active ? FRESH_SECTIONS[active].label : 'FC MANAGER 27');
-    }
     const destination = freshViewDestination(view);
-    bar.hidden = locked || !active || Boolean(FRESH_SECTIONS[view]);
-    if (!bar.hidden) {
-        bar.setAttribute('aria-label',FRESH_SECTIONS[active].label);
-        const entries=FRESH_SECTIONS[active].entries;
-        const options=entries.map(([id,label])=>`<option value="${id}"${id===destination?' selected':''}>${escHtml(label)}</option>`).join('');
-        bar.classList.toggle('ng-short-tabs',entries.length<=5);
-        bar.innerHTML = `<select class="bmh-select fresh-context-select" aria-label="Unterbereich wählen">${options}</select>
-            <div class="fresh-context-buttons">${entries.map(([id,label])=>
-                `<button type="button" class="office-tab ${id===destination?'active':''}" data-standard-view="${id}"${id===destination?' aria-current="page"':''}>${escHtml(label)}</button>`).join('')}</div>`;
-    }
+    updateClassicTitle(view,destination);
+    const selectedView = view==='admin' ? 'settings' : active==='planning' ? 'market' :
+        CLASSIC_LINKS.some(([id])=>id===destination) ? destination : active;
+    document.getElementById('classic-menu').disabled=locked;
     document.querySelectorAll('.nav-btn').forEach(button => {
-        const selected = button.dataset.freshSection === active;
+        const selected = button.dataset.view === selectedView;
         button.classList.toggle('active',selected);
-        if (selected) button.setAttribute('aria-current','page');
-        else button.removeAttribute('aria-current');
-        button.disabled = locked;
-        button.setAttribute('aria-disabled',String(locked));
+        if (selected && !button.hasAttribute('aria-current')) button.setAttribute('aria-current','page');
+        else if (!selected) button.removeAttribute('aria-current');
+        if (button.disabled !== locked) button.disabled = locked;
+        if (button.getAttribute('aria-disabled') !== String(locked)) button.setAttribute('aria-disabled',String(locked));
     });
     const inboxButton = document.querySelector('.standard-tools [data-standard-view="inbox"]');
     inboxButton.setAttribute('aria-label',unread ? `Postfach · ${unread} ungelesen` : 'Postfach');
-    inboxButton.dataset.unread = unread || '';
+    if (inboxButton.dataset.unread !== String(unread || '')) inboxButton.dataset.unread = unread || '';
     document.querySelectorAll('.standard-tools button,.standard-shortcuts button').forEach(button=>{button.disabled=locked;});
     for (const id of ['btn-header-settings','header-budget-box']) {
         const control = document.getElementById(id);
@@ -237,7 +258,7 @@ function persistSubmenus() {
 function buildAppearanceSettings() {
     return `<section class="bmh-box appearance-settings">
         <h3>Persönliche Schnellzugriffe</h3>
-        <p>Wähle die drei Schnellzugriffe auf der Startseite „Heute“.</p>
+        <p>Wähle die drei Schnellzugriffe auf der Zentrale.</p>
         <div class="shortcut-settings">${getNavShortcuts().map((id,i)=>
             `<div><label>Platz ${i+1}<select class="bmh-select" data-shortcut-position="${i}">
                 ${NAV_CUSTOM.map(option=>`<option value="${option}"${option===id?' selected':''}>${NAV_ITEMS[option][0]}</option>`).join('')}

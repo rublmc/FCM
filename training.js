@@ -457,17 +457,14 @@ function unitSelectHtml(id, sel) {
 function unitChip(k) {
     const u = TRAINING_UNITS[k];
     if (!u) return '–';
-    return `<span class="unit-chip u-${k}">${u.icon} ${u.short}</span>`;
+    return `<span class="unit-chip u-${k}">${escHtml(({frische:'Frische',standards:'Standards',spielverh:'Spielverhalten',torwart:'Torwart',spielform:'Spiel'})[k] || u.label)}</span>`;
 }
 
 function teamBarHtml(label, icon, v, effect) {
-    const col = v >= 70 ? '#246b35' : (v >= 50 ? 'var(--ib-gold)' : '#a82424');
-    return `
-        <div class="train-bar">
-            <div class="train-bar-head"><strong>${icon} ${label}</strong><span>${Math.round(v)}%</span></div>
-            <div class="progress-bar-wrap" data-ng-style="ng-9d16820f46"><div class="progress-bar-fill" style="width:${Math.round(v)}%; background:${col};"></div></div>
-            <span class="train-bar-eff">${effect}</span>
-        </div>`;
+    const percentage = Math.round(v);
+    return `<div class="classic-unit">
+        <strong>${label}</strong><progress max="100" value="${percentage}"></progress>
+        <b>${percentage} %</b><small>${effect}</small></div>`;
 }
 
 function buildTrainingPlanHtml() {
@@ -486,15 +483,24 @@ function buildTrainingPlanHtml() {
             ${unitSelectHtml(`tp-${wd}-pm`, (t.plan[wd] || {}).pm)}
         </div>`).join('');
     return `<div class="fcm-layout-grid" data-layout-region="training">
+        <section class="fcm-layout-section" data-layout-section="upcoming" data-layout-label="Trainingstage" data-layout-fold data-layout-half><div class="bmh-box" data-ng-style="ng-44cd1236df">
+            <h3 data-ng-style="ng-6cd8392614">Nächste Einheiten${ev ? ` • bis ${ev.short} ${formatGameDate(ev.date)}` : ''}</h3>
+            ${upcoming.length === 0 ? '<p data-ng-style="ng-5fcc5996cb">Bis zum nächsten Spiel ist kein Trainingstag mehr.</p>' : `
+            <table class="bmh-table train-table">
+                <thead><tr><th data-ng-style="ng-101dd69564">TAG</th><th data-ng-style="ng-13fa92efa3">Vormittag</th><th data-ng-style="ng-13fa92efa3">Nachmittag</th></tr></thead>
+                <tbody>${upcoming.map(d => `<tr><td>${formatGameDate(d.iso)}${d.daysTo === 1 ? ' <span class="train-tag">Vortag</span>' : ''}</td><td>${unitChip(d.am)}</td><td>${unitChip(d.pm)}</td></tr>`).join('')}</tbody>
+            </table>`}
+            ${t.mode === 'co' ? '<p data-ng-style="ng-6155d6657c">Der Co-Trainer setzt nach dem Spiel auf Regeneration, am Vortag auf Taktik/Standards und dazwischen auf die größten Schwächen.</p>' : ''}
+        </div></section>
         <section class="fcm-layout-section" data-layout-section="mode" data-layout-label="Trainingssteuerung" data-layout-half><div class="bmh-box" data-ng-style="ng-44cd1236df">
             <h3 data-ng-style="ng-afd68b10ca">Trainingssteuerung</h3>
             <div class="train-mode-grid">
                 <button type="button" class="train-mode-btn ${t.mode === 'co' ? 'on' : ''}" data-tmode="co">
-                    <strong>🧑‍🏫 CO-TRAINER</strong>
+                    <strong>Co-Trainer</strong>
                     <span>${co ? `${co.name} ${'★'.repeat(co.quality)} plant jeden Tag passend zum Spielplan` : 'Kein Co-Trainer – ein Assistent plant (85 % Wirkung)'}</span>
                 </button>
                 <button type="button" class="train-mode-btn ${t.mode === 'manual' ? 'on' : ''}" data-tmode="manual">
-                    <strong>✍️ SELBST PLANEN</strong>
+                    <strong>Selbst planen</strong>
                     <span>Wochenplan mit Vormittag & Nachmittag</span>
                 </button>
             </div>
@@ -508,19 +514,10 @@ function buildTrainingPlanHtml() {
             ${teamBarHtml('Frische', '🔋', fresh, fresh >= 85 ? 'ausgeruht' : (fresh >= 70 ? 'leicht müde – Stärkeabzug bei einzelnen Spielern' : 'müde – mehr Regeneration einplanen!'))}
             <p data-ng-style="ng-a4f5006bd4">Ohne Training fallen Taktik, Pressing und Standards langsam auf ${TRAIN_TEAM_FLOOR} % zurück. Oberhalb von 70 % steigen sie immer langsamer. Die anderen Vereine gelten als durchschnittlich trainiert.</p>
         </div></section>
-        <section class="fcm-layout-section" data-layout-section="upcoming" data-layout-label="Trainingstage" data-layout-fold data-layout-half><div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <h3 data-ng-style="ng-6cd8392614">Nächste Einheiten${ev ? ` • bis ${ev.short} ${formatGameDate(ev.date)}` : ''}</h3>
-            ${upcoming.length === 0 ? '<p data-ng-style="ng-5fcc5996cb">Bis zum nächsten Spiel ist kein Trainingstag mehr.</p>' : `
-            <table class="bmh-table train-table">
-                <thead><tr><th data-ng-style="ng-101dd69564">TAG</th><th data-ng-style="ng-13fa92efa3">VORMITTAG</th><th data-ng-style="ng-13fa92efa3">NACHMITTAG</th></tr></thead>
-                <tbody>${upcoming.map(d => `<tr><td>${formatGameDate(d.iso)}${d.daysTo === 1 ? ' <span class="train-tag">Vortag</span>' : ''}</td><td>${unitChip(d.am)}</td><td>${unitChip(d.pm)}</td></tr>`).join('')}</tbody>
-            </table>`}
-            ${t.mode === 'co' ? '<p data-ng-style="ng-6155d6657c">Der Co-Trainer setzt nach dem Spiel auf Regeneration, am Vortag auf Taktik/Standards und dazwischen auf die größten Schwächen.</p>' : ''}
-        </div></section>
         ${t.mode === 'manual' ? `
         <section class="fcm-layout-section" data-layout-section="week" data-layout-label="Wochenplan"><div class="bmh-box" data-ng-style="ng-44cd1236df">
             <h3 data-ng-style="ng-6cd8392614">Wochenplan</h3>
-            <div class="train-week-row train-week-head"><span class="train-wd"></span><span>VORMITTAG</span><span>NACHMITTAG</span></div>
+            <div class="train-week-row train-week-head"><span class="train-wd"></span><span>Vormittag</span><span>Nachmittag</span></div>
             ${weekRows}
             <div data-ng-style="ng-df3c5c9e84">
                 <button id="btn-train-default" type="button" class="bmh-btn small-btn" data-ng-style="ng-7623f05545">↩ STANDARDPLAN</button>
@@ -581,7 +578,7 @@ function buildTrainingPlayersHtml() {
 function buildTrainingUnitsHtml() {
     return `
         <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <h3 data-ng-style="ng-afd68b10ca">📖 TRAININGSEINHEITEN</h3>
+            <h3 data-ng-style="ng-afd68b10ca">📖 Trainingseinheiten</h3>
             ${TRAINING_UNIT_ORDER.map(k => {
                 const u = TRAINING_UNITS[k];
                 const attrs = Object.keys(u.attr || {}).map(a => `${TRAIN_ATTRS[a].label}${u.attr[a] < 1 ? ' (etwas)' : ''}`);
