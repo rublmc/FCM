@@ -2,17 +2,18 @@
 // FC MANAGER 27 - MODUL: CORE ENGINE & NAVIGATION
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
-    storeInit().then(() => startGameAfterStorage());
+    Promise.all([storeInit(), PackageStore.init()]).then(startGameAfterStorage);
 });
 
 // Ausstehende Änderungen sichern, bevor Safari die Seite pausiert oder schließt
 function flushPendingSaveOnHide() {
+    if (document.visibilityState === 'hidden') PackageAudio.stopAll();
     if (hasPendingSave() && (!saveInFlight || saveInFlight.revision !== saveRevision)) saveGameNow();
 }
 document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushPendingSaveOnHide();
 });
-window.addEventListener('pagehide', flushPendingSaveOnHide);
+window.addEventListener('pagehide', () => { PackageAudio.stopAll(); flushPendingSaveOnHide(); });
 
 function startGameAfterStorage() {
     applyWakeLock();
@@ -243,6 +244,7 @@ function saveAndNavigate(url) {
 }
 
 function loadGame() {
+    PackageAudio.stopAll();
     const id = getActiveSlotId();
     const saved = id ? storeGet(slotKey(id)) : null;
     if (!saved) {
@@ -254,6 +256,7 @@ function loadGame() {
         GameState = { ...GameState, ...parsed };
         GameState.meta = { ...GameState.meta, ...(parsed.meta || {}) };
         GameState.meta.coreVersion = GAME_VERSION;
+        GameState.meta.databaseId ||= 'legacy-2026-27';
         if (GameState.meta.managerName) GameState.meta.managerName = String(GameState.meta.managerName).replace(/[<>"'`&]/g, '');
         if (!GameState.meta.phase) {
             GameState.meta.phase = (GameState.meta.matchday && GameState.meta.matchday > 1) ? 'season' : 'preseason';
@@ -307,6 +310,7 @@ function resetGame() {
 function switchToView(viewName, {subTab,restore,tabState} = {}) {
     if (GameState.natCtx && !['tactics','liveticker'].includes(viewName)) viewName = liveMatchState ? 'liveticker' : 'tactics';
     if (!restore && (UI.currentView !== viewName || (subTab && UI.squadSubTab !== subTab) || (tabState && Object.keys(tabState).some(key => UI[key] !== tabState[key])))) rememberNavigationPoint();
+    if (UI.currentView === 'liveticker' && viewName !== 'liveticker') PackageAudio.stopAll();
     UI.currentView = viewName;
     if (OFFICE_VIEWS.includes(viewName)) UI.officeLastView=viewName;
     UI.selectedSwapSource = null;

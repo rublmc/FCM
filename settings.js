@@ -24,6 +24,8 @@ function validateCrestPack(pack) {
 }
 function clubCrestSource(club) {
     if (!club) return 'logo.png';
+    const imported=PackageStore.image('clubs',club.id);
+    if (imported) return imported;
     const custom = readCrests();
     if (Object.prototype.hasOwnProperty.call(custom, club.id)) {
         const src = custom[club.id];
@@ -91,6 +93,7 @@ function setSetting(key, value) {
     storeSet(SETTINGS_KEY, JSON.stringify(s));
     if (key === 'wakeLock') applyWakeLock();
     if (key === 'sound') SoundFX.onSettingChanged(value);
+    if (key === 'packageAudio') { PackageAudio.stopAll(true); SoundFX.stopAmbience(); SoundFX.syncAmbience(); }
 }
 
 // ==========================================
@@ -178,23 +181,11 @@ function buildSettingsHtml() {
             </div>
             ${toggle('set-sound', s.sound)}
         </div>
-        ${s.sound && navigator.standalone ? `<p class="sound-warn">⚠️ Du hast das Spiel über den <strong>Home-Bildschirm</strong> gestartet. iOS kann die Wiedergabe bis zur ersten Berührung blockieren. Tippe auf einen Sound-Test. Falls weiterhin kein Ton hörbar ist, prüfe die Medienlautstärke und teste Safari.</p>` : ''}
-        ${s.sound ? `
-            <div class="sound-preview">
-                <strong style="font-size:0.70rem;">🏟️ STADION-KLÄNGE ANHÖREN</strong>
-                <span style="font-size:0.60rem; color:#444; display:block; margin-bottom:4px;">Publikum: ${SoundFX.crowdStatusLabel()}</span>
-                <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:4px;">
-                    <button type="button" class="bmh-btn small-btn btn-prev" data-k="stadium">🏟️ STADION<br><span style="font-weight:normal; font-size:0.56rem;">14 Sek.</span></button>
-                    <button type="button" class="bmh-btn small-btn btn-prev" data-k="goal">⚽ TOR<br><span style="font-weight:normal; font-size:0.56rem;">Jubel</span></button>
-                    <button type="button" class="bmh-btn small-btn btn-prev" data-k="ooh">😮 CHANCE<br><span style="font-weight:normal; font-size:0.56rem;">Ooooh</span></button>
-                    <button type="button" class="bmh-btn small-btn btn-prev" data-k="groan">😞 GEGENTOR<br><span style="font-weight:normal; font-size:0.56rem;">Raunen</span></button>
-                    <button type="button" class="bmh-btn small-btn btn-prev" data-k="chant">🎶 GESANG<br><span style="font-weight:normal; font-size:0.56rem;">Fans</span></button>
-                    <button type="button" class="bmh-btn small-btn btn-prev" data-k="applause">👏 APPLAUS<br><span style="font-weight:normal; font-size:0.56rem;">&nbsp;</span></button>
-                    <button type="button" class="bmh-btn small-btn btn-prev" data-k="jeers">📣 PFEIFKONZERT<br><span style="font-weight:normal; font-size:0.56rem;">Rote Karte</span></button>
-                    <button type="button" class="bmh-btn small-btn btn-prev" data-k="whistle">🟨 SCHIRI<br><span style="font-weight:normal; font-size:0.56rem;">Abpfiff</span></button>
-                </div>
-            </div>` : ''}
-        <p style="font-size:0.60rem; color:#555; margin-top:4px;">Kein Ton? Lautstärke-Taste drücken (Medienlautstärke, nicht Klingelton) und einmal auf „Ton testen“ tippen. Ab iOS 17 klingt das Spiel auch bei eingeschaltetem Stummschalter, bei älteren iPhones bitte den Stummschalter ausschalten.</p>`;
+        ${Object.entries(PACKAGE_AUDIO_CATEGORIES).map(([category,label])=>{
+            const profile=PackageAudio.settings(category);
+            return `<div class="setting-row"><label><input type="checkbox" data-audio-enabled="${category}" ${profile.enabled?'checked':''}> ${label}</label>
+                <label>Lautstärke <input type="range" min="0" max="1" step="0.05" value="${profile.volume}" data-audio-volume="${category}" aria-label="Lautstärke ${label}"></label></div>`;
+        }).join('')}`;
     const screenBody = `
         <div class="setting-row">
             <div>
@@ -308,11 +299,12 @@ function bindSettings(rerender) {
         if (getSetting('sound')) SoundFX.playUi('on');
         rerender();
     });
-    document.querySelectorAll('.btn-prev').forEach(btn => btn.addEventListener('click', (ev) => {
-        const res = SoundFX.preview(ev.currentTarget.dataset.k);
-        if (res === 'wait') setStatus('⏳ Die Stadion-Klänge werden noch berechnet – gleich noch einmal versuchen.');
-        setTimeout(rerender, 600);
-    }));
+    document.querySelectorAll('[data-audio-enabled],[data-audio-volume]').forEach(control=>control.onchange=()=>{
+        const category=control.dataset.audioEnabled || control.dataset.audioVolume;
+        const profile={...(getSetting('packageAudio') || {})};
+        profile[category]={...PackageAudio.settings(category),...(control.type==='checkbox'?{enabled:control.checked}:{volume:Number(control.value)})};
+        setSetting('packageAudio',profile);
+    });
     document.querySelectorAll('.btn-difficulty').forEach(btn => btn.addEventListener('click', (ev) => {
         setSetting('difficulty', ev.currentTarget.dataset.d);
         rerender();
@@ -338,7 +330,7 @@ function renderAdminView(viewport) {
         <h2 class="section-title">Einstellungen</h2>
         <div class="bmh-box version-box">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                <span><strong>FC MANAGER 27</strong><br>Fresh Edition</span>
+                <span><strong>FC MANAGER 27</strong><br>Sound &amp; Data Edition</span>
                 <span class="version-pill">v${GAME_VERSION}</span>
             </div>
             <p style="font-size:0.64rem; color:#444; margin-top:4px;">Stand: ${GAME_BUILD_DATE} • Spielstand-Format: v${GameState.meta.coreVersion || '-'} • Saison ${GameState.meta.season}</p>
@@ -369,7 +361,7 @@ function renderAdminView(viewport) {
             <button id="btn-admin-backup" type="button" class="bmh-btn gold-btn" style="width:100%;">💾 JETZT BACKUP-DATEI ERSTELLEN</button>
         </div>
         </section><section class="fcm-layout-section" data-layout-section="data" data-layout-label="Datenbank" data-layout-half><div class="bmh-box">
-            <h3>🗄️ Datenbank</h3>
+            ${packageManagerHtml()}
             <p style="font-size:0.72rem; margin:6px 0;">Spielwelt: ${Array.isArray(GameState.meta.playableCountries) ? GameState.meta.playableCountries.map(c => COUNTRY_FLAGS[c] || c).join(' ') + ' spielbar, Rest im Hintergrund' : 'alle Länder spielbar'}<br>Datenbank: ${Object.keys(GameState.leagues).length} Ligen • ${Object.keys(GameState.clubs).length} Vereine • ${GameState.players.length} Spieler<br>Spielstand & Datenbank: <strong>${storeUsageKB()} KB</strong><br>Speicherort: ${storeModeLabel()}</p>
             <button id="btn-reset-db" type="button" class="bmh-btn danger" style="width:100%;">🗑️ ALLES LÖSCHEN (alle Spielstände & Länderpakete)</button>
         </div>
@@ -385,6 +377,7 @@ function renderAdminView(viewport) {
     bindAppearanceSettings(viewport);
     ManagerLayout.bindSettings(viewport);
     bindSettings(() => renderAdminView(viewport));
+    bindPackageManager(viewport, () => { renderHeader(); renderAdminView(viewport); });
     document.getElementById('btn-reset-db').addEventListener('click', resetGame);
     document.getElementById('btn-admin-backup').addEventListener('click', () => { exportCurrentBackup().then(() => renderAdminView(viewport)); });
     document.getElementById('btn-back-to-start').addEventListener('click', () => saveAndNavigate('start.html'));

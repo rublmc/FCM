@@ -222,7 +222,7 @@ function renderLiveTickerView(viewport) {
             <p style="font-size:0.65rem; color:var(--ic-mint); margin:4px 0 6px 0;">Wähle eine Ansprache – oder pfeife direkt an. Eine Ansprache kann wirken, verpuffen oder nach hinten losgehen.</p>
             <div class="teamtalk-grid" style="gap:4px; margin-bottom:8px;">
                 ${PRE_TALK_OPTIONS.map(t => `
-                    <button type="button" class="teamtalk-btn btn-select-pretalk" data-talk="${t.id}" style="padding:5px 7px;">
+                    <button type="button" class="teamtalk-btn btn-select-pretalk" data-talk="${t.id}" ${st.halfAudioWaiting?'disabled':''} style="padding:5px 7px;">
                         <strong style="font-size:0.71rem;">${t.icon} ${t.title}</strong>${fitHint(t.id)}
                         <span style="display:block; font-size:0.60rem; color:var(--ic-mint);">${t.desc}</span>
                     </button>`).join('')}
@@ -249,7 +249,7 @@ function renderLiveTickerView(viewport) {
 
                 <div class="teamtalk-grid" style="gap:4px; margin-bottom:8px;">
                     ${TEAM_TALK_OPTIONS.map(t => `
-                        <button class="teamtalk-btn btn-select-teamtalk ${st.teamTalkId === t.id ? 'selected' : ''}" data-talk="${t.id}" style="padding:5px 7px;">
+                        <button class="teamtalk-btn btn-select-teamtalk ${st.teamTalkId === t.id ? 'selected' : ''}" data-talk="${t.id}" ${st.halfAudioWaiting?'disabled':''} style="padding:5px 7px;">
                             <strong style="font-size:0.71rem;">${t.icon} ${t.title}</strong>
                             <span style="display:block; font-size:0.60rem; color:var(--ic-mint);">${t.desc}</span>
                         </button>
@@ -257,7 +257,8 @@ function renderLiveTickerView(viewport) {
                 </div>
 
                 <button id="btn-ht-open-tactics" type="button" class="bmh-btn small-btn" style="width:100%; margin-bottom:6px;">Taktik, WECHSEL & FORMATION ANPASSEN</button>
-                <button id="btn-start-second-half" class="bmh-btn gold-btn" style="width:100%; padding:9px; font-size:0.80rem; ${!st.teamTalkApplied ? 'opacity:0.55;' : ''}">
+                ${st.halfAudioWaiting?'<button id="btn-skip-half-audio" type="button" class="bmh-btn">Ansprache überspringen</button>':''}
+                <button id="btn-start-second-half" ${st.halfAudioWaiting?'disabled':''} class="bmh-btn gold-btn" style="width:100%; padding:9px; font-size:0.80rem; ${!st.teamTalkApplied ? 'opacity:0.55;' : ''}">
                     ${st.teamTalkApplied ? "▶ ANPFIFF 2. HALBZEIT (46')" : "🔒 ZUERST ANSPRACHE WÄHLEN"}
                 </button>
             </div>
@@ -673,6 +674,7 @@ ${!UI.liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH
         });
     });
 
+    document.getElementById('btn-skip-half-audio')?.addEventListener('click', PackageAudio.skipHalf);
     const start2ndBtn = document.getElementById('btn-start-second-half');
     if (start2ndBtn) {
         start2ndBtn.addEventListener('click', () => startSecondHalf());

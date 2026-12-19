@@ -271,7 +271,7 @@ function showPendingCelebration() {
         </div>`;
     document.body.appendChild(div);
     SoundFX.ensureCrowd();
-    if (!SoundFX.playBuf('roar', { gain: 1 })) SoundFX.playUi('on');
+    if (!PackageAudio.play('chants',['title'],PackageAudio.context(null)) && !SoundFX.playBuf('roar', { gain: 1 })) SoundFX.playUi('on');
     setTimeout(() => SoundFX.playBuf('applause', { gain: 0.8 }), 2200);
     document.getElementById('btn-trophy-close').addEventListener('click', () => {
         GameState.pendingCelebrations.shift();

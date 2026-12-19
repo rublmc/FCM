@@ -2,8 +2,8 @@
 // FC MANAGER 27 - MODUL: DATA & KONSTANTEN
 // ==========================================
 window.FCM_APP_STARTED = true;
-const GAME_VERSION = "2.0.2";
-const ASSET_VERSION = "63.2";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
+const GAME_VERSION = "2.1.0";
+const ASSET_VERSION = "64.0";   // muss zum ?v= in index.html/start.html passen (Cache-Busting)
 const GAME_BUILD_DATE = "18.12.2026";
 
 const FORMATIONS = {
@@ -133,16 +133,7 @@ const POS_ORDER = {
 const MAX_BENCH_SIZE = 10;
 
 
-const FREE_AGENT_POOL = [
-    { id: "fa_001", clubId: "free", pos: "IV", name: "Mats Hummels", age: 37, rating: 7.7, salary: 3200000, contractUntil: 2026 },
-    { id: "fa_002", clubId: "free", pos: "ST", name: "Wissam Ben Yedder", age: 35, rating: 7.5, salary: 2800000, contractUntil: 2026 },
-    { id: "fa_003", clubId: "free", pos: "ZM", name: "Dele Alli", age: 30, rating: 6.9, salary: 1600000, contractUntil: 2026 },
-    { id: "fa_004", clubId: "free", pos: "RV", name: "Serge Aurier", age: 33, rating: 7.1, salary: 1900000, contractUntil: 2026 },
-    { id: "fa_005", clubId: "free", pos: "TW", name: "Loris Karius", age: 33, rating: 6.8, salary: 1100000, contractUntil: 2026 },
-    { id: "fa_006", clubId: "free", pos: "OM", name: "Max Meyer", age: 30, rating: 6.6, salary: 950000, contractUntil: 2026 },
-    { id: "fa_007", clubId: "free", pos: "ST", name: "Simon Terodde", age: 38, rating: 6.4, salary: 750000, contractUntil: 2026 },
-    { id: "fa_008", clubId: "free", pos: "LM", name: "Amin Younes", age: 32, rating: 6.5, salary: 850000, contractUntil: 2026 }
-];
+
 
 const SPONSOR_BRANDS_MAIN = [
     { name: "Bavaria Tech AG", sector: "Industrie & Robotik", style: "Sicher" },
@@ -184,21 +175,15 @@ const SPONSOR_BRANDS_BOARDS = [
 ];
 
 const REGIONAL_FRIENDLY_CLUBS = [
-    { name: "SpVgg Unterhaching", strength: 5.3 },
-    { name: "TSV 1860 München", strength: 5.5 },
-    { name: "FC Ingolstadt 04", strength: 5.6 },
-    { name: "Rot-Weiss Essen", strength: 5.5 },
-    { name: "SV Sandhausen", strength: 5.4 },
-    { name: "Viktoria Köln", strength: 5.3 }
+    { name: "SV Elvarquell", strength: 5.3 },
+    { name: "Union Firenau", strength: 5.5 },
+    { name: "SC Belorhain", strength: 5.6 }
 ];
 
 const INTERNATIONAL_TOP_CLUBS = [
-    { name: "Real Madrid", strength: 9.1 },
-    { name: "FC Liverpool", strength: 8.9 },
-    { name: "AC Mailand", strength: 8.4 },
-    { name: "Inter Mailand", strength: 8.7 },
-    { name: "FC Barcelona", strength: 8.8 },
-    { name: "Paris Saint-Germain", strength: 8.8 }
+    { name: "Avermoor Athletic", strength: 9.1 },
+    { name: "FC Quiranwacht", strength: 8.9 },
+    { name: "Hovarfurt Union", strength: 8.6 }
 ];
 
 const TRAINING_CAMPS = [
@@ -666,65 +651,7 @@ function applyPackageToDatabaseSnapshot(pkg) {
 // LÄNDERPAKETE VOM SERVER (GitHub: Ordner data/)
 // Damit stehen alle Länder auf jedem Gerät zur Verfügung – ohne manuellen Import.
 // ==========================================
-const SERVER_PACK_DIR = 'Data/';
 const TOP_COUNTRIES = ['DE', 'EN', 'ES', 'IT', 'FR'];
-
-async function fetchPackManifest() {
-    const res = await fetch(SERVER_PACK_DIR + 'packs.json', { cache: 'no-cache' });
-    if (!res.ok) throw new Error('packs.json nicht gefunden (' + res.status + ')');
-    return res.json();
-}
-
-// Lädt alle fehlenden/aktualisierten Pakete in die Original-Datenbank.
-// onProgress(text, done, total). Rückgabe: { ok, loaded, missing, total, error }
-async function syncServerPacks(onProgress = () => {}) {
-    let manifest;
-    try {
-        manifest = await fetchPackManifest();
-    } catch (e) {
-        return { ok: false, loaded: 0, missing: [], total: 0, error: String(e.message || e) };
-    }
-    const packs = (manifest && manifest.packs) || [];
-    const db = loadDatabaseSnapshot() || { leagues: {}, clubs: {}, players: [], updates: [] };
-    db.packRevs = db.packRevs || {};
-    const todo = packs.filter(p => db.packRevs[p.id] !== p.rev);
-    const missing = [];
-    let loaded = 0;
-    const playerIndex = todo.length ? new Map(db.players.map((p,i)=>[p.id,i])) : null;
-    const fetchPack = async pack => {
-        try {
-            const response = await fetch(SERVER_PACK_DIR+pack.file,{cache:'no-cache'});
-            return response.ok ? await response.json() : null;
-        } catch (_) {
-            return null;
-        }
-    };
-    // Small batches limit peak memory while preserving manifest merge order.
-    for (let offset=0;offset<todo.length;offset+=4) {
-        const batch = todo.slice(offset,offset+4);
-        const downloads = batch.map(fetchPack);
-        for (const [index,pack] of batch.entries()) {
-            const i = offset+index;
-            onProgress(`🌍 Lade ${pack.name} (${i+1}/${todo.length}) …`,i,todo.length);
-            const pkg = await downloads[index];
-            if (!pkg) { missing.push(pack.name); continue; }
-            try {
-                const errors = validateDataPackage(pkg);
-                if (errors.length) {
-                    console.warn(`Länderpaket ${pack.name} fehlerhaft:`,errors.slice(0,10));
-                    missing.push(pack.name+' (fehlerhaft)');
-                    continue;
-                }
-                mergePackIntoDb(db,pkg,playerIndex);
-                db.packRevs[pack.id] = pack.rev;
-                loaded++;
-            } catch (_) { missing.push(pack.name); }
-        }
-    }
-    if (loaded > 0 && !(await saveDatabaseSnapshot(db))) return { ok: false, loaded: 0, missing, total: packs.length, error: 'Datenbank konnte nicht gespeichert werden' };
-    onProgress(loaded > 0 ? `✅ ${loaded} Länderpakete geladen` : '✅ Alle Länder aktuell', todo.length, todo.length);
-    return { ok: true, loaded, missing, total: packs.length };
-}
 
 // Ist ein Land selbst spielbar? (null = alle)
 function isPlayableCountry(country) {
@@ -733,16 +660,15 @@ function isPlayableCountry(country) {
 }
 
 // Datenbank für ein neues Spiel auf den Original-Stand zurücksetzen
-function restoreDatabaseFromSnapshot() {
-    const db = loadDatabaseSnapshot();
-    if (!db || !Array.isArray(db.players) || db.players.length === 0) return false;
-    // loadDatabaseSnapshot parses a fresh copy for each caller.
-    GameState.leagues = db.leagues || {};
-    GameState.clubs = db.clubs || {};
+function useCareerDatabase(db, id) {
+    GameState.leagues = db.leagues;
+    GameState.clubs = db.clubs;
     GameState.players = db.players;
+    GameState.referenceData = db.referenceData || {};
+    GameState.meta.databaseId = id;
+    GameState.meta.installedUpdates = db.updates || [];
     GameState.meta.freeAgentsSeeded = false;
     GameState.meta.salaryCalib = null;
-    return true;
 }
 
 // ==========================================

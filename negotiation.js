@@ -249,7 +249,8 @@ function negoSubmit(score, offerLabel, hintBuilder) {
     n.loggedConcessions = n.concessions || 0;
     n.log.push({ round: n.round, mood, offer: offerLabel, quote: pickQuote(n.voice, quoteKey, n), hint, conceded: concededNow });
     n.lastMood = mood;
-    SoundFX.playNegotiation(accepted ? 'happy' : mood);
+    const audioEvent=({quit:'rejected',angry:'lowOffer',positive:'positive'})[mood];
+    if (!PackageAudio.play('negotiation',[accepted?'accepted':audioEvent],PackageAudio.context(null))) SoundFX.playNegotiation(accepted ? 'happy' : mood);
     n.status = accepted ? 'accepted' : (mood === 'quit' ? 'aborted' : 'open');
     if (n.status === 'aborted' && n.key) blockNego(n.key, 3);
     return n;

@@ -231,3 +231,8 @@ html[data-layout-density="compact"] #app-container :is(.fresh-destination,.fresh
 .live-bench-mismatch {
     color: var(--fresh-danger);
 }
+
+.package-portrait { width:44px; height:44px; flex:none; border-radius:8px; object-fit:cover; background:var(--fresh-surface); }
+.package-portrait-placeholder { display:grid; place-items:center; color:var(--fresh-muted); border:1px solid var(--fresh-line); }
+[data-package-manager] input, [data-package-manager] input::file-selector-button { max-width:100%; min-width:0; }
+[data-package-manager] .setting-row { flex-wrap:wrap; gap:8px; }

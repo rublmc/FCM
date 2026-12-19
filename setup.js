@@ -5,7 +5,7 @@
 // GameState, Speicher- & Datenbank-Funktionen kommen aus storage.js/data.js (wird in start.html vorher geladen)
 let setupStep = 0; // 0 = Titelbildschirm, 1 = Managername, 2 = Land, 3 = Verein, 50 = Spielstände, 99 = Daten-Import
 let setupNewGame = false; // true, solange ein neues Spiel eingerichtet wird (alter Spielstand wird nicht überschrieben)
-let packSync = { running: false, done: false, text: '', result: null }; // automatisches Laden der Länderpakete
+let setupDataReturn = 0;
 let worldChoice = { mode: 'all', custom: [] };                         // Spielwelt-Auswahl beim neuen Spiel
 
 const COUNTRY_NAMES = {
@@ -29,16 +29,13 @@ const COUNTRY_NAMES = {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-    storeInit().then(() => startSetupAfterStorage());
+    Promise.all([storeInit(), PackageStore.init()]).then(startSetupAfterStorage);
 });
 
 function startSetupAfterStorage() {
     loadGameState();
-    // Alte Installationen: Original-Datenbank einmalig sichern, solange noch keine Karriere läuft
-    if (!loadDatabaseSnapshot() && GameState.players.length > 0 && !GameState.activeClubId) {
-        saveDatabaseSnapshot({ leagues: GameState.leagues, clubs: GameState.clubs, players: GameState.players, updates: [] });
-    }
     document.getElementById('btn-setup-admin').addEventListener('click', () => {
+        setupDataReturn = 0;
         setupStep = 99;
         renderSetup();
     });
@@ -53,34 +50,7 @@ function startSetupAfterStorage() {
         updateModeButton();
     });
     updateModeButton();
-    startPackSync();
     renderSetup();
-}
-
-// Länderpakete im Hintergrund vom Server laden (GitHub-Ordner data/)
-function startPackSync() {
-    if (packSync.running) return;
-    packSync = { running: true, done: false, text: '🌍 Prüfe Länderpakete …', result: null };
-    setSetupStatus(packSync.text);
-    syncServerPacks((text) => {
-        packSync.text = text;
-        setSetupStatus(text);
-    }).then(res => {
-        packSync.running = false;
-        packSync.done = true;
-        packSync.result = res;
-        if (!res.ok) {
-            packSync.text = `⚠️ Länderpakete: ${res.error || 'Unbekannter Fehler'}`;
-        } else if (res.missing.length > 0) {
-            packSync.text = `⚠️ Nicht gefunden: ${res.missing.join(', ')}`;
-        }
-        setSetupStatus(packSync.text);
-        // Startmenü mit den neuen Ligen aktualisieren (nur wenn gerade kein neues Spiel eingerichtet wird)
-        if (!setupNewGame && (setupStep === 0 || setupStep === 99)) {
-            loadGameState();
-            renderSetup();
-        }
-    });
 }
 
 const SETUP_EMPTY_STATE = JSON.stringify(GameState);
@@ -99,8 +69,6 @@ function loadGameState() {
             console.error(e);
         }
     }
-    // Kein aktiver Spielstand: Ligen & Vereine aus der Original-Datenbank anzeigen
-    restoreDatabaseFromSnapshot();
 }
 
 function saveGameState() {
@@ -127,24 +95,22 @@ function renderSetup() {
     const activeId = getActiveSlotId();
     const activeMeta = slots.find(s => s.id === activeId) || null;
     const hasSavegame = Boolean(activeMeta);
-    const hasLeagues = Object.keys(GameState.leagues).length > 0;
 
     if (setupStep === 0) {
         viewport.innerHTML = `
             <div class="fresh-welcome">
                 <section class="fresh-fixture fresh-start-hero">
-                    <p class="fresh-eyebrow">Fresh Edition</p><h2>FC MANAGER 27</h2>
+                    <p class="fresh-eyebrow">Sound &amp; Data Edition</p><h2>FC MANAGER 27</h2>
                     <p>${hasSavegame ? escHtml(activeMeta.manager+' · '+activeMeta.club) : 'Übernimm einen Verein und plane deine erste Saison.'}</p>
                     ${hasSavegame ? `<button id="btn-continue-game" class="bmh-btn primary">Spielstand fortsetzen</button>` :
-                        `<button id="btn-new-game" class="bmh-btn primary" ${packSync.running?'disabled':''}>${packSync.running?'Ligen werden geladen …':'Neues Spiel'}</button>`}
+                        `<button id="btn-new-game" class="bmh-btn primary" >Neues Spiel</button>`}
                     ${hasSavegame ? `<p>${escHtml(describeSlotProgress(activeMeta))}</p>` : ''}
                 </section>
                 <section class="bmh-box fresh-start-actions">
                     <h3>Spielstände und Daten</h3>
                     <button id="btn-goto-slots" class="bmh-btn">Spielstände verwalten (${slots.length})</button>
-                    ${hasSavegame ? `<button id="btn-new-game" class="bmh-btn" ${packSync.running?'disabled':''}>${packSync.running?'Ligen werden geladen …':'Neues Spiel'}</button>` : ''}
-                    <button id="btn-goto-import" class="bmh-btn">Datenbank · ${countDbCountries()} Länder · ${countDbClubs()} Vereine</button>
-                    ${packSync.running ? `<p>${escHtml(packSync.text || '')}</p>` : ''}
+                    ${hasSavegame ? `<button id="btn-new-game" class="bmh-btn" >Neues Spiel</button>` : ''}
+                    <button id="btn-goto-import" class="bmh-btn">Datenverwaltung</button>
                 </section>
                 <div class="bmh-box fcm-app-entry">
                     <div><h3>App & Offline</h3><span data-fcm-mobile-summary>Installation und Offline-Status</span></div>
@@ -163,35 +129,38 @@ function renderSetup() {
             renderSetup();
         });
 
-        document.getElementById('btn-new-game').addEventListener('click', () => {
-            if (packSync.running) return;
-            setupNewGame = true;
-            if (!hasLeagues && !loadDatabaseSnapshot()) {
-                setupNewGame = false;
-                alert("Es sind noch keine Ligen/Vereine geladen! Bitte lade zuerst dein Bundesliga-JSON-Paket im Daten-Import.");
-                setupStep = 99;
-                renderSetup();
-                return;
-            }
-            // Neues Spiel: frischer Spielstand + Datenbank im Original-Zustand (gespeichert wird erst bei der Vereinswahl)
-            const prev = GameState;
-            GameState = JSON.parse(SETUP_EMPTY_STATE);
-            GameState.meta.managerName = String(prev.meta.managerName || '').replace(/[<>"'`&]/g, '');
-            GameState.meta.installedUpdates = prev.meta.installedUpdates || [];
-            if (!restoreDatabaseFromSnapshot()) {
-                GameState.leagues = prev.leagues;
-                GameState.clubs = prev.clubs;
-                GameState.players = prev.players;
-                alert("Hinweis: Es ist noch keine Original-Datenbank gesichert. Bitte spiele dein Datenpaket einmal über „Ligen-Update einlesen“ neu ein – danach wird die Datenbank bei jedem neuen Spiel automatisch zurückgesetzt.");
-            }
-            setupStep = 1;
-            renderSetup();
-        });
+        document.getElementById('btn-new-game').onclick = () => { setupStep = 10; renderSetup(); };
+        document.getElementById('btn-goto-import').onclick = () => { setupDataReturn=0; setupStep=99; renderSetup(); };
+        return;
+    }
 
-        document.getElementById('btn-goto-import').addEventListener('click', () => {
-            setupStep = 99;
+    if (setupStep === 10) {
+        const installed=PackageStore.all().filter(item=>item.manifest.packageType==='database');
+        const legacy=loadDatabaseSnapshot();
+        viewport.innerHTML=`
+            <section class="bmh-box">
+                <h2>Datenbank für die neue Karriere</h2>
+                <button class="bmh-btn primary" data-career-db="fictional">Mit fiktiven Spielern und Vereinen spielen</button>
+                ${installed.map(item=>`<button class="bmh-btn" data-career-db="${escAttr(item.key)}">${escHtml(item.manifest.name)} · ${escHtml(item.manifest.version)}</button>`).join('')}
+                ${legacy?.players?.length?`<button class="bmh-btn" data-career-db="legacy">Bisherige lokale Datenbank verwenden</button>`:''}
+                <button class="bmh-btn" id="btn-career-db-import">Eigene Fußballdatenbank importieren</button>
+                <button class="bmh-btn" id="btn-career-db-back">Zurück</button>
+            </section>`;
+        viewport.querySelectorAll('[data-career-db]').forEach(button=>button.onclick=()=>{
+            const key=button.dataset.careerDb;
+            const item=PackageStore.get(key);
+            const db=key==='fictional'?buildFictionalDatabase():key==='legacy'?legacy:item?.data;
+            if (!db) return;
+            const manager=GameState.meta.managerName || '';
+            GameState=JSON.parse(SETUP_EMPTY_STATE);
+            GameState.meta.managerName=manager;
+            useCareerDatabase(key==='fictional'?db:deepCopy(db), key==='fictional'?FICTIONAL_DB_ID:key==='legacy'?'legacy-2026-27':item.manifest.packageId);
+            setupNewGame=true;
+            setupStep=1;
             renderSetup();
         });
+        document.getElementById('btn-career-db-import').onclick=()=>{setupDataReturn=10;setupStep=99;renderSetup();};
+        document.getElementById('btn-career-db-back').onclick=()=>{setupStep=0;renderSetup();};
         return;
     }
 
@@ -370,136 +339,12 @@ function renderSetup() {
         return;
     }
 
-    // SCHRITT 99: DATEN-IMPORT AUF DEM STARTBILDSCHIRM
     if (setupStep === 99) {
-        viewport.innerHTML = `
-            <h2 class="section-title">⚙️ LIGEN- & KADER-DATEN LADEN</h2>
-            <div class="bmh-box">
-                <p style="font-size:0.8rem; margin-bottom:8px;">Lade hier deine <code>update_bl1_bl2_komplett.json</code> (oder weitere Länder-Updates) hoch – du kannst auch mehrere Dateien gleichzeitig auswählen:</p>
-                <input type="file" id="setup-file-upload" accept=".json" class="bmh-input" multiple>
-                <button id="btn-setup-demo" class="bmh-btn" style="width:100%; margin-top:4px;">📦 Mini-Demo (4 Vereine) laden</button>
-            </div>
-            <div class="bmh-box" style="font-size:0.74rem;">
-                <p><strong>🌍 Automatische Länderpakete:</strong> ${packSync.running ? packSync.text : (packSync.result && packSync.result.ok ? `✅ verbunden – ${packSync.result.total} Pakete verfügbar${packSync.result.missing.length ? ` (fehlend: ${packSync.result.missing.join(', ')})` : ''}` : `⚠️ ${String(packSync.result?.error || 'Noch nicht geladen').replace(/[<>&]/g, '')}`)}</p>
-                <button id="btn-resync-packs" type="button" class="bmh-btn small-btn" style="width:100%; margin-top:6px;" ${packSync.running ? 'disabled' : ''}>🔄 LÄNDERPAKETE ERNEUT LADEN</button>
-            </div>
-            <div class="bmh-box" style="font-size:0.8rem;">
-                <p><strong>Aktueller Datenbank-Status:</strong></p>
-                <p>Ligen: ${Object.keys(GameState.leagues).length}</p>
-                <p>Vereine: ${Object.keys(GameState.clubs).length}</p>
-                <p>Spieler: ${GameState.players.length}</p>
-            </div>
-            <button id="btn-import-back" class="bmh-btn primary" style="width:100%;">◀ ZURÜCK ZUM STARTBILDSCHIRM</button>
-        `;
-
-        document.getElementById('setup-file-upload').addEventListener('change', (e) => {
-            const files = Array.from(e.target.files || []);
-            if (files.length === 0) return;
-            let done = 0;
-            files.forEach(file => {
-                const reader = new FileReader();
-                reader.onload = (event) => {
-                    try {
-                        applyUpdateOnStart(JSON.parse(event.target.result));
-                    } catch (err) {
-                        alert(`Fehler beim Lesen von ${file.name}: ${err.message}`);
-                    }
-                    done++;
-                    if (done === files.length) renderSetup();
-                };
-                reader.readAsText(file);
-            });
-        });
-
-        document.getElementById('btn-setup-demo').addEventListener('click', () => {
-            applyUpdateOnStart({
-                updateId: "upd_ger_2026_v1",
-                name: "1. & 2. Bundesliga Mini-Demo",
-                type: "LEAGUE_PACK",
-                leagues: {
-                    "bl1": { id: "bl1", name: "1. Bundesliga", country: "DE", tier: 1 },
-                    "bl2": { id: "bl2", name: "2. Bundesliga", country: "DE", tier: 2 }
-                },
-                clubs: {
-                    "fcb": { id: "fcb", name: "FC Bayern München", leagueId: "bl1", budget: 95000000, stadium: { name: "Allianz Arena", capacity: 75000 } },
-                    "bvb": { id: "bvb", name: "Borussia Dortmund", leagueId: "bl1", budget: 55000000, stadium: { name: "Signal Iduna Park", capacity: 81365 } },
-                    "hsv": { id: "hsv", name: "Hamburger SV", leagueId: "bl2", budget: 12000000, stadium: { name: "Volksparkstadion", capacity: 57000 } },
-                    "fcn": { id: "fcn", name: "1. FC Nürnberg", leagueId: "bl2", budget: 7500000, stadium: { name: "Max-Morlock-Stadion", capacity: 50000 } }
-                },
-                players: [
-                    { id: "p_001", clubId: "fcb", pos: "ST", name: "Harry Kane", age: 33, rating: 9.2, salary: 22000000, contractUntil: 2027 },
-                    { id: "p_002", clubId: "fcb", pos: "OM", name: "Jamal Musiala", age: 23, rating: 9.1, salary: 18000000, contractUntil: 2029 },
-                    { id: "p_004", clubId: "bvb", pos: "TW", name: "Gregor Kobel", age: 28, rating: 8.5, salary: 8500000, contractUntil: 2028 },
-                    { id: "p_005", clubId: "hsv", pos: "ST", name: "Robert Glatzel", age: 32, rating: 6.8, salary: 1400000, contractUntil: 2027 },
-                    { id: "p_006", clubId: "fcn", pos: "ZM", name: "Jens Castrop", age: 23, rating: 6.4, salary: 850000, contractUntil: 2027 }
-                ]
-            });
-            renderSetup();
-        });
-
-        document.getElementById('btn-resync-packs').addEventListener('click', () => {
-            const db = loadDatabaseSnapshot();
-            if (db) { db.packRevs = {}; saveDatabaseSnapshot(db); }
-            startPackSync();
-            renderSetup();
-        });
-
-        document.getElementById('btn-import-back').addEventListener('click', () => {
-            setupStep = 0;
-            renderSetup();
-        });
+        viewport.innerHTML=packageManagerHtml(setupDataReturn===10?'database':undefined)+
+            '<button id="btn-import-back" class="bmh-btn primary">Zurück</button>';
+        bindPackageManager(viewport,renderSetup);
+        document.getElementById('btn-import-back').onclick=()=>{ setupStep=setupDataReturn; renderSetup(); };
     }
-}
-
-function applyUpdateOnStart(updateData) {
-    if (!updateData || !updateData.updateId) {
-        alert("Ungültiges Update-Paket!");
-        return false;
-    }
-    // Erst das GANZE Paket prüfen, dann übernehmen – sonst landen halbe Daten in der Datenbank
-    const errs = validateDataPackage(updateData);
-    if (errs.length) {
-        alert(`⚠️ Paket nicht übernommen – ${errs.length} Fehler gefunden:\n\n${errs.slice(0, 8).join('\n')}${errs.length > 8 ? `\n… und ${errs.length - 8} weitere` : ''}`);
-        return false;
-    }
-    applyPackageToDatabaseSnapshot(updateData);
-    // v1.23: Ein laufender Spielstand wird NICHT verändert – das Paket gilt für die Datenbank und damit für neue Spiele
-    const careerLoaded = Boolean(GameState.activeClubId) && !setupNewGame;
-    if (careerLoaded) {
-        setSetupStatus(`Paket "${updateData.name}" in die Datenbank übernommen – gilt für neue Spiele, dein Spielstand bleibt unverändert.`);
-        return true;
-    }
-    if (updateData.leagues) Object.assign(GameState.leagues, updateData.leagues);
-    if (updateData.clubs) Object.assign(GameState.clubs, updateData.clubs);
-    if (Array.isArray(updateData.players)) {
-        const idxById = new Map(GameState.players.map((p, i) => [p.id, i]));
-        updateData.players.forEach(newPlayer => {
-            newPlayer.rating = Math.max(0.0, Math.min(10.0, parseFloat(newPlayer.rating.toFixed(1))));
-            const idx = idxById.has(newPlayer.id) ? idxById.get(newPlayer.id) : -1;
-            if (idx > -1) GameState.players[idx] = { ...GameState.players[idx], ...newPlayer };
-            else { idxById.set(newPlayer.id, GameState.players.length); GameState.players.push(newPlayer); }
-        });
-    }
-    if (!Array.isArray(GameState.meta.installedUpdates)) GameState.meta.installedUpdates = [];
-    GameState.meta.installedUpdates = GameState.meta.installedUpdates.filter(u => u.id !== updateData.updateId);
-    GameState.meta.installedUpdates.push({
-        id: updateData.updateId,
-        name: updateData.name || updateData.updateId,
-        type: updateData.type || "DATA",
-        date: new Date().toLocaleString('de-DE')
-    });
-    saveGameState();
-    setSetupStatus(`Paket "${updateData.name}" geladen!`);
-    return true;
-}
-
-// ==========================================
-// SPIELSTÄNDE VERWALTEN (Laden, Löschen, Backup, Backup laden)
-// ==========================================
-function describeSlotProgress(s) {
-    if (!s) return '';
-    const ph = s.phase === 'preseason' ? `Vorbereitung W${s.preseasonWeek}` : (s.phase === 'winter' ? 'Winterpause' : `Spieltag ${s.matchday}`);
-    return `Saison ${s.season} • ${ph}`;
 }
 
 function renderSlotsPage(viewport) {

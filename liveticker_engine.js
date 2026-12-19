@@ -254,7 +254,7 @@ function applyPreMatchTalk(talkId) {
     };
     st.preTalkStrBonus = str;
     st.preTalkCardMult = card;
-    SoundFX.playTeamTalk(PRE_TALK_SOUND[talkId]);
+    if (!PackageAudio.prematch(talkId)) SoundFX.playTeamTalk(PRE_TALK_SOUND[talkId]);
     setStatus(`🗣️ Ansprache: ${opt.short} – ${result === 'good' ? 'wirkt' : (result === 'meh' ? 'verpufft' : 'geht nach hinten los')}`);
     renderView('liveticker');
 }
@@ -435,7 +435,7 @@ function skipLiveToNextBreak() {
 }
 
 function startSecondHalf() {
-    if (!liveMatchState || liveMatchState.phase !== 'HALFTIME') return;
+    if (!liveMatchState || liveMatchState.phase !== 'HALFTIME' || liveMatchState.halfAudioWaiting) return;
     if (!liveMatchState.teamTalkApplied) {
         alert("Bitte wähle zuerst eine Kabinen-Ansprache aus (oder „Keine Ansprache“), bevor die 2. Halbzeit startet!");
         return;
@@ -465,7 +465,7 @@ function startSecondHalf() {
 }
 
 function applyHalfTimeTeamTalk(talkId) {
-    if (!liveMatchState || liveMatchState.phase !== 'HALFTIME') return;
+    if (!liveMatchState || liveMatchState.phase !== 'HALFTIME' || liveMatchState.halfAudioWaiting) return;
     const talk = TEAM_TALK_OPTIONS.find(t => t.id === talkId);
     if (!talk) return;
 
@@ -484,7 +484,17 @@ function applyHalfTimeTeamTalk(talkId) {
     liveMatchState.prevMotDelta = talk.motDelta;
 
     setStatus(`Kabinen-Ansprache gewählt: ${talk.title}`);
-    SoundFX.playTeamTalk(talk.id);
+    const st = liveMatchState;
+    st.halfAudioWaiting = true;
+    if (!PackageAudio.half(talk.id, reason => {
+        st.halfAudioWaiting = false;
+        if (st !== liveMatchState || st.phase !== 'HALFTIME' || reason === 'cancel') return;
+        if (reason === 'ended' || reason === 'skip') startSecondHalf();
+        else renderView('liveticker');
+    })) {
+        st.halfAudioWaiting = false;
+        SoundFX.playTeamTalk(talk.id);
+    }
     renderView('liveticker');
 }
 
@@ -608,6 +618,7 @@ function startLiveSession(opts) {
 }
 
 function startLiveSessionInner(opts) {
+    PackageAudio.stopAll();
     const club = GameState.clubs[GameState.activeClubId];
     const mode = opts.mode || 'league';
     const isIntl = mode === 'intl';                          // v1.29: Länderspiel im normalen Ticker
@@ -848,7 +859,7 @@ function startLiveSessionInner(opts) {
     if (userMatchRef) SoundFX.playWhistle('kickoff');
 }
 
-function addLiveTickerEntry(minLabel, side, type, text) {
+function addLiveTickerEntry(minLabel, side, type, text, soundEvent) {
     if (!liveMatchState) return;
     liveMatchState.tickerLog.unshift({
         minLabel,
@@ -856,7 +867,7 @@ function addLiveTickerEntry(minLabel, side, type, text) {
         type,
         text
     });
-    SoundFX.playTickerEvent(type, text);
+    if (!PackageAudio.ticker(type, side, text, soundEvent)) SoundFX.playTickerEvent(type, text);
 }
 
 function showLiveInAppAlert(alertObj) {
@@ -1472,7 +1483,7 @@ function buildActionTickerEntry(minLabel, um, hStr, aStr) {
         if (homeAttacks) st.stats.homeCorners++; else st.stats.awayCorners++;
         st.latestModelStandard = {side:homeAttacks?'home':'away',minute:st.minute};
     }
-    addLiveTickerEntry(minLabel, homeAttacks ? 'home' : 'away', 'info', fn(ctx));
+    addLiveTickerEntry(minLabel, homeAttacks ? 'home' : 'away', 'info', fn(ctx), kind.startsWith('corner') ? 'corner' : big ? 'chance' : null);
 }
 
 function tickLiveMatchday(silentRender = false) {
@@ -1709,7 +1720,7 @@ function tickLiveMatchday(silentRender = false) {
                 liveMatchState.lastModelChanceText = liveMatchState.minute;
                 const name = player ? ' von '+escHtml(player.name) : '';
                 const result = chance.onTarget ? 'aufs Tor, aber gehalten' : 'verfehlt das Tor';
-                addLiveTickerEntry(minLabel,chance.side,'info',`${MATCH_CHANCE_LABEL[chance.kind]}: Abschluss${name} ${result}.`);
+                addLiveTickerEntry(minLabel,chance.side,'info',`${MATCH_CHANCE_LABEL[chance.kind]}: Abschluss${name} ${result}.`,'chance');
             }
         }
 
@@ -2345,6 +2356,11 @@ function finalizeLiveMatchdayUi(st, um, currentMd) {
         const gf = isHome ? um.homeGoals : um.awayGoals;
         const ga = isHome ? um.awayGoals : um.homeGoals;
         const result = um.winnerId ? (um.winnerId === uid ? 'win' : 'loss') : (gf > ga ? 'win' : (gf < ga ? 'loss' : 'draw'));
+        const postAudio = {clubId:uid, clubName:GameState.clubs[uid]?.name, opponentClubId:isHome?um.awayId:um.homeId,
+            side:isHome?'home':'away', phase:'FULLTIME', score:result==='win'?'leading':result==='loss'?'trailing':'level',
+            goalDifference:gf-ga, minute:st.minute};
+        if (result==='win') PackageAudio.play('chants',['victory'],postAudio);
+        else if (ga-gf>=3) PackageAudio.play('chants',['protest','poorPerformance'],postAudio);
         const ictx = { kind: 'post', result, bigWin: gf - ga >= 3, bigLoss: ga - gf >= 3, cup: st.mode === 'cup', home: um.neutral ? null : isHome, narrow: Math.abs(gf - ga) === 1 };
         if (shouldTriggerInterview('post', ictx)) startInterview(ictx, () => switchToView('office'));
     }

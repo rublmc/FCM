@@ -85,8 +85,9 @@ function startWinterBreakIfNeeded() {
 function getFriendlyOptionsForClub(isWinter = false) {
     const club = GameState.clubs[GameState.activeClubId];
     const myName = club ? club.name : "";
-    const regPool = REGIONAL_FRIENDLY_CLUBS.filter(c => c.name !== myName);
-    const regOpp = regPool[Math.floor(Math.random() * regPool.length)] || REGIONAL_FRIENDLY_CLUBS[0];
+    const regional = GameState.referenceData?.REGIONAL_FRIENDLY_CLUBS || REGIONAL_FRIENDLY_CLUBS;
+    const regPool = regional.filter(c => c.name !== myName);
+    const regOpp = regPool[Math.floor(Math.random() * regPool.length)] || regional[0];
     const otherClubs = Object.values(GameState.clubs).filter(c => c.id !== GameState.activeClubId);
     let leagueOppName = "Fortuna Düsseldorf";
     let leagueOppStr = 6.5;
@@ -96,8 +97,9 @@ function getFriendlyOptionsForClub(isWinter = false) {
         const sq = getClubPlayers(picked.id);
         leagueOppStr = sq.length > 0 ? parseFloat((sq.reduce((s, p) => s + p.rating, 0) / sq.length).toFixed(1)) : 6.5;
     }
-    const topPool = INTERNATIONAL_TOP_CLUBS.filter(c => c.name !== myName);
-    const topOpp = topPool[Math.floor(Math.random() * topPool.length)] || INTERNATIONAL_TOP_CLUBS[0];
+    const international = GameState.referenceData?.INTERNATIONAL_TOP_CLUBS || INTERNATIONAL_TOP_CLUBS;
+    const topPool = international.filter(c => c.name !== myName);
+    const topOpp = topPool[Math.floor(Math.random() * topPool.length)] || international[0];
     const estTopTicketRev = club ? Math.round((calculateStadiumForecast(club).totalMatchRevenue * 0.65) / 10000) * 10000 : 450000;
     const venue = isWinter ? "im Trainingslager" : "(Heim)";
     const revMult = isWinter ? 0.35 : 1.0;

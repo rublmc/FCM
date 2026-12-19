@@ -432,6 +432,7 @@ function buildOtherPlayerCardHtml(p) {
     return `
         <div class="player-card">
             <div class="pc-head">
+                ${packagePlayerPortrait(p)}
                 <div class="pc-pos">${p.pos}${getSecondPositions(p).length ? `<br><span style="font-size:0.56rem;">${getSecondPositions(p).join('/')}</span>` : ''}</div>
                 <div style="flex:1; min-width:0;">
                     <div class="pc-name">${p.name} ${getFormArrow(p)} ${skillIconsHtml(p)}</div>

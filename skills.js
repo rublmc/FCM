@@ -16,24 +16,13 @@ const MAX_PLAYER_SKILLS = 3;
 const SECONDARY_POS_PENALTY = 0.3;
 
 // ---------- Bekannte Nebenpositionen ----------
-const STAR_SECOND_POS = {
-    'Joshua Kimmich': ['RV', 'DM', 'ZM'], 'Jamal Musiala': ['LA', 'ZM'], 'Florian Wirtz': ['LA', 'ZM'], 'Leroy Sané': ['LA', 'RM'],
-    'Serge Gnabry': ['ST', 'LA'], 'Kai Havertz': ['OM', 'ZM'], 'Thomas Müller': ['ST', 'RA'], 'Leon Goretzka': ['DM', 'ZM'],
-    'Antonio Rüdiger': ['RV'], 'David Alaba': ['LV', 'DM'], 'Konrad Laimer': ['RV', 'ZM'], 'Alphonso Davies': ['LM', 'LA'],
-    'Aleksandar Pavlović': ['ZM', 'DM'], 'Michael Olise': ['OM', 'RM'], 'Xavi Simons': ['LA', 'RA'], 'Granit Xhaka': ['DM', 'ZM'],
-    'Nico Schlotterbeck': ['LV'], 'Julian Brandt': ['LA', 'ZM'], 'Karim Adeyemi': ['ST', 'LA'], 'Harry Kane': ['OM'],
-    'Jude Bellingham': ['OM', 'ZM'], 'Bukayo Saka': ['LA', 'RM'], 'Trent Alexander-Arnold': ['ZM'], 'Kylian Mbappé': ['LA', 'ST'],
-    'Vinícius Júnior': ['ST'], 'Federico Valverde': ['RM', 'RV'], 'Lamine Yamal': ['OM'], 'Bernardo Silva': ['ZM', 'RA'],
-    'Phil Foden': ['RA', 'LA'], 'Mohamed Salah': ['ST'], 'Achraf Hakimi': ['RM'], 'Joško Gvardiol': ['LV'],
-    'Raphaël Guerreiro': ['LM', 'ZM'], 'Robert Andrich': ['IV'], 'Maximilian Mittelstädt': ['LM'], 'David Raum': ['LM'],
-    'Waldemar Anton': ['RV'], 'Deniz Undav': ['OM'], 'Chris Führich': ['LM'], 'Benjamin Henrichs': ['RM', 'LV']
-};
+
 let starPosCache = null;
 function getStarSecondPositions(p) {
     if (!starPosCache) {
         starPosCache = new Map();
         const norm = natNormName;
-        Object.keys(STAR_SECOND_POS).forEach(n => starPosCache.set(norm(n), STAR_SECOND_POS[n]));
+        Object.entries(GameState.referenceData?.STAR_SECOND_POS || {}).forEach(([name, positions]) => starPosCache.set(norm(name), positions));
     }
     const norm = natNormName;
     return starPosCache.get(norm(p.name)) || null;

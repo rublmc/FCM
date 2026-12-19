@@ -5,6 +5,16 @@
 // Verhandlungs-Reaktionen (Stimm-Formanten + Türknallen) und UI-Klänge.
 // CC0-Stadion-SFX mit Offline-Fallback; deutsche Trainer- und Verhandlungssprache via Geräte-Stimme. Ein Schalter: Sound an/aus.
 // ==========================================
+// Audio verwendet eine eigene Zufallsquelle und verbraucht keine Simulationswürfe.
+const audioRandom = (() => {
+    let state = 0x3e27a9b5;
+    return () => {
+        state ^= state << 13;
+        state ^= state >>> 17;
+        state ^= state << 5;
+        return (state >>> 0) / 4294967296;
+    };
+})();
 const SoundFX = {
     ctx: null,
     master: null,
@@ -16,22 +26,7 @@ const SoundFX = {
     silentEl: null,
     _remotePlayers: [],
     _skipRemoteAmbienceOnce: false,
-    // Freie CC0-SFX von SFXMint (Hotlink ausdrücklich erlaubt).
-    // Diese Clips sind KI-generierte/prozedurale Soundeffekte, keine Live-Mitschnitte.
-    REAL_SFX: {
-        ambience: 'audio/stadium.mp3',
-        roar: 'audio/home-goal.mp3',
-        groan: 'audio/conceded-goal.mp3',
-        ooh: 'audio/chance.mp3',
-        jeers: 'audio/conceded-goal.mp3',
-        applause: 'audio/reaction.mp3',
-        chantClap: 'audio/reaction.mp3',
-        chantOle: 'audio/reaction.mp3',
-        yellow: 'audio/card-yellow.mp3',
-        red: 'audio/card-red.mp3',
-        short: 'audio/whistle-short.mp3',
-        long: 'audio/whistle-long.mp3'
-    },
+    REAL_SFX: {}, // Standardsynthese. Dateien werden ausschließlich als lokales Paket geladen.
 
     enabled() {
         return Boolean(getSetting('sound'));
@@ -127,8 +122,8 @@ const SoundFX = {
             const pre = Math.round(R * (0.028 + c * 0.005));
             for (let i = pre; i < n; i++) {
                 const t = (i - pre) / R;
-                lp += 0.32 * ((Math.random() * 2 - 1) - lp);
-                const early = (i - pre < R * 0.11 && Math.random() < 0.005) ? 3.5 : 1;
+                lp += 0.32 * ((audioRandom() * 2 - 1) - lp);
+                const early = (i - pre < R * 0.11 && audioRandom() < 0.005) ? 3.5 : 1;
                 d[i] = lp * Math.exp(-t * 2.9) * early;
             }
         }
@@ -151,7 +146,7 @@ const SoundFX = {
             let lp = 0;
             for (let i = 0; i < n; i++) {
                 const t = i / R;
-                lp += 0.45 * ((Math.random() * 2 - 1) - lp);
+                lp += 0.45 * ((audioRandom() * 2 - 1) - lp);
                 d[i] = lp * Math.exp(-t * 11.5) * 0.45;
             }
             taps.forEach((tp, idx) => {
@@ -193,7 +188,7 @@ const SoundFX = {
         const d = buf.getChannelData(0);
         let b0 = 0, b1 = 0, b2 = 0;
         for (let i = 0; i < len; i++) {
-            const w = Math.random() * 2 - 1;
+            const w = audioRandom() * 2 - 1;
             b0 = 0.99765 * b0 + w * 0.0990460;
             b1 = 0.96300 * b1 + w * 0.2965164;
             b2 = 0.57000 * b2 + w * 1.0526913;
@@ -246,7 +241,7 @@ const SoundFX = {
         src.connect(bp);
         bp.connect(g);
         g.connect(this.master);
-        src.start(t0, Math.random());
+        src.start(t0, audioRandom());
         src.stop(t0 + dur + release + 0.1);
     },
 
@@ -254,7 +249,7 @@ const SoundFX = {
     whistleTone(t, dur, vol = 0.24, dropOff = false) {
         const ctx = this.ctx;
         const t0 = ctx.currentTime + t;
-        const f = 2760 + Math.random() * 110;
+        const f = 2760 + audioRandom() * 110;
         const endF = dropOff ? f * 0.84 : f * 0.985;
 
         const out = ctx.createGain();
@@ -316,7 +311,7 @@ const SoundFX = {
         nz.connect(bp);
         bp.connect(ng);
         ng.connect(trem);
-        nz.start(t0, Math.random());
+        nz.start(t0, audioRandom());
         nz.stop(t0 + dur + 0.08);
 
         trem.connect(shaper);
@@ -331,8 +326,8 @@ const SoundFX = {
         const ctx = this.ctx;
         const t0 = ctx.currentTime + t;
         const src = this.noiseSource(false);
-        const bp1 = this.filter('bandpass', 1150 + Math.random() * 350, 1.3);
-        const bp2 = this.filter('bandpass', 2400 + Math.random() * 500, 1.8);
+        const bp1 = this.filter('bandpass', 1150 + audioRandom() * 350, 1.3);
+        const bp2 = this.filter('bandpass', 2400 + audioRandom() * 500, 1.8);
         const g = this.envGain(t0, 0.003, 0.008, 0.075, vol);
         const mix = ctx.createGain();
         mix.gain.value = 0.9;
@@ -349,7 +344,7 @@ const SoundFX = {
         } else {
             this.toRoom(g, 0.38);
         }
-        src.start(t0, Math.random() * 1.5);
+        src.start(t0, audioRandom() * 1.5);
         src.stop(t0 + 0.14);
     },
 
@@ -408,12 +403,12 @@ const SoundFX = {
         for (let v = 0; v < voices; v++) {
             const osc = ctx.createOscillator();
             osc.type = vowel === 'm' ? 'triangle' : 'sawtooth';
-            const det = voices > 1 ? (Math.random() * 2 - 1) * detune : 0;
+            const det = voices > 1 ? (audioRandom() * 2 - 1) * detune : 0;
             osc.frequency.setValueAtTime(f0 * (1 + det), t0);
             if (f1) osc.frequency.exponentialRampToValueAtTime(Math.max(45, f1 * (1 + det)), t0 + dur);
             if (vibrato) {
                 const l = ctx.createOscillator();
-                l.frequency.value = 5.2 + Math.random() * 1.2;
+                l.frequency.value = 5.2 + audioRandom() * 1.2;
                 const lg = ctx.createGain();
                 lg.gain.value = f0 * vibrato;
                 l.connect(lg);
@@ -439,7 +434,7 @@ const SoundFX = {
             bp.connect(bg);
             bg.connect(f1n);
             bg.connect(f2n);
-            nz.start(t0, Math.random());
+            nz.start(t0, audioRandom());
             nz.stop(t0 + dur + release + 0.05);
         }
     },
@@ -543,14 +538,14 @@ const SoundFX = {
         const totalClaps = Math.floor((endSec - startSec) * densityPerSec);
         const clapLen = Math.round(sr * 0.045);
         for (let c = 0; c < totalClaps; c++) {
-            const pos = startIdx + Math.floor(Math.random() * Math.max(1, endIdx - startIdx - clapLen));
-            const pan = Math.random();
-            const gL = Math.cos(pan * Math.PI * 0.5) * amp * (0.5 + Math.random() * 0.8);
-            const gR = Math.sin(pan * Math.PI * 0.5) * amp * (0.5 + Math.random() * 0.8);
+            const pos = startIdx + Math.floor(audioRandom() * Math.max(1, endIdx - startIdx - clapLen));
+            const pan = audioRandom();
+            const gL = Math.cos(pan * Math.PI * 0.5) * amp * (0.5 + audioRandom() * 0.8);
+            const gR = Math.sin(pan * Math.PI * 0.5) * amp * (0.5 + audioRandom() * 0.8);
             let prev = 0;
             for (let k = 0; k < clapLen; k++) {
-                const env = Math.exp(-k / (sr * (0.006 + Math.random() * 0.004)));
-                const raw = (Math.random() * 2 - 1);
+                const env = Math.exp(-k / (sr * (0.006 + audioRandom() * 0.004)));
+                const raw = (audioRandom() * 2 - 1);
                 const bp = raw - prev * 0.72;
                 prev = raw;
                 const s = bp * env;
@@ -576,7 +571,7 @@ const SoundFX = {
             for (let i = 0; i < len; i++) {
                 const t = i / sr;
                 const swell = 0.85 + 0.15 * Math.sin(2 * Math.PI * t * (isExc ? 0.35 : 0.18));
-                const wL = Math.random() * 2 - 1, wR = Math.random() * 2 - 1;
+                const wL = audioRandom() * 2 - 1, wR = audioRandom() * 2 - 1;
                 b0L = 0.992 * b0L + wL * 0.08; b1L = 0.94 * b1L + wL * 0.18;
                 b0R = 0.992 * b0R + wR * 0.08; b1R = 0.94 * b1R + wR * 0.18;
                 const base = isExc ? 0.55 : 0.34;
@@ -601,7 +596,7 @@ const SoundFX = {
             const fAir = this._makeBiquad('bandpass', 2350, 2.4, sr);
 
             const voices = [138, 154, 172, 195, 224, 258, 292, 330];
-            const phases = voices.map(() => Math.random());
+            const phases = voices.map(() => audioRandom());
             let pinkL = 0, pinkR = 0;
 
             for (let i = 0; i < len; i++) {
@@ -611,7 +606,7 @@ const SoundFX = {
                 const surge = 1 + 0.14 * Math.sin(2 * Math.PI * t * 1.4);
                 const env = Math.pow(att, 0.75) * dec * surge;
 
-                const wL = Math.random() * 2 - 1, wR = Math.random() * 2 - 1;
+                const wL = audioRandom() * 2 - 1, wR = audioRandom() * 2 - 1;
                 pinkL = 0.985 * pinkL + wL * 0.14;
                 pinkR = 0.985 * pinkR + wR * 0.14;
 
@@ -648,13 +643,13 @@ const SoundFX = {
             const fAwR = this._makeBiquad('bandpass', 650, 3.2, sr);
 
             const voices = [148, 165, 182, 205, 232, 260];
-            const phases = voices.map(() => Math.random());
+            const phases = voices.map(() => audioRandom());
             let pink = 0;
 
             for (let i = 0; i < len; i++) {
                 const t = i / sr;
                 const env = Math.min(1, t / 0.22) * Math.exp(-Math.max(0, t - 0.85) * 1.35);
-                const w = Math.random() * 2 - 1;
+                const w = audioRandom() * 2 - 1;
                 pink = 0.985 * pink + w * 0.12;
 
                 const contour = t < 0.85 ? (0.94 + (t / 0.85) * 0.24) : (1.18 - Math.min(0.42, (t - 0.85) * 0.28));
@@ -688,13 +683,13 @@ const SoundFX = {
             const f1R = this._makeBiquad('bandpass', 380, 3.6, sr);
             const f2R = this._makeBiquad('bandpass', 740, 3.8, sr);
             const voices = [135, 152, 168, 188, 210];
-            const phases = voices.map(() => Math.random());
+            const phases = voices.map(() => audioRandom());
             let pink = 0;
 
             for (let i = 0; i < len; i++) {
                 const t = i / sr;
                 const env = Math.min(1, t / 0.26) * Math.exp(-Math.max(0, t - 0.6) * 1.1);
-                const w = Math.random() * 2 - 1;
+                const w = audioRandom() * 2 - 1;
                 pink = 0.988 * pink + w * 0.12;
                 const drop = 1.05 - Math.min(0.38, t * 0.18);
                 let cL = 0, cR = 0;
@@ -724,7 +719,7 @@ const SoundFX = {
             for (let i = 0; i < len; i++) {
                 const t = i / sr;
                 const env = Math.min(1, t / 0.24) * Math.exp(-Math.max(0, t - 2.1) * 1.25);
-                const w = Math.random() * 2 - 1;
+                const w = audioRandom() * 2 - 1;
                 pink = 0.985 * pink + w * 0.14;
                 L[i] = (fBooL(pink) * 2.8 + fMid(pink) * 1.1) * env;
                 R[i] = (fBooR(pink) * 2.8 + fMid(pink) * 1.1) * env;
@@ -732,16 +727,16 @@ const SoundFX = {
 
             // 26 schrille Zuschauer-Pfiffe im Stereo-Panorama
             for (let wIdx = 0; wIdx < 26; wIdx++) {
-                const startT = 0.08 + Math.random() * 2.5;
-                const wDur = 0.45 + Math.random() * 0.65;
+                const startT = 0.08 + audioRandom() * 2.5;
+                const wDur = 0.45 + audioRandom() * 0.65;
                 const s0 = Math.floor(startT * sr);
                 const s1 = Math.min(len, Math.floor((startT + wDur) * sr));
-                const baseF = 1850 + Math.random() * 1450;
-                const pan = Math.random();
-                const gL = Math.cos(pan * Math.PI * 0.5) * (0.14 + Math.random() * 0.14);
-                const gR = Math.sin(pan * Math.PI * 0.5) * (0.14 + Math.random() * 0.14);
-                const downSlide = Math.random() < 0.6;
-                let ph = Math.random();
+                const baseF = 1850 + audioRandom() * 1450;
+                const pan = audioRandom();
+                const gL = Math.cos(pan * Math.PI * 0.5) * (0.14 + audioRandom() * 0.14);
+                const gR = Math.sin(pan * Math.PI * 0.5) * (0.14 + audioRandom() * 0.14);
+                const downSlide = audioRandom() < 0.6;
+                let ph = audioRandom();
                 for (let k = s0; k < s1; k++) {
                     const lt = (k - s0) / sr;
                     const prog = lt / wDur;
@@ -768,7 +763,7 @@ const SoundFX = {
             for (let i = 0; i < len; i++) {
                 const t = i / sr;
                 const env = Math.min(1, t / 0.25) * Math.exp(-Math.max(0, t - 1.6) * 1.2);
-                const w = Math.random() * 2 - 1;
+                const w = audioRandom() * 2 - 1;
                 pink = 0.985 * pink + w * 0.1;
                 const bed = fWarm(pink) * 0.8 * env;
                 L[i] = bed;
@@ -821,22 +816,22 @@ const SoundFX = {
 
             for (let s = 0; s < 8; s++) {
                 const baseIdx = Math.floor(s * slotSec * sr + sr * 0.06);
-                const pan = (s % 2 === 0 ? 0.2 : 0.8) + (Math.random() - 0.5) * 0.25;
+                const pan = (s % 2 === 0 ? 0.2 : 0.8) + (audioRandom() - 0.5) * 0.25;
                 const gL = Math.cos(pan * Math.PI * 0.5);
                 const gR = Math.sin(pan * Math.PI * 0.5);
                 const sylCount = 1 + (s % 2);
                 let curIdx = baseIdx;
                 for (let syl = 0; syl < sylCount; syl++) {
-                    const sLen = Math.round(sr * (0.18 + Math.random() * 0.16));
-                    const pitch0 = 145 + Math.random() * 95;
-                    const pitch1 = pitch0 * (0.78 + Math.random() * 0.35);
+                    const sLen = Math.round(sr * (0.18 + audioRandom() * 0.16));
+                    const pitch0 = 145 + audioRandom() * 95;
+                    const pitch1 = pitch0 * (0.78 + audioRandom() * 0.35);
                     let ph = 0;
                     for (let k = 0; k < sLen && curIdx + k < len; k++) {
                         const p = k / sLen;
                         const env = Math.sin(p * Math.PI) * 0.55;
                         const freq = pitch0 + (pitch1 - pitch0) * p;
                         ph = (ph + freq / sr) % 1;
-                        const raw = (ph * 2 - 1) + (Math.random() * 2 - 1) * 0.15;
+                        const raw = (ph * 2 - 1) + (audioRandom() * 2 - 1) * 0.15;
                         const v = (f1(raw) * 2.2 + f2(raw) * 1.6) * env;
                         L[curIdx + k] += v * gL;
                         R[curIdx + k] += v * gR;
@@ -866,7 +861,7 @@ const SoundFX = {
                     const p = (k - h0) / (h1 - h0);
                     const env = Math.sin(p * Math.PI) * 0.7;
                     ph = (ph + (185 - p * 35) / sr) % 1;
-                    const raw = (ph * 2 - 1) + (Math.random() * 2 - 1) * 0.4;
+                    const raw = (ph * 2 - 1) + (audioRandom() * 2 - 1) * 0.4;
                     const sig = (fHey1(raw) * 2.0 + fHey2(raw) * 1.4) * env;
                     L[k] += sig;
                     R[k] += sig;
@@ -889,7 +884,7 @@ const SoundFX = {
             const fV1 = this._makeBiquad('bandpass', isOle ? 460 : 370, 4.0, sr);
             const fV2 = this._makeBiquad('bandpass', isOle ? 1550 : 760, 4.5, sr);
             const choirVoices = [0.985, 0.994, 1.0, 1.007, 1.016, 1.995, 2.008];
-            const phases = choirVoices.map(() => Math.random());
+            const phases = choirVoices.map(() => audioRandom());
 
             for (let i = 0; i < len; i++) {
                 const t = i / sr;
@@ -910,7 +905,7 @@ const SoundFX = {
                     const s = phases[v] * 2 - 1;
                     if (v % 2 === 0) cL += s; else cR += s;
                 }
-                const breath = (Math.random() * 2 - 1) * 0.25;
+                const breath = (audioRandom() * 2 - 1) * 0.25;
                 L[i] = (fV1(cL * 0.35 + breath) * 2.2 + fV2(cL * 0.35 + breath) * 1.4) * env;
                 R[i] = (fV1(cR * 0.35 + breath) * 2.2 + fV2(cR * 0.35 + breath) * 1.4) * env;
             }
@@ -984,8 +979,9 @@ const SoundFX = {
         } catch (e) { return false; }
     },
 
-    playBuf(name, { gain = 1, rate = 1, offset = 0, dur = null } = {}) {
-        // Vorrang für die externen, CC0-lizenzierten Fußball-SFX; Offline-Fallback bleibt intern.
+    playBuf(name, { gain = 1, rate = 1, offset = 0, dur = null, category = 'events' } = {}) {
+        if (!PackageAudio.enabled(category)) return false;
+        gain *= PackageAudio.settings(category).volume;
         if (this.REAL_SFX[name] && this.playRemoteSfx(name, { gain, rate })) return true;
         const buf = this.crowd[name];
         if (!buf || !this.ctx || !this.master) return false;
@@ -1082,7 +1078,7 @@ const SoundFX = {
             return { src, g };
         };
         const calm = mkLoop(this.crowd.calm), exc = mkLoop(this.crowd.excited);
-        const off = Math.random() * 5;
+        const off = audioRandom() * 5;
         calm.src.start(0, off % this.crowd.calm.duration);
         exc.src.start(0, off % this.crowd.excited.duration);
         this.amb = { out, cg: calm.g, eg: exc.g, srcs: [calm.src, exc.src], tick: null, shout: null, chant: null, whistle: null };
@@ -1113,11 +1109,11 @@ const SoundFX = {
         a.shout = setTimeout(() => {
             if (!this.amb) return;
             if (!this.eventsMuted) {
-                const i = Math.floor(Math.random() * 8);
-                this.playBuf('shouts', { offset: i * 1.25, dur: 1.2, gain: 0.5 + this.excite * 0.55, rate: 0.95 + Math.random() * 0.1 });
+                const i = Math.floor(audioRandom() * 8);
+                this.playBuf('shouts', { category:'ambience', offset: i * 1.25, dur: 1.2, gain: 0.5 + this.excite * 0.55, rate: 0.95 + audioRandom() * 0.1 });
             }
             this.scheduleShout();
-        }, (2600 + Math.random() * 5200) / (0.6 + this.excite));
+        }, (2600 + audioRandom() * 5200) / (0.6 + this.excite));
     },
 
     scheduleChant() {
@@ -1127,14 +1123,16 @@ const SoundFX = {
             if (!this.amb) return;
             if (!this.eventsMuted && this.excite > 0.25) this.playChant();
             this.scheduleChant();
-        }, 28000 + Math.random() * 30000);
+        }, 28000 + audioRandom() * 30000);
     },
 
     playChant() {
+        if (!PackageAudio.enabled('chants')) return;
+        if (PackageAudio.play('chants',['chant','cheer','clap','drums'],PackageAudio.context(audioRandom()<0.72?'home':'away'))) return;
         const names = ['chantClap', 'chantOle', 'chantOh'].filter(n => this.crowd[n]);
         if (!names.length || !this.ensure()) return;
-        const n = names[Math.floor(Math.random() * names.length)];
-        this.playBuf(n, { gain: 0.88 });
+        const n = names[Math.floor(audioRandom() * names.length)];
+        this.playBuf(n, { gain: 0.88, category:'chants' });
         this.bump(Math.max(this.excite, 0.55));
     },
 
@@ -1145,21 +1143,21 @@ const SoundFX = {
             if (!this.amb) return;
             if (!this.eventsMuted && this.ctx) this.crowdWhistle();
             this.scheduleCrowdWhistle();
-        }, 30000 + Math.random() * 40000);
+        }, 30000 + audioRandom() * 40000);
     },
 
     // Realistische Zwei-Finger-Pfiffe aus dem Publikum (Doppel-Resonanz + Atemluft + Stereo)
     crowdWhistle() {
         const ctx = this.ctx;
         const t0 = ctx.currentTime;
-        const n = 1 + Math.floor(Math.random() * 3);
+        const n = 1 + Math.floor(audioRandom() * 3);
         for (let i = 0; i < n; i++) {
-            const st = t0 + i * (0.09 + Math.random() * 0.28);
-            const len = 0.45 + Math.random() * 0.48;
-            const f = 1950 + Math.random() * 1050;
-            const panVal = Math.random() * 2 - 1;
+            const st = t0 + i * (0.09 + audioRandom() * 0.28);
+            const len = 0.45 + audioRandom() * 0.48;
+            const f = 1950 + audioRandom() * 1050;
+            const panVal = audioRandom() * 2 - 1;
 
-            const g = this.envGain(st, 0.035, len * 0.58, len * 0.38, 0.024 + Math.random() * 0.015);
+            const g = this.envGain(st, 0.035, len * 0.58, len * 0.38, 0.024 + audioRandom() * 0.015);
             const lp = this.filter('lowpass', 3600, 0.8);
 
             // Hauptton + leichter Luftwirbel-Oberton
@@ -1170,7 +1168,7 @@ const SoundFX = {
             const g2 = ctx.createGain();
             g2.gain.value = 0.25;
 
-            if (Math.random() < 0.55) {
+            if (audioRandom() < 0.55) {
                 o1.frequency.setValueAtTime(f * 0.78, st);
                 o1.frequency.exponentialRampToValueAtTime(f * 1.24, st + len * 0.42);
                 o1.frequency.exponentialRampToValueAtTime(f * 0.72, st + len);
@@ -1204,7 +1202,7 @@ const SoundFX = {
 
             o1.start(st); o1.stop(st + len + 0.08);
             o2.start(st); o2.stop(st + len + 0.08);
-            nz.start(st, Math.random()); nz.stop(st + len + 0.08);
+            nz.start(st, audioRandom()); nz.stop(st + len + 0.08);
         }
     },
 
@@ -1233,7 +1231,7 @@ const SoundFX = {
 
     // ---------- Ereignisse im Live-Ticker ----------
     playTickerEvent(type, text = '') {
-        if (!this.enabled() || this.eventsMuted || !this.ensure()) return;
+        if (!PackageAudio.enabled('events') || !this.enabled() || this.eventsMuted || !this.ensure()) return;
         this.ensureCrowd();
         const has = (n) => Boolean(this.REAL_SFX[n] || this.crowd[n]);
         if (type === 'goal') {
@@ -1241,8 +1239,8 @@ const SoundFX = {
             if (has('roar')) {
                 this.playBuf('roar', { gain: 1 });
                 this.bump(1);
-                if (this.amb && Math.random() < 0.6) {
-                    setTimeout(() => { if (this.amb && !this.eventsMuted) this.playChant(); }, 5000 + Math.random() * 1400);
+                if (this.amb && audioRandom() < 0.6) {
+                    setTimeout(() => { if (this.amb && !this.eventsMuted) this.playChant(); }, 5000 + audioRandom() * 1400);
                 }
             } else {
                 this.choir({ dur: 2.4, f0: 150, f1: 235, vowel: 'a', vol: 0.5, voices: 12 });
@@ -1345,6 +1343,7 @@ const SoundFX = {
 
     // Pfiffe: Anpfiff (1 lang), Halbzeit (2), Abpfiff (3, der letzte lang mit abfallender Luft)
     playWhistle(kind) {
+        if (!PackageAudio.enabled('events') || PackageAudio.play('events',[kind],PackageAudio.context(null))) return;
         if (!this.ensure()) return;
         const play = name => { if (this.enabled() && !this.eventsMuted) this.playRemoteSfx(name); };
         if (kind === 'kickoff') play('long');
@@ -1358,14 +1357,14 @@ const SoundFX = {
         const vowels = angry ? ['a', 'o', 'e', 'a'] : ['o', 'a', 'e', 'u'];
         let t = 0;
         for (let i = 0; i < syllables; i++) {
-            const len = minLen + Math.random() * (maxLen - minLen);
+            const len = minLen + audioRandom() * (maxLen - minLen);
             const isLast = i === syllables - 1;
             const accent = (angry && i % 3 === 2) || (rising && isLast);
-            const pitch0 = base + (Math.random() * 2 - 1) * spread + (accent ? spread * 0.75 : 0);
+            const pitch0 = base + (audioRandom() * 2 - 1) * spread + (accent ? spread * 0.75 : 0);
             const pitch1 = rising && isLast
                 ? pitch0 * 1.24
-                : pitch0 * (angry ? 0.84 : (0.88 + Math.random() * 0.18));
-            const vowel = vowels[(i + Math.floor(Math.random() * 2)) % vowels.length];
+                : pitch0 * (angry ? 0.84 : (0.88 + audioRandom() * 0.18));
+            const vowel = vowels[(i + Math.floor(audioRandom() * 2)) % vowels.length];
 
             this.voice({
                 t,
@@ -1383,7 +1382,7 @@ const SoundFX = {
                 room: true
             });
 
-            t += len + (Math.random() < 0.24 ? 0.11 : 0.035);
+            t += len + (audioRandom() < 0.24 ? 0.11 : 0.035);
         }
         return t;
     },
@@ -1414,7 +1413,7 @@ const SoundFX = {
         src.connect(bpCrack); bpCrack.connect(gCrack);
         this.toRoom(gWood, 0.5);
         this.toRoom(gCrack, 0.55);
-        src.start(t0, Math.random());
+        src.start(t0, audioRandom());
         src.stop(t0 + 0.25);
     },
 
@@ -1436,7 +1435,7 @@ const SoundFX = {
     // Verständliche deutsche Trainer- und Verhandlungssprache über die im Gerät
     // vorhandene Sprachsynthese. Keine Cloud, kein API-Key und kein kostenpflichtiger Dienst.
     // Die tatsächlich verfügbare Stimme hängt vom Browser/Betriebssystem ab.
-    speakGerman(text, { rate = 0.94, pitch = 0.82, volume = 0.92, delay = 0 } = {}) {
+    speakGerman(text, { rate = 0.94, pitch = 0.82, volume = 0.92, delay = 0, category = 'teamTalk' } = {}) {
         if (!this.enabled() || typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return false;
         try {
             const synth = window.speechSynthesis;
@@ -1444,14 +1443,15 @@ const SoundFX = {
             utter.lang = 'de-DE';
             utter.rate = rate;
             utter.pitch = pitch;
-            utter.volume = volume;
+            utter.volume = volume*PackageAudio.settings(category).volume;
             const voices = synth.getVoices ? synth.getVoices() : [];
-            const german = voices.filter(v => /^de(-|_)/i.test(v.lang || ''));
+            const german = voices.filter(v => v.localService===true && /^de(-|_)/i.test(v.lang || ''));
             // Wenn das Betriebssystem männlich klingende deutsche Stimmen anbietet,
             // werden sie bevorzugt; Namen/Verfügbarkeit variieren je nach Gerät.
             const maleLike = german.find(v => /markus|stefan|daniel|yannick|male|thomas|hans/i.test(v.name || ''));
             const preferred = maleLike || german.find(v => /de-de/i.test(v.lang || '')) || german[0];
-            if (preferred) utter.voice = preferred;
+            if (!preferred) return false;
+            utter.voice = preferred;
             if (this._speechTimer) clearTimeout(this._speechTimer);
             // Alte Ansprache beenden, damit keine Stimmen übereinanderliegen.
             synth.cancel();
@@ -1463,7 +1463,7 @@ const SoundFX = {
     },
 
     playTeamTalk(talkId) {
-        if (!this.enabled() || !this.ensure()) return;
+        if (!PackageAudio.enabled('teamTalk') || !this.enabled() || !this.ensure()) return;
         if (talkId === 'wake_up') {
             // Wutrede: energischer Trainer + zwei kräftige Schläge auf den Kabinentisch
             const spoken = this.speakGerman('Jungs, wacht endlich auf! Wir sind viel zu passiv. Geht raus, gewinnt eure Zweikämpfe und zeigt, dass ihr dieses Spiel unbedingt gewinnen wollt!', { rate: 1.02, pitch: 0.76 });
@@ -1475,8 +1475,8 @@ const SoundFX = {
             const spoken = this.speakGerman('Starke Leistung, genau so! Ihr habt füreinander gekämpft und euch diesen Moment verdient. Weiter so, Männer!', { rate: 0.92, pitch: 0.84 });
             const t = spoken ? 3.4 : this.wahWah({ syllables: 7, base: 168, spread: 34, minLen: 0.14, maxLen: 0.26, vol: 0.22, rising: true });
             for (let i = 0; i < 24; i++) {
-                const pan = (Math.random() * 2 - 1) * 0.85;
-                this.clap(t + 0.08 + i * 0.075 + Math.random() * 0.05, 0.18 + Math.random() * 0.12, pan);
+                const pan = (audioRandom() * 2 - 1) * 0.85;
+                this.clap(t + 0.08 + i * 0.075 + audioRandom() * 0.05, 0.18 + audioRandom() * 0.12, pan);
             }
             this.voice({ t: t + 0.22, dur: 0.34, f0: 155, f1: 195, vowel: 'a', vol: 0.18, voices: 4, detune: 0.04, pan: 0.3, breath: 0.18 });
         } else if (talkId === 'tactical') {
@@ -1507,17 +1507,17 @@ const SoundFX = {
 
     // ---------- Verhandlungen (v2.1: Organische Stimm-Reaktionen & echtes Türknallen) ----------
     playNegotiation(mood) {
-        if (!this.enabled() || !this.ensure()) return;
+        if (!PackageAudio.enabled('negotiation') || !this.enabled() || !this.ensure()) return;
         const ctx = this.ctx;
 
         if (mood === 'happy') {
-            if (this.speakGerman('Das klingt nach einer guten Einigung. Willkommen im Team!', { rate: 0.92, pitch: 0.86 })) {
+            if (this.speakGerman('Das klingt nach einer guten Einigung. Willkommen im Team!', { category:'negotiation', rate: 0.92, pitch: 0.86 })) {
                 this._boardTap(0.75, 3200, 0.22);
                 return;
             }
             // Herzhaftes Lachen ("Ha-ha-ha-ha-ha") mit Glottis-Puls, Atem-Hauch & Vertrags-Klick
             let t = 0;
-            const base = 225 + Math.random() * 35;
+            const base = 225 + audioRandom() * 35;
             for (let i = 0; i < 5; i++) {
                 const f = base * (1 - i * 0.05);
                 const len = 0.095 + (i === 4 ? 0.04 : 0);
@@ -1539,12 +1539,12 @@ const SoundFX = {
             // Kugelschreiber-Klick zum Abschluss
             this._boardTap(t + 0.06, 3200, 0.22);
         } else if (mood === 'positive') {
-            if (this.speakGerman('Damit können wir arbeiten. Das Angebot ist interessant.', { rate: 0.9, pitch: 0.84 })) return;
+            if (this.speakGerman('Damit können wir arbeiten. Das Angebot ist interessant.', { category:'negotiation', rate: 0.9, pitch: 0.84 })) return;
             // Zustimmendes "Mmh-hm!" (zweisilbig ansteigend)
             this.voice({ t: 0.00, dur: 0.18, f0: 132, f1: 122, vowel: 'm', vol: 0.28, attack: 0.03, release: 0.04, breath: 0.05, pan: 0.12 });
             this.voice({ t: 0.22, dur: 0.46, f0: 128, f1: 184, vowel: 'm', vol: 0.34, attack: 0.04, release: 0.14, vibrato: 0.01, breath: 0.08, pan: 0.12 });
         } else if (mood === 'skeptical') {
-            if (this.speakGerman('Da bin ich noch nicht überzeugt. Können wir über die Details sprechen?', { rate: 0.86, pitch: 0.82 })) return;
+            if (this.speakGerman('Da bin ich noch nicht überzeugt. Können wir über die Details sprechen?', { category:'negotiation', rate: 0.86, pitch: 0.82 })) return;
             // Nachdenkliches, skeptisches "Hmmmm..." (abfallend mit kleinem Seufzer am Ende)
             this.voice({ t: 0.00, dur: 0.92, f0: 146, f1: 102, vowel: 'm', vol: 0.34, attack: 0.08, release: 0.22, vibrato: 0.012, breath: 0.08, pan: 0.12 });
             const t0 = ctx.currentTime + 0.82;
@@ -1554,7 +1554,7 @@ const SoundFX = {
             nz.connect(bp); bp.connect(g); this.toRoom(g, 0.3);
             nz.start(t0); nz.stop(t0 + 0.36);
         } else if (mood === 'angry') {
-            if (this.speakGerman('So kommen wir nicht zusammen. Das Angebot ist deutlich zu niedrig.', { rate: 1.0, pitch: 0.78 })) return;
+            if (this.speakGerman('So kommen wir nicht zusammen. Das Angebot ist deutlich zu niedrig.', { category:'negotiation', rate: 1.0, pitch: 0.78 })) return;
             // Verärgertes "Hmpf!" + scharfes Schnauben
             this.voice({ t: 0.00, dur: 0.24, f0: 124, f1: 82, vowel: 'm', vol: 0.38, attack: 0.016, release: 0.06, breath: 0.15, pan: 0.12 });
             const t0 = ctx.currentTime + 0.21;
@@ -1600,7 +1600,7 @@ const SoundFX = {
             slamNoise.connect(bpFrame); bpFrame.connect(gFrame);
             this.toRoom(gBody, 0.6);
             this.toRoom(gFrame, 0.65);
-            slamNoise.start(tSlam, Math.random());
+            slamNoise.start(tSlam, audioRandom());
             slamNoise.stop(tSlam + 0.38);
         }
     },
@@ -1632,9 +1632,10 @@ const SoundFX = {
     // Atmosphäre passend zum Live-Spiel an/aus (wird bei jeder Header-Aktualisierung geprüft)
     syncAmbience() {
         const st = liveMatchState;
-        const shouldRun = this.enabled() && st && st.userMatch && !st.isPaused &&
+        let shouldRun = PackageAudio.enabled('ambience') && this.enabled() && st && st.userMatch && !st.isPaused &&
             (st.phase === 'FIRST_HALF' || st.phase === 'SECOND_HALF') &&
             (typeof document === 'undefined' || document.visibilityState !== 'hidden');
+        if (PackageAudio.syncAmbience(st,shouldRun)) shouldRun=false;
         if (this.previewUntil && Date.now() < this.previewUntil) return;
         if (shouldRun && !this.amb) {
             const ok = this.startAmbience();
@@ -1651,6 +1652,10 @@ const SoundFX = {
 
     onSettingChanged(on) {
         if (!on) {
+            PackageAudio.stopAll(true);
+            clearTimeout(this._speechTimer);
+            window.speechSynthesis?.cancel();
+            this._remotePlayers.forEach(audio=>audio.pause());
             this.stopAmbience();
             if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
         } else {

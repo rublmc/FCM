@@ -39,51 +39,9 @@ const NATIONAL_ROUND_NAMES = ["1. Runde", "2. Runde", "Achtelfinale", "Viertelfi
 const EURO_SLOT_FRACTIONS = [0.10, 0.17, 0.24, 0.31, 0.38, 0.44, 0.55, 0.59, 0.64, 0.68, 0.72, 0.76, 0.81, 0.85, 0.89, 0.93, 1.12];
 const NATIONAL_SLOT_FRACTIONS = [0.03, 0.27, 0.46, 0.62, 0.83, 1.06];
 
-const EURO_CLUB_POOL = [
-    ["Manchester City", "EN", 9.0], ["FC Liverpool", "EN", 8.9], ["FC Arsenal", "EN", 8.8], ["FC Chelsea", "EN", 8.4], ["Manchester United", "EN", 8.2],
-    ["Tottenham Hotspur", "EN", 8.1], ["Newcastle United", "EN", 8.0], ["Aston Villa", "EN", 7.9], ["Brighton & Hove Albion", "EN", 7.6], ["West Ham United", "EN", 7.4],
-    ["Real Madrid", "ES", 9.1], ["FC Barcelona", "ES", 8.8], ["Atlético Madrid", "ES", 8.5], ["Athletic Bilbao", "ES", 7.8], ["Real Sociedad", "ES", 7.7],
-    ["FC Villarreal", "ES", 7.7], ["Real Betis", "ES", 7.5], ["FC Sevilla", "ES", 7.4], ["FC Girona", "ES", 7.3], ["Celta Vigo", "ES", 7.0],
-    ["Inter Mailand", "IT", 8.7], ["SSC Neapel", "IT", 8.4], ["AC Mailand", "IT", 8.3], ["Juventus Turin", "IT", 8.3], ["Atalanta Bergamo", "IT", 8.0],
-    ["AS Rom", "IT", 7.8], ["Lazio Rom", "IT", 7.6], ["AC Florenz", "IT", 7.4], ["FC Bologna", "IT", 7.4], ["FC Turin", "IT", 7.0],
-    ["Paris Saint-Germain", "FR", 8.8], ["AS Monaco", "FR", 7.9], ["Olympique Marseille", "FR", 7.8], ["OSC Lille", "FR", 7.7], ["Olympique Lyon", "FR", 7.6],
-    ["OGC Nizza", "FR", 7.3], ["RC Lens", "FR", 7.3], ["Stade Rennes", "FR", 7.2], ["Stade Brest", "FR", 6.9], ["RC Straßburg", "FR", 6.9],
-    ["FC Bayern München", "DE", 8.9], ["Bayer 04 Leverkusen", "DE", 8.4], ["Borussia Dortmund", "DE", 8.3], ["RB Leipzig", "DE", 8.2], ["VfB Stuttgart", "DE", 7.8],
-    ["Eintracht Frankfurt", "DE", 7.7], ["SC Freiburg", "DE", 7.3], ["VfL Wolfsburg", "DE", 7.2], ["TSG Hoffenheim", "DE", 7.1], ["1. FSV Mainz 05", "DE", 7.0],
-    ["Benfica Lissabon", "PT", 8.0], ["Sporting Lissabon", "PT", 8.0], ["FC Porto", "PT", 7.9], ["Sporting Braga", "PT", 7.3], ["Vitória Guimarães", "PT", 6.8],
-    ["PSV Eindhoven", "NL", 7.8], ["Feyenoord Rotterdam", "NL", 7.7], ["Ajax Amsterdam", "NL", 7.5], ["AZ Alkmaar", "NL", 7.1], ["FC Twente", "NL", 7.0], ["FC Utrecht", "NL", 6.8],
-    ["FC Brügge", "BE", 7.5], ["Union Saint-Gilloise", "BE", 7.1], ["RSC Anderlecht", "BE", 7.0], ["KRC Genk", "BE", 7.0], ["KAA Gent", "BE", 6.8],
-    ["Red Bull Salzburg", "AT", 7.4], ["Sturm Graz", "AT", 7.0], ["Rapid Wien", "AT", 6.8], ["LASK", "AT", 6.7], ["Austria Wien", "AT", 6.6],
-    ["BSC Young Boys", "CH", 7.1], ["FC Basel", "CH", 6.9], ["FC Lugano", "CH", 6.7], ["Servette Genf", "CH", 6.6], ["FC Zürich", "CH", 6.5],
-    ["Celtic Glasgow", "SC", 7.4], ["Glasgow Rangers", "SC", 7.2], ["Heart of Midlothian", "SC", 6.4], ["FC Aberdeen", "SC", 6.3],
-    ["Galatasaray Istanbul", "TR", 7.6], ["Fenerbahçe Istanbul", "TR", 7.5], ["Beşiktaş Istanbul", "TR", 7.2], ["Trabzonspor", "TR", 6.8], ["Başakşehir FK", "TR", 6.7],
-    ["Olympiakos Piräus", "GR", 7.2], ["Panathinaikos Athen", "GR", 7.0], ["PAOK Saloniki", "GR", 7.0], ["AEK Athen", "GR", 6.9],
-    ["Slavia Prag", "CZ", 7.1], ["Sparta Prag", "CZ", 7.0], ["Viktoria Pilsen", "CZ", 6.8],
-    ["FC Kopenhagen", "DK", 7.0], ["FC Midtjylland", "DK", 6.9], ["Brøndby IF", "DK", 6.5],
-    ["Bodø/Glimt", "NO", 7.0], ["Molde FK", "NO", 6.6], ["Malmö FF", "SE", 6.7], ["Djurgårdens IF", "SE", 6.5],
-    ["Legia Warschau", "PL", 6.6], ["Lech Posen", "PL", 6.5], ["Jagiellonia Białystok", "PL", 6.4],
-    ["Dinamo Zagreb", "HR", 7.0], ["HNK Rijeka", "HR", 6.4], ["Roter Stern Belgrad", "RS", 7.0], ["Partizan Belgrad", "RS", 6.5],
-    ["Schachtar Donezk", "UA", 7.1], ["Dynamo Kiew", "UA", 6.8], ["Ferencváros Budapest", "HU", 6.8],
-    ["Maccabi Tel Aviv", "IL", 6.6], ["Maccabi Haifa", "IL", 6.5], ["Pafos FC", "CY", 6.5], ["APOEL Nikosia", "CY", 6.3],
-    ["FCSB Bukarest", "RO", 6.5], ["Slovan Bratislava", "SK", 6.5], ["Olimpija Ljubljana", "SI", 6.3], ["Ludogorez Rasgrad", "BG", 6.6],
-    ["Qarabağ Ağdam", "AZ", 6.7], ["FK Astana", "KZ", 6.0], ["Shamrock Rovers", "IE", 6.1], ["Víkingur Reykjavík", "IS", 5.9],
-    ["HJK Helsinki", "FI", 6.0], ["FC Noah", "AM", 5.9], ["FC Vaduz", "LI", 5.8]
-];
 
-const AMATEUR_CLUBS = {
-    DE: ["SV Rödinghausen", "FC 08 Homburg", "TuS Koblenz", "Kickers Offenbach", "SV Babelsberg 03", "FC Carl Zeiss Jena", "1. FC Lokomotive Leipzig", "Chemnitzer FC",
-        "Rot-Weiß Oberhausen", "Wuppertaler SV", "SV Atlas Delmenhorst", "TSV Havelse", "VfB Lübeck", "Bremer SV", "FC Gütersloh", "SV Meppen", "FC Teutonia Ottensen",
-        "Würzburger Kickers", "SpVgg Bayreuth", "FV Illertissen", "TSV Schott Mainz", "FC Astoria Walldorf", "SG Sonnenhof Großaspach", "Stuttgarter Kickers", "FSV Frankfurt",
-        "KSV Hessen Kassel", "1. FC Phönix Lübeck", "BFC Dynamo", "Greifswalder FC", "FC Rot-Weiß Erfurt", "Sportfreunde Lotte", "Wormatia Worms", "Eintracht Norderstedt",
-        "SV Blau-Weiß Lohne", "VfR Aalen", "SV Eintracht Trier", "FC Nöttingen", "TuS Makkabi Berlin", "SV Todesfelde", "FC Schweinfurt 05", "Bahlinger SC", "FC Eddersheim"],
-    AT: ["SV Horn", "SKN St. Pölten", "SV Stripfing", "First Vienna FC", "SV Lafnitz", "FC Dornbirn", "SC Weiz", "ASK Voitsberg"],
-    CH: ["FC Wil", "FC Aarau", "FC Thun", "FC Schaffhausen", "SC Kriens", "FC Bavois", "FC Breitenrain", "FC Baden"],
-    EN: ["Wrexham AFC", "Notts County", "Stockport County", "Barnet FC", "Maidstone United", "Chesterfield FC", "York City", "Hartlepool United"],
-    ES: ["CD Mirandés", "Real Unión", "CD Ourense", "UD Logroñés", "CF Talavera", "SD Amorebieta", "UCAM Murcia", "CD Teruel"],
-    IT: ["Catania FC", "US Triestina", "Calcio Padova", "AC Perugia", "SS Arezzo", "Vicenza Calcio", "Rimini FC", "Ternana Calcio"],
-    FR: ["US Boulogne", "FC Rouen", "Le Puy Foot", "US Concarneau", "FC Versailles", "Stade Briochin", "FC Sochaux", "Red Star Paris"],
-    NL: ["Quick Boys", "Koninklijke HFC", "ACV Assen", "Spakenburg", "Rijnsburgse Boys", "Excelsior Maassluis"]
-};
+
+
 
 // Ortsnamen für generierte Amateurvereine im Landespokal
 const AMATEUR_TOWNS = {
@@ -241,7 +199,7 @@ function setupDomesticCup(userCountry, slots, dbNames) {
         .sort((a, b) => getClubTier(a.id) - getClubTier(b.id) || getClubTop11Strength(b.id) - getClubTop11Strength(a.id))
         .slice(0, 64)
         .map(c => c.id);
-    const amateurNames = shuffleArr((AMATEUR_CLUBS[userCountry] || []).filter(n => !dbNames.has(n.toLowerCase())));
+    const amateurNames = shuffleArr((GameState.referenceData?.AMATEUR_CLUBS?.[userCountry] || []).filter(n => !dbNames.has(n.toLowerCase())));
     const missing = Math.max(0, 64 - natClubs.length - amateurNames.length);
     const usedNames = new Set([...dbNames, ...amateurNames.map(n => n.toLowerCase())]);
     amateurNames.push(...generateAmateurNames(userCountry, missing, usedNames));
@@ -334,7 +292,7 @@ function setupSeasonCompetitions() {
     });
 
     const dbAllCountries = new Set(Object.values(GameState.leagues).map(l => l.country || 'DE'));
-    const pool = shuffleArr(EURO_CLUB_POOL.filter(([name, country]) => !dbAllCountries.has(country) && !dbCountries.has(country) && !dbNames.has(name.toLowerCase())))
+    const pool = shuffleArr((GameState.referenceData?.EURO_CLUB_POOL || []).filter(([name, country]) => !dbAllCountries.has(country) && !dbCountries.has(country) && !dbNames.has(name.toLowerCase())))
         .sort((a, b) => b[2] - a[2]);
     let poolIdx = 0;
     let genIdx = 1;

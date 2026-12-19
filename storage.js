@@ -18,6 +18,7 @@ const FCMStore = {
 };
 const FCM_IDB_NAME = FCM_TEST_MODE ? `fcm27-test-${FCM_TEST_BUILD}` : 'fcm27';
 const fallbackKey = key => FCM_TEST_MODE ? `fcm-test-${FCM_TEST_BUILD}:${key}` : key;
+let backupExportPending = false;
 const FCM_IDB_STORE = 'kv';
 const FCM_STORE_KEYS = ['fcm_savegame_v1', 'fcm_database_v1'];
 
@@ -324,6 +325,7 @@ function backupFileName(meta) {
 }
 
 function exportSlotBackup(id, snapshot) {
+    if (backupExportPending) return Promise.resolve(false);
     // Listenexport liest den letzten bestätigten Stand, auch während eines Autosaves.
     const save = snapshot?.save ?? (FCMStore.mode === 'idb' ? FCMStore.committed[slotKey(id)] : storeGet(slotKey(id)));
     if (!save) { alert('Spielstand nicht gefunden.'); return Promise.resolve(false); }
@@ -343,17 +345,23 @@ function exportSlotBackup(id, snapshot) {
         const file = (typeof File !== 'undefined') ? new File([blob], name, { type: 'application/json' }) : null;
         if (file && navigator.standalone && navigator.canShare && navigator.canShare({ files: [file] })) {
             // Erfolg erst melden, wenn der Teilen-Dialog wirklich abgeschlossen wurde (Abbrechen = kein Backup)
-            return navigator.share({ files: [file], title: name }).then(() => true).catch(() => false);
+            backupExportPending = true;
+            return navigator.share({ files: [file], title: name }).then(() => true).catch(() => false).finally(() => { backupExportPending = false; });
         }
-    } catch (e) { /* weiter mit Download */ }
+    } catch (e) { backupExportPending = false; /* weiter mit Download */ }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = name;
     document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    backupExportPending = true;
+    try { a.click(); }
+    catch (_) {
+        URL.revokeObjectURL(url);
+        backupExportPending = false;
+        return Promise.resolve(false);
+    } finally { a.remove(); }
+    setTimeout(() => { URL.revokeObjectURL(url); backupExportPending = false; }, 1200);
     return Promise.resolve(true);
 }
 

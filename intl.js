@@ -68,8 +68,8 @@ let natStarMap = null;
 function getStarNatMap() {
     if (natStarMap) return natStarMap;
     natStarMap = new Map();
-    Object.keys(NAT_STAR_LIST).forEach(code => {
-        NAT_STAR_LIST[code].split(';').forEach(n => { const k = natNormName(n); if (k && !natStarMap.has(k)) natStarMap.set(k, code); });
+    Object.entries(GameState.referenceData?.NAT_STAR_LIST || {}).forEach(([code, names]) => {
+        names.split(';').forEach(n => { const k = natNormName(n); if (k && !natStarMap.has(k)) natStarMap.set(k, code); });
     });
     return natStarMap;
 }
@@ -149,8 +149,8 @@ let natSuperMap = null;
 function getSuperstarMap() {
     if (natSuperMap) return natSuperMap;
     natSuperMap = new Map();
-    Object.keys(NAT_SUPERSTARS).forEach(key => {
-        const [nat, pos, r, age, club] = NAT_SUPERSTARS[key];
+    Object.entries(GameState.referenceData?.NAT_SUPERSTARS || {}).forEach(([key, details]) => {
+        const [nat, pos, r, age, club] = details;
         const names = key.split('|');
         const info = { name: names[0], nat, pos, r, age, club, key };
         names.forEach(n => natSuperMap.set(natNormName(n), info));
@@ -204,8 +204,8 @@ let natVirtualStarKey = null;
 function getMissingStars(code) {
     const have = new Set(GameState.players.filter(p => !p.virtual).map(p => natNormName(p.name)));
     const out = [];
-    Object.keys(NAT_SUPERSTARS).forEach((key, i) => {
-        const [nat, pos, r, age, club] = NAT_SUPERSTARS[key];
+    Object.entries(GameState.referenceData?.NAT_SUPERSTARS || {}).forEach(([key, details], i) => {
+        const [nat, pos, r, age, club] = details;
         if (nat !== code) return;
         if (key.split('|').some(n => have.has(natNormName(n)))) return;
         out.push({ id: `v_${code}_s${i}`, name: key.split('|')[0], pos, rating: r, age, virtual: true, nat: code, starClub: club });

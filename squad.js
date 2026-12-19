@@ -17,7 +17,7 @@ function ensureFreeAgentsInitialized() {
     GameState.meta.freeAgentsSeeded = true;
     const existingIds = new Set(GameState.players.map(p => p.id));
     let added = false;
-    FREE_AGENT_POOL.forEach(fa => {
+    (GameState.referenceData?.FREE_AGENT_POOL || []).forEach(fa => {
         if (!existingIds.has(fa.id)) {
             GameState.players.push({
                 ...fa,
@@ -1229,6 +1229,7 @@ function buildPlayerCardHtml(p) {
     return `
         <div class="player-card">
             <div class="pc-head">
+                ${packagePlayerPortrait(p)}
                 <div class="pc-pos">${p.pos}${getSecondPositions(p).length ? `<br><span style="font-size:0.56rem;">${getSecondPositions(p).join('/')}</span>` : ''}</div>
                 <div style="flex:1; min-width:0;">
                     <div class="pc-name">${p.isYouthProduct ? '🌱 ' : ''}${p.name} ${skillIconsHtml(p)}</div>
