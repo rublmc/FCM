@@ -236,14 +236,14 @@ function renderChronicleView(viewport) {
     let body = '';
     if (tab === 'seasons') {
         body = c.seasons.length === 0 ? '<p data-ui="text-caption">Die erste Saison läuft noch – am Saisonende wird sie hier eingetragen.</p>' : `
-            <table class="bmh-table chron-table"><thead><tr><th>SAISON</th><th>PLATZ</th><th>PKT • TORE</th><th>BESTE</th></tr></thead><tbody>
+            <div class="sheet-scroll"><table class="bmh-table chron-table"><thead><tr><th>SAISON</th><th>PLATZ</th><th>PKT • TORE</th><th>BESTE</th></tr></thead><tbody>
             ${[...c.seasons].reverse().map(s => `<tr>
                 <td><strong>${s.season}</strong><br><span class="chron-sub">${escHtml(s.league)}</span></td>
                 <td><strong>${s.rank}.</strong>${s.up ? ' ⬆️' : ''}${s.down ? ' ⬇️' : ''}${s.titles.length ? ' 🏆' : ''}<br><span class="chron-sub">von ${s.size}</span></td>
                 <td>${s.pts ?? '–'} Pkt.<br><span class="chron-sub">${s.gf ?? '–'}:${s.ga ?? '–'}</span></td>
                 <td class="chron-best">${s.scorer ? `⚽ ${escHtml(getShortName(s.scorer.n))} (${s.scorer.g})<br>` : ''}${s.best ? `⭐ ${escHtml(getShortName(s.best.n))} (Ø ${gradeAvgLabel(s.best.gr)})` : ''}${s.cap ? `<br>©️ ${escHtml(getShortName(s.cap))}` : ''}</td>
             </tr>${s.titles.length || s.cups.length ? `<tr class="chron-extra"><td colspan="4">${s.titles.map(t => `🏆 ${escHtml(t)}`).join(' • ')}${s.titles.length && s.cups.length ? ' • ' : ''}${s.cups.map(escHtml).join(' • ')}</td></tr>` : ''}`).join('')}
-            </tbody></table>`;
+            </tbody></table></div>`;
         if (c.seasons.length) {
             const totals = careerArchiveTotals(c.seasons);
             body = `<div class="bmh-box"><strong>KARRIEREBILANZ • VEREIN</strong><p>${totals.seasons} Saisons • ${totals.titles} Titel • ${totals.promotions} Aufstiege • ${totals.relegations} Abstiege</p><p>${totals.points} Punkte • ${totals.goalsFor}:${totals.goalsAgainst} Ligatore</p></div>` + body;
@@ -258,7 +258,7 @@ function renderChronicleView(viewport) {
                 <div><h4 class="chron-h">👕 REKORDSPIELER</h4>${list(all.filter(e => e.a > 0).sort((a, b) => b.a - a.a).slice(0, 10), 'a', 'Spiele')}</div>
             </div>
             <h4 class="chron-h">📌 VEREINSREKORDE (seit ${c.since})</h4>
-            <table class="bmh-table finance-table chron-rec"><tbody>
+            <div class="sheet-scroll"><table class="bmh-table finance-table chron-rec"><tbody>
                 <tr><td>📈 Höchster Sieg</td><td>${fmtRes(R.win)}</td></tr>
                 <tr><td>📉 Höchste Niederlage</td><td>${fmtRes(R.loss)}</td></tr>
                 <tr><td>🎆 Torreichstes Spiel</td><td>${fmtRes(R.goals)}</td></tr>
@@ -268,7 +268,7 @@ function renderChronicleView(viewport) {
                 <tr><td>💶 Rekordeinkauf</td><td>${R.buy ? `<strong>${escHtml(R.buy.name)}</strong> – ${formatMoneyShort(R.buy.fee)} (${R.buy.season})` : '–'}</td></tr>
                 <tr><td>💰 Rekordverkauf</td><td>${R.sell ? `<strong>${escHtml(R.sell.name)}</strong> – ${formatMoneyShort(R.sell.fee)} (${R.sell.season})` : '–'}</td></tr>
                 <tr><td>🏟️ Pflichtspiele in der Chronik</td><td><strong>${c.matches || 0}</strong></td></tr>
-            </tbody></table>
+            </tbody></table></div>
             <h4 class="chron-h">🌟 VEREINSLEGENDEN</h4>
             ${(() => { const L = getClubLegends(c); return L.length ? `<div class="chron-legends">${L.map(e => `<span class="chron-legend">${e.y ? '🌱' : '⭐'} <strong>${escHtml(e.n)}</strong><br><span class="chron-sub">${e.a} Spiele • ${e.g} Tore • ${e.s}${e.l !== e.s ? '–' + String(e.l).slice(-5) : ''}</span></span>`).join('')}</div>` : '<p data-ui="text-caption">Legende wird man ab 150 Pflichtspielen, 60 Toren oder als Eigengewächs mit 80 Spielen.</p>'; })()}`;
     } else {
@@ -367,7 +367,7 @@ function buildChemistryBoxHtml() {
     const avg = getXIChemAvg();
     const bonus = getChemistryBonus();
     const newbies = squad.filter(p => getPlayerChem(p) < 70).sort((a, b) => getPlayerChem(a) - getPlayerChem(b));
-    const bar = (v) => `<div class="progress-bar-wrap" data-ui="margin-2-0"><div class="progress-bar-fill" style="width:${Math.round(v)}%; background:${v >= 75 ? '#246b35' : (v >= 50 ? 'var(--warn)' : '#a82424')};"></div></div>`;
+    const bar = (v) => `<div class="progress-bar-wrap" data-ui="margin-2-0"><div class="progress-bar-fill" style="width:${Math.round(v)}%; background:${v >= 75 ? 'var(--good)' : (v >= 50 ? 'var(--warn)' : 'var(--bad)')};"></div></div>`;
     return `
         <div class="bmh-box" data-ui="p-8">
             <div data-ui="show-flex justify-space-between items-center"><strong data-ui="text-caption"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#deals"/></svg> EINGESPIELTHEIT</strong><span style="font-size:var(--caption); font-weight:bold; color:${bonus >= 0 ? 'var(--ink)' : 'var(--bad)'};">${bonus >= 0 ? '+' : ''}${bonus.toFixed(2)} Stärke</span></div>

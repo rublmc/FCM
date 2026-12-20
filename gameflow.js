@@ -216,11 +216,11 @@ function buildNextEventBannerHtmlInner(showUpcoming = true) {
     }
     if (isSeasonComplete()) {
         return `
-            <div class="bmh-box" data-ui="p-10 bg-surface fg-ink border-color-line-strong align-center">
+            <div class="bmh-box" data-ui="p-10 bg-surface align-center">
                 <p data-ui="text-table-text fg-warn weight-bold">🏆 SAISON ${GameState.meta.season} BEENDET!</p>
                 <p data-ui="text-caption margin-4-0-8-0">Alle Liga- und Pokalspiele sind absolviert. Jetzt Stärkeentwicklung & Saisonübergang starten!</p>
                 ${buildIntlSeasonEndHintHtml()}
-                <button id="btn-finish-season" type="button" class="bmh-btn" data-ui="width-100pct bg-warn fg-ink"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#cups"/></svg> SAISON ABSCHLIESSEN</button>
+                <button id="btn-finish-season" type="button" class="bmh-btn" data-ui="width-100pct bg-warn"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#cups"/></svg> SAISON ABSCHLIESSEN</button>
             </div>
         `;
     }
@@ -237,19 +237,19 @@ function buildNextEventBannerHtmlInner(showUpcoming = true) {
     }
     const mainHtml = d ? `
         <div data-ui="text-caption">
-            ${typeof clubCrestHtml === "function" ? clubCrestHtml(opponent) : ""}<span data-ui="text-caption weight-bold fg-ink">NÄCHSTES SPIEL • ${formatGameDate(d.date)}${englishWeek ? ' • 🔁 ENGLISCHE WOCHE' : ''}</span><br>
+            ${typeof clubCrestHtml === "function" ? clubCrestHtml(opponent) : ""}<span data-ui="text-caption weight-bold">NÄCHSTES SPIEL • ${formatGameDate(d.date)}${englishWeek ? ' • 🔁 ENGLISCHE WOCHE' : ''}</span><br>
             <strong>${d.icon ? d.icon + ' ' : ''}${d.title}</strong><br>
             ${d.opp ? `${d.isHome === null ? '🏟️ NEUTRAL' : (d.isHome ? '🏟️ HEIM' : '🚌 AUSWÄRTS')} vs. <strong>${d.opp}</strong>` : 'spielfrei'}
         </div>
     ` : `<div data-ui="text-caption"><strong><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#calendar"/></svg> Restliche Pokal-/Nachholspiele anderer Vereine</strong><br>Erst danach ist die Saison abgeschlossen.</div>`;
     return `
-        <div class="bmh-box" data-ui="p-8 bg-subtle border-color-line">
+        <div class="bmh-box" data-ui="p-8 bg-subtle">
             <div data-ui="show-flex justify-space-between items-center gap-6">
                 ${mainHtml}
                 <button id="btn-banner-play" type="button" class="bmh-btn primary small-btn"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#tactics"/></svg> ${d ? 'SPIELEN' : 'WEITER'}</button>
             </div>
             ${upcoming.length > 0 ? `
-                <div data-ui="mt-6 border-top-1-dashed-line padding-top-4 text-caption fg-ink">
+                <div data-ui="mt-6 padding-top-4 text-caption">
                     ${upcoming.map(u => `${u.icon} ${formatGameDate(u.date)} • ${u.label}: ${u.isHome === null ? '' : (u.isHome ? 'H ' : 'A ')}${u.opp}`).join('<br>')}
                 </div>
             ` : ''}

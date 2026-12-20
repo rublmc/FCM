@@ -1036,7 +1036,7 @@ function buildBracketHtml(comp) {
     const champion = comp.winner ? `<div class="br-champion">🏆 ${getAnyClubName(comp.winner)}</div>` : '';
     return `
         <div class="bmh-box" data-ui="p-6">
-            <h3 data-ui="text-table-text fg-ink mb-4">🌳 TURNIERBAUM ${comp.name.toUpperCase()}</h3>
+            <header class="panel-heading"><h3 data-ui="text-table-text mb-4">🌳 TURNIERBAUM ${comp.name.toUpperCase()}</h3></header>
             ${champion}
             <div class="bracket-scroll"><div class="bracket">${columns}</div></div>
             <p data-ui="text-caption fg-muted mt-4">Wird nach jeder Runde neu ausgelost. ➡️ Seitlich wischen für weitere Runden.</p>
@@ -1072,9 +1072,9 @@ function renderCupsView(viewport) {
         const table = computeEuroTable(comp);
         bodyHtml = `
             <div class="bmh-box" data-ui="p-6">
-                <h3 data-ui="text-table-text fg-ink mb-4"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#league"/></svg> TABELLE LIGAPHASE</h3>
+                <h3 data-ui="text-table-text mb-4"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#league"/></svg> TABELLE LIGAPHASE</h3>
                 <p data-ui="text-caption fg-muted mb-4">🟩 1–8 Achtelfinale • 🟦 9–24 Play-offs • 🟥 25–36 ausgeschieden</p>
-                <table class="bmh-table">
+                <div class="sheet-scroll"><table class="bmh-table">
                     <thead><tr><th data-ui="width-12pct">PL</th><th data-ui="width-52pct">VEREIN</th><th data-ui="width-10pct">SP</th><th data-ui="width-13pct">DIFF</th><th data-ui="width-13pct">PKT</th></tr></thead>
                     <tbody>
                         ${table.map((r, i) => {
@@ -1082,7 +1082,7 @@ function renderCupsView(viewport) {
                             return `<tr class="${r.clubId === uid ? 'table-row-user' : ''}"><td><span class="rank-badge ${cls}">${i + 1}</span></td><td title="${r.name}">${r.name}</td><td>${r.played}</td><td>${r.gd > 0 ? '+' + r.gd : r.gd}</td><td><strong>${r.points}</strong></td></tr>`;
                         }).join('')}
                     </tbody>
-                </table>
+                </table></div>
             </div>`;
     } else {
         const drawnIdx = comp.rounds.map((r, i) => (r.drawn ? i : -1)).filter(i => i >= 0);
@@ -1112,7 +1112,7 @@ function renderCupsView(viewport) {
             <div class="bmh-box" data-ui="p-6">
                 <div data-ui="show-flex justify-space-between items-center mb-6 gap-4">
                     <button id="btn-cup-prev" type="button" class="sort-btn" data-ui="p-3-8" ${posInDrawn <= 0 ? 'disabled' : ''}>◀</button>
-                    <strong data-ui="text-caption align-center">${round.name}<br><span data-ui="text-caption weight-normal">${formatGameDate(round.date, true)}${round.stage === 'final' ? ' • neutraler Ort' : ''}</span></strong>
+                    <strong data-ui="text-caption align-center">${round.name}<br><span data-ui="text-caption">${formatGameDate(round.date, true)}${round.stage === 'final' ? ' • neutraler Ort' : ''}</span></strong>
                     <button id="btn-cup-next" type="button" class="sort-btn" data-ui="p-3-8" ${posInDrawn >= drawnIdx.length - 1 ? 'disabled' : ''}>▶</button>
                 </div>
                 ${matchesHtml || '<p data-ui="text-caption">Noch nicht ausgelost.</p>'}

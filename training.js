@@ -484,16 +484,16 @@ function buildTrainingPlanHtml() {
         </div>`).join('');
     return `<div class="fcm-layout-grid" data-layout-region="training">
         <section class="fcm-layout-section" data-layout-section="upcoming" data-layout-label="Trainingstage" data-layout-fold data-layout-half><div class="bmh-box" data-ui="p-8">
-            <h3 data-ui="text-table-text fg-ink mb-4">Nächste Einheiten${ev ? ` • bis ${ev.short} ${formatGameDate(ev.date)}` : ''}</h3>
+            <header class="panel-heading"><h3 data-ui="text-table-text mb-4">Nächste Einheiten${ev ? ` • bis ${ev.short} ${formatGameDate(ev.date)}` : ''}</h3></header>
             ${upcoming.length === 0 ? '<p data-ui="text-caption">Bis zum nächsten Spiel ist kein Trainingstag mehr.</p>' : `
-            <table class="bmh-table train-table">
+            <div class="sheet-scroll"><table class="bmh-table train-table">
                 <thead><tr><th data-ui="width-30pct">TAG</th><th data-ui="width-35pct">Vormittag</th><th data-ui="width-35pct">Nachmittag</th></tr></thead>
                 <tbody>${upcoming.map(d => `<tr><th scope="row"><time datetime="${escAttr(d.iso)}">${formatGameDate(d.iso)}</time>${d.daysTo === 1 ? ' <span class="train-tag">Vortag</span>' : ''}</th><td>${unitChip(d.am)}</td><td>${unitChip(d.pm)}</td></tr>`).join('')}</tbody>
-            </table>`}
+            </table></div>`}
             ${t.mode === 'co' ? '<p data-ui="text-caption fg-muted mt-4">Der Co-Trainer setzt nach dem Spiel auf Regeneration, am Vortag auf Taktik/Standards und dazwischen auf die größten Schwächen.</p>' : ''}
         </div></section>
         <section class="fcm-layout-section" data-layout-section="mode" data-layout-label="Trainingssteuerung" data-layout-half><div class="bmh-box" data-ui="p-8">
-            <h3 data-ui="text-table-text fg-ink mb-6">Trainingssteuerung</h3>
+            <header class="panel-heading"><h3 data-ui="text-table-text mb-6">Trainingssteuerung</h3></header>
             <div class="train-mode-grid">
                 <button type="button" class="train-mode-btn ${t.mode === 'co' ? 'on' : ''}" data-tmode="co">
                     <strong>Co-Trainer</strong>
@@ -507,7 +507,7 @@ function buildTrainingPlanHtml() {
             <p data-ui="text-caption fg-muted mt-4">Trainiert wird an allen Tagen ohne Pflichtspiel. Wirkung: ${Math.round(getTrainingEfficiency() * 100)} %${co ? ` (Co-Trainer ${'★'.repeat(co.quality)})` : ''}.</p>
         </div>
         </section><section class="fcm-layout-section" data-layout-section="team" data-layout-label="Mannschaftswerte" data-layout-fold data-layout-half><div class="bmh-box" data-ui="p-8">
-            <h3 data-ui="text-table-text fg-ink mb-6">Mannschaftswerte</h3>
+            <header class="panel-heading"><h3 data-ui="text-table-text mb-6">Mannschaftswerte</h3></header>
             ${teamBarHtml('Taktik', '🧠', team.tactics, `Spielstärke ${sg((team.tactics - TRAIN_AI_TEAM.tactics) * 0.0018)} ggü. Liga-Schnitt (${TRAIN_AI_TEAM.tactics} %)`)}
             ${teamBarHtml('Pressing', '⚡', team.pressing, `Spielstärke ${sg((team.pressing - TRAIN_AI_TEAM.pressing) * 0.0012)} ggü. Schnitt (${TRAIN_AI_TEAM.pressing} %) • ${team.pressing > 50 ? 'mehr Laufarbeit im Spiel' : 'normale Laufarbeit'}`)}
             ${teamBarHtml('Standards', '🎯', team.standards, `Torgefahr ${sg((getStandardsGoalMult() - 1) * 100, 0)} % ggü. Schnitt (${TRAIN_AI_TEAM.standards} %)`)}
@@ -516,7 +516,7 @@ function buildTrainingPlanHtml() {
         </div></section>
         ${t.mode === 'manual' ? `
         <section class="fcm-layout-section" data-layout-section="week" data-layout-label="Wochenplan"><div class="bmh-box" data-ui="p-8">
-            <h3 data-ui="text-table-text fg-ink mb-4">Wochenplan</h3>
+            <header class="panel-heading"><h3 data-ui="text-table-text mb-4">Wochenplan</h3></header>
             <div class="train-week-row train-week-head"><span class="train-wd"></span><span>Vormittag</span><span>Nachmittag</span></div>
             ${weekRows}
             <div data-ui="show-flex gap-6 mt-6">
@@ -527,8 +527,8 @@ function buildTrainingPlanHtml() {
         </div></section>` : ''}
         ${rep ? `
         <section class="fcm-layout-section" data-layout-section="report" data-layout-label="Trainingsbericht" data-layout-fold data-layout-half><div class="bmh-box" data-ui="p-8">
-            <h3 data-ui="text-table-text fg-ink mb-4"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#matchprep"/></svg> LETZTE TRAININGSTAGE (${formatGameDate(rep.from)} – ${formatGameDate(rep.to)})</h3>
-            <p data-ui="text-caption line-height-1-45">
+            <h3 data-ui="text-table-text mb-4"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#matchprep"/></svg> LETZTE TRAININGSTAGE (${formatGameDate(rep.from)} – ${formatGameDate(rep.to)})</h3>
+            <p data-ui="text-caption">
                 ${rep.vacation ? '🏖️ Sommerpause – kein Training, die Spieler haben sich vollständig erholt. Taktik, Pressing und Standards haben etwas nachgelassen.' : Object.keys(rep.units).map(k => `${TRAINING_UNITS[k].icon} ${TRAINING_UNITS[k].label} ×${rep.units[k]}`).join(' • ')}<br>
                 ${rep.skills && rep.skills.length ? `⭐ Neue Fähigkeiten: <strong>${rep.skills.join(' • ')}</strong><br>` : ''}🔋 Frische ${rep.fitBefore}% → <strong>${rep.fitAfter}%</strong> • 🧠 Taktik ${rep.team.tactics[0]}→<strong>${rep.team.tactics[1]}</strong> • ⚡ Pressing ${rep.team.pressing[0]}→<strong>${rep.team.pressing[1]}</strong> • 🎯 Standards ${rep.team.standards[0]}→<strong>${rep.team.standards[1]}</strong>
             </p>
@@ -555,7 +555,7 @@ function buildTrainingPlayersHtml() {
     return `
         <div class="bmh-box" data-ui="p-6">
             <p data-ui="text-caption fg-muted mb-4">Werte auf der Stärke-Skala (1–10). ▲ = deutlich durch Training verbessert. Bei Torhütern zeigt die letzte Spalte das <strong>Torwartspiel</strong>. „+STÄ“ ist der Zuschlag auf die Spielstärke durch den Trainingsstand – gemessen an einem durchschnittlich trainierten Spieler der Konkurrenz (zu Saisonbeginn daher leicht negativ). Tippe auf eine Spalte zum Sortieren.</p>
-            <table class="bmh-table train-attr-table">
+            <div class="sheet-scroll"><table class="bmh-table train-attr-table">
                 <thead><tr>
                     ${head('pos', 'POS')}<th data-ui="width-24pct">SPIELER</th>
                     ${head('tech', 'TEC')}${head('cond', 'KON')}${head('speed', 'SPR')}${head('duel', 'ZWK')}${head('iq', 'SPV')}${head('shoot', 'SCH/TW')}${head('bonus', '+STÄ')}
@@ -563,22 +563,22 @@ function buildTrainingPlayersHtml() {
                 <tbody>
                     ${squad.map(p => {
                         const b = getTrainingAttrBonus(p);
-                        return `<tr style="${isPlayerInjured(p) ? 'background:#fff0e0;' : ''}">
+                        return `<tr style="${isPlayerInjured(p) ? 'background:var(--warn-bg);' : ''}">
                             <td><strong>${p.pos}</strong></td>
                             <td title="${escAttr(p.name)}">${getShortName(p.name)}${isPlayerInjured(p) ? ' 🚑' : ''}<br><span data-ui="text-caption fg-muted">${p.rating.toFixed(1)} • ⚡${Math.round(getFitness(p))}%</span></td>
                             ${keys.map(k => cell(p, k)).join('')}
-                            <td style="font-weight:bold; color:${b > 0.005 ? 'var(--ink)' : (b < -0.005 ? 'var(--bad)' : '#555')};">${b >= 0 ? '+' : ''}${b.toFixed(2)}</td>
+                            <td style="font-weight:bold; color:${b > 0.005 ? 'var(--ink)' : (b < -0.005 ? 'var(--bad)' : 'var(--muted)')};">${b >= 0 ? '+' : ''}${b.toFixed(2)}</td>
                         </tr>`;
                     }).join('')}
                 </tbody>
-            </table>
+            </table></div>
         </div>`;
 }
 
 function buildTrainingUnitsHtml() {
     return `
         <div class="bmh-box" data-ui="p-8">
-            <h3 data-ui="text-table-text fg-ink mb-6">📖 Trainingseinheiten</h3>
+            <header class="panel-heading"><h3 data-ui="text-table-text mb-6">📖 Trainingseinheiten</h3></header>
             ${TRAINING_UNIT_ORDER.map(k => {
                 const u = TRAINING_UNITS[k];
                 const attrs = Object.keys(u.attr || {}).map(a => `${TRAIN_ATTRS[a].label}${u.attr[a] < 1 ? ' (etwas)' : ''}`);
@@ -586,7 +586,7 @@ function buildTrainingUnitsHtml() {
                 const effect = [...attrs, ...team].join(', ') || (u.drain < 0 ? 'Erholung' : '–');
                 const load = u.drain < 0 ? `🔋 +${Math.abs(u.drain)} Frische` : (u.drain >= 2 ? `🔥 hohe Belastung (−${u.drain})` : `leichte Belastung (−${u.drain})`);
                 const sk = skillsForUnit(k);
-                return `<div class="train-unit-row"><span class="unit-chip u-${k}">${u.icon} ${u.short}</span><div data-ui="flex-1 min-width-0"><strong>${u.label}</strong><br><span>${u.desc}</span><br><em>Trainiert: ${effect} • ${load}${u.inj >= 0.8 ? ' • erhöhtes Verletzungsrisiko' : ''}</em>${sk.length ? `<br><em data-ui="fg-ink">⭐ Kann Fähigkeit lehren: ${sk.join(', ')}</em>` : ''}</div></div>`;
+                return `<div class="train-unit-row"><span class="unit-chip u-${k}">${u.icon} ${u.short}</span><div data-ui="flex-1 min-width-0"><strong>${u.label}</strong><br><span>${u.desc}</span><br><em>Trainiert: ${effect} • ${load}${u.inj >= 0.8 ? ' • erhöhtes Verletzungsrisiko' : ''}</em>${sk.length ? `<br><em>⭐ Kann Fähigkeit lehren: ${sk.join(', ')}</em>` : ''}</div></div>`;
             }).join('')}
             <p data-ui="text-caption fg-muted mt-6">Junge Spieler lernen schneller, Routiniers langsamer. Musterprofis holen mehr heraus, faule Spieler weniger, motivierte mehr als frustrierte. Was nicht trainiert wird, baut langsam wieder ab. Zum Saisonende fließt ein Teil des Trainingsstands in die dauerhafte Stärke ein. In der Sommerpause wird nicht trainiert.<br>⭐ <strong>Fähigkeiten:</strong> Wird eine Einheit oft trainiert, können Spieler die passende Fähigkeit lernen (z. B. viel Standardtraining → Freistoßprofi). Je größer der Schwerpunkt, je jünger, talentierter und motivierter der Spieler und je besser sein passender Wert, desto eher. Höchstens 3 Fähigkeiten pro Spieler.</p>
         </div>`;

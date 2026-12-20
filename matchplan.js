@@ -517,7 +517,7 @@ function renderWeekPlanView(viewport) {
         <div class="bmh-box weekplan-box" data-ui="p-8">
             ${english ? '<div class="locked-banner" data-ui="mb-6"><strong><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#warn"/></svg> ENGLISCHE WOCHE</strong><p data-ui="text-caption mt-2">Zwei Spiele in kurzer Zeit – Rotation und Regeneration einplanen.</p></div>' : ''}
             <h3 class="wp-h">🗓️ TERMINE DER WOCHE</h3>
-            <div class="wp-days">${days.map(d => `<div class="wp-day ${d.past ? 'past' : ''} ${matches[d.iso] ? 'match' : ''}"><span class="wp-dl">${formatGameDate(d.iso)}</span>${d.items.length ? d.items.join('<br>') : '<span data-ui="opacity-0-55">Training</span>'}</div>`).join('')}</div>
+            <div class="wp-days">${days.map(d => `<div class="wp-day ${d.past ? 'past' : ''} ${matches[d.iso] ? 'match' : ''}"><span class="wp-dl">${formatGameDate(d.iso)}</span>${d.items.length ? d.items.join('<br>') : '<span>Training</span>'}</div>`).join('')}</div>
             <button type="button" class="sort-btn" data-wpgo="calendar" data-ui="mt-4"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#calendar"/></svg> TERMIN PLANEN</button>
         </div>
         <div class="bmh-box" data-ui="p-8">
@@ -528,13 +528,13 @@ function renderWeekPlanView(viewport) {
                     <button type="button" class="sort-btn ${t.mode === 'manual' ? 'active' : ''}" data-wptm="manual">✍️ SELBST</button>
                 </span>
             </div>
-            ${upcoming.length ? `<table class="bmh-table train-table" data-ui="mt-4"><thead><tr><th data-ui="width-30pct">TAG</th><th>VORMITTAG</th><th>NACHMITTAG</th></tr></thead><tbody>${upcoming.map(d => `<tr><td>${formatGameDate(d.iso)}${d.daysTo === 1 ? ' <span class="train-tag">Vortag</span>' : ''}</td><td>${unitChip(d.am)}</td><td>${unitChip(d.pm)}</td></tr>`).join('')}</tbody></table>` : '<p data-ui="text-caption">Bis zum nächsten Spiel ist kein Trainingstag mehr.</p>'}
+            ${upcoming.length ? `<div class="sheet-scroll"><table class="bmh-table train-table" data-ui="mt-4"><thead><tr><th data-ui="width-30pct">TAG</th><th>VORMITTAG</th><th>NACHMITTAG</th></tr></thead><tbody>${upcoming.map(d => `<tr><td>${formatGameDate(d.iso)}${d.daysTo === 1 ? ' <span class="train-tag">Vortag</span>' : ''}</td><td>${unitChip(d.am)}</td><td>${unitChip(d.pm)}</td></tr>`).join('')}</tbody></table></div>` : '<p data-ui="text-caption">Bis zum nächsten Spiel ist kein Trainingstag mehr.</p>'}
             <button type="button" class="sort-btn" data-wpgo="training" data-ui="mt-4"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#training"/></svg> TRAININGSPLAN ÖFFNEN</button>
         </div>
         <div class="bmh-box" data-ui="p-8">
-            <h3 class="wp-h">🔋 BELASTUNG DER STARTELF</h3>
+            <header class="panel-heading"><h3 class="wp-h">🔋 BELASTUNG DER STARTELF</h3></header>
             <div class="wp-load">${xi.map(p => { const f = Math.round(getFitness(p)); return `<span class="wp-pl ${f < 72 ? 'bad' : (f < 85 ? 'mid' : '')}" title="${escAttr(p.name)}">${p.pos} ${escHtml(getShortName(p.name))} <b>${f}%</b></span>`; }).join('')}</div>
-            ${warnings.length ? `<ul class="wp-warn">${warnings.map(w => `<li class="sev${w.sev}">${w.sev >= 2 ? '⚠️' : 'ℹ️'} ${escHtml(w.t)}</li>`).join('')}</ul>` : '<p data-ui="text-caption fg-ink mt-4">✅ Keine Auffälligkeiten.</p>'}
+            ${warnings.length ? `<ul class="wp-warn">${warnings.map(w => `<li class="sev${w.sev}">${w.sev >= 2 ? '⚠️' : 'ℹ️'} ${escHtml(w.t)}</li>`).join('')}</ul>` : '<p data-ui="text-caption mt-4">✅ Keine Auffälligkeiten.</p>'}
         </div>
         <div class="bmh-box" data-ui="p-8">
             <h3 class="wp-h"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#trainer"/></svg> ROTATIONSVORSCHLAG DES CO-TRAINERS</h3>
@@ -678,7 +678,7 @@ function renderMatchPrepView(viewport) {
         ${oppId && !ext ? `
         <div class="bmh-box" data-ui="p-8">
             <h3 class="wp-h"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#scout"/></svg> GEGNERANALYSE</h3>
-            <p data-ui="text-caption line-height-1-45">
+            <p data-ui="text-caption">
                 ${oppRank ? `📊 Tabellenplatz <strong>${oppRank}</strong> • ` : ''}Form: ${oppForm.length ? oppForm.map(f => `<span class="dash-form ${f.res}" title="${f.txt}">${f.res}</span>`).join('') : '–'}<br>
                 ${style ? `${style.icon} Trainer: <strong>${style.label}</strong> – ${style.desc}<br>` : ''}
                 ${lu ? `📋 Erwartetes System: <strong>${lu.formation}</strong> • ${formationMatchupBadge(getFormationSlots(), FORMATIONS[lu.formation] || FORMATIONS['4-4-2'])}<br>` : ''}
@@ -693,7 +693,7 @@ function renderMatchPrepView(viewport) {
                 <select id="prep-pressing" class="bmh-select" data-ui="margin-2-0-0-0 text-caption p-4">${pressingOptionsHtml(press)}</select>
             </label>
             <p data-ui="text-caption fg-muted mt-2">${PRESSING_LEVELS[press].desc} • Pressing-Training ${Math.round(getTrainingTeam().pressing)} %</p>
-            ${warnings.length ? `<ul class="wp-warn">${warnings.map(w => `<li class="sev${w.sev}">${w.sev >= 2 ? '⚠️' : 'ℹ️'} ${escHtml(w.t)}</li>`).join('')}</ul>` : '<p data-ui="text-caption fg-ink mt-4">✅ Startelf vollständig und fit.</p>'}
+            ${warnings.length ? `<ul class="wp-warn">${warnings.map(w => `<li class="sev${w.sev}">${w.sev >= 2 ? '⚠️' : 'ℹ️'} ${escHtml(w.t)}</li>`).join('')}</ul>` : '<p data-ui="text-caption mt-4">✅ Startelf vollständig und fit.</p>'}
             ${rot.length ? `<div data-ui="mt-4">${rot.map(r => `<div class="wp-rot">🔄 ${r.pos}: ${escHtml(getShortName(r.outName))} (🔋${r.outFit}%) → <strong>${escHtml(getShortName(r.inName))}</strong> (🔋${r.inFit}%)</div>`).join('')}<button type="button" id="btn-prep-rotate" class="bmh-btn small-btn" data-ui="width-100pct mt-4">🔄 ROTATION ÜBERNEHMEN</button></div>` : ''}
         </div>
         <div class="bmh-box" data-ui="p-8">

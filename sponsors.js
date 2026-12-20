@@ -487,13 +487,13 @@ function renderSponsorsView(viewport) {
         if (activeDeal) {
             return `
                 <div class="bmh-box">
-                    <h3 data-ui="text-table-text mb-6">${title}</h3>
+                    <header class="panel-heading"><h3 data-ui="text-table-text mb-6">${title}</h3></header>
                     <div class="sponsor-card active-deal">
                         <div class="sponsor-card-header"><strong><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#check"/></svg> ${activeDeal.name}</strong><span class="sponsor-tag">BIS ${activeDeal.untilYear}</span></div>
                         <p data-ui="text-caption fg-muted">Branche: ${activeDeal.sector} (${activeDeal.years} J. Laufzeit)</p>
                         ${activeDeal.stadiumName ? `<p data-ui="text-caption">🏟️ Stadionname: <strong>${escHtml(activeDeal.stadiumName)}</strong></p>` : ''}
                         <p data-ui="text-caption mt-4">Fixum: <strong>${formatMoneyShort(activeDeal.perMatch)}/${unitLabel}</strong> • Siegprämie: <strong>+${formatMoneyShort(activeDeal.winBonus)}</strong>${typeof activeDeal.share === 'number' ? ` • 👕 Fanartikel-Erlösanteil <strong>${Math.round(activeDeal.share * 100)}%</strong>` : ''}${activeDeal.successBonus ? ` • 🏆 Erfolg +${formatMoneyShort(activeDeal.successBonus)}` : ''}</p>
-                        ${activeDeal.renewal ? `<p data-ui="text-caption fg-ink mt-3">🔁 Verlängert bis ${activeDeal.renewal.untilYear}: ${formatMoneyShort(activeDeal.renewal.perMatch)}/${unitLabel} ab nächster Saison</p>` : ''}
+                        ${activeDeal.renewal ? `<p data-ui="text-caption mt-3">🔁 Verlängert bis ${activeDeal.renewal.untilYear}: ${formatMoneyShort(activeDeal.renewal.perMatch)}/${unitLabel} ab nächster Saison</p>` : ''}
                         <div data-ui="show-flex gap-4 mt-5">
                             ${activeDeal.untilYear <= seasonEnd && !activeDeal.renewal ? `<button type="button" class="bmh-btn primary small-btn btn-sp-renew" data-slot="${slotKey}" data-ui="flex-1">🔁 VERLÄNGERUNG VERHANDELN</button>` : ''}
                             <button type="button" class="bmh-btn danger small-btn btn-sp-terminate" data-slot="${slotKey}" data-ui="flex-1" title="Vertragsstrafe ${formatMoneyShort(getSponsorTerminationPenalty(slotKey))}">✂️ KÜNDIGEN</button>
@@ -504,7 +504,7 @@ function renderSponsorsView(viewport) {
         }
         return `
             <div class="bmh-box">
-                <h3 data-ui="text-table-text mb-6">${title} ${isPreseason ? `(${offersList.length} Angebote)` : '(Unbesetzt)'}</h3>
+                <header class="panel-heading"><h3 data-ui="text-table-text mb-6">${title} ${isPreseason ? `(${offersList.length} Angebote)` : '(Unbesetzt)'}</h3></header>
                 ${offersList.length === 0 ? '<p data-ui="text-caption">Keine Angebote mehr – hol neue Angebote über die Agentur ein.</p>' : ''}
                 ${offersList.filter(o => !o.renewalOf).map(o => {
                     const blocked = isNegoBlocked('sponsor:' + o.name);
@@ -512,7 +512,7 @@ function renderSponsorsView(viewport) {
                     <div class="sponsor-card" style="${!isPreseason ? 'opacity:0.72;' : ''}">
                         <div class="sponsor-card-header"><strong>${o.name}</strong><span class="sponsor-tag">${o.style.toUpperCase()}</span></div>
                         <p data-ui="text-caption fg-muted">${o.sector}${o.stadiumName ? ` • 🏟️ Stadion heißt dann <strong>„${escHtml(o.stadiumName)}“</strong>` : ''}</p>
-                        <p data-ui="text-caption mt-4">Antritt: <strong data-ui="fg-ink">+${formatMoneyShort(Math.round(o.signOnBonus * seasonShare / 5000) * 5000)}</strong>${seasonShare < 1 ? ` <span data-ui="text-caption">(${Math.round(seasonShare * 100)}%)</span>` : ''} | Fix: <strong>${formatMoneyShort(o.perMatch)}/${unitLabel}</strong> | Sieg: <strong>+${formatMoneyShort(o.winBonus)}</strong>${o.successBonus ? ` | 🏆 +${formatMoneyShort(o.successBonus)}` : ''}</p>
+                        <p data-ui="text-caption mt-4">Antritt: <strong>+${formatMoneyShort(Math.round(o.signOnBonus * seasonShare / 5000) * 5000)}</strong>${seasonShare < 1 ? ` <span data-ui="text-caption">(${Math.round(seasonShare * 100)}%)</span>` : ''} | Fix: <strong>${formatMoneyShort(o.perMatch)}/${unitLabel}</strong> | Sieg: <strong>+${formatMoneyShort(o.winBonus)}</strong>${o.successBonus ? ` | 🏆 +${formatMoneyShort(o.successBonus)}` : ''}</p>
                         ${o.expiresISO ? `<p data-ui="text-caption fg-muted">⏳ Angebot gültig bis ${formatGameDate(o.expiresISO)}</p>` : ''}
                         <button type="button" class="bmh-btn ${isPreseason ? 'primary' : ''} small-btn btn-open-sponsor" data-slot="${slotKey}" data-oid="${o.id}" data-ui="width-100pct mt-6" ${!isPreseason || blocked ? 'disabled' : ''}>
                             ${!isPreseason ? '🔒 NUR IN SAISONVORBEREITUNG MÖGLICH' : (blocked ? '🔒 GESPRÄCHSSPERRE' : '✍️ VERHANDELN')}
@@ -533,7 +533,7 @@ function renderSponsorsView(viewport) {
         ${sectionHeaderHtml('Sponsoren', 'sponsors')}
         ${windowBannerHtml}
         ${negotiationHtml}
-        ${activeRows.length ? `<div class="bmh-box" data-ui="p-6"><h3 data-ui="text-table-text fg-ink mb-4">Aktive Verträge</h3>${activeRows.join('')}</div>` : ''}
+        ${activeRows.length ? `<div class="bmh-box" data-ui="p-6"><header class="panel-heading"><h3 data-ui="text-table-text mb-4">Aktive Verträge</h3></header>${activeRows.join('')}</div>` : ''}
         <section class="fresh-sponsor-offers" aria-label="Sponsorenangebote">${slotHtml}</section>
         <div class="bmh-box" data-ui="p-6 text-caption">📅 Persönlicher Termin mit den Sponsoren (Angebote +6 %): <button type="button" class="sort-btn btn-open-agenda" data-grp="talks">TERMIN PLANEN</button></div>
         ${(isPreseason && (!mainDeal || !boardsDeal || !GameState.sponsors.kit || !GameState.sponsors.naming)) ? `

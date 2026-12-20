@@ -182,7 +182,7 @@ function buildCoachTabHtml() {
         <div class="bmh-box" data-ui="p-6 text-caption">📅 Gespräch mit dem Präsidium über deinen Vertrag (bessere Stimmung, leichtere Verhandlung): <button type="button" class="sort-btn btn-open-agenda" data-grp="talks">TERMIN PLANEN</button></div>
         ${negoHtml}
         <div class="bmh-box" data-ui="p-8">
-            <h3 data-ui="text-table-text fg-ink mb-6">🎓 DEIN TRAINERVERTRAG • ${club ? club.name : ''}</h3>
+            <header class="panel-heading"><h3 data-ui="text-table-text mb-6">🎓 DEIN TRAINERVERTRAG • ${club ? club.name : ''}</h3></header>
             <div class="kpi-grid">
                 <div class="kpi-card"><span class="kpi-label">GEHALT / JAHR</span><span class="kpi-value">${formatMoneyShort(c.salary)}</span></div>
                 <div class="kpi-card"><span class="kpi-label">VERTRAG BIS</span><span class="kpi-value">${c.untilYear} <span class="contract-pill ${pill}">${yrsLeft <= 0 ? 'läuft aus!' : (yrsLeft === 1 ? 'noch 2 Saisons' : 'noch ' + (yrsLeft + 1) + ' Saisons')}</span></span></div>
@@ -195,10 +195,10 @@ function buildCoachTabHtml() {
             <button id="btn-coach-nego" type="button" class="bmh-btn primary" data-ui="width-100pct mt-8" ${isNegoBlocked('coach') ? 'disabled' : ''}>${isNegoBlocked('coach') ? '🔒 PRÄSIDIUM NICHT GESPRÄCHSBEREIT' : '✍️ VERTRAG VERHANDELN / VERLÄNGERN'}</button>
         </div>
         <div class="bmh-box" data-ui="p-8">
-            <h3 data-ui="text-caption fg-ink mb-4">🏛️ ZULETZT IM PRÄSIDIUM</h3>
-            <table class="bmh-table finance-table"><tbody>
+            <header class="panel-heading"><h3 data-ui="text-caption mb-4">🏛️ ZULETZT IM PRÄSIDIUM</h3></header>
+            <div class="sheet-scroll"><table class="bmh-table finance-table"><tbody>
                 ${hist.length ? hist.map(l => `<tr><td data-ui="ws-normal">${l.reason}</td><td style="text-align:right; font-weight:bold; color:${l.d >= 0 ? 'var(--ink)' : 'var(--bad)'};">${l.d >= 0 ? '+' : ''}${l.d}</td></tr>`).join('') : '<tr><td>Noch keine Veränderungen.</td></tr>'}
-            </tbody></table>
+            </tbody></table></div>
         </div>`;
 }
 

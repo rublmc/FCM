@@ -170,7 +170,7 @@ function buildStaffTabHtml() {
                 ` : (offers.length ? offers.map(o => {
                     const blocked = isNegoBlocked('staff:' + o.id);
                     return `
-                    <div data-ui="show-flex justify-space-between items-center gap-6 mt-4 text-caption bg-surface border-1-solid-b5bab7 p-4-6">
+                    <div data-ui="show-flex justify-space-between items-center gap-6 mt-4 text-caption bg-surface p-4-6">
                         <span><strong>${o.name}</strong> (${o.age}) ${'★'.repeat(o.quality)}${'☆'.repeat(5 - o.quality)} • ${formatMoneyShort(o.salary)}/J.</span>
                         <button type="button" class="mini-action-btn btn-open-staff" data-sid="${o.id}" data-ui="width-auto p-3-6" ${blocked ? 'disabled' : ''}>${blocked ? '🔒' : 'Verhandeln'}</button>
                     </div>`;
@@ -181,9 +181,9 @@ function buildStaffTabHtml() {
     const coachKeys = Object.keys(STAFF_ROLES).filter(k => STAFF_ROLES[k].group !== 'emp');
     const empKeys = Object.keys(STAFF_ROLES).filter(k => STAFF_ROLES[k].group === 'emp');
     const roleCards = `
-        <h3 data-ui="text-table-text fg-ink mb-6"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#trainer"/></svg> TRAINERSTAB</h3>
+        <h3 data-ui="text-table-text mb-6"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#trainer"/></svg> TRAINERSTAB</h3>
         ${coachKeys.map(roleCard).join('')}
-        <h3 data-ui="text-table-text fg-ink margin-10-0-6-0">🏢 MITARBEITER</h3>
+        <h3 data-ui="text-table-text margin-10-0-6-0">🏢 MITARBEITER</h3>
         <p data-ui="text-caption fg-muted mb-6">Gute Mitarbeiter (viele ★) sorgen öfter für positive Ereignisse, schlechte auch mal für Ärger.</p>
         ${empKeys.map(roleCard).join('')}`;
 

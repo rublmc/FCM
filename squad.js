@@ -302,7 +302,7 @@ function renderContractsView(viewport) {
 
         bodyHtml = `
             ${expiringPlayers.length > 0 ? `
-                <div class="bmh-box" data-ui="bg-bad-bg border-color-a82424 p-7-8 text-caption">
+                <div class="bmh-box" data-ui="bg-bad-bg p-7-8 text-caption">
                     <strong><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#warn"/></svg> Achtung:</strong> ${expiringPlayers.length} Spieler-Verträge laufen am Saisonende (${seasonEnd}) aus und können ablösefrei wechseln!
                 </div>
             ` : ''}
@@ -314,7 +314,7 @@ function renderContractsView(viewport) {
                     <button type="button" class="sort-btn ${UI.contractFilter === 'TOP' ? 'active' : ''}" data-cfilter="TOP">TOP-GEHALT</button>
                 </div>
                 ${filtered.length === 0 ? '<p data-ui="text-caption">Keine Spieler in dieser Filteransicht.</p>' : `
-                <table class="bmh-table">
+                <div class="sheet-scroll"><table class="bmh-table">
                     <thead><tr><th data-ui="width-11pct">POS</th><th data-ui="width-33pct">SPIELER</th><th data-ui="width-11pct">STÄ</th><th data-ui="width-17pct">GEHALT</th><th data-ui="width-13pct">BIS</th><th data-ui="width-15pct">AKT.</th></tr></thead>
                     <tbody>
                         ${filtered.map(p => {
@@ -331,11 +331,11 @@ function renderContractsView(viewport) {
                                 <td><strong>${p.rating.toFixed(1)}</strong></td>
                                 <td>${formatMoneyShort(p.salary)}</td>
                                 <td><span class="contract-pill ${pillClass}">'${String(p.contractUntil).slice(-2)}</span></td>
-                                <td>${noExt ? `<span data-ui="text-caption" title="${escAttr(contractExtensionBlockReason(p))}">${p.loanFrom ? '🔁 LEIHE' : '–'}</span>` : `<button type="button" class="mini-action-btn btn-open-contract" data-pid="${p.id}" ${blocked ? 'disabled data-ui="opacity-0-5" title="Gesprächssperre"' : ''}>${blocked ? '🔒' : 'VERL.'}</button>`}</td>
+                                <td>${noExt ? `<span data-ui="text-caption" title="${escAttr(contractExtensionBlockReason(p))}">${p.loanFrom ? '🔁 LEIHE' : '–'}</span>` : `<button type="button" class="mini-action-btn btn-open-contract" data-pid="${p.id}" ${blocked ? 'disabled title="Gesprächssperre"' : ''}>${blocked ? '🔒' : 'VERL.'}</button>`}</td>
                             </tr>`;
                         }).join('')}
                     </tbody>
-                </table>`}
+                </table></div>`}
             </div>
         `;
     }
@@ -530,7 +530,7 @@ function buildRosterTabHtml(mySquad) {
                 ${[['Kader',mySquad.length],['Ø-Alter',average('age')],['Ø-Stärke',average('rating')],['Teamwert',formatMoneyShort(value)]]
                     .map(([label,number])=>`<div><dt>${label}</dt><dd>${number}</dd></div>`).join('')}
             </dl>
-            <div class="ng-roster-filters">
+            <header class="squad-console"><div class="ng-roster-filters">
                 <label class="player-query">${navigationIcon('scout')}<input aria-label="Name" placeholder="Spielername" type="search" class="bmh-input" id="fresh-roster-query" value="${escAttr(UI.freshRosterQuery || '')}"></label>
                 <label><select aria-label="Position" class="bmh-select" id="fresh-roster-group">
                     ${[['ALL','Alle Positionen'],['TW','Tor'],['DEF','Abwehr'],['MID','Mittelfeld'],['FWD','Angriff'],...Object.keys(MARKET_POS_LABELS)
@@ -543,12 +543,12 @@ function buildRosterTabHtml(mySquad) {
                 <details><summary>Sortierung</summary><div class="sort-bar">
                     ${sort('pos','Position')}${sort('rating','Stärke')}${sort('salary','Gehalt')}${sort('contract','Vertrag')}${sort('nat','Land')}
                 </div></details>
-            </div>
+            </div></header>
         </section>
         <section class="fcm-layout-section ng-squad-sheet" data-layout-section="squad" data-layout-label="Kaderliste">
             <div class="ng-roster-zones">${navigationIcon('squad')}<span>Startelf <b>${activeIds.size}</b></span><span>Bank <b>${benchIds.size}</b></span>
                 <span>Tribüne <b>${Math.max(0,mySquad.length-activeIds.size-benchIds.size)}</b></span></div>
-            <table class="ng-roster-table">
+            <div class="sheet-scroll"><table class="ng-roster-table">
                 <thead><tr><th scope="col">Nr.</th><th scope="col">Spieler</th><th scope="col">Pos.</th>
                     <th scope="col">Alter</th><th scope="col">Stärke</th><th scope="col">Form</th><th scope="col">Fitness</th>
                     <th scope="col" class="ng-roster-wide">Gehalt</th><th scope="col" class="ng-roster-wide">Spiele/Tore</th>
@@ -570,7 +570,7 @@ function buildRosterTabHtml(mySquad) {
                         <td class="ng-roster-wide">${p.seasonApps || 0}/${p.seasonGoals || 0}</td>
                     </tr>`;
                 }).join('')}</tbody>
-            </table>
+            </table></div>
             ${mySquad.length ? '' : '<p>Keine Spieler vorhanden.</p>'}
         </section></div>`;
 }
@@ -706,7 +706,7 @@ function buildMarketResultsHtml() {
     return `
         <p data-ui="text-caption fg-muted margin-2-0-4-0"><strong>${rows.length}</strong> Treffer${useAll ? ' • gesucht in <strong>allen Spielern</strong>' : ' • nur Transfermarkt'}${rows.length > limit ? ` • ${limit} angezeigt` : ''}</p>
         ${rows.length === 0 ? '<p class="empty-note" data-ui="text-caption">Keine passenden Spieler gefunden. Tipp: Filter zurücksetzen oder „Alle Spieler“ wählen.</p>' : `
-        <table class="bmh-table classic-market">
+        <div class="sheet-scroll"><table class="bmh-table classic-market">
             <thead>
                 <tr>
                     <th data-ui="width-11pct">POS</th>
@@ -735,7 +735,7 @@ function buildMarketResultsHtml() {
                     </tr>`;
                 }).join('')}
             </tbody>
-        </table>
+        </table></div>
         ${rows.length > limit ? `<button type="button" id="btn-market-more" class="bmh-btn small-btn" data-ui="width-100pct mt-6">▼ WEITERE ${Math.min(40, rows.length - limit)} ANZEIGEN</button>` : ''}`}`;
 }
 
@@ -778,7 +778,7 @@ function buildTransferMarketTabHtml() {
     const news = (GameState.transferNews || []).slice(0, 15);
     const newsHtml = `
         <details class="bmh-box transfer-news" data-ui="p-6">
-            <summary data-ui="text-caption weight-bold fg-ink cursor-pointer">📰 LETZTE TRANSFERS (${(GameState.transferNews || []).length}) ${isTransferWindowOpen() ? '• 🟢 Transferfenster offen' : ''}</summary>
+            <summary data-ui="text-caption weight-bold cursor-pointer">📰 LETZTE TRANSFERS (${(GameState.transferNews || []).length}) ${isTransferWindowOpen() ? '• 🟢 Transferfenster offen' : ''}</summary>
             ${news.length === 0 ? '<p class="empty-note" data-ui="text-caption mt-4">Noch keine Wechsel. KI-Vereine kaufen in der Vorbereitung und in der Winterpause ein.</p>' : news.map(t => `
                 <div class="fixture-row" data-ui="flow-wrap text-caption">
                     <span data-ui="flex-1 min-width-0"><strong>${t.pos}</strong> ${t.name} (${Number(t.rating).toFixed(1)})<br><span data-ui="fg-muted">${t.from} → <strong>${t.to}</strong></span></span>
@@ -805,7 +805,7 @@ function buildTransferMarketTabHtml() {
     }
     return `
         <header class="ng-transfer-overview"><div>
-            <h3>Transferbudget</h3><p>${formatMoneyShort(getBoardBudgetStatus()?.left ?? club.budget)}</p>
+            <h3>Transferbudget</h3></div><div class="available-funds"><p>${formatMoneyShort(getBoardBudgetStatus()?.left ?? club.budget)}</p>
         </div><span class="ng-rating">${isTransferWindowOpen()?'Fenster offen':'Fenster geschlossen'}</span></header>
         <details class="ng-live-more"><summary>Transferregeln und Termine</summary>${buildTransferWindowBannerHtml(true)}</details>
         ${isTransferEmbargo() ? `<div class="locked-banner"><strong>🔴 TRANSFERSPERRE</strong><p data-ui="text-caption mt-2">Kontostand ${formatMoneyShort(GameState.clubs[GameState.activeClubId].budget)} – nur ablösefreie Spieler möglich, bis der Kontostand wieder über ${formatMoneyShort(getFinanceStatus().lim.embargo)} liegt.</p></div>` : ''}
@@ -952,7 +952,7 @@ function buildYouthCampTabHtml() {
 <div class="fcm-layout-grid" data-layout-region="youth"><section class="fcm-layout-section" data-layout-section="intake" data-layout-label="Akademie und Talentsichtung" data-layout-half>        <div class="bmh-box" data-ui="p-8">
             <div data-ui="show-flex justify-space-between items-center gap-6 mb-8">
                 <div>
-                    <h3 data-ui="text-table-text fg-ink"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#youth"/></svg> NACHWUCHSAKADEMIE</h3>
+                    <h3 data-ui="text-table-text"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#youth"/></svg> NACHWUCHSAKADEMIE</h3>
                     <span data-ui="text-caption fg-muted">${escHtml(getNlzInfo().label)} (Stufe ${getNlzLevel()}) • Ausbau unter 💶 FINANZEN</span>
                 </div>
                 <button id="btn-scout-youth" class="bmh-btn small-btn" data-ui="bg-warn" ${youths.length >= YOUTH_TEAM_MAX ? "disabled" : ""}>
@@ -964,7 +964,7 @@ function buildYouthCampTabHtml() {
 </section><section class="fcm-layout-section" data-layout-section="team" data-layout-label="Jugendkader"><div class="bmh-box" data-ui="p-8">            <p data-ui="text-caption">U19-Kader ${youths.length}/${YOUTH_TEAM_MAX} · Bis zu zwei zusätzliche Talente pro bezahlter Sichtung.</p>
             ${activeNegotiation && activeNegotiation.kind === 'youth' ? buildYouthNegotiationHtml() : (UI.youthCardId ? buildYouthCardHtml(youths.find(y => y.id === UI.youthCardId)) : '')}
             ${youths.length === 0 ? '<p data-ui="text-caption">Aktuell sind alle Jugendspieler hochgezogen. Starte eine neue Scouting-Runde!</p>' : `
-            <table class="bmh-table">
+            <div class="sheet-scroll"><table class="bmh-table">
                 <thead>
                     <tr>
                         <th data-ui="width-11pct">POS</th>
@@ -990,7 +990,7 @@ function buildYouthCampTabHtml() {
                         </tr>
                     `).join('')}
                 </tbody>
-            </table>`}
+            </table></div>`}
         </div>
 </section></div>    `;
 }
@@ -1066,14 +1066,14 @@ function buildYouthCardHtml(y) {
     const promotionBlock = getYouthPromotionBlock(y);
     return `
         <div class="player-card" data-ui="mb-8">
-            <div class="pc-head">
+            <header class="pc-head">
                 <div class="pc-pos">${y.pos}${getSecondPositions(p).length ? `<br><span data-ui="text-caption">${getSecondPositions(p).join('/')}</span>` : ''}</div>
                 <div data-ui="flex-1 min-width-0">
                     <div class="pc-name">🌱 ${y.name} ${skillIconsHtml(p)}</div>
                     <div class="pc-sub">${natFlagHtml(p, 14)} <strong>${natName(getPlayerNat(p))}</strong> • ${y.age} Jahre • Nachwuchs von ${club ? club.name : ''}</div>
                 </div>
                 <button id="btn-youth-card-close" type="button" class="mini-action-btn" data-ui="width-auto p-3-8">✕</button>
-            </div>
+            </header>
             <div class="pc-grid">
                 <div class="pc-cell"><span>STÄRKE</span><strong>${y.rating.toFixed(1)}</strong></div>
                 <div class="pc-cell"><span>POTENZIAL</span><strong>${y.potential}</strong></div>
@@ -1226,7 +1226,7 @@ function buildPlayerCardHtml(p) {
     const blocked = isNegoBlocked('player:' + p.id);
     return `
         <div class="player-card">
-            <div class="pc-head">
+            <header class="pc-head">
                 <div class="pc-pos">${p.pos}${getSecondPositions(p).length ? `<br><span data-ui="text-caption">${getSecondPositions(p).join('/')}</span>` : ''}</div>
                 <div data-ui="flex-1 min-width-0">
                     <div class="pc-name">${p.isYouthProduct ? '🌱 ' : ''}${p.name} ${skillIconsHtml(p)}</div>
@@ -1234,7 +1234,7 @@ function buildPlayerCardHtml(p) {
                 </div>
                 <div class="pc-rating">${p.rating.toFixed(1)}</div>
                 <button id="btn-close-card" type="button" class="bmh-btn danger small-btn" data-ui="p-2-7 align-self-flex-start">✕</button>
-            </div>
+            </header>
             <div class="pc-status"><span class="contract-pill ${statusCls}">${status}</span>${p.tAway ? ` <span class="contract-pill medium">🏖️ Turnierurlaub bis ${formatGameDate(p.tAway)}</span>` : ''} <span data-ui="text-caption">• ${role} • ${getMotivationIcon(p.motivation)} Motivation ${p.motivation || 78}%</span></div>
             <div class="pc-trait"><strong>${PLAYER_TRAITS[getPlayerTrait(p)].icon || '🙂'} Charakter: ${PLAYER_TRAITS[getPlayerTrait(p)].label}</strong><br><span>${PLAYER_TRAITS[getPlayerTrait(p)].desc}</span></div>
             ${buildLegendPathHtml(p)}
@@ -1243,7 +1243,7 @@ function buildPlayerCardHtml(p) {
             ${buildSkillsHtml(p, true)}
             ${buildMotivationCardHtml(p)}
             ${buildPlayerTalkHtml(p)}
-            ${p.lifeEvent ? `<div class="pc-trait" style="background:${p.lifeEvent.mot >= 0 ? 'var(--good-bg)' : '#ffe3e3'};"><strong>${p.lifeEvent.icon} Privat:</strong> ${p.name} ${p.lifeEvent.title}${p.lifeEvent.date ? ` (${formatGameDate(p.lifeEvent.date)})` : ''} • Motivation ${p.lifeEvent.mot > 0 ? '+' : ''}${p.lifeEvent.mot}%</div>` : ''}
+            ${p.lifeEvent ? `<div class="pc-trait" style="background:${p.lifeEvent.mot >= 0 ? 'var(--good-bg)' : 'var(--bad-bg)'};"><strong>${p.lifeEvent.icon} Privat:</strong> ${p.name} ${p.lifeEvent.title}${p.lifeEvent.date ? ` (${formatGameDate(p.lifeEvent.date)})` : ''} • Motivation ${p.lifeEvent.mot > 0 ? '+' : ''}${p.lifeEvent.mot}%</div>` : ''}
             <div class="pc-grid">
                 <div class="pc-cell"><span>LÄNDERSPIELE</span><strong>${natFlagHtml(p, 10)} ${p.caps || 0}</strong><em>${p.intlGoals || 0} Tore${isPlayerCalledUp(p) ? ' • 🌍 nominiert' : ''}</em></div>
                 <div class="pc-cell"><span>SPIELE SAISON</span><strong>${p.seasonApps || 0}</strong><em>${p.seasonMinutes || 0} Min.</em></div>
@@ -1371,7 +1371,7 @@ function buildMyTransferListHtml() {
     return `
         ${negoHtml}
         <div class="bmh-box" data-ui="p-6">
-            <h3 data-ui="text-table-text fg-ink mb-4"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#matchprep"/></svg> MEINE TRANSFERLISTE (${listed.length})</h3>
+            <h3 data-ui="text-table-text mb-4"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#matchprep"/></svg> MEINE TRANSFERLISTE (${listed.length})</h3>
             ${listed.length === 0 ? '<p data-ui="text-caption fg-muted">Keine Spieler gelistet. Tippe im Kader auf einen Spieler → Spielerkarte → „Auf Transferliste“.</p>' : listed.map(p => {
                 const offers = getOpenOffersForPlayer(p.id);
                 return `

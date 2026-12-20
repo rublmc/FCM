@@ -108,7 +108,7 @@ function liveLineupSummaryHtml(st) {
     }).filter(Boolean);
     return `<div class="ng-live-lineups">${[[m.homeId,m.homeName],[m.awayId,m.awayName]].map(([id,name])=>{
         const players = id === userClub ? own : (st.xiCache?.[id] || []);
-        return `<section class="ng-match-panel"><h3>${escHtml(name)}</h3>
+        return `<section class="ng-match-panel"><header class="panel-heading"><h3>${escHtml(name)}</h3></header>
             ${players.length ? `<ul>${players.map(p=>`<li><span>${escHtml(p.pos || '')}</span><b>${p.number ?? ''} ${escHtml(p.name)}</b></li>`).join('')}</ul>`
                 : '<p>Für diese Mannschaft ist keine Aufstellung erfasst.</p>'}
         </section>`;
@@ -172,21 +172,14 @@ function renderLiveTickerView(viewport) {
     if (st.inAppAlert && st.phase !== 'FULLTIME') {
         const al = st.inAppAlert;
         const isInjury = al.type === 'injury';
-        const cardStyle = isInjury
-            ? 'background:#3b2004; border:2px solid #f59f00; color:var(--ink);'
-            : 'background:#4a0d0d; border:2px solid #ff6b6b; color:var(--ink);';
-        const badgeStyle = isInjury
-            ? 'background:#f59f00; color:var(--ink);'
-            : 'background:#e03131; color:var(--ink);';
-
         inAppAlertHtml = `
-            <div id="live-inapp-toast" class="live-inapp-toast" style="${cardStyle}">
+            <div id="live-inapp-toast" role="alert" class="live-inapp-toast ${isInjury ? 'injury' : 'dismissal'}">
                 <div data-ui="show-flex justify-space-between items-center gap-6 mb-4">
-                    <span style="${badgeStyle} font-weight:bold; font-size:var(--caption); padding:2px 6px;">${al.minute} • ${al.title}</span>
-                    <button id="btn-dismiss-inapp-alert" class="bmh-btn small-btn" data-ui="p-1-6 text-caption bg-rgba-255-255-255-0-18 fg-ink border-color-rgba-255-255-255-0-4">✕</button>
+                    <span class="incident-label">${al.minute} • ${al.title}</span>
+                    <button id="btn-dismiss-inapp-alert" class="bmh-btn small-btn" data-ui="p-1-6 text-caption">✕</button>
                 </div>
                 <div data-ui="weight-bold text-table-text fg-warn mb-2">${al.headline}</div>
-                <div data-ui="text-caption fg-ink line-height-1-25 mb-6">${al.detail}</div>
+                <div data-ui="text-caption mb-6">${al.detail}</div>
                 <div data-ui="show-flex gap-6">
                     ${al.slotIdx !== null && al.slotIdx !== undefined ? `
                         <button id="btn-alert-sub-now" data-slot="${al.slotIdx}" class="bmh-btn gold-btn small-btn" data-ui="flex-2">🔄 ERSATZ EINWECHSELN</button>
@@ -219,7 +212,7 @@ function renderLiveTickerView(viewport) {
             <p data-ui="text-caption fg-muted margin-5-0-3-0">
                 Wirkung: Motivation Kader <strong>${sg(pt.mot)}%</strong> • Spielstärke <strong>${sg(pt.str, 2)}</strong> • Kartenrisiko <strong>${pt.card > 1.02 ? 'erhöht' : (pt.card < 0.98 ? 'gesenkt' : 'normal')}</strong>
             </p>
-            ${pt.reactions.map(r => `<p data-ui="text-caption fg-ink margin-2-0">${r.text}</p>`).join('')}` : `
+            ${pt.reactions.map(r => `<p data-ui="text-caption margin-2-0">${r.text}</p>`).join('')}` : `
             <p data-ui="text-caption fg-muted margin-4-0-6-0-alt">Wähle eine Ansprache – oder pfeife direkt an. Eine Ansprache kann wirken, verpuffen oder nach hinten losgehen.</p>
             <div class="teamtalk-grid" data-ui="gap-4 mb-8">
                 ${PRE_TALK_OPTIONS.map(t => `
@@ -230,8 +223,8 @@ function renderLiveTickerView(viewport) {
             </div>`;
         prematchHtml = `
             <div class="negotiation-box" data-ui="p-8 mb-6">
-                <h3 data-ui="text-caption mb-4">🗣️ ANSPRACHE VOR DEM SPIEL</h3>
-                <div data-ui="text-caption fg-ink line-height-1-4 mb-2">${pc.lines.map(l => `<div>${l}</div>`).join('')}</div>
+                <header class="panel-heading"><h3 data-ui="text-caption mb-4">🗣️ ANSPRACHE VOR DEM SPIEL</h3></header>
+                <div data-ui="text-caption mb-2">${pc.lines.map(l => `<div>${l}</div>`).join('')}</div>
                 ${resultHtml}
                 <button id="btn-prematch-tactics" type="button" class="bmh-btn small-btn" data-ui="width-100pct margin-6-0"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#matchprep"/></svg> AUFSTELLUNG & TAKTIK NOCH ANPASSEN</button>
                 <button id="btn-start-match" type="button" class="bmh-btn gold-btn" data-ui="width-100pct p-9 text-table-text">
@@ -256,7 +249,7 @@ function renderLiveTickerView(viewport) {
                     ${ordered.map(t=>`
                         <button type="button" class="teamtalk-btn btn-select-teamtalk ${st.teamTalkId===t.id?'selected':''}"
                             data-talk="${t.id}" aria-pressed="${st.teamTalkId===t.id}" ${st.halfAudioWaiting?'disabled':''}>
-                            ${navigationIcon(icons[t.id])}<span><strong>${labels[t.id]}</strong><small>${escHtml(t.desc)}</small></span><i aria-hidden="true"></i>
+                            <span class="speech-icon">${navigationIcon(icons[t.id])}</span><span class="speech-copy"><strong>${labels[t.id]}</strong><small>${escHtml(t.desc)}</small></span><i aria-hidden="true"></i>
                         </button>`).join('')}
                 </div>
                 <div class="next-half-actions">
@@ -273,7 +266,7 @@ function renderLiveTickerView(viewport) {
     let fulltimeHtml = "";
     if (st.phase === 'FULLTIME') {
         fulltimeHtml = `
-            <div class="bmh-box" data-ui="bg-surface fg-ink border-color-line-strong align-center p-9 mb-6">
+            <div class="bmh-box" data-ui="bg-surface align-center p-9 mb-6">
                 <p data-ui="text-table-text fg-warn weight-bold">🏁 SCHLUSSPFIFF • ${st.mode === 'league' ? st.matchday + '. SPIELTAG' : (st.mode === 'friendly' ? 'TESTSPIEL' : 'SPIEL')} BEENDET</p>
                 <p data-ui="text-caption margin-3-0-7-0">
                     Wechsel: ${st.subsUsed}/${st.maxSubs} • Verletzungen: ${st.injuredIds.length} • Platzverweise: ${st.sentOffIds.length}
@@ -323,10 +316,10 @@ function renderLiveTickerView(viewport) {
             const t = computeEuroTable(comp, st.leaguesMatches[comp.id]);
             subContentHtml = `
                 <div class="bmh-box" data-ui="p-6">
-                    <h3 data-ui="text-table-text fg-ink mb-6"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#league"/></svg> LIVE-TABELLE LIGAPHASE (${comp.short})</h3>
-                    <table class="bmh-table"><thead><tr><th data-ui="width-14pct">PL</th><th data-ui="width-56pct">VEREIN</th><th data-ui="width-15pct">DIFF</th><th data-ui="width-15pct">PKT</th></tr></thead><tbody>
+                    <h3 data-ui="text-table-text mb-6"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#league"/></svg> LIVE-TABELLE LIGAPHASE (${comp.short})</h3>
+                    <div class="sheet-scroll"><table class="bmh-table"><thead><tr><th data-ui="width-14pct">PL</th><th data-ui="width-56pct">VEREIN</th><th data-ui="width-15pct">DIFF</th><th data-ui="width-15pct">PKT</th></tr></thead><tbody>
                     ${t.map((r, i) => `<tr class="${r.clubId === GameState.activeClubId ? 'table-row-user' : ''}"><td><span class="rank-badge ${i < 8 ? 'cl' : (i < 24 ? 'el' : 'down')}">${i + 1}</span></td><td>${r.name}</td><td>${r.gd > 0 ? '+' + r.gd : r.gd}</td><td><strong>${r.points}</strong></td></tr>`).join('')}
-                    </tbody></table>
+                    </tbody></table></div>
                 </div>`;
         } else {
             subContentHtml = `<div class="bmh-box" data-ui="text-caption">K.o.-Runde – keine Tabelle. Das Weiterkommen entscheidet sich ${round.stage === 'leg1' ? 'im Rückspiel' : 'heute (ggf. Verlängerung & Elfmeterschießen)'}.</div>`;
@@ -336,8 +329,8 @@ function renderLiveTickerView(viewport) {
 
         subContentHtml = `
             <div class="bmh-box" data-ui="p-6">
-                <h3 data-ui="text-table-text fg-ink mb-6"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#league"/></svg> LIVE-BLITZTABELLE (${leagueName})</h3>
-                <table class="bmh-table blitz-table">
+                <h3 data-ui="text-table-text mb-6"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#league"/></svg> LIVE-BLITZTABELLE (${leagueName})</h3>
+                <div class="sheet-scroll"><table class="bmh-table blitz-table">
                     <thead>
                         <tr>
                             <th data-ui="width-15pct">PL</th>
@@ -371,7 +364,7 @@ function renderLiveTickerView(viewport) {
                             `;
                         }).join('')}
                     </tbody>
-                </table>
+                </table></div>
             </div>
         `;
     } else {
@@ -417,7 +410,7 @@ function renderLiveTickerView(viewport) {
         }
 
         const redHintHtml = selIsRedLocked ? `
-            <p data-ui="text-caption fg-bad bg-bad-bg border-1-solid-a82424 p-4-6 margin-4-0">
+            <p data-ui="text-caption fg-bad bg-bad-bg p-4-6 margin-4-0">
                 ℹ️ Unterzahl-Slot gewählt: Tippe auf einen Feldspieler, um ihn auf diese Position zu verschieben (kein Bank-Wechsel auf diesen Platz möglich).
             </p>
         ` : '';
@@ -439,7 +432,7 @@ function renderLiveTickerView(viewport) {
                 const editCls = formEdit ? ('edit-node' + (idx === 0 ? ' locked' : '')) : 'btn-pick-live-pitch';
                 return `
                     <div class="pitch-node ${editCls} ${!player ? 'empty-slot' : ''} ${isMismatch ? 'mismatch' : ''} ${isSelected && !formEdit ? 'selected-swap' : ''}"
-                         style="left:${posCoord.x}%; top:${posCoord.y}%; ${isRedLocked && !player ? 'border-color:#ff6b6b; background:rgba(168,36,36,0.88); color:var(--ink);' : ''}"
+                         style="left:${posCoord.x}%; top:${posCoord.y}%; ${isRedLocked && !player ? 'border-color:#ff6b6b; background:var(--bad-bg); color:var(--bad);' : ''}"
                          data-slot="${idx}" data-index="${idx}">
                         <span class="pitch-node-pos ng-pitch-position">${slotPos} ${player ? getFormArrow(player) : ''}</span>
                         ${player ? `<div class="live-alt-pos">${secondPosHtml(player,slotPos)}</div>` : ''}
@@ -473,10 +466,10 @@ function renderLiveTickerView(viewport) {
                 <div class="bmh-box" data-ui="p-6 margin-0-0-6-0">
                     <p data-ui="text-caption fg-muted mb-4">📝 Noten (1,0 = Weltklasse • 6,0 = ungenügend). Ab 15 Spielminuten gibt es eine Note. Wer unter 4,0 liegt, ist ein Wechselkandidat.</p>
                     ${gr.length === 0 ? '<p class="empty-note" data-ui="text-caption">Noch keine Noten – das Spiel läuft erst kurz.</p>' : `
-                    <table class="bmh-table">
+                    <div class="sheet-scroll"><table class="bmh-table">
                         <thead><tr><th data-ui="width-12pct">POS</th><th data-ui="width-48pct">SPIELER</th><th data-ui="width-20pct">MIN</th><th data-ui="width-20pct">NOTE</th></tr></thead>
                         <tbody>${gr.map(r => `<tr><td><strong>${r.pos}</strong></td><td>${r.name}${st.subbedOutIds.includes(r.id) ? ' 🔄' : ''}${st.sentOffIds.includes(r.id) ? ' 🟥' : ''}</td><td>${r.mins}'</td><td>${gradeBadgeHtml(r.grade)}</td></tr>`).join('')}</tbody>
-                    </table>`}
+                    </table></div>`}
                 </div>`;
         } else {
             const liveGradesList = getLiveGrades();
@@ -488,9 +481,9 @@ function renderLiveTickerView(viewport) {
                 const hasYellow = p && st.yellowCardIds.includes(p.id);
 
                 return `
-                    <div class="live-sub-row ${(!p && isRedLocked) ? 'sent-off' : ''}" style="${isSel ? 'border:2px solid var(--line-strong); background:#fff3bf;' : ''}">
-                        <span data-ui="width-14pct weight-bold fg-ink">${slotPos}</span>
-                        <span data-ui="flex-1 overflow-hidden text-overflow-ellipsis ws-nowrap">
+                    <div class="live-sub-row ${(!p && isRedLocked) ? 'sent-off' : ''}" style="${isSel ? 'border:2px solid var(--line-strong); background:var(--warn-bg);' : ''}">
+                        <span data-ui="width-14pct weight-bold">${slotPos}</span>
+                        <span data-ui="flex-1 ws-normal">
                           ${p ? `${natFlagHtml(p, 9)} <strong title="${escAttr(p.name)}">${getAbbrevName(p.name)}</strong> ${hasYellow ? '🟨' : ''} (${calculateSlotEffectiveRating(p, slotPos).toFixed(1)}) ${typeof liveGradesList[p.id] === 'number' ? gradeBadgeHtml(liveGradesList[p.id]) : ''}` : (isRedLocked ? '🟥 UNTERZAHL (Position frei)' : '— Freier Platz —')}
                         </span>
                         <button class="mini-action-btn btn-pick-live-pitch" data-slot="${idx}" data-ui="width-auto p-3-7">
@@ -523,7 +516,7 @@ function renderLiveTickerView(viewport) {
         subContentHtml = `
             <div class="bmh-box" data-ui="p-8">
                 <div class="live-tools">
-                    <h3 data-ui="text-table-text fg-ink margin-0"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#matchprep"/></svg> Taktik & Wechsel (${st.subsUsed}/${st.maxSubs})</h3>
+                    <h3 data-ui="text-table-text margin-0"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#matchprep"/></svg> Taktik & Wechsel (${st.subsUsed}/${st.maxSubs})</h3>
                     <div data-ui="show-flex gap-4">
                         <button type="button" class="sort-btn btn-live-tac-mode ${UI.liveTacticsDisplayMode === 'pitch' ? 'active' : ''}" data-mode="pitch" data-ui="p-2-7 text-caption"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#tactics"/></svg> Spielfeld</button>
                         <button type="button" class="sort-btn btn-live-tac-mode ${UI.liveTacticsDisplayMode === 'grades' ? 'active' : ''}" data-mode="grades" data-ui="p-2-7 text-caption"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#contracts"/></svg> Noten</button>
@@ -569,7 +562,7 @@ ${!UI.liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH
                 ${selectionBarHtml}
                 ${pitchOrListHtml}
 
-                <h4 data-ui="text-caption fg-ink margin-8-0-4-0"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#bench"/></svg> ERSATZBANK (${availableBench.filter(Boolean).length}/${MAX_BENCH_SIZE} verfügbar)</h4>
+                <h4 data-ui="text-caption margin-8-0-4-0"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#bench"/></svg> ERSATZBANK (${availableBench.filter(Boolean).length}/${MAX_BENCH_SIZE} verfügbar)</h4>
                 <div class="bench-grid match-bench-grid live-bench-grid">${benchHtml}</div>
             </div>
         `;
@@ -581,14 +574,14 @@ ${!UI.liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH
         <div class="ng-live">
         
         ${inAppAlertHtml}
-        ${scoreboardHtml}
+        <header class="broadcast">${scoreboardHtml}</header>
         ${interruptionHtml}
         ${inAppAlertHtml ? '' : buildExtraTimeBreakHtml()}
         <nav class="next-live-tabs" aria-label="Spielansichten">${matchTabs.map(tab).join('')}</nav>
-        ${prematchHtml}
+        <article class="match-stream">${prematchHtml}
         ${st.activeSubTab === 'overview' || st.halfAudioWaiting ? halftimeHtml : ''}
         ${fulltimeHtml}
-        ${subContentHtml}
+        ${subContentHtml}</article>
         <details class="ng-live-more" ${['conference','livetable'].includes(st.activeSubTab)?'open':''}>
             <summary>Weitere Spiele</summary>
             ${[['conference','Konferenz'],['livetable','Live-Tabelle']].map(tab).join('')}
@@ -932,7 +925,7 @@ function buildMatchDetailHtml(m, cur, opts = {}) {
     if (!m.isUserMatch) {
         const d = ensureMatchDetail(m);
         ['home', 'away'].forEach(side => {
-            d[side].subs.filter(x => x.minute <= cur).forEach(x => lines.push({ min: x.minute, text: `🔄 <strong>${x.minute}'</strong> ${side === 'home' ? m.homeName : m.awayName}: <span data-ui="fg-ink">${x.inn}</span> für <span data-ui="fg-bad">${x.out}</span>` }));
+            d[side].subs.filter(x => x.minute <= cur).forEach(x => lines.push({ min: x.minute, text: `🔄 <strong>${x.minute}'</strong> ${side === 'home' ? m.homeName : m.awayName}: <span>${x.inn}</span> für <span data-ui="fg-bad">${x.out}</span>` }));
             d[side].cards.filter(x => x.minute <= cur).forEach(x => lines.push({ min: x.minute, text: `${x.red ? '🟥' : '🟨'} <strong>${x.minute}'</strong> ${x.name} <span data-ui="fg-muted">(${side === 'home' ? m.homeName : m.awayName})</span>` }));
         });
         const col = (side, name) => `
@@ -941,7 +934,7 @@ function buildMatchDetailHtml(m, cur, opts = {}) {
                 ${d[side].xi.map(p => `<span data-ui="text-caption"><em>${p.pos}</em> ${p.name}</span>`).join('<br>')}
                 <br><span data-ui="text-caption fg-muted">Bank: ${d[side].bench.map(p => p.name).join(', ')}</span>
             </div>`;
-        lineupHtml = `<div data-ui="show-flex gap-8 mt-6 border-top-1-dashed-b5bab7 padding-top-4">${col('home', m.homeName)}${col('away', m.awayName)}</div>`;
+        lineupHtml = `<div data-ui="show-flex gap-8 mt-6 padding-top-4">${col('home', m.homeName)}${col('away', m.awayName)}</div>`;
     } else {
         lineupHtml = `<p data-ui="text-caption fg-muted mt-4">${opts.userNote || 'Dein Spiel – alle Details findest du im Ticker und unter Taktik.'}</p>`;
     }
@@ -998,7 +991,7 @@ function buildConferenceHtml(st, leagueName) {
     }).join('');
     return `
         <div class="bmh-box" data-ui="p-8">
-            <h3 data-ui="text-table-text fg-ink mb-4">📻 KONFERENZ • ${goalsTotal} Tore</h3>
+            <header class="panel-heading"><h3 data-ui="text-table-text mb-4">📻 KONFERENZ • ${goalsTotal} Tore</h3></header>
             ${keys.length > 1 ? `<select id="live-conf-league" class="bmh-select" data-ui="mb-6">${keys.map(k => `<option value="${k}" ${k === UI.liveConfLeagueId ? 'selected' : ''}>${nameOf(k)} (${st.leaguesMatches[k].length})</option>`).join('')}</select>` : ''}
             <p data-ui="text-caption fg-muted mb-4">👆 Tippe auf ein Spiel: Torschützen, Karten, Wechsel und Aufstellungen.</p>
             ${rows || '<p data-ui="text-caption">Keine Spiele.</p>'}

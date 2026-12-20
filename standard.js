@@ -104,11 +104,11 @@ function buildFreshMatchPreview() {
     return `<section class="ng-fixture" aria-label="Nächstes Spiel">
         <h2>${navigationIcon('calendar')} Nächstes Spiel</h2>
         ${event?.opp && rival ? `<div class="ng-fixture-main">
-            <p>${escHtml(title || '')}</p>
+            <header class="match-date"><p>${escHtml(title || '')}</p><time datetime="${escAttr(event.date)}">${escHtml(formatGameDate(event.date,true))}${/^([01]\d|2[0-3]):[0-5]\d$/.test(event.time || '') ? ' · '+escHtml(event.time)+' Uhr' : ''}</time></header>
             <div class="ng-fixture-teams">
                 ${teams.map(team=>`<div>${clubCrestHtml(team)}<strong>${escHtml(team.name)}</strong></div>`).join('<span class="fixture-versus">VS</span>')}
             </div>
-            <time datetime="${escAttr(event.date)}">${escHtml(formatGameDate(event.date,true))}${/^([01]\d|2[0-3]):[0-5]\d$/.test(event.time || '') ? ' · '+escHtml(event.time)+' Uhr' : ''}</time>
+            
         </div>` : `<p class="ng-fixture-empty">${GameState.meta.phase==='preseason'?'Saisonvorbereitung':GameState.meta.phase==='winter'?'Winterpause':'Keine Begegnung angesetzt'}</p>`}
         <button type="button" id="btn-dashboard-advance" class="bmh-btn primary ng-advance"></button>
     </section>`;

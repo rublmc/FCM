@@ -391,7 +391,7 @@ function buildIntlLiveTableHtml(st) {
         const ms = g.m.map(m => m.slice());
         live.forEach(lm => { const h = natCodeOfPid(lm.homeId), a = natCodeOfPid(lm.awayId); if (g.t.includes(h)) ms.push([h, a, lm.homeGoals, lm.awayGoals]); });
         const tab = natGroupTable(g.t, ms, tour.comp === 'EM' ? 'uefa' : 'fifa');
-        return `<div class="bmh-box" data-ui="p-6"><h3 data-ui="text-caption fg-ink mb-4"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#league"/></svg> LIVE-TABELLE GRUPPE ${g.n}</h3>${natGroupTableHtml(tab, c.me, 2, true)}</div>`;
+        return `<div class="bmh-box" data-ui="p-6"><h3 data-ui="text-caption mb-4"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#league"/></svg> LIVE-TABELLE GRUPPE ${g.n}</h3>${natGroupTableHtml(tab, c.me, 2, true)}</div>`;
     }).join('');
 }
 

@@ -252,7 +252,7 @@ function persistSubmenus() {
 
 function buildAppearanceSettings() {
     return `<section class="bmh-box appearance-settings">
-        <h3>Persönliche Schnellzugriffe</h3>
+        <header class="panel-heading"><h3>Persönliche Schnellzugriffe</h3></header>
         <p>Wähle die drei Schnellzugriffe auf der Zentrale.</p>
         <div class="shortcut-settings">${getNavShortcuts().map((id,i)=>
             `<div><label>Platz ${i+1}<select class="bmh-select" data-shortcut-position="${i}">

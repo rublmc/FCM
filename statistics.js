@@ -152,10 +152,10 @@ function getStatisticsComparison(p) {
 
 function statisticsTable(head, rows) {
     if (!rows.length) return '<p>Für diese Auswahl sind keine Daten gespeichert.</p>';
-    return `<div class="statistics-scroll" role="region" aria-label="Statistiktabelle" tabindex="0"><table class="bmh-table">
+    return `<div class="statistics-scroll" role="region" aria-label="Statistiktabelle" tabindex="0"><div class="sheet-scroll"><table class="bmh-table">
         <thead><tr>${head.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead>
         <tbody>${rows.map(row => `<tr>${row.map(cell => `<td>${escHtml(String(cell ?? '–'))}</td>`).join('')}</tr>`).join('')}</tbody>
-        </table></div>`;
+        </table></div></div>`;
 }
 
 function statisticsSelect(id, label, options, value) {

@@ -1314,7 +1314,7 @@ function buildStandingsTableHtml(leagueId) {
 
     return `
         <div class="bmh-box" data-ui="p-6">
-            <table class="bmh-table">
+            <div class="sheet-scroll"><table class="bmh-table">
                 <thead>
                     <tr>
                         <th data-ui="width-10pct">PL</th>
@@ -1341,7 +1341,7 @@ function buildStandingsTableHtml(leagueId) {
                         </tr>
                     `}).join('')}
                 </tbody>
-            </table>
+            </table></div>
             <p data-ui="text-caption fg-muted mt-6">
                 ${getRankZoneLegend(leagueId)}<br>👆 Tippe auf einen Verein, um den Kader zu sehen und Spieler abzuwerben.
             </p>
@@ -1381,7 +1381,7 @@ function buildFixturesTabHtml(leagueId, mdNum, totalMds) {
                     ${report.ticketIncome > 0 ? `• Zuschauereinnahmen: <span data-ui="fg-good">+${formatMoneyShort(report.ticketIncome)}</span><br>` : ''}
                     ${report.sponsorIncome > 0 ? `• Sponsoren & Prämien: <span data-ui="fg-good">+${formatMoneyShort(report.sponsorIncome)}</span><br>` : ''}
                     • Spielergehälter: <span data-ui="fg-bad">-${formatMoneyShort(report.salaryCost)}</span><br>
-                    • <strong>Netto-Saldo: <span style="color:${report.netBalance >= 0 ? 'var(--good)' : '#ff8787'};">${report.netBalance >= 0 ? '+' : ''}${formatMoneyShort(report.netBalance)}</span></strong>
+                    • <strong>Netto-Saldo: <span style="color:${report.netBalance >= 0 ? 'var(--good)' : 'var(--bad)'};">${report.netBalance >= 0 ? '+' : ''}${formatMoneyShort(report.netBalance)}</span></strong>
                     
                 </div>
             </div>
@@ -1418,7 +1418,7 @@ function buildFixturesTabHtml(leagueId, mdNum, totalMds) {
         <div class="bmh-box" data-ui="p-8">
             <div data-ui="show-flex justify-space-between items-center mb-8">
                 <button id="btn-md-prev" class="bmh-btn small-btn" ${mdNum <= 1 ? 'disabled' : ''}>◀ VOR</button>
-                <strong data-ui="text-table-text fg-ink align-center">SPIELTAG ${mdNum} / ${totalMds}<br><span data-ui="text-caption weight-normal">${mdObj && mdObj.date ? formatGameDate(mdObj.date, true) : ''}</span></strong>
+                <strong data-ui="text-table-text align-center">SPIELTAG ${mdNum} / ${totalMds}<br><span data-ui="text-caption">${mdObj && mdObj.date ? formatGameDate(mdObj.date, true) : ''}</span></strong>
                 <button id="btn-md-next" class="bmh-btn small-btn" ${mdNum >= totalMds ? 'disabled' : ''}>ZUR ▶</button>
             </div>
             ${matchesHtml}
@@ -1438,7 +1438,7 @@ function buildTopScorersTabHtml(leagueId) {
 
     return `
         <div class="bmh-box" data-ui="p-6">
-            <table class="bmh-table">
+            <div class="sheet-scroll"><table class="bmh-table">
                 <thead>
                     <tr>
                         <th data-ui="width-11pct">PL</th>
@@ -1456,11 +1456,11 @@ function buildTopScorersTabHtml(leagueId) {
                             <td><strong>${idx + 1}.</strong></td>
                             <td title="${p.name}"><strong>${p.name}</strong> (${p.pos})</td>
                             <td title="${cName}">${cName}</td>
-                            <td><strong data-ui="fg-ink"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#tactics"/></svg> ${p.seasonGoals}</strong></td>
+                            <td><strong><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#tactics"/></svg> ${p.seasonGoals}</strong></td>
                         </tr>
                     `}).join('')}
                 </tbody>
-            </table>
+            </table></div>
         </div>
     `;
 }

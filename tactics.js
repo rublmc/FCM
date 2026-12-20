@@ -557,7 +557,7 @@ function renderTacticsView(viewport) {
                          data-index=""
                          data-playerid="${player.id}"
                          title="${escAttr(unavailable ? `${player.name}: ${getUnavailableLabel(player)}` : player.name)}">
-                        <span class="chip-pos ${unavailable ? '' : 'chip-pos-multi'}" style="${unavailable ? 'background:#a82424; color:var(--ink); width:auto; padding:0 2px;' : ''}">${badgeTxt}</span>
+                        <span class="chip-pos ${unavailable ? '' : 'chip-pos-multi'}" style="${unavailable ? 'background:var(--bad-bg); color:var(--bad); width:auto; padding:0 2px;' : ''}">${badgeTxt}</span>
                           <span class="chip-name" title="${escAttr(player.name)}">${escHtml(getShortName(player.name))}</span>
                           <span class="chip-form">${getFormArrow(player)}</span>
                           <span class="chip-rating">${unavailable ? player.rating.toFixed(1) : chipRating(player)}</span>
@@ -575,7 +575,7 @@ function renderTacticsView(viewport) {
         </div>
     ` : '';
     const unavailableHtml = unavailableList.length > 0 ? `
-        <div class="bmh-box" data-ui="p-6-8 text-caption bg-subtle border-color-b58900">
+        <div class="bmh-box" data-ui="p-6-8 text-caption bg-subtle">
             <strong>🏥 NICHT EINSATZFÄHIG:</strong><br>
             ${unavailableList.map(p => `• ${p.name} (${p.pos}): ${getUnavailableLabel(p)}`).join('<br>')}
         </div>
@@ -599,7 +599,7 @@ function renderTacticsView(viewport) {
             <span><span class="zone-badge xi">STARTELF</span> (${lineupSet.size}/11) ${GameState.tactics.formation === 'custom' ? '• ✏️ ' + describeCustomFormation() : ''}</span>
             <span data-ui="text-caption fg-muted">${UI.tacticsEditMode ? 'Positionen verschieben' : 'Tippen oder Ziehen zum Wechseln'}</span>
         </div>
-        <div class="ng-formation-control"><div>
+        <header class="ng-formation-control"><div>
             <label for="tactic-formation">Formation</label>
             <select id="tactic-formation" class="bmh-select">${formationOptions}</select></div>                <div>
                     <label for="tactic-mentality" data-ui="text-caption weight-bold show-block mb-2">Mentalität</label>
@@ -611,18 +611,18 @@ function renderTacticsView(viewport) {
                         <option value="all_out" ${GameState.tactics.mentality === 'all_out' ? 'selected' : ''}>Brechstange</option>
                     </select>
                 </div>
-        </div>
+        </header>
 
         ${UI.tacticsExpert ? `<p class="tactical-pitch-legend">Gestrichelt: Defensivlinie · Schattiert: Pressingzone · Seitenlinien: Angriffsbreite</p>
             <label class="tactical-delegate"><input type="checkbox" id="tactical-arrows" ${UI.tacticalArrows?'checked':''}> Rollenanweisungen auf dem Feld anzeigen</label>` : ''}
-        <div class="pitch-board ng-pitch ${UI.tacticsEditMode ? 'edit-mode' : ''}">
+        <div class="lineup-desk"><div class="pitch-board ng-pitch ${UI.tacticsEditMode ? 'edit-mode' : ''}">
             ${UI.tacticsExpert ? `<div aria-hidden="true" class="tactical-pitch-layer line-${escAttr(plan.line)} press-${getPressing()} width-${escAttr(plan.width)}"><i></i><b></b><span></span></div>` : ''}
             <div class="pitch-halfline"></div>
             <div class="pitch-circle"></div>
             <div class="pitch-box-top"></div>
             <div class="pitch-box-bottom"></div>
             ${pitchNodesHtml}
-        </div>
+        </div><aside class="selection-lists">
 
         <div class="bmh-box" data-ui="p-8">
             <div class="squad-zone-header">
@@ -643,7 +643,7 @@ function renderTacticsView(viewport) {
             ${standsHtml}
         </div>
 
-        <nav class="ng-tactics-tabs" aria-label="Taktikbereiche">
+        </aside></div><nav class="ng-tactics-tabs" aria-label="Taktikbereiche">
             ${[['lineup','Formation'],['approach','Taktikstil'],['standards','Standards']].map(([id,label])=>
                 `<button type="button" class="bmh-btn" data-tactic-jump="${id}">${label}</button>`).join('')}
         </nav></section>

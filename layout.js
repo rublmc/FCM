@@ -403,7 +403,7 @@ const ManagerLayout = (() => {
 
     function settingsHtml() {
         const sorted = [lastView,...Object.keys(views).filter(id=>id!==lastView && id!=='menu')];
-        return `<section class="bmh-box fcm-layout-settings"><h3>Mein Manager-Layout</h3>
+        return `<section class="bmh-box fcm-layout-settings"><header class="panel-heading"><h3>Mein Manager-Layout</h3></header>
             <label>Ansichtsgröße <select class="bmh-select" id="fcm-layout-density">
               <option value="normal" ${state.density==='normal'?'selected':''}>Normal</option>
               <option value="compact" ${state.density==='compact'?'selected':''}>Kompakt</option></select></label>

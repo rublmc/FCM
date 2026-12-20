@@ -203,20 +203,20 @@
                   <div><h2 id="fcm-app-title">FC MANAGER 27</h2><p>App & Offline · v${version}</p></div>
                   <button type="button" class="bmh-btn fcm-app-close" id="fcm-app-close" aria-label="Schließen">✕</button>
                 </div>
-                <section class="fcm-app-section"><h3>Installation</h3><p id="fcm-app-mode"></p>
+                <section class="fcm-app-section"><header class="panel-heading"><h3>Installation</h3></header><p id="fcm-app-mode"></p>
                   <button class="bmh-btn primary" type="button" id="fcm-app-install">APP INSTALLIEREN</button>
                   <p id="fcm-app-instructions" tabindex="-1"></p>
                   <button class="bmh-btn" id="fcm-app-fullscreen" type="button" hidden>VOLLBILD ÖFFNEN</button>
                 </section>
-                <section class="fcm-app-section"><h3>Offline spielen</h3><p id="fcm-app-offline"></p><p id="fcm-app-connect"></p>
+                <section class="fcm-app-section"><header class="panel-heading"><h3>Offline spielen</h3></header><p id="fcm-app-offline"></p><p id="fcm-app-connect"></p>
                   <button class="bmh-btn" id="fcm-app-prepare" type="button">OFFLINE-DATEN PRÜFEN</button>
                 </section>
-                <section class="fcm-app-section"><h3>Spielupdates</h3>
+                <section class="fcm-app-section"><header class="panel-heading"><h3>Spielupdates</h3></header>
                   <p id="fcm-app-update-info" hidden>Neue Version verfügbar. Vor dem Neustart wird der Spielstand gespeichert.</p>
                   <button class="bmh-btn primary" id="fcm-app-update" type="button" hidden>UPDATE INSTALLIEREN</button>
                   <button class="bmh-btn" id="fcm-app-update-check" type="button">NACH UPDATE SUCHEN</button>
                 </section>
-                <section class="fcm-app-section"><h3>Spielstand übertragen</h3><p>Browser und installierte App können getrennte Speicher haben. Exportiere deinen Spielstand als Datei und importiere ihn über „Spielstände verwalten“ in der App. Backups schützen auch bei gelöschten Browser-Daten.</p>
+                <section class="fcm-app-section"><header class="panel-heading"><h3>Spielstand übertragen</h3></header><p>Browser und installierte App können getrennte Speicher haben. Exportiere deinen Spielstand als Datei und importiere ihn über „Spielstände verwalten“ in der App. Backups schützen auch bei gelöschten Browser-Daten.</p>
                   <button class="bmh-btn" id="fcm-app-backup" type="button">BACKUP-DATEI ERSTELLEN</button>
                 </section>
                 <p class="fcm-app-notice" id="fcm-app-notice" role="status" aria-live="polite"></p>`;

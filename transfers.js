@@ -49,8 +49,8 @@ function buildPendingTransfersHtml() {
     const list = getPendingTransfers().filter(pt => pt.dir !== 'aiLoan');
     if (list.length === 0) return '';
     return `
-        <div class="bmh-box" data-ui="p-6 bg-subtle border-color-b58900">
-            <h3 data-ui="text-caption fg-bad mb-4">⏳ VEREINBARTE TRANSFERS (Wechsel zum Fensterstart)</h3>
+        <div class="bmh-box" data-ui="p-6 bg-subtle">
+            <header class="panel-heading"><h3 data-ui="text-caption fg-bad mb-4">⏳ VEREINBARTE TRANSFERS (Wechsel zum Fensterstart)</h3></header>
             ${list.map(pt => `
                 <div class="fixture-row" data-ui="flow-wrap text-caption">
                     <span data-ui="flex-1 min-width-0">${pt.dir === 'loanIn' ? '🔁 Leihe' : (pt.dir === 'in' ? '📥 Zugang' : '📤 Abgang')}: <strong>${pt.name}</strong> ${(pt.dir === 'in' || pt.dir === 'loanIn') ? `von ${getAnyClubName(pt.fromId)}` : `zu ${getAnyClubName(pt.toId)}`}</span>
@@ -348,17 +348,17 @@ function buildClubSquadHtml(clubId) {
         <div class="bmh-box" data-ui="p-8">
             <div data-ui="show-flex justify-space-between items-center gap-6 mb-6">
                 <div data-ui="min-width-0">
-                    <h3 data-ui="text-table-text fg-ink overflow-hidden text-overflow-ellipsis ws-nowrap"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#stadium"/></svg> ${club.name}</h3>
+                    <h3 data-ui="text-table-text ws-normal"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#stadium"/></svg> ${club.name}</h3>
                     <span data-ui="text-caption fg-muted">${lg ? lg.name : ''} • ${club.stadium && club.stadium.name ? club.stadium.name + ' • ' : ''}Top-11-Ø ${avg} • ${squad.length} Spieler</span>
                 </div>
                 <button id="btn-club-back" type="button" class="bmh-btn small-btn">◀ TABELLE</button>
             </div>
 ${isOwn ? '<p data-ui="text-caption fg-muted mb-4">Das ist dein eigener Kader.</p>' : '<p data-ui="text-caption fg-muted mb-6">👆 Tippe auf einen Spieler für die <strong>Spielerkarte</strong>. Mit <strong>KAUF</strong> wirbst du ihn ab: erst Vertrag mit dem Spieler, dann Ablöse mit dem Verein. Mit <strong>LEIHE</strong> holst du ihn bis Saisonende. Stammspieler sind teuer, und andere Vereine können mitbieten.</p>'}
             ${UI.viewedPlayerId && squad.some(p => p.id === UI.viewedPlayerId) ? buildOtherPlayerCardHtml(squad.find(p => p.id === UI.viewedPlayerId)) : ''}
-            <table class="bmh-table">
+            <div class="sheet-scroll"><table class="bmh-table">
 <thead><tr><th data-ui="width-9pct">POS</th><th data-ui="width-8pct">FORM</th><th data-ui="width-38pct">SPIELER</th><th data-ui="width-11pct">STÄ</th><th data-ui="width-17pct">WERT</th><th data-ui="width-17pct">AKT.</th></tr></thead>
 <tbody>${rows || '<tr><td colspan="6">Keine Spieler.</td></tr>'}</tbody>
-            </table>
+            </table></div>
         </div>`;
 }
 
@@ -658,8 +658,8 @@ function buildTransferBidHtml() {
     let footer;
     if (res) {
         footer = res.won
-            ? `<div class="nego-result success">🏆 ${res.state === 'done' ? `${target.name} wechselt zu ${club.name}!` : `Vorvertrag unterschrieben – ${target.name} wechselt am ${formatGameDate(getTransferWindow().nextOpenISO, true)}.`}${res.reasons.length ? `<br><span data-ui="weight-normal text-caption">Den Ausschlag gaben ${res.reasons.join(' und ')}.</span>` : ''}</div>`
-            : `<div class="nego-result fail">💔 Überboten! ${target.name} und ${res.winnerFrom} haben sich für ${res.winner.name} entschieden.${res.reasons.length ? `<br><span data-ui="weight-normal text-caption">Den Ausschlag gaben ${res.reasons.join(' und ')}.</span>` : ''}</div>`;
+            ? `<div class="nego-result success">🏆 ${res.state === 'done' ? `${target.name} wechselt zu ${club.name}!` : `Vorvertrag unterschrieben – ${target.name} wechselt am ${formatGameDate(getTransferWindow().nextOpenISO, true)}.`}${res.reasons.length ? `<br><span data-ui="text-caption">Den Ausschlag gaben ${res.reasons.join(' und ')}.</span>` : ''}</div>`
+            : `<div class="nego-result fail">💔 Überboten! ${target.name} und ${res.winnerFrom} haben sich für ${res.winner.name} entschieden.${res.reasons.length ? `<br><span data-ui="text-caption">Den Ausschlag gaben ${res.reasons.join(' und ')}.</span>` : ''}</div>`;
         footer += '<button id="btn-bid-close" type="button" class="bmh-btn gold-btn" data-ui="width-100pct mt-6">SCHLIESSEN</button>';
     } else {
         const canRaise = x.raises < 2;
@@ -675,10 +675,10 @@ function buildTransferBidHtml() {
     }
     return `
         <div class="negotiation-box">
-            <h3>⚔️ BIETERKAMPF: ${target.name}</h3>
+            <header class="panel-heading"><h3>⚔️ BIETERKAMPF: ${target.name}</h3></header>
             <p data-ui="text-caption margin-4-0">Spieler und Verein sind mit dir grundsätzlich einig – aber andere Vereine bieten mit:</p>
-            <div class="nego-log-entry" data-ui="border-left-color-line-strong"><div class="nego-log-head"><span>🟢 DEIN ANGEBOT (${club.name})</span></div><div data-ui="text-caption">${money({ fee: x.fee, salary: x.salary })}${x.bonus > 0 ? ` • Handgeld ${formatMoneyShort(x.bonus)}` : ''} • ${x.years} Jahre</div></div>
-            ${x.rivals.map(r => `<div class="nego-log-entry" data-ui="border-left-color-c92a2a"><div class="nego-log-head"><span>🔴 ${r.name} (${GameState.leagues[r.leagueId] ? GameState.leagues[r.leagueId].name : ''})</span></div><div data-ui="text-caption">${money(r)}</div></div>`).join('')}
+            <div class="nego-log-entry"><div class="nego-log-head"><span>🟢 DEIN ANGEBOT (${club.name})</span></div><div data-ui="text-caption">${money({ fee: x.fee, salary: x.salary })}${x.bonus > 0 ? ` • Handgeld ${formatMoneyShort(x.bonus)}` : ''} • ${x.years} Jahre</div></div>
+            ${x.rivals.map(r => `<div class="nego-log-entry"><div class="nego-log-head"><span>🔴 ${r.name} (${GameState.leagues[r.leagueId] ? GameState.leagues[r.leagueId].name : ''})</span></div><div data-ui="text-caption">${money(r)}</div></div>`).join('')}
             <p data-ui="text-caption fg-muted mt-4">Der Verein will vor allem die Ablöse, der Spieler Gehalt, Prestige und Einsatzzeiten. Ein bisschen Zufall bleibt immer.</p>
             ${footer}
         </div>`;
@@ -1531,7 +1531,7 @@ function buildTransferNegotiationPanelHtml() {
                    ${playerFirst
                        ? `<p>Ablöseforderung von ${sellerName}: <strong>${formatMoneyShort(n.extra.asking || 0)}</strong> (+8 % Beraterhonorar) • Budget: ${formatMoneyShort(club.budget)}</p>
                    <p data-ui="text-caption fg-muted">Schritt 1/2: Zuerst verhandelst du mit dem Spieler über seinen Vertrag. Sagt er zu, verhandelst du danach mit ${sellerName} über die Ablöse. Seine Zusage gilt ca. 2 Spieltage/Wochen.</p>`
-                       : `<p>${fee === 0 ? '✅ Ablösefrei' : `✅ Ablöse mit ${sellerName} vereinbart: <strong style="color:${canAfford ? 'var(--good)' : '#ff8787'};">${formatMoneyShort(fee)}</strong>`} • Budget: ${formatMoneyShort(club.budget)}</p>
+                       : `<p>${fee === 0 ? '✅ Ablösefrei' : `✅ Ablöse mit ${sellerName} vereinbart: <strong style="color:${canAfford ? 'var(--good)' : 'var(--bad)'};">${formatMoneyShort(fee)}</strong>`} • Budget: ${formatMoneyShort(club.budget)}</p>
                    <p data-ui="text-caption fg-muted">${fee === 0 ? 'Schritt 1/1' : 'Schritt 2/2'}: Jetzt verhandelst du mit dem Spieler über seinen Vertrag.${fee > 0 ? ' Dazu kommen 8% Beraterhonorar auf die Ablöse.' : ''}</p>`}
                    ${delayed ? `<p data-ui="text-caption fg-warn">⚠️ Transferfenster geschlossen – der Wechsel erfolgt erst am ${formatGameDate(w.nextOpenISO, true)} (Vorvertrag).</p>` : ''}
                    ${buildRivalsInfoHtml(n.extra.rivals)}

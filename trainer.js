@@ -308,14 +308,14 @@ function buildCareerHtml() {
                 </div>
                 ${s.titles.length ? `<div class="career-titles">${s.titles.map(t => `🏆 ${t.name} (${t.season})`).join('<br>')}</div>` : ''}
                 ${s.seasons.length ? `
-                    <table class="bmh-table finance-table" data-ui="mt-4">
+                    <div class="sheet-scroll"><table class="bmh-table finance-table" data-ui="mt-4">
                         <tbody>${s.seasons.map(se => `<tr><td data-ui="ws-normal"><strong>${se.season}</strong> • ${se.league}${se.cups && se.cups.length ? `<br><span data-ui="text-caption fg-muted">${se.cups.join(' • ')}</span>` : ''}</td><td data-ui="align-right weight-bold ws-nowrap">${se.rank}. Platz${se.promoted ? ' ⬆️' : ''}${se.relegated ? ' ⬇️' : ''}</td></tr>`).join('')}</tbody>
-                    </table>` : '<p data-ui="text-caption fg-muted mt-4">Erste Saison läuft – die Platzierung wird zum Saisonende eingetragen.</p>'}
+                    </table></div>` : '<p data-ui="text-caption fg-muted mt-4">Erste Saison läuft – die Platzierung wird zum Saisonende eingetragen.</p>'}
             </div>`;
     }).join('');
     return `
         <div class="bmh-box" data-ui="p-8">
-            <h3 data-ui="text-table-text fg-ink mb-6">🎓 ${GameState.meta.managerName || 'Trainer'}</h3>
+            <header class="panel-heading"><h3 data-ui="text-table-text mb-6">🎓 ${GameState.meta.managerName || 'Trainer'}</h3></header>
             <div class="kpi-grid">
                 <div class="kpi-card"><span class="kpi-label">TRAINERRUF</span><span class="kpi-value">${profile.rep}/100</span><small>${profile.label}</small></div>
                 <div class="kpi-card"><span class="kpi-label">BESTE SAISONPLATZIERUNG</span><span class="kpi-value">${profile.bestRank === null ? "–" : profile.bestRank + ". Platz"}</span></div>
@@ -327,7 +327,7 @@ function buildCareerHtml() {
             <p data-ui="text-caption fg-muted">${expectation ? `Vorstandsziel: <strong>Platz ${expectation.rank} oder besser</strong> • ` : ""}Vertrag bis <strong>${coach.untilYear}</strong> • ${formatMoneyShort(coach.salary)}/J. • Präsidium ${getBoardMoodInfo().icon} ${Math.round(GameState.board.mood)}%</p>
         </div>
         <div class="bmh-box" data-ui="p-8">
-            <h3 data-ui="text-table-text fg-ink mb-6">🧭 STATIONEN</h3>
+            <header class="panel-heading"><h3 data-ui="text-table-text mb-6">🧭 STATIONEN</h3></header>
             ${stationHtml}
         </div>
         ${buildNationalCareerHtml()}`;
@@ -339,7 +339,7 @@ function buildTitlesHtml() {
     const promos = c.titles.filter(t => t.type === 'promo');
     return `
         <div class="bmh-box" data-ui="p-8">
-            <h3 data-ui="text-table-text fg-ink mb-6"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#cups"/></svg> TROPHÄENSCHRANK (${titles.length})</h3>
+            <h3 data-ui="text-table-text mb-6"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#cups"/></svg> TROPHÄENSCHRANK (${titles.length})</h3>
             ${titles.length === 0 ? '<p data-ui="text-caption">Noch kein Titel – Meisterschaft, Pokal und Europapokal warten! Bei jedem Titel gibt es eine Feier mit Pokalbild.</p>' : `
             <div class="trophy-grid">
                 ${[...titles].reverse().map((t, i) => `
@@ -352,8 +352,8 @@ function buildTitlesHtml() {
         </div>
         ${promos.length ? `
         <div class="bmh-box" data-ui="p-8">
-            <h3 data-ui="text-table-text fg-ink mb-4">⬆️ AUFSTIEGE (${promos.length})</h3>
-            <p data-ui="text-caption line-height-1-5">${promos.map(t => `⬆️ ${t.club}: ${t.name} (${t.season})`).join('<br>')}</p>
+            <header class="panel-heading"><h3 data-ui="text-table-text mb-4">⬆️ AUFSTIEGE (${promos.length})</h3></header>
+            <p data-ui="text-caption">${promos.map(t => `⬆️ ${t.club}: ${t.name} (${t.season})`).join('<br>')}</p>
         </div>` : ''}`;
 }
 
@@ -521,7 +521,7 @@ function buildCareerMarketHtml() {
     const block = careerSwitchBlockReason();
     const notice=GameState.career.dismissal?.clubId===GameState.activeClubId
         ? '<p><strong><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#warn"/></svg> Dein Präsidium plant einen Trainerwechsel.</strong> Nutze die Trainerbörse für einen Neustart.</p>' : '';
-    return '<div class="bmh-box"><h3>TRAINERBÖRSE • '+p.rep+'/100</h3><p>'+p.label+'</p>'+notice+
+    return '<div class="bmh-box"><header class="panel-heading"><h3>TRAINERBÖRSE • '+p.rep+'/100</h3></header><p>'+p.label+'</p>'+notice+
         '<p data-ui="text-caption">'+careerEscape(block || 'Du kannst jetzt einen neuen Trainervertrag unterschreiben. Deine bisherige Karriere bleibt erhalten.')+'</p>'+
         '<p data-ui="text-caption">Internationale Angebote folgen auf nachgewiesene sportliche Erfolge. Ein Wechsel ist einmal je Saison zum Vorbereitungsbeginn möglich.</p></div>'+
         (offers.length?offers.map((x,j)=>'<div class="bmh-box"><strong>'+careerEscape(x.name)+'</strong><br><span>'+careerEscape(x.league)+' • Profil '+x.score+'/100</span><br><small>'+x.reason+'</small>'+

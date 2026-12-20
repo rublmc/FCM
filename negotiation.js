@@ -317,10 +317,10 @@ function buildNegotiationPanelHtml(opts) {
             <div class="nego-log-entry" style="border-left-color:${m.color};">
                 <div class="nego-log-head">
                     <span>Runde ${e.round}: ${e.offer}</span>
-                    <span class="nego-mood" style="background:${m.color};">${m.icon} ${m.label}</span>
+                    <span class="nego-mood" style="border-color:${m.color};">${m.icon} ${m.label}</span>
                 </div>
                 <div class="nego-quote">„${e.quote}“</div>
-                ${e.conceded ? `<div class="nego-hint" data-ui="bg-good-bg fg-ink">🤝 ${e.mood === 'happy' ? 'Die Gegenseite gibt nach und akzeptiert dein Angebot!' : 'Die Gegenseite kommt dir ein gutes Stück entgegen.'}</div>` : ''}
+                ${e.conceded ? `<div class="nego-hint" data-ui="bg-good-bg">🤝 ${e.mood === 'happy' ? 'Die Gegenseite gibt nach und akzeptiert dein Angebot!' : 'Die Gegenseite kommt dir ein gutes Stück entgegen.'}</div>` : ''}
                 ${e.hint ? `<div class="nego-hint">💡 ${e.hint}</div>` : ''}
             </div>
         `;

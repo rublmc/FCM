@@ -233,7 +233,7 @@ const PackageStore = (() => {
             'Manifest fehlt oder ist ungültig.');
         const type = manifest.packageType;
         requireValue(!expected || expected === type, 'Dieser Pakettyp passt hier nicht.');
-        requireValue(compatible(manifest.compatibleGameVersions) || compatible(manifest.compatibleGameVersions,'2.3.1') || compatible(manifest.compatibleGameVersions,'2.3.0') || compatible(manifest.compatibleGameVersions,'2.2.1') || compatible(manifest.compatibleGameVersions,'2.2.0') || compatible(manifest.compatibleGameVersions,'2.1.0'), 'Paket ist mit dieser Spielversion nicht kompatibel.');
+        requireValue(compatible(manifest.compatibleGameVersions) || compatible(manifest.compatibleGameVersions,'2.3.2') || compatible(manifest.compatibleGameVersions,'2.3.1') || compatible(manifest.compatibleGameVersions,'2.3.0') || compatible(manifest.compatibleGameVersions,'2.2.1') || compatible(manifest.compatibleGameVersions,'2.2.0') || compatible(manifest.compatibleGameVersions,'2.1.0'), 'Paket ist mit dieser Spielversion nicht kompatibel.');
         requireValue(manifest.entryPoint === entries[type], 'Unbekannter Einstiegspunkt für dieses Paket.');
         const data = readJson(manifest.entryPoint, type === 'database' ? 40*1024*1024 : 4*1024*1024);
         const files = Object.create(null), warnings = [];
@@ -432,7 +432,7 @@ const PackageStore = (() => {
 function packageManagerHtml(typeFilter) {
     const list=PackageStore.all().filter(item=>!typeFilter || item.manifest.packageType===typeFilter);
     return `<div class="bmh-box" data-package-manager>
-        <h3>Datenverwaltung</h3>
+        <header class="panel-heading"><h3>Datenverwaltung</h3></header>
         ${Object.entries(PackageStore.types).filter(([type])=>!typeFilter || type===typeFilter).map(([type,label])=>
             `<label class="setting-row"><span>${label} importieren oder ersetzen</span><input type="file" class="bmh-input" accept=".zip,application/zip" data-package-import="${type}"></label>`).join('')}
         <p data-package-status role="status" aria-live="polite"></p>

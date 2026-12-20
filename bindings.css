@@ -1,0 +1,407 @@
+/* Position, gestures and template utilities. No theme. */
+@layer mechanics {
+.pitch-halfline { position: absolute; top: 50%; left: 0; right: 0; height: 2px; pointer-events: none
+}
+.pitch-circle { position: absolute; top: 50%; left: 50%; width: 74px; height: 74px; transform: translate(-50%, -50%); pointer-events: none
+}
+.pitch-box-top { position: absolute; top: 0; left: 22%; width: 56%; height: 46px; pointer-events: none
+}
+.pitch-box-bottom { position: absolute; bottom: 0; left: 22%; width: 56%; height: 46px; pointer-events: none
+}
+.progress-bar-wrap { width: 100%; height: 12px; margin: 6px 0; overflow: hidden
+}
+.progress-bar-fill { height: 100%
+}
+.calendar-week-card { padding: 8px; margin-bottom: 8px
+}
+.cal-badge { display: inline-block; padding: 2px 5px
+}
+.cal-clickable { cursor: pointer
+}
+.cal-report { margin: 4px 0 8px 0
+}
+.toggle-switch { position: relative; flex-shrink: 0; width: 52px; height: 28px; cursor: pointer; padding: 0
+}
+.toggle-knob { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px
+}
+.toggle-switch.on .toggle-knob { left: 26px
+}
+.iv-meters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px
+}
+.iv-meter { text-align: center; padding: 4px 2px
+}
+.trophy-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px
+}
+@media (min-width: 560px) {
+ .trophy-grid { grid-template-columns: repeat(3, 1fr)
+ }
+}
+.trophy-tile { display: flex; flex-direction: column; gap: 2px; padding: 4px; cursor: pointer; text-align: center; min-width: 0
+}
+.trophy-tile .trophy-svg { width: 100%; height: auto; display: block
+}
+.trophy-overlay { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top, 10px) + 10px) 12px calc(env(safe-area-inset-bottom, 10px) + 10px)
+}
+.trophy-card { width: 100%; max-width: 380px; max-height: 100%; overflow-y: auto; padding: 10px; text-align: center
+}
+.trophy-card .trophy-svg { width: 100%; height: auto; display: block
+}
+.trophy-kicker { margin-bottom: 6px
+}
+.trophy-title { margin-top: 8px
+}
+.trophy-sub { margin-top: 3px
+}
+.trophy-card.stadium-card { max-width: 560px
+}
+.stadium-svg { width: 100%; height: auto; display: block
+}
+.cal-fold { width: 100%; text-align: left; padding: 5px 6px; margin: 3px 0; cursor: pointer
+}
+.wp-h { margin-bottom: 4px
+}
+.wp-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 4px
+}
+.wp-day { padding: 4px 5px; min-width: 0
+}
+.wp-dl { display: block
+}
+.wp-load { display: flex; flex-wrap: wrap; gap: 3px
+}
+.wp-pl { padding: 1px 4px; white-space: nowrap
+}
+.wp-warn { margin: 5px 0 0 0; padding: 0
+}
+.wp-warn li { padding: 2px 0
+}
+.wp-rot { padding: 2px 0
+}
+.tactical-pitch-layer { position: absolute; inset: 0; pointer-events: none
+}
+.tactical-pitch-layer i { position: absolute; top: 66%
+}
+.tactical-pitch-layer.line-high i { top: 53%
+}
+.tactical-pitch-layer.line-deep i { top: 81%
+}
+.tactical-pitch-layer b { position: absolute; top: 43%; height: 16%
+}
+.tactical-pitch-layer.press-high b { top: 15%
+}
+.tactical-pitch-layer.press-low b { top: 66%
+}
+.tactical-pitch-layer span { position: absolute; top: 10%; bottom: 10%
+}
+.fcm-layout-grid { display: grid; align-items: start; gap: .45rem; grid-template-columns: minmax(0,1fr); min-width: 0
+}
+.fcm-layout-section, .fcm-layout-content, .fcm-menu-tile { min-width: 0
+}
+.fcm-layout-section[data-layout-empty] { display: none
+}
+.fcm-layout-section > .fcm-layout-content > :last-child { margin-bottom: 0
+}
+.fcm-layout-toolbar { display: flex; flex-wrap: wrap; gap: .4rem; margin-block: .4rem; align-items: center
+}
+.fcm-layout-toolbar > .fcm-layout-control:first-child { margin-inline-end: auto
+}
+.fcm-layout-control { min-height: 44px; min-width: 44px
+}
+.fcm-layout-fold { display: block; text-align: start; width: 100%; margin-bottom: .2rem
+}
+.fcm-layout-editing-toolbar { position: sticky; top: 0; z-index: 20; padding: .25rem
+}
+.fcm-layout-announcement { width: 100%
+}
+.fcm-layout-handlebar { display: grid; grid-template-columns: 44px minmax(0,1fr) 44px 44px; align-items: center; gap: .25rem; padding: .18rem
+}
+.fcm-layout-handlebar [data-layout-command="drag"] { touch-action: none; cursor: grab
+}
+.fcm-layout-handlebar [data-layout-command="drag"]:active { cursor: grabbing
+}
+.fcm-layout-editing > .fcm-layout-section[data-layout-empty] { display: block
+}
+.fcm-layout-editing .menu-grid { grid-template-columns: minmax(0,1fr)
+}
+.fcm-layout-editing .fcm-menu-tile { grid-template-columns: minmax(0,1fr)
+}
+.fcm-layout-settings { padding: .65rem
+}
+.fcm-layout-settings label { display: grid; gap: .2rem; margin-top: .5rem
+}
+.fcm-layout-settings-actions, .fcm-shortcut-order { display: flex; flex-wrap: wrap; gap: .35rem
+}
+.fcm-layout-settings :is(select,button), .fcm-shortcut-order button { min-height: 44px
+}
+@media (min-width: 780px) and (min-height: 500px) {
+ .fcm-layout-grid:not(.fcm-layout-editing):not([data-layout-region="menu"]) { grid-template-columns: repeat(2,minmax(0,1fr))
+ }
+}
+@media (min-width: 780px) and (min-height: 500px) {
+ .fcm-layout-section:not([data-layout-half]) { grid-column: 1 / -1
+ }
+}
+[data-ui~="show-flex"] { display:flex
+}
+[data-ui~="justify-space-between"] { justify-content:space-between
+}
+[data-ui~="items-center"] { align-items:center
+}
+[data-ui~="gap-6"] { gap:6px
+}
+[data-ui~="mb-8"] { margin-bottom:8px
+}
+[data-ui~="mt-4"] { margin-top:4px
+}
+[data-ui~="width-100pct"] { width:100%
+}
+[data-ui~="p-9"] { padding:9px
+}
+[data-ui~="flow-wrap"] { flex-wrap:wrap
+}
+[data-ui~="align-center"] { text-align:center
+}
+[data-ui~="mb-6"] { margin-bottom:6px
+}
+[data-ui~="margin-2-0-4-0"] { margin:2px 0 4px 0
+}
+[data-ui~="p-6"] { padding:6px
+}
+[data-ui~="items-flex-start"] { align-items:flex-start
+}
+[data-ui~="show-block"] { display:block
+}
+[data-ui~="show-grid"] { display:grid
+}
+[data-ui~="cols-repeat-2-1fr"] { grid-template-columns:repeat(2, 1fr)
+}
+[data-ui~="gap-4"] { gap:4px
+}
+[data-ui~="mb-4"] { margin-bottom:4px
+}
+[data-ui~="margin-2-0"] { margin:2px 0
+}
+[data-ui~="width-15pct"] { width:15%
+}
+[data-ui~="margin-8-0"] { margin:8px 0
+}
+[data-ui~="width-30pct"] { width:30%
+}
+[data-ui~="mb-3"] { margin-bottom:-3px
+}
+[data-ui~="gap-8"] { gap:8px
+}
+[data-ui~="mt-8"] { margin-top:8px
+}
+[data-ui~="width-52pct"] { width:52%
+}
+[data-ui~="width-35pct"] { width:35%
+}
+[data-ui~="p-8"] { padding:8px
+}
+[data-ui~="gap-3"] { gap:3px
+}
+[data-ui~="mb-3-alt"] { margin-bottom:3px
+}
+[data-ui~="overflow-hidden"] { overflow:hidden
+}
+[data-ui~="ws-nowrap"] { white-space:nowrap
+}
+[data-ui~="p-2-6"] { padding:2px 6px
+}
+[data-ui~="margin-0"] { margin:0
+}
+[data-ui~="cols-1fr-auto"] { grid-template-columns:1fr auto
+}
+[data-ui~="p-5-7"] { padding:5px 7px
+}
+[data-ui~="mb-2"] { margin-bottom:2px
+}
+[data-ui~="margin-4-0"] { margin:4px 0
+}
+[data-ui~="width-auto"] { width:auto
+}
+[data-ui~="p-1-6"] { padding:1px 6px
+}
+[data-ui~="width-14pct"] { width:14%
+}
+[data-ui~="margin-3-0-4-0"] { margin:-3px 0 4px 0
+}
+[data-ui~="cols-1fr-1fr"] { grid-template-columns:1fr 1fr
+}
+[data-ui~="mb-0"] { margin-bottom:0
+}
+[data-ui~="flex-1"] { flex:1
+}
+[data-ui~="p-3"] { padding:3px
+}
+[data-ui~="width-34pct"] { width:34%
+}
+[data-ui~="p-7"] { padding:7px
+}
+[data-ui~="width-18pct"] { width:18%
+}
+[data-ui~="mt-6"] { margin-top:6px
+}
+[data-ui~="padding-top-4"] { padding-top:4px
+}
+[data-ui~="mb-10"] { margin-bottom:10px
+}
+[data-ui~="width-24pct"] { width:24%
+}
+[data-ui~="ws-normal"] { white-space:normal
+}
+[data-ui~="width-39pct"] { width:39%
+}
+[data-ui~="p-4-6"] { padding:4px 6px
+}
+[data-ui~="p-4"] { padding:4px
+}
+[data-ui~="flex-2"] { flex:2
+}
+[data-ui~="mt-3"] { margin-top:3px
+}
+[data-ui~="cols-repeat-3-1fr"] { grid-template-columns:repeat(3, 1fr)
+}
+[data-ui~="min-width-0"] { min-width:0
+}
+[data-ui~="width-13pct"] { width:13%
+}
+[data-ui~="width-8pct"] { width:8%
+}
+[data-ui~="width-10pct"] { width:10%
+}
+[data-ui~="p-2-7"] { padding:2px 7px
+}
+[data-ui~="align-self-flex-start"] { align-self:flex-start
+}
+[data-ui~="width-11pct"] { width:11%
+}
+[data-ui~="margin-0-0-8-0"] { margin:0 0 8px 0
+}
+[data-ui~="p-3-8"] { padding:3px 8px
+}
+[data-ui~="p-10"] { padding:10px
+}
+[data-ui~="mb-12"] { margin-bottom:12px
+}
+[data-ui~="p-3-6"] { padding:3px 6px
+}
+[data-ui~="width-38pct"] { width:38%
+}
+[data-ui~="cursor-pointer"] { cursor:pointer
+}
+[data-ui~="cols-1fr"] { grid-template-columns:1fr
+}
+[data-ui~="gap-2"] { gap:2px
+}
+[data-ui~="mt-5"] { margin-top:5px
+}
+[data-ui~="max-height-210"] { max-height:210px
+}
+[data-ui~="overflow-y-auto"] { overflow-y:auto
+}
+[data-ui~="align-right"] { text-align:right
+}
+[data-ui~="width-17pct"] { width:17%
+}
+[data-ui~="align-left"] { text-align:left
+}
+[data-ui~="margin-3-0"] { margin:3px 0
+}
+[data-ui~="cols-repeat-4-1fr"] { grid-template-columns:repeat(4, 1fr)
+}
+[data-ui~="width-48pct"] { width:48%
+}
+[data-ui~="width-33pct"] { width:33%
+}
+[data-ui~="p-5-8"] { padding:5px 8px
+}
+[data-ui~="cols-minmax-0-1fr-minmax-0-1fr"] { grid-template-columns:minmax(0,1fr) minmax(0,1fr)
+}
+[data-ui~="margin-5-0-3-0"] { margin:5px 0 3px 0
+}
+[data-ui~="margin-2-0-0-0"] { margin:2px 0 0 0
+}
+[data-ui~="p-6-8"] { padding:6px 8px
+}
+[data-ui~="width-19pct"] { width:19%
+}
+[data-ui~="margin-4-0-8-0"] { margin:4px 0 8px 0
+}
+[data-ui~="max-width-62pct"] { max-width:62%
+}
+[data-ui~="flex-direction-column"] { flex-direction:column
+}
+[data-ui~="items-stretch"] { align-items:stretch
+}
+[data-ui~="margin-6-0"] { margin:6px 0
+}
+[data-ui~="margin-4-0-6-0"] { margin:-4px 0 6px 0
+}
+[data-ui~="p-3-7"] { padding:3px 7px
+}
+[data-ui~="margin-0-0-6-0"] { margin:0 0 6px 0
+}
+[data-ui~="width-56pct"] { width:56%
+}
+[data-ui~="margin-8-0-4-0"] { margin:8px 0 4px 0
+}
+[data-ui~="mt-2"] { margin-top:2px
+}
+[data-ui~="width-20pct"] { width:20%
+}
+[data-ui~="p-12"] { padding:12px
+}
+[data-ui~="margin-6-0-2-0"] { margin:6px 0 2px 0
+}
+[data-ui~="margin-3-0-6-0"] { margin:3px 0 6px 0
+}
+[data-ui~="margin-4-0-4-0"] { margin:4px 0 4px 0
+}
+[data-ui~="gap-5"] { gap:5px
+}
+[data-ui~="p-2-8"] { padding:2px 8px
+}
+[data-ui~="width-21pct"] { width:21%
+}
+[data-ui~="width-9pct"] { width:9%
+}
+[data-ui~="width-16"] { width:16px
+}
+[data-ui~="mt-7"] { margin-top:7px
+}
+[data-ui~="margin-4-0-6-0-alt"] { margin:4px 0 6px 0
+}
+[data-ui~="width-12pct"] { width:12%
+}
+[data-ui~="margin-2-0-6-0"] { margin:2px 0 6px 0
+}
+[data-ui~="p-2"] { padding:2px
+}
+[data-ui~="p-7-8"] { padding:7px 8px
+}
+[data-ui~="show-none"] { display:none
+}
+[data-ui~="min-width-44"] { min-width:44px
+}
+[data-ui~="margin-2-0-6-0-alt"] { margin:-2px 0 6px 0
+}
+[data-ui~="width-41pct"] { width:41%
+}
+[data-ui~="ml-4"] { margin-left:4px
+}
+[data-ui~="margin-4-0-8-0-alt"] { margin:-4px 0 8px 0
+}
+[data-ui~="min-width-58"] { min-width:58px
+}
+[data-ui~="margin-3-0-7-0"] { margin:3px 0 7px 0
+}
+[data-ui~="p-8-0"] { padding:8px 0
+}
+[data-ui~="min-width-120"] { min-width:120px
+}
+[data-ui~="margin-3-0-0-0"] { margin:3px 0 0 0
+}
+[data-ui~="margin-10-0-6-0"] { margin:10px 0 6px 0
+} 
+}

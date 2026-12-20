@@ -206,12 +206,12 @@ function buildMotivationCardHtml(p) {
     const t = getMotivationTarget(p);
     const cur = p.motivation || 78;
     const arrow = t.target - cur >= 1.5 ? '↗' : (t.target - cur <= -1.5 ? '↘' : '→');
-    const rows = t.factors.map(f => `<tr><td data-ui="ws-normal">${f.label}</td><td style="text-align:right; font-weight:bold; color:${f.d > 0 ? 'var(--ink)' : (f.d < 0 ? 'var(--bad)' : '#555')};">${f.d > 0 ? '+' : ''}${f.d}</td></tr>`).join('');
+    const rows = t.factors.map(f => `<tr><td data-ui="ws-normal">${f.label}</td><td style="text-align:right; font-weight:bold; color:${f.d > 0 ? 'var(--ink)' : (f.d < 0 ? 'var(--bad)' : 'var(--muted)')};">${f.d > 0 ? '+' : ''}${f.d}</td></tr>`).join('');
     return `
         <div class="pc-trait">
             <strong>${getMotivationIcon(cur)} Motivation ${cur}% ${arrow} Ziel ${Math.round(t.target)}%</strong>
             ${p.wantsOut ? '<br><strong data-ui="fg-bad">🚪 Hat einen Wechselwunsch geäußert</strong>' : ''}
-            <table class="bmh-table finance-table" data-ui="mt-3"><tbody>${rows}</tbody></table>
+            <div class="sheet-scroll"><table class="bmh-table finance-table" data-ui="mt-3"><tbody>${rows}</tbody></table></div>
             <span>Einsatzzeit zuletzt ca. ${Math.round(t.ema * 100)}% • erwartet ${Math.round(t.expected * 100)}% (${ROLE_LABELS[t.role]}). Die Motivation nähert sich jede Woche dem Ziel an.</span>
         </div>`;
 }

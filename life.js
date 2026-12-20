@@ -359,7 +359,7 @@ function buildSeasonFanEventsHtml() {
     }).join('');
     return `
         <div class="bmh-box" data-ui="p-8">
-            <h3 data-ui="text-table-text fg-ink mb-4">🎉 FAN-TERMINE WÄHREND DER SAISON</h3>
+            <header class="panel-heading"><h3 data-ui="text-table-text mb-4">🎉 FAN-TERMINE WÄHREND DER SAISON</h3></header>
             <p data-ui="text-caption fg-muted mb-6">Fan-Stimmung: <strong>${getFanMoodInfo().icon} ${Math.round(getFanMood())}% (${getFanMoodInfo().label})</strong>. Regelmäßige Aktionen halten die Fans bei Laune.</p>
             ${rows}
         </div>`;
@@ -640,7 +640,7 @@ function buildBoardMeetingHtml(){
     const p=getClubIdentityProfile(),m=getBoardMeetingState(),tick=Number(GameState.meta.tick)||0;
     const available=!m.active&&(m.lastTick===null||tick-m.lastTick>=8)&&GameState.meta.phase==='season'&&!GameState.natCtx;
     const last=m.history[0];
-    return `<div class="bmh-box" data-ui="p-8"><h3 data-ui="text-caption">🏛️ PRÄSIDIUM & VEREINSIDENTITÄT</h3>
+    return `<div class="bmh-box" data-ui="p-8"><header class="panel-heading"><h3 data-ui="text-caption">🏛️ PRÄSIDIUM & VEREINSIDENTITÄT</h3></header>
     <p data-ui="text-caption">Fan-Erwartung: <strong>${escHtml(p?.label||'–')}</strong> • Saisonerwartung Platz ${p?.rank||'–'}/${p?.size||'–'} • Eigengewächse: ${p?.homegrown||0} • dokumentierte Saisons: ${p?.seasons||0}</p>
     <p data-ui="text-caption">Das Profil entsteht aus der Spielwelt; es behauptet keine echten historischen Vereinstraditionen. Derbys und hohe Ansprüche beeinflussen die Fanreaktion.</p>
     <p data-ui="text-caption">${m.active?'Vereinbart: '+escHtml(m.active.label):available?'Lege einen überprüfbaren Kurs mit dem Präsidium fest.':'Keine neue Sitzung möglich – frühestens nach acht Runden in der Saison.'}</p>
@@ -783,7 +783,7 @@ function resolveCareerTeamDecision(choice) {
 function buildCareerWorldHtml() {
     const d=getActiveCareerTeamDecision();
     const news=(GameState.inbox||[]).filter(m=>m.action?.type==='newspaper').slice(0,8);
-    const decision=d?'<div class="bmh-box"><h3><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#warn"/></svg> KABINENENTSCHEIDUNG</h3><p>'+d.players.map(p=>careerEscape(p.name)).join(', ')+' möchten mehr Einsatzzeit.</p><p data-ui="text-caption">Einzelgespräche stärken die Motivation (+4). Eine klare Leistungsansage kann Musterprofis motivieren, belastet aber die Betroffenen (−1).</p><button class="bmh-btn" type="button" data-team-choice="talk">EINZELGESPRÄCHE</button> <button class="bmh-btn" type="button" data-team-choice="discipline">LEISTUNG EINFORDERN</button></div>':'<div class="bmh-box"><h3>KABINE</h3><p>Keine offene Mannschaftsentscheidung.</p></div>';
-    return buildBoardMeetingHtml()+buildDressingRoomHtml()+decision+buildClubReputationHtml()+buildAiCoachWorldHtml()+'<div class="bmh-box"><h3>SPORTPRESSE</h3><p>Nachrichten und ausdrücklich gekennzeichnete Gerüchte aus deiner simulierten Fußballwelt.</p></div>'+
+    const decision=d?'<div class="bmh-box"><h3><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#warn"/></svg> KABINENENTSCHEIDUNG</h3><p>'+d.players.map(p=>careerEscape(p.name)).join(', ')+' möchten mehr Einsatzzeit.</p><p data-ui="text-caption">Einzelgespräche stärken die Motivation (+4). Eine klare Leistungsansage kann Musterprofis motivieren, belastet aber die Betroffenen (−1).</p><button class="bmh-btn" type="button" data-team-choice="talk">EINZELGESPRÄCHE</button> <button class="bmh-btn" type="button" data-team-choice="discipline">LEISTUNG EINFORDERN</button></div>':'<div class="bmh-box"><header class="panel-heading"><h3>KABINE</h3></header><p>Keine offene Mannschaftsentscheidung.</p></div>';
+    return buildBoardMeetingHtml()+buildDressingRoomHtml()+decision+buildClubReputationHtml()+buildAiCoachWorldHtml()+'<div class="bmh-box"><header class="panel-heading"><h3>SPORTPRESSE</h3></header><p>Nachrichten und ausdrücklich gekennzeichnete Gerüchte aus deiner simulierten Fußballwelt.</p></div>'+
         (news.length?news.map(m=>'<div class="bmh-box">'+buildNewspaperHtml(m.action,m.date)+'</div>').join(''):'<div class="bmh-box">Noch keine Zeitungsberichte.</div>');
 }

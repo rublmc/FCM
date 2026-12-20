@@ -324,14 +324,14 @@ function showDayRunOverlay() {
             <div class="dayrun-grid">${run.days.map((d, i) => `
                 <div class="dayrun-day" id="dr-${i}">
                     <div class="dayrun-head"><strong>${d.dow}</strong> ${d.label}</div>
-                    <div class="dayrun-items">${d.items.length ? d.items.map(it => `<div class="${it.match ? 'dr-match' : (it.strong ? 'dr-strong' : '')}">${it.icon} ${escHtml(it.text)}</div>`).join('') : '<div data-ui="opacity-0-6">–</div>'}</div>
+                    <div class="dayrun-items">${d.items.length ? d.items.map(it => `<div class="${it.match ? 'dr-match' : (it.strong ? 'dr-strong' : '')}">${it.icon} ${escHtml(it.text)}</div>`).join('') : '<div>–</div>'}</div>
                 </div>`).join('')}
             </div>
             <div data-ui="show-flex gap-6 mt-8">
                 <button id="btn-dayrun-skip" type="button" class="bmh-btn small-btn" data-ui="flex-1">⏩ ALLES ZEIGEN</button>
                 <button id="btn-dayrun-ok" type="button" class="bmh-btn gold-btn small-btn" data-ui="flex-1">✓ WEITER</button>
             </div>
-            <label data-ui="show-block text-caption mt-5 fg-ink"><input type="checkbox" id="chk-dayrun-off"> Wochenablauf künftig nicht mehr automatisch zeigen (jederzeit im 📅 Kalender abrufbar)</label>
+            <label data-ui="show-block text-caption mt-5"><input type="checkbox" id="chk-dayrun-off"> Wochenablauf künftig nicht mehr automatisch zeigen (jederzeit im 📅 Kalender abrufbar)</label>
         </div>`;
     document.body.appendChild(div);
     let i = 0;
@@ -446,7 +446,7 @@ function buildAgendaCalendarHtml() {
         detail = `
             <div class="agenda-detail">
                 <strong>${formatGameDate(iso, true)}</strong>
-                ${list.length ? `<div data-ui="mt-3">${list.map(x => `<div>${x}</div>`).join('')}</div>` : '<div data-ui="opacity-0-7 mt-3">Normaler Trainingstag.</div>'}
+                ${list.length ? `<div data-ui="mt-3">${list.map(x => `<div>${x}</div>`).join('')}</div>` : '<div data-ui="mt-3">Normaler Trainingstag.</div>'}
                 ${why ? `<p data-ui="text-caption fg-muted mt-4">${why}</p>` : `<button type="button" id="btn-ag-new" class="bmh-btn primary small-btn" data-ui="width-100pct mt-5"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#plus"/></svg> TERMIN AN DIESEM TAG</button>`}
             </div>`;
     }
@@ -484,7 +484,7 @@ function buildAgendaCalendarHtml() {
     return `
         <div class="bmh-box" data-ui="p-8">
             <div data-ui="show-flex justify-space-between items-center gap-6">
-                <h3 data-ui="text-table-text fg-ink margin-0">${heading}</h3>
+                <h3 data-ui="text-table-text margin-0">${heading}</h3>
                 <span>${GameState.meta.dayRunOff ? '<button type="button" id="btn-ag-dayrun-on" class="sort-btn" data-ui="p-2-6 text-caption">👁️ WOCHENABLAUF AN</button>' : ''}
                 ${GameState.meta.lastDayRun ? '<button type="button" id="btn-ag-replay" class="sort-btn" data-ui="p-2-6 text-caption">▶ LETZTE WOCHE</button>' : ''}</span>
             </div>

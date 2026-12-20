@@ -158,8 +158,8 @@ function buildSettingsHtml() {
         return `
             <div class="set-section ${isOpen ? 'open' : ''}">
                 <div class="set-head" data-sec="${id}" role="button" tabindex="0" aria-expanded="${isOpen}">
-                    <span class="setting-icon">${icon}</span><span class="set-title">${title}</span>
-                    <span class="set-sum">${summary}</span>
+                    <span class="setting-icon">${icon}</span><div class="preference-label"><span class="set-title">${title}</span>
+                    <span class="set-sum">${summary}</span></div>
                     <span class="set-arrow">${isOpen ? '▾' : '▸'}</span>
                 </div>
                 ${isOpen ? `<div class="set-body">${body}</div>` : ''}
@@ -248,7 +248,7 @@ function buildSettingsHtml() {
         <p data-ui="text-caption fg-muted">Das Training plant der Co-Trainer unter 🏋️ TRAINING („Co-Trainer“).</p>`;
     return `
         <div class="bmh-box settings-box">
-            <h3 data-ui="text-table-text fg-ink mb-4">Spiel und Ton</h3>
+            <header class="panel-heading"><h3 data-ui="text-table-text mb-4">Spiel und Ton</h3></header>
             ${section('sound', '<svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#volume"/></svg>', 'Sound', s.sound ? 'an' : 'aus', soundBody)}
             ${section('screen', '<svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#screen"/></svg>', 'Bildschirm', s.wakeLock ? 'bleibt an' : 'normal', screenBody)}
             ${section('difficulty', '<svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#adjust"/></svg>', 'Schwierigkeit', getDifficulty().label, diffBody)}
@@ -325,7 +325,7 @@ function renderAdminView(viewport) {
         <header class="ng-page-heading"><div>
             <p>FC MANAGER 27 · Classic · v${GAME_VERSION}</p></div>${navigationIcon('settings')}</header>
         <div class="ng-admin-entry">
-        <section class="bmh-box fresh-preferences"><h3>Darstellung</h3>
+        <section class="bmh-box fresh-preferences"><header class="panel-heading"><h3>Darstellung</h3></header>
             <label for="fresh-color-mode">Farbmodus</label>
             <select id="fresh-color-mode" class="bmh-select">
                 <option value="light">Hell</option><option value="dark">Dunkel</option>

@@ -469,7 +469,7 @@ function buildBreakWeeksHtml(brk, isActive) {
         <div class="camp-block">
             <div data-ui="show-flex justify-space-between items-center gap-6 mb-4">
                 <strong data-ui="text-caption">🏔️ TRAININGSLAGER</strong>
-                ${isActive ? `<button type="button" class="bmh-btn small-btn btn-open-booking" data-week="${brk.curWeek}" data-cat="camp" data-ui="bg-subtle fg-ink">＋ LAGER PLANEN</button>` : ''}
+                ${isActive ? `<button type="button" class="bmh-btn small-btn btn-open-booking" data-week="${brk.curWeek}" data-cat="camp" data-ui="bg-subtle">＋ LAGER PLANEN</button>` : ''}
             </div>
             ${camps.length === 0 ? `<p data-ui="text-caption fg-muted">Noch kein Trainingslager geplant. Dauer 3–21 Tage, mit Schwerpunkt und Intensität – Testspiele im Lager sind möglich.</p>` : camps.map(c => `
                 <div class="camp-card ${c.status}">
@@ -482,12 +482,12 @@ function buildBreakWeeksHtml(brk, isActive) {
                         </div>
                         ${isActive && c.status === 'booked' ? `<button type="button" class="bmh-btn danger small-btn btn-cancel-camp" data-cid="${c.id}" data-ui="p-3-6" title="Stornieren (Kosten werden erstattet)">✕</button>` : ''}
                     </div>
-                    ${c.status === 'done' && c.report ? `<details data-ui="mt-3"><summary data-ui="text-caption cursor-pointer"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#matchprep"/></svg> Abschlussbericht</summary><div data-ui="text-caption line-height-1-35">${c.report.map(l => escHtml(l)).join('<br>')}</div></details>` : ''}
+                    ${c.status === 'done' && c.report ? `<details data-ui="mt-3"><summary data-ui="text-caption cursor-pointer"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#matchprep"/></svg> Abschlussbericht</summary><div data-ui="text-caption">${c.report.map(l => escHtml(l)).join('<br>')}</div></details>` : ''}
                 </div>`).join('')}
         </div>`;
     return `
         <div class="bmh-box" data-ui="p-8">
-            <h3 data-ui="text-table-text fg-ink mb-6">${title}</h3>
+            <header class="panel-heading"><h3 data-ui="text-table-text mb-6">${title}</h3></header>
             ${campsHtml}
             ${brk.data.weeks.map(w => {
                 const isCurrent = isActive && w.week === brk.curWeek && !w.completed;
@@ -500,20 +500,20 @@ function buildBreakWeeksHtml(brk, isActive) {
                 return `
                     <div class="calendar-week-card ${cardCls}">
                         <div data-ui="show-flex justify-space-between items-center mb-4 gap-4">
-                            <strong>${w.label}<br><span data-ui="text-caption weight-normal">ab ${formatGameDate(weekDate(w.week), true)}</span></strong>
+                            <strong>${w.label}<br><span data-ui="text-caption">ab ${formatGameDate(weekDate(w.week), true)}</span></strong>
                             ${w.completed
                                 ? '<span class="cal-badge friendly">ERLEDIGT</span>'
                                 : (isCurrent ? '<span class="cal-badge event">AKTUELL</span>' : '<span class="cal-badge open">GEPLANT</span>')}
                         </div>
                         ${campLine}
                         ${w.completed ? `
-                            <p data-ui="text-caption fg-ink">${w.summary || '✅ Abgeschlossen'}</p>
+                            <p data-ui="text-caption">${w.summary || '✅ Abgeschlossen'}</p>
                         ` : isBooked ? `
                             <div data-ui="show-flex justify-space-between items-center gap-6 mt-4">
                                 <div>
                                     <span class="cal-badge ${b.category}">${catLabel[b.category]}</span>
                                     <strong data-ui="ml-4">${b.icon} ${b.title}</strong>
-                                    <span data-ui="show-block text-caption fg-ink weight-bold">📅 ${breakBookingDateLabel(brk, w.week, b.dow)}${venueTxt}${b.category === 'friendly' ? (b.played ? ` • ✅ ${b.result ? b.result.gf + ':' + b.result.ga : 'gespielt'}` : (b.live === false ? ' • ⏩ nur Ergebnis' : ' • 🔴 LIVE im Ticker')) : ''}</span>
+                                    <span data-ui="show-block text-caption weight-bold">📅 ${breakBookingDateLabel(brk, w.week, b.dow)}${venueTxt}${b.category === 'friendly' ? (b.played ? ` • ✅ ${b.result ? b.result.gf + ':' + b.result.ga : 'gespielt'}` : (b.live === false ? ' • ⏩ nur Ergebnis' : ' • 🔴 LIVE im Ticker')) : ''}</span>
                                     <p data-ui="text-caption fg-muted mt-2">${b.desc}</p>
                                 </div>
                                 ${isActive && !b.played ? `<button type="button" class="bmh-btn danger small-btn btn-cancel-booking" data-week="${w.week}" data-ui="p-3-6">✕</button>` : ''}
@@ -579,16 +579,16 @@ function buildSeasonCalendarHtml(club, isPreseason) {
         <div class="fixture-row ${isPreseason && w.week === curWeek ? 'user-match' : ''}">
             <span data-ui="width-24pct weight-bold">Woche ${w.week}</span>
             <span data-ui="flex-1">${w.booking ? `${w.booking.icon} ${w.booking.title}` : (ensureBreakCamps(GameState.preseason, 'preseason').some(c => c.status !== 'cancelled' && !(c.endISO < getPreseasonWeekDate(w.week) || c.startISO > campAddDays(getPreseasonWeekDate(w.week), 6))) ? '🏔️ Trainingslager' : '🏃 Standard-Training')}</span>
-            <span data-ui="text-caption fg-ink">${w.completed ? '✅' : '⏳'}</span>
+            <span data-ui="text-caption">${w.completed ? '✅' : '⏳'}</span>
         </div>
     `).join('');
     const preseasonSectionHtml = isPreseason ? `
         <p data-ui="text-caption fg-muted mb-6"><strong>JULI/AUGUST: SAISONVORBEREITUNG & SPONSORENFENSTER</strong></p>
         ${preseasonWeeksRows}
     ` : `
-        <div id="btn-toggle-preseason-collapse" data-ui="show-flex justify-space-between items-center bg-subtle border-1-solid-line p-5-7 mb-6 cursor-pointer text-caption">
+        <div id="btn-toggle-preseason-collapse" data-ui="show-flex justify-space-between items-center bg-subtle p-5-7 mb-6 cursor-pointer text-caption">
             <span><strong>${UI.preseasonCollapsedInSeason ? '▸' : '▾'} 🗓️ Saisonvorbereitung abgeschlossen (4/4 Wochen)</strong></span>
-            <span data-ui="fg-ink weight-bold">${UI.preseasonCollapsedInSeason ? 'Einblenden' : 'Einklappen'}</span>
+            <span data-ui="weight-bold">${UI.preseasonCollapsedInSeason ? 'Einblenden' : 'Einklappen'}</span>
         </div>
         ${UI.preseasonCollapsedInSeason ? '' : `<div data-ui="mb-8">${preseasonWeeksRows}</div>`}
     `;
@@ -612,7 +612,7 @@ function buildSeasonCalendarHtml(club, isPreseason) {
                 resText = 'ABG.';
                 extra = `<div data-ui="text-caption fg-bad">${getWeather(myMatch.weather).icon} Abgesagt (${getWeather(myMatch.weather).label}) • Nachholtermin ${cu ? formatGameDate(cu.date) : 'offen'}</div>`;
             } else if (myMatch.wasPostponed) {
-                extra = `<div data-ui="text-caption fg-ink">📅 Nachgeholt</div>`;
+                extra = `<div data-ui="text-caption">📅 Nachgeholt</div>`;
             }
             const wIcon = myMatch.weather && !myMatch.postponed ? getWeather(myMatch.weather).icon : '';
             const rKey = `L:${club.leagueId}:${md.matchday}:${idx}`;
@@ -621,7 +621,7 @@ function buildSeasonCalendarHtml(club, isPreseason) {
             rows.push({ date: md.date, order: 1, html: `
                 <div class="fixture-row ${isNext ? 'user-match' : ''} ${report ? 'cal-clickable' : ''} ${UI.calendarOpenReportKey === rKey ? 'cal-open' : ''}" ${report ? `data-rkey="${rKey}" role="button" tabindex="0"` : ''} data-ui="flow-wrap">
                     <span data-ui="width-18pct weight-bold">ST ${md.matchday}</span>
-                    <span data-ui="flex-1 overflow-hidden text-overflow-ellipsis ws-nowrap">
+                    <span data-ui="flex-1 ws-normal">
                         <span data-ui="text-caption fg-muted">${formatGameDate(md.date)}</span> ${venueBadgeHtml(isHome)} ${oppName}
                     </span>
                     <span data-ui="text-caption width-16 align-center">${wIcon}</span>
@@ -639,7 +639,7 @@ function buildSeasonCalendarHtml(club, isPreseason) {
                     <div class="fixture-row" data-ui="bg-subtle weight-bold flow-wrap">
                         <span data-ui="flex-1">❄️ WINTERPAUSE (${wbWeeks} ${wbWeeks === 1 ? 'Woche' : 'Wochen'})</span>
                         <span data-ui="text-caption">${wb ? (wb.done ? '✅' : '⏳') : ''}</span>
-                        ${wb ? `<div data-ui="width-100pct text-caption weight-normal">${wb.weeks.map(w => `W${w.week}: ${w.booking ? w.booking.icon + ' ' + w.booking.title : '🏃 Training'}`).join(' • ')}</div>` : ''}
+                        ${wb ? `<div data-ui="width-100pct text-caption">${wb.weeks.map(w => `W${w.week}: ${w.booking ? w.booking.icon + ' ' + w.booking.title : '🏃 Training'}`).join(' • ')}</div>` : ''}
                     </div>
                 ` });
             } else {
@@ -652,7 +652,7 @@ function buildSeasonCalendarHtml(club, isPreseason) {
         rows.push({ date: cu.date, order: 0, html: `
             <div class="fixture-row ${nextEv && nextEv.type === 'catchup' && nextEv.ref === cu ? 'user-match' : ''}" data-ui="bg-subtle">
                 <span data-ui="width-18pct weight-bold">📅 NH</span>
-                <span data-ui="flex-1 overflow-hidden text-overflow-ellipsis ws-nowrap"><span data-ui="text-caption fg-muted">${formatGameDate(cu.date)}</span> ${venueBadgeHtml(isHome)} ${getAnyClubName(isHome ? cu.awayId : cu.homeId)} (ST ${cu.md})</span>
+                <span data-ui="flex-1 ws-normal"><span data-ui="text-caption fg-muted">${formatGameDate(cu.date)}</span> ${venueBadgeHtml(isHome)} ${getAnyClubName(isHome ? cu.awayId : cu.homeId)} (ST ${cu.md})</span>
                 <span class="fixture-score unplayed">offen</span>
             </div>
         ` });
@@ -667,7 +667,7 @@ function buildSeasonCalendarHtml(club, isPreseason) {
         rows.push({ date: e.date, order: 0, html: `
             <div class="fixture-row ${isNext ? 'user-match' : ''} ${report ? 'cal-clickable' : ''} ${UI.calendarOpenReportKey === rKey ? 'cal-open' : ''}" ${report ? `data-rkey="${rKey}" role="button" tabindex="0"` : ''} data-ui="bg-subtle flow-wrap">
                 <span data-ui="width-18pct weight-bold">${e.comp.icon} ${e.comp.short}</span>
-                <span data-ui="flex-1 overflow-hidden text-overflow-ellipsis ws-nowrap">
+                <span data-ui="flex-1 ws-normal">
                     <span data-ui="text-caption fg-muted">${formatGameDate(e.date)}</span> ${venueBadgeHtml(e.isHome)} ${e.opp || '<em>Auslosung folgt</em>'}
                 </span>
                 <span class="fixture-score ${!m || !m.played ? 'unplayed' : ''}" data-ui="min-width-44">${res}</span>
@@ -680,7 +680,7 @@ function buildSeasonCalendarHtml(club, isPreseason) {
 
     return `
         <div class="bmh-box" data-ui="p-8">
-            <h3 data-ui="text-table-text fg-ink mb-6"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#calendar"/></svg> SAISONKALENDER (${GameState.meta.season})</h3>
+            <h3 data-ui="text-table-text mb-6"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#calendar"/></svg> SAISONKALENDER (${GameState.meta.season})</h3>
             ${GameState.meta.harshWinter ? `<p data-ui="text-caption fg-info mb-4">🌨️ Wetterdienst: Für diesen Winter wird ein strenger Winter erwartet – Spielabsagen sind wahrscheinlicher.</p>` : ''}
             <p data-ui="text-caption fg-muted mb-4">${venueBadgeHtml(true)} Heimspiel • ${venueBadgeHtml(false)} Auswärtsspiel<br>📅 Nachholspiel • 🏆 Pokal • ⭐ CL • 🟠 EL • 🟢 ECL • <strong>Gespielte Partien antippen = Spielbericht</strong></p>
             ${preseasonSectionHtml}
@@ -719,7 +719,7 @@ function renderCalendarView(viewport) {
             <div class="match-report-card">
                 <div data-ui="show-flex justify-space-between items-center">
                     <span data-ui="fg-warn weight-bold">📋 BERICHT ${rep.breakKey === 'winter' ? 'WINTERPAUSE' : 'VORBEREITUNG'} W${rep.week}</span>
-                    <span style="font-size:var(--caption); color:${rep.netFinance >= 0 ? 'var(--good)' : '#ff8787'};">${rep.netFinance >= 0 ? '+' : ''}${formatMoneyShort(rep.netFinance)}</span>
+                    <span style="font-size:var(--caption); color:${rep.netFinance >= 0 ? 'var(--good)' : 'var(--bad)'};">${rep.netFinance >= 0 ? '+' : ''}${formatMoneyShort(rep.netFinance)}</span>
                 </div>
                 <p data-ui="weight-bold margin-4-0 text-table-text">${rep.title}</p>
                 <div class="match-events-list">${rep.details.map(d => `• ${d}`).join('<br>')}</div>
@@ -732,7 +732,7 @@ function renderCalendarView(viewport) {
     if (GameState.lastSeasonDevelopmentReport) {
         const dev = GameState.lastSeasonDevelopmentReport;
         devReportHtml = `
-            <div class="bmh-box" data-ui="bg-surface fg-ink border-color-line-strong">
+            <div class="bmh-box" data-ui="bg-surface">
                 <div data-ui="show-flex justify-space-between items-center mb-4">
                     <strong data-ui="fg-warn text-table-text"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#league"/></svg> STÄRKEENTWICKLUNG (${dev.finishedSeason} → ${dev.nextSeason})</strong>
                     <button id="btn-hide-dev-report" type="button" class="bmh-btn danger small-btn" data-ui="p-2-6">✕</button>
@@ -740,8 +740,8 @@ function renderCalendarView(viewport) {
                 <p data-ui="text-caption fg-muted mb-6">
                     Abschlussplatz: <strong>${dev.rank}. Platz</strong> • TV-Gelder Saison: <strong>+${formatMoneyShort(dev.tvPrize)}</strong>${dev.promoRelMsg}
                 </p>
-                <div data-ui="max-height-210 overflow-y-auto bg-subtle fg-ink p-4 border-1-solid-line">
-                    <table class="bmh-table">
+                <div data-ui="max-height-210 overflow-y-auto bg-subtle p-4">
+                    <div class="sheet-scroll"><table class="bmh-table">
                         <thead><tr><th data-ui="width-11pct">POS</th><th data-ui="width-35pct">SPIELER</th><th data-ui="width-20pct">STÄRKE</th><th data-ui="width-34pct">FAKTOREN</th></tr></thead>
                         <tbody>
                             ${dev.players.map(pl => {
@@ -757,7 +757,7 @@ function renderCalendarView(viewport) {
                                 </tr>`;
                             }).join('')}
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
             </div>
         `;
@@ -828,10 +828,10 @@ function renderCalendarView(viewport) {
                     const priceLabel = cost > 0 ? `Kosten: -${formatMoneyShort(cost)}` : (opt.revenue > 0 ? `Erlös: +${formatMoneyShort(opt.revenue)}` : 'Kostenlos');
                     const disabled = !canAfford || Boolean(campErr);
                     return `
-                        <div data-ui="bg-surface border-1-solid-line p-7 mb-6">
+                        <div data-ui="bg-surface p-7 mb-6">
                             <div data-ui="show-flex justify-space-between items-center gap-4">
                                 <strong data-ui="fg-warn">${opt.icon} ${opt.title}</strong>
-                                <span style="font-size:var(--caption); color:${cost > 0 ? '#ff8787' : 'var(--good)'};">${priceLabel}</span>
+                                <span style="font-size:var(--caption); color:${cost > 0 ? 'var(--bad)' : 'var(--good)'};">${priceLabel}</span>
                             </div>
                             <p data-ui="text-caption fg-muted margin-3-0">${opt.desc}${category === 'camp' ? ` <em>(Preis für ${ds.campDays} Tage)</em>` : ''}</p>
                             <button type="button" class="bmh-btn primary small-btn btn-confirm-booking" data-idx="${i}" data-ui="width-100pct mt-4" ${disabled ? 'disabled' : ''}>

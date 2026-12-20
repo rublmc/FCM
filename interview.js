@@ -643,7 +643,7 @@ function renderInterviewView(viewport) {
             }).join('')}
             ${picked !== null ? `
                 <div class="iv-feedback">
-                    <p data-ui="text-caption font-style-italic">${st.reaction}</p>
+                    <p data-ui="text-caption">${st.reaction}</p>
                     <div class="iv-meters" data-ui="mt-6">
                         <div class="iv-meter ${st.lastEff.b >= 0 ? 'pos' : 'neg'}">🏛️ PRÄSIDIUM<br><strong>${st.lastEff.b >= 0 ? '+' : ''}${st.lastEff.b}</strong></div>
                         <div class="iv-meter ${st.lastEff.f >= 0 ? 'pos' : 'neg'}">📣 FANS<br><strong>${st.lastEff.f >= 0 ? '+' : ''}${Math.round(st.lastEff.f * 0.8)}</strong></div>

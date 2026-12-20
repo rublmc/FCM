@@ -214,7 +214,7 @@ function buildExtraTimeBreakHtml() {
         </div>` : buildPenaltyPickHtml();
     return `
         <div class="negotiation-box" data-ui="p-8 mb-6">
-            <h3 data-ui="text-caption mb-2">${title}</h3>
+            <header class="panel-heading"><h3 data-ui="text-caption mb-2">${title}</h3></header>
             <p data-ui="text-caption margin-2-0-6-0">Stand: <strong>${um.homeName} ${um.homeGoals}:${um.awayGoals} ${um.awayName}</strong> • Wechsel ${st.subsUsed}/${st.maxSubs}</p>
             ${st.etBreak !== 'pens' ? buildHalftimeGradesHtml() : ''}
             ${talk}
