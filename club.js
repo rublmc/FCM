@@ -9,11 +9,11 @@ function buildLastMatchReportHtml(rep = GameState.lastMatchReport, closeBtnId = 
     const sign = rep.netBalance >= 0 ? '+' : '';
     const title = rep.mode === 'cup' ? (rep.label || 'POKALSPIEL') : ((rep.isCatchUp || rep.mode === 'catchup') ? `NACHHOLSPIEL (ST ${rep.matchday})` : `${rep.matchday}. SPIELTAG`);
     const header = `
-        <div data-ng-style="ng-7be16b681b">
-            <strong data-ng-style="ng-95b077cea4">📋 ${title}${rep.date ? ' • ' + formatGameDate(rep.date) : ''}</strong>
-            <span data-ng-style="ng-3d444a0c4e">
-                ${typeof rep.netBalance === 'number' ? `<span style="font-size:var(--caption); font-weight:bold; color:${rep.netBalance >= 0 ? 'var(--ic-lime)' : '#ff8787'};">${sign}${formatMoneyShort(rep.netBalance)}</span>` : ''}
-                ${closeBtnId ? `<button id="${closeBtnId}" type="button" class="bmh-btn danger small-btn" data-ng-style="ng-bb4b89032b">✕</button>` : ''}
+        <div data-ui="show-flex justify-space-between items-center mb-4 gap-6">
+            <strong data-ui="text-caption fg-warn"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#matchprep"/></svg> ${title}${rep.date ? ' • ' + formatGameDate(rep.date) : ''}</strong>
+            <span data-ui="show-flex items-center gap-6">
+                ${typeof rep.netBalance === 'number' ? `<span style="font-size:var(--caption); font-weight:bold; color:${rep.netBalance >= 0 ? 'var(--good)' : '#ff8787'};">${sign}${formatMoneyShort(rep.netBalance)}</span>` : ''}
+                ${closeBtnId ? `<button id="${closeBtnId}" type="button" class="bmh-btn danger small-btn" data-ui="p-1-6">✕</button>` : ''}
             </span>
         </div>
     `;
@@ -22,9 +22,9 @@ function buildLastMatchReportHtml(rep = GameState.lastMatchReport, closeBtnId = 
         return `
             <div class="match-report-card">
                 ${header}
-                <p data-ng-style="ng-cde84a6c4f">${c ? `${c.icon} SPIEL ABGESAGT: ${c.line}` : 'Spielfrei'}</p>
-                ${c ? `<p data-ng-style="ng-1c3908cc39">Grund: ${c.label} • Nachholtermin: ${c.catchUpDate ? formatGameDate(c.catchUpDate, true) : 'offen'}</p>` : ''}
-                <p data-ng-style="ng-c6c25746f6">Gehälter & Stab: -${formatMoneyShort(rep.salaryCost)}</p>
+                <p data-ui="text-caption weight-bold">${c ? `${c.icon} SPIEL ABGESAGT: ${c.line}` : 'Spielfrei'}</p>
+                ${c ? `<p data-ui="text-caption fg-muted">Grund: ${c.label} • Nachholtermin: ${c.catchUpDate ? formatGameDate(c.catchUpDate, true) : 'offen'}</p>` : ''}
+                <p data-ui="text-caption fg-muted mt-4">Gehälter & Stab: -${formatMoneyShort(rep.salaryCost)}</p>
             </div>
         `;
     }
@@ -60,13 +60,13 @@ function buildLastMatchReportHtml(rep = GameState.lastMatchReport, closeBtnId = 
             ${classicMatchStatisticsHtml(rep.stats, rep.analysis?.metrics)}
             ${rep.analysis ? buildMatchAnalysisHtml(rep.analysis) : ''}
             <div class="match-events-list">
-                <strong data-ng-style="ng-4efc3c2fd0">BESONDERE VORKOMMNISSE</strong><br>
+                <strong data-ui="fg-warn">BESONDERE VORKOMMNISSE</strong><br>
                 ${hl.length ? hl.map(h => `${iconFor(h.type)} <strong>${h.min}</strong> ${h.text.replace(/^[🟨🟥🚑🔄⚽]\uFE0F?\s*/u, '')}`).join('<br>') : 'Keine Karten, Verletzungen oder Wechsel.'}
 ${rep.preTalk ? `<br>🗣️ Vor dem Spiel: ${rep.preTalk}` : ''}
                   ${rep.teamTalk ? `<br>🗣️ Halbzeit: ${rep.teamTalk}` : ''}
             </div>
             ${buildGradesReportHtml(rep.grades)}
-            ${rep.repDelta ? `<div class="rep-line">🏛️ Präsidium <strong class="${rep.repDelta.b >= 0 ? 'rep-up' : 'rep-down'}">${rep.repDelta.b >= 0 ? '▲ +' : '▼ '}${String(rep.repDelta.b).replace('.', ',')}</strong> • 📣 Fans <strong class="${rep.repDelta.f >= 0 ? 'rep-up' : 'rep-down'}">${rep.repDelta.f >= 0 ? '▲ +' : '▼ '}${String(rep.repDelta.f).replace('.', ',')}</strong> • 📰 Presse <strong class="${rep.repDelta.p >= 0 ? 'rep-up' : 'rep-down'}">${rep.repDelta.p >= 0 ? '▲ +' : '▼ '}${String(rep.repDelta.p).replace('.', ',')}</strong><br><span data-ng-style="ng-66fda41559">Erwartet waren ca. ${rep.repDelta.exp}% der möglichen Punkte</span></div>` : ''}
+            ${rep.repDelta ? `<div class="rep-line">🏛️ Präsidium <strong class="${rep.repDelta.b >= 0 ? 'rep-up' : 'rep-down'}">${rep.repDelta.b >= 0 ? '▲ +' : '▼ '}${String(rep.repDelta.b).replace('.', ',')}</strong> • 📣 Fans <strong class="${rep.repDelta.f >= 0 ? 'rep-up' : 'rep-down'}">${rep.repDelta.f >= 0 ? '▲ +' : '▼ '}${String(rep.repDelta.f).replace('.', ',')}</strong> • 📰 Presse <strong class="${rep.repDelta.p >= 0 ? 'rep-up' : 'rep-down'}">${rep.repDelta.p >= 0 ? '▲ +' : '▼ '}${String(rep.repDelta.p).replace('.', ',')}</strong><br><span data-ui="text-caption fg-muted">Erwartet waren ca. ${rep.repDelta.exp}% der möglichen Punkte</span></div>` : ''}
             <div class="finance-recap">
                 ${w ? `${w.icon} ${w.label} • ` : ''}${finance.join(' • ')}
             </div>
@@ -79,15 +79,15 @@ function buildInboxActionHtml(msg) {
     if (msg.action && msg.action.type === 'intlOffer') return buildIntlInboxActionHtml(msg);
     if (msg.action && msg.action.type === 'agendaGo') {
         const lbl = { bid: '💼 GESPRÄCH FÜHREN', staff: '🧑‍🏫 ZUM TRAINERSTAB', coach: '🎓 VERTRAG BESPRECHEN', sponsors: '💼 ZU DEN SPONSOREN' }[msg.action.kind] || '▶ ÖFFNEN';
-        return `<button type="button" class="bmh-btn primary small-btn btn-ago" data-kind="${msg.action.kind}" data-pid="${msg.action.pid || ''}" data-ng-style="ng-e9fdaa7e34">${lbl}</button>`;
+        return `<button type="button" class="bmh-btn primary small-btn btn-ago" data-kind="${msg.action.kind}" data-pid="${msg.action.pid || ''}" data-ui="width-100pct mt-6">${lbl}</button>`;
     }
     if (!msg.action || msg.action.type !== 'transferOffer') return '';
     const off = (GameState.transferOffers || []).find(o => o.id === msg.action.offerId);
-    if (!off || off.status !== 'open') return `<p data-ng-style="ng-a01636ead5"><em>Dieses Angebot ist nicht mehr aktiv.</em></p>`;
+    if (!off || off.status !== 'open') return `<p data-ui="mt-4 fg-muted"><em>Dieses Angebot ist nicht mehr aktiv.</em></p>`;
     return `
-        <div data-ng-style="ng-df3c5c9e84">
-            <button type="button" class="bmh-btn primary small-btn btn-offer-negotiate" data-oid="${off.id}" data-ng-style="ng-331e925370">💼 IN VERHANDLUNG EINSTEIGEN</button>
-            <button type="button" class="bmh-btn danger small-btn btn-offer-reject" data-oid="${off.id}" data-ng-style="ng-7623f05545">ABLEHNEN</button>
+        <div data-ui="show-flex gap-6 mt-6">
+            <button type="button" class="bmh-btn primary small-btn btn-offer-negotiate" data-oid="${off.id}" data-ui="flex-2"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#jobs"/></svg> IN VERHANDLUNG EINSTEIGEN</button>
+            <button type="button" class="bmh-btn danger small-btn btn-offer-reject" data-oid="${off.id}" data-ui="flex-1">ABLEHNEN</button>
         </div>`;
 }
 
@@ -103,16 +103,16 @@ function buildInboxHtml() {
     const tabs = `<div class="inbox-filter">${[['all', '📬', 'ALLE', unread]].concat(Object.keys(INBOX_GROUPS).map(g => [g, INBOX_GROUPS[g].icon, INBOX_GROUPS[g].label, cnt(g)])).map(([k, ic, lb, n]) => `<button type="button" class="sort-btn ${flt === k ? 'active' : ''}" data-ifilter="${k}">${lb}${n ? ` <b>${n}</b>` : ''}</button>`).join('')}</div>`;
     const list = UI.inboxShowAll ? inbox : inbox.slice(0, 10);
     return `
-        <div class="bmh-box inbox-panel" data-ng-style="ng-44cd1236df">
+        <div class="bmh-box inbox-panel" data-ui="p-8">
             <div class="inbox-toolbar">
                 <strong>Nachrichten verwalten</strong>
-                <div data-ng-style="ng-24fbae5249">
-                    <button id="btn-inbox-readall" type="button" class="sort-btn" data-ng-style="ng-7935d6db37" ${unread === 0 ? 'disabled' : ''}>Alle als gelesen markieren</button>
-                    <button id="btn-inbox-clear" type="button" class="sort-btn" data-ng-style="ng-7935d6db37">Gelesene löschen</button>
+                <div data-ui="show-flex gap-4">
+                    <button id="btn-inbox-readall" type="button" class="sort-btn" data-ui="p-3-6" ${unread === 0 ? 'disabled' : ''}>Alle als gelesen markieren</button>
+                    <button id="btn-inbox-clear" type="button" class="sort-btn" data-ui="p-3-6">Gelesene löschen</button>
                 </div>
             </div>
             ${tabs}
-            ${list.length === 0 ? '<p data-ng-style="ng-1c4d84f36a">Keine Nachrichten.</p>' : list.map(msg => {
+            ${list.length === 0 ? '<p data-ui="text-caption fg-muted">Keine Nachrichten.</p>' : list.map(msg => {
                 const open = UI.openInboxMsgId === msg.id;
                 return `
                     <div class="inbox-item ${msg.read ? '' : 'unread'} ${open ? 'open' : ''} ${pinned.includes(msg) ? 'pinned' : ''}" data-mid="${msg.id}" role="button" tabindex="0">
@@ -125,7 +125,7 @@ function buildInboxHtml() {
                     </div>
                 `;
             }).join('')}
-            ${inbox.length > 10 ? `<button id="btn-inbox-more" type="button" class="sort-btn" data-ng-style="ng-c499059e8d">${UI.inboxShowAll ? '▴ WENIGER ANZEIGEN' : `▾ ALLE ${inbox.length} NACHRICHTEN`}</button>` : ''}
+            ${inbox.length > 10 ? `<button id="btn-inbox-more" type="button" class="sort-btn" data-ui="width-100pct mt-4">${UI.inboxShowAll ? '▴ WENIGER ANZEIGEN' : `▾ ALLE ${inbox.length} NACHRICHTEN`}</button>` : ''}
         </div>
     `;
 }
@@ -147,27 +147,27 @@ function buildFinanceDetailHtml() {
     const row = (k) => {
         const v = items[k];
         const cat = FINANCE_CATEGORIES[k];
-        return `<tr><td>${cat.icon} ${cat.label}</td><td style="text-align:right; color:${v >= 0 ? 'var(--ic-green)' : 'var(--bad)'}; font-weight:bold;">${v >= 0 ? '+' : ''}${formatMoneyShort(v)}</td></tr>`;
+        return `<tr><td>${cat.icon} ${cat.label}</td><td style="text-align:right; color:${v >= 0 ? 'var(--ink)' : 'var(--bad)'}; font-weight:bold;">${v >= 0 ? '+' : ''}${formatMoneyShort(v)}</td></tr>`;
     };
     const prev = f.lastSeason;
     return `
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <h3 data-ng-style="ng-afd68b10ca">💶 KONTOSTAND & FINANZEN SAISON ${f.season}</h3>
+        <div class="bmh-box" data-ui="p-8">
+            <h3 data-ui="text-table-text fg-ink mb-6"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#finance"/></svg> KONTOSTAND & FINANZEN SAISON ${f.season}</h3>
             <table class="bmh-table finance-table">
                 <tbody>
-                    <tr><td><strong>🏦 Kontostand zu Saisonbeginn</strong></td><td data-ng-style="ng-a527bac1ee"><strong>${formatMoneyShort(opening)}</strong></td></tr>
+                    <tr><td><strong><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#finance"/></svg> Kontostand zu Saisonbeginn</strong></td><td data-ui="align-right"><strong>${formatMoneyShort(opening)}</strong></td></tr>
                     <tr class="fin-head"><td colspan="2">EINNAHMEN</td></tr>
                     ${income.map(row).join('') || '<tr><td colspan="2">Noch keine Einnahmen.</td></tr>'}
-                    <tr class="fin-sum"><td>Summe Einnahmen</td><td data-ng-style="ng-a8fa7764b0">+${formatMoneyShort(sumIn)}</td></tr>
+                    <tr class="fin-sum"><td>Summe Einnahmen</td><td data-ui="align-right fg-ink">+${formatMoneyShort(sumIn)}</td></tr>
                     <tr class="fin-head"><td colspan="2">AUSGABEN</td></tr>
                     ${expense.map(row).join('') || '<tr><td colspan="2">Noch keine Ausgaben.</td></tr>'}
-                    <tr class="fin-sum"><td>Summe Ausgaben</td><td data-ng-style="ng-7209cdf5cd">${formatMoneyShort(sumOut)}</td></tr>
-                    <tr class="fin-sum"><td>Saldo Saison bisher</td><td style="text-align:right; color:${sumIn + sumOut >= 0 ? 'var(--ic-green)' : 'var(--bad)'};">${sumIn + sumOut >= 0 ? '+' : ''}${formatMoneyShort(sumIn + sumOut)}</td></tr>
-                    <tr class="fin-total"><td>🏦 AKTUELLER KONTOSTAND</td><td style="text-align:right; color:${club.budget >= 0 ? 'var(--ic-green)' : 'var(--bad)'};">${formatMoneyShort(club.budget)}</td></tr>
+                    <tr class="fin-sum"><td>Summe Ausgaben</td><td data-ui="align-right fg-bad">${formatMoneyShort(sumOut)}</td></tr>
+                    <tr class="fin-sum"><td>Saldo Saison bisher</td><td style="text-align:right; color:${sumIn + sumOut >= 0 ? 'var(--ink)' : 'var(--bad)'};">${sumIn + sumOut >= 0 ? '+' : ''}${formatMoneyShort(sumIn + sumOut)}</td></tr>
+                    <tr class="fin-total"><td>🏦 AKTUELLER KONTOSTAND</td><td style="text-align:right; color:${club.budget >= 0 ? 'var(--ink)' : 'var(--bad)'};">${formatMoneyShort(club.budget)}</td></tr>
                 </tbody>
             </table>
-            ${club.budget < 0 ? '<p data-ng-style="ng-6703ae6a88"><strong>⚠️ Konto im Minus!</strong> Verkaufe Spieler oder senke Kosten.</p>' : ''}
-            ${prev ? `<p data-ng-style="ng-6155d6657c">Vorsaison ${prev.season}: Saldo ${sumFinanceItems(prev.items) >= 0 ? '+' : ''}${formatMoneyShort(sumFinanceItems(prev.items))}</p>` : ''}
+            ${club.budget < 0 ? '<p data-ui="text-caption fg-bad mt-4"><strong><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#warn"/></svg> Konto im Minus!</strong> Verkaufe Spieler oder senke Kosten.</p>' : ''}
+            ${prev ? `<p data-ui="text-caption fg-muted mt-4">Vorsaison ${prev.season}: Saldo ${sumFinanceItems(prev.items) >= 0 ? '+' : ''}${formatMoneyShort(sumFinanceItems(prev.items))}</p>` : ''}
         </div>
     `;
 }
@@ -180,7 +180,6 @@ function buildCollapsibleLastReportHtml() {
     let summary;
     if (rep.match) {
         const m = rep.match;
-        const uid = GameState.activeClubId;
         const my = m.isHome ? m.homeGoals : m.awayGoals, th = m.isHome ? m.awayGoals : m.homeGoals;
         const res = (m.pens || m.et) ? (m.pens ? 'i. E.' : 'n. V.') : '';
         const outcome = my > th ? '✅' : (my < th ? '❌' : '➖');
@@ -208,25 +207,25 @@ function buildFanDetailHtml() {
     if (!GameState.staff.fanrep) tips.push('📣 Ein Fan-Beauftragter (✍️ VERTRÄGE → STAB) verbessert die Stimmung jede Woche.');
     ensureBoardPress();
     const bm = GameState.board, pm = GameState.press;
-    const bar = (v) => `<div class="progress-bar-wrap" data-ng-style="ng-8e37df2c24"><div class="progress-bar-fill" style="width:${Math.round(v)}%; background:${v >= 60 ? '#246b35' : (v >= 40 ? 'var(--ib-gold)' : '#a82424')};"></div></div>`;
-    const logRows = (arr) => arr.length ? arr.slice(0, 5).map(l => `<tr><td>${l.reason}</td><td style="text-align:right; font-weight:bold; color:${l.d >= 0 ? 'var(--ic-green)' : 'var(--bad)'};">${l.d >= 0 ? '+' : ''}${l.d}</td></tr>`).join('') : '<tr><td>Noch keine Veränderungen.</td></tr>';
+    const bar = (v) => `<div class="progress-bar-wrap" data-ui="margin-2-0-4-0"><div class="progress-bar-fill" style="width:${Math.round(v)}%; background:${v >= 60 ? '#246b35' : (v >= 40 ? 'var(--warn)' : '#a82424')};"></div></div>`;
+    const logRows = (arr) => arr.length ? arr.slice(0, 5).map(l => `<tr><td>${l.reason}</td><td style="text-align:right; font-weight:bold; color:${l.d >= 0 ? 'var(--ink)' : 'var(--bad)'};">${l.d >= 0 ? '+' : ''}${l.d}</td></tr>`).join('') : '<tr><td>Noch keine Veränderungen.</td></tr>';
     return `
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <h3 data-ng-style="ng-6cd8392614">🏛️ PRÄSIDIUM: ${Math.round(bm.mood)}% (${getBoardMoodInfo().label})</h3>
+        <div class="bmh-box" data-ui="p-8">
+            <h3 data-ui="text-table-text fg-ink mb-4">🏛️ PRÄSIDIUM: ${Math.round(bm.mood)}% (${getBoardMoodInfo().label})</h3>
             ${bar(bm.mood)}
             <table class="bmh-table finance-table"><tbody>${logRows(bm.log)}</tbody></table>
-            <h3 data-ng-style="ng-a0e5daccba">${getPressMoodInfo().icon} ÖFFENTLICHKEIT: ${Math.round(pm.mood)}% (${getPressMoodInfo().label})</h3>
+            <h3 data-ui="text-table-text fg-ink margin-8-0-4-0">${getPressMoodInfo().icon} ÖFFENTLICHKEIT: ${Math.round(pm.mood)}% (${getPressMoodInfo().label})</h3>
             ${bar(pm.mood)}
-            <p data-ng-style="ng-1ff06d06d2">Wirkung: Fanartikel ×${getPressMerchMult().toFixed(2)}, Verhandlungsklima. Beeinflusst durch Interviews, Siege und Auftritte.</p>
+            <p data-ui="text-caption fg-muted mb-2">Wirkung: Fanartikel ×${getPressMerchMult().toFixed(2)}, Verhandlungsklima. Beeinflusst durch Interviews, Siege und Auftritte.</p>
             <table class="bmh-table finance-table"><tbody>${logRows(pm.log)}</tbody></table>
         </div>
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <h3 data-ng-style="ng-6cd8392614">${getFanMoodInfo().icon} FAN-STIMMUNG: ${Math.round(f.mood)}% (${getFanMoodInfo().label})</h3>
-            <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${Math.round(f.mood)}%; background:${f.mood >= 68 ? '#246b35' : (f.mood >= 50 ? 'var(--ib-gold)' : '#a82424')};"></div></div>
-            <p data-ng-style="ng-62098d2003">Wirkung: Zuschauer ${getFanOccupancyBonus() >= 0 ? '+' : ''}${Math.round(getFanOccupancyBonus() * 100)}% • Fanartikel ×${getFanMerchMult().toFixed(2)} • Heimstärke ${getFanHomeBonus() >= 0 ? '+' : ''}${getFanHomeBonus().toFixed(2)}</p>
-            ${tips.length ? `<p data-ng-style="ng-7d108aeb7b">${tips.join('<br>')}</p>` : ''}
+        <div class="bmh-box" data-ui="p-8">
+            <h3 data-ui="text-table-text fg-ink mb-4">${getFanMoodInfo().icon} FAN-STIMMUNG: ${Math.round(f.mood)}% (${getFanMoodInfo().label})</h3>
+            <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${Math.round(f.mood)}%; background:${f.mood >= 68 ? '#246b35' : (f.mood >= 50 ? 'var(--warn)' : '#a82424')};"></div></div>
+            <p data-ui="text-caption fg-muted margin-4-0">Wirkung: Zuschauer ${getFanOccupancyBonus() >= 0 ? '+' : ''}${Math.round(getFanOccupancyBonus() * 100)}% • Fanartikel ×${getFanMerchMult().toFixed(2)} • Heimstärke ${getFanHomeBonus() >= 0 ? '+' : ''}${getFanHomeBonus().toFixed(2)}</p>
+            ${tips.length ? `<p data-ui="text-caption fg-bad mb-4">${tips.join('<br>')}</p>` : ''}
             <table class="bmh-table finance-table"><tbody>
-                ${f.log.length ? f.log.map(l => `<tr><td>${l.reason}</td><td style="text-align:right; font-weight:bold; color:${l.d >= 0 ? 'var(--ic-green)' : 'var(--bad)'};">${l.d >= 0 ? '+' : ''}${l.d}</td></tr>`).join('') : '<tr><td>Noch keine Veränderungen.</td></tr>'}
+                ${f.log.length ? f.log.map(l => `<tr><td>${l.reason}</td><td style="text-align:right; font-weight:bold; color:${l.d >= 0 ? 'var(--ink)' : 'var(--bad)'};">${l.d >= 0 ? '+' : ''}${l.d}</td></tr>`).join('') : '<tr><td>Noch keine Veränderungen.</td></tr>'}
             </tbody></table>
         </div>`;
 }
@@ -248,7 +247,7 @@ function buildOfficeOverviewHtml() {
     const offers = (GameState.transferOffers || []).filter(o=>o.status==='open').length;
     const date = GameState.meta.currentDate || getCurrentGameDate();
     const kpi = (target,label,value) => `<button type="button" class="kpi-card clickable" data-goto="${target}">
-        <span class="kpi-label">${label}</span><strong class="kpi-value">${value}</strong></button>`;
+        <span class="kpi-label">${navigationIcon(target)}${label}</span><strong class="kpi-value">${value}</strong></button>`;
 
     const schedule = GameState.schedule[club.leagueId]?.matchdays || [];
     const played = standings[rank-1]?.played ?? 0;
@@ -260,7 +259,7 @@ function buildOfficeOverviewHtml() {
             <section class="ng-club-card" aria-label="Dein Verein">
                 ${stadiumVisualHtml(club,{compact:true, caption:getStadiumDisplayName(club)})}
                 <div class="ng-club-identity">
-                    <div><h2>${escHtml(club.name)}</h2><p>${escHtml(league)} · ${escHtml(GameState.meta.managerName || '')}</p></div>
+                    <div class="office-badge">${navigationIcon('trainer')}<p><b>${escHtml(GameState.meta.managerName || club.name)}</b> · ${escHtml(league)}</p></div>
                     <time datetime="${escAttr(date)}">${formatGameDate(date)}</time>
                 </div>
             </section>
@@ -302,7 +301,7 @@ function buildOfficeOverviewHtml() {
             </section><section class="fcm-layout-section" data-layout-section="report" data-layout-label="Spielbericht" data-layout-half>${buildCollapsibleLastReportHtml()}</section>
             <section class="fcm-layout-section" data-layout-section="dates" data-layout-label="Termine" data-layout-fold data-layout-half><section class="bmh-box office-section">
                 <h3>Anstehende Termine</h3>
-                ${events.length ? `<ul class="office-events">${events.map(e=>`<li><time datetime="${e.iso}">${formatGameDate(e.iso)}</time><span>${escHtml(e.text)}</span></li>`).join('')}</ul>` : '<p>Keine Termine in den nächsten drei Wochen.</p>'}
+                ${events.length ? `<ul class="office-events">${events.map(e=>`<li><time datetime="${e.iso}">${formatGameDate(e.iso)}</time><span>${escHtml(e.text)}</span></li>`).join('')}</ul>` : '<p class="empty-note">Keine Termine in den nächsten drei Wochen.</p>'}
                 <button type="button" class="bmh-btn small-btn clickable" data-goto="calendar">Kalender öffnen</button>
             </section>
             </section><section class="fcm-layout-section" data-layout-section="club" data-layout-label="Vereinsinformationen" data-layout-half><details class="bmh-box office-section" ${UI.officeFansOpen ? "open" : ""} id="office-fans-detail">
@@ -340,7 +339,6 @@ function renderOfficeView(viewport) {
         repToggle.addEventListener('click', flip);
         repToggle.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); flip(); } });
     }
-    bindBackupReminder(() => renderOfficeView(viewport));
     bind('btn-office-newspaper',()=>{
         const paper=getLatestUnreadNewspaper();
         if (paper) {
@@ -437,13 +435,13 @@ function renderOfficeView(viewport) {
 function buildFinancePlanHtml() {
     const [base, cautious] = buildClubFinancePlan();
     return `
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <h3 data-ng-style="ng-bf5de6495c">Finanzplanung über drei Spielzeiten</h3>
-            <p data-ng-style="ng-5fcc5996cb">Prognose ab heute bei gleicher Liga und heutigen Kader- und Stabskosten.
+        <div class="bmh-box" data-ui="p-8">
+            <h3 data-ui="text-table-text fg-ink">Finanzplanung über drei Spielzeiten</h3>
+            <p data-ui="text-caption">Prognose ab heute bei gleicher Liga und heutigen Kader- und Stabskosten.
                 Pokalspiele, Transfers, Ausbau und unbestätigte Sponsorverträge sind nicht eingerechnet.
                 Das vorsichtige Szenario kalkuliert mit 10 % weniger Stadionnachfrage, drei Plätzen weniger beim TV-Geld und 30 % Siegen statt 40 %.</p>
             ${base.map((row, i) => `
-                <details data-ng-style="ng-b9de86e2ff">
+                <details data-ui="mt-7">
                     <summary>${row.end - 1}/${String(row.end).slice(-2)} · <strong>${formatMoneyShort(row.cash)}</strong> · vorsichtig ${formatMoneyShort(cautious[i].cash)}</summary>
                     <table class="bmh-table finance-table">
                         <tbody>
@@ -468,7 +466,7 @@ function renderFinanceView(viewport) {
     const staffCost = getStaffAnnualCost();
     viewport.innerHTML = `
         ${sectionHeaderHtml('Finanzen','finance','Saison '+GameState.meta.season)}
-        ${(() => { const fs = getFinanceStatus(); return `<div class="bmh-box fin-status ${fs.key}" data-ng-style="ng-5fcc5996cb">${fs.icon} <strong>Finanzlage: ${fs.label}</strong>${fs.lim ? `<br><span data-ng-style="ng-5fcc5996cb">Angespannt unter ${formatMoneyShort(fs.lim.warn)} • Transfersperre unter ${formatMoneyShort(fs.lim.embargo)}${club.budget < 0 ? ' • Im Minus fallen Zinsen an (8 % p. a.)' : ''}</span>` : ''}</div>`; })()}
+        ${(() => { const fs = getFinanceStatus(); return `<div class="bmh-box fin-status ${fs.key}" data-ui="text-caption">${fs.icon} <strong>Finanzlage: ${fs.label}</strong>${fs.lim ? `<br><span data-ui="text-caption">Angespannt unter ${formatMoneyShort(fs.lim.warn)} • Transfersperre unter ${formatMoneyShort(fs.lim.embargo)}${club.budget < 0 ? ' • Im Minus fallen Zinsen an (8 % p. a.)' : ''}</span>` : ''}</div>`; })()}
         <div class="fcm-layout-grid" data-layout-region="finance"><section class="fcm-layout-section" data-layout-section="accounts" data-layout-label="Konten und Gehälter">        <div class="kpi-grid ng-account-summary">
             <div class="kpi-card ng-account-balance"><span class="kpi-label">KONTOSTAND</span><span class="kpi-value ${club.budget < 0 ? 'warn' : ''}">${formatMoneyShort(club.budget)}</span></div>
             <div class="kpi-card"><span class="kpi-label">BILANZ SAISON</span><span class="kpi-value ${total < 0 ? 'warn' : ''}">${total >= 0 ? '+' : ''}${formatMoneyShort(total)}</span></div>
@@ -480,10 +478,10 @@ function renderFinanceView(viewport) {
         <section class="fcm-layout-section" data-layout-section="forecast" data-layout-label="Finanzplanung" data-layout-fold>${buildFinancePlanHtml()}</section>
         <section class="fcm-layout-section" data-layout-section="academy" data-layout-label="Nachwuchsleistungszentrum" data-layout-fold data-layout-half>${buildNlzBoxHtml()}</section>
         <section class="fcm-layout-section" data-layout-section="credit" data-layout-label="Kredit" data-layout-fold data-layout-half>${buildCreditBoxHtml()}</section>
-        <section class="fcm-layout-section" data-layout-section="links" data-layout-label="Finanzbezogene Bereiche" data-layout-fold><div class="bmh-box" data-ng-style="ng-5fcc5996cb">
+        <section class="fcm-layout-section" data-layout-section="links" data-layout-label="Finanzbezogene Bereiche" data-layout-fold><div class="bmh-box" data-ui="text-caption">
             <p class="clickable" data-fgo="sponsors">💼 <strong>Sponsoren ›</strong> ${['main', 'boards', 'kit', 'naming'].map(k => GameState.sponsors[k] ? escHtml(GameState.sponsors[k].name) : null).filter(Boolean).join(', ') || 'keine Verträge'}</p>
-            <p class="clickable" data-fgo="stadium" data-ng-style="ng-a3a5568692">🏟️ <strong>Stadion ›</strong> ${escHtml((club.stadium && club.stadium.name) || '-')} (${((club.stadium && club.stadium.capacity) || 0).toLocaleString('de-DE')} Plätze)</p>
-            <p class="clickable" data-fgo="squadmarket" data-ng-style="ng-a3a5568692">🔄 <strong>Transferfenster ›</strong> ${getTransferWindow().open ? 'offen' : 'geschlossen'}${isTransferEmbargo() ? ' • 🔴 TRANSFERSPERRE' : ''}</p>
+            <p class="clickable" data-fgo="stadium" data-ui="mt-4">🏟️ <strong>Stadion ›</strong> ${escHtml((club.stadium && club.stadium.name) || '-')} (${((club.stadium && club.stadium.capacity) || 0).toLocaleString('de-DE')} Plätze)</p>
+            <p class="clickable" data-fgo="squadmarket" data-ui="mt-4">🔄 <strong>Transferfenster ›</strong> ${getTransferWindow().open ? 'offen' : 'geschlossen'}${isTransferEmbargo() ? ' • 🔴 TRANSFERSPERRE' : ''}</p>
         </div></section></div>`;
     bindFinanceExtras(() => renderFinanceView(viewport));
     viewport.querySelectorAll('[data-fgo]').forEach(el => el.addEventListener('click', () => {

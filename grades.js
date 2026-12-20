@@ -258,12 +258,12 @@ function buildHalftimeGradesHtml() {
     const line = (r) => `<span class="grade-line">${gradeBadgeHtml(r.grade)} ${getShortName(r.name)} <em>(${r.pos})</em></span>`;
     return `
         <div class="ht-grades">
-            <strong data-ng-style="ng-5fcc5996cb">📝 NOTEN ZUR HALBZEIT</strong>
-            <div data-ng-style="ng-c817485e1f">
-                <div data-ng-style="ng-fac4c8fa89"><span data-ng-style="ng-319d8f5107">STARK</span><br>${best.map(line).join('<br>')}</div>
-                <div data-ng-style="ng-fac4c8fa89"><span data-ng-style="ng-7cadcd97c5">SCHWACH</span><br>${worst.length ? worst.map(line).join('<br>') : '<span data-ng-style="ng-5fcc5996cb">–</span>'}</div>
+            <strong data-ui="text-caption"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#contracts"/></svg> NOTEN ZUR HALBZEIT</strong>
+            <div data-ui="show-flex gap-8 mt-3 flow-wrap">
+                <div data-ui="flex-1 min-width-120"><span data-ui="text-caption fg-good">STARK</span><br>${best.map(line).join('<br>')}</div>
+                <div data-ui="flex-1 min-width-120"><span data-ui="text-caption fg-bad">SCHWACH</span><br>${worst.length ? worst.map(line).join('<br>') : '<span data-ui="text-caption">–</span>'}</div>
             </div>
-            <p data-ng-style="ng-8bfc7d803f">Alle Noten findest du unter 📋 TAKTIK → NOTEN. Wer schwächelt, kann ausgewechselt werden.</p>
+            <p data-ui="text-caption fg-muted mt-3">Alle Noten findest du unter 📋 TAKTIK → NOTEN. Wer schwächelt, kann ausgewechselt werden.</p>
         </div>`;
 }
 
@@ -292,8 +292,8 @@ function buildGradesReportHtml(grades) {
     if (!Array.isArray(grades) || grades.length === 0) return '';
     const motm = grades.find(r => r.mins >= 45) || grades[0];
     return `
-        <div class="match-events-list" data-ng-style="ng-a3a5568692">
-            <strong data-ng-style="ng-4efc3c2fd0">📝 NOTEN</strong> <span data-ng-style="ng-5fcc5996cb">(1,0 = Weltklasse • 6,0 = ungenügend)</span><br>
+        <div class="match-events-list" data-ui="mt-4">
+            <strong data-ui="fg-warn"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#contracts"/></svg> NOTEN</strong> <span data-ui="text-caption">(1,0 = Weltklasse • 6,0 = ungenügend)</span><br>
             ${grades.map(r => `<span class="grade-chip ${gradeClass(r.grade)}">${gradeLabel(r.grade)} ${getShortName(r.name)}</span>`).join(' ')}
             ${motm ? `<br>⭐ <strong>Spieler des Spiels:</strong> ${motm.name} (${gradeLabel(motm.grade)})` : ''}
         </div>`;

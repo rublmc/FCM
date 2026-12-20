@@ -38,10 +38,6 @@ const NAV_GROUPS = [
 ];
 const NAV_DEFAULT = ['squad','tactics','calendar'];
 const NAV_CUSTOM = [...NAV_GROUPS.flatMap(([, , ,items]) => items), 'trainer'];
-const MENU_LABELS = { contracts: 'Spieler<wbr>verträge', league: 'Liga und Tabellen',
-    intl: 'National<wbr>mannschaften', cups: 'Pokal und Europa', calendar: 'Kalender und Spieltage',
-    matchprep: 'Spiel<wbr>vorbereitung', market: 'Transfer<wbr>markt', statistics: 'Statistik<wbr>zentrum',
-    chronicle: 'Vereins<wbr>chronik' };
 const MENU_ROUTES = {
     contracts: ['contracts','contractsSubTab','players'], staff: ['contracts','contractsSubTab','staff'],
     profile: ['trainer','trainerSubTab','career'], jobs: ['trainer','trainerSubTab','market'], titles: ['trainer','trainerSubTab','titles']
@@ -67,12 +63,6 @@ function navigationIcon(id) {
     const path = NAV_ITEMS[id]?.[1];
     return path ? `<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>` : '';
-}
-
-function navigationLabel(id) {
-    const label = NAV_ITEMS[id]?.[0] || '';
-    const breaks = {statistics:'Statistik<wbr>zentrum',chronicle:'Vereins<wbr>chronik',market:'Transfer<wbr>markt',intl:'National<wbr>team'};
-    return breaks[id] || label;
 }
 
 function navigationLocked() {
@@ -186,8 +176,13 @@ function updateClassicTitle(view,destination) {
         destination==='market' ? 'Transfermarkt' : FRESH_SECTIONS[view]?.label || standardLabel(destination) || 'FC MANAGER 27');
     if (title.textContent!==label) title.textContent=label;
     const crest = document.getElementById('classic-club');
-    if (club && crest.dataset.src!==clubCrestSource(club)) {
-        crest.dataset.src=clubCrestSource(club);
+    const division = document.getElementById('division-label');
+    const section = FRESH_SECTIONS[standardActiveSection(view)]?.label;
+    const text = view==='office' ? club?.name || '' : section && section !== label ? section : club?.name || '';
+    if (division.textContent !== text) division.textContent=text;
+    const source = club && clubCrestSource(club);
+    if (club && crest.dataset.src!==source) {
+        crest.dataset.src=source;
         crest.innerHTML=clubCrestHtml(club);
     }
 }
@@ -215,7 +210,7 @@ function updateNavigationControls() {
     const inboxButton = document.querySelector('.standard-tools [data-standard-view="inbox"]');
     inboxButton.setAttribute('aria-label',unread ? `Postfach · ${unread} ungelesen` : 'Postfach');
     if (inboxButton.dataset.unread !== String(unread || '')) inboxButton.dataset.unread = unread || '';
-    document.querySelectorAll('.standard-tools button,.standard-shortcuts button').forEach(button=>{button.disabled=locked;});
+    document.querySelectorAll('.standard-tools button,.standard-shortcuts button').forEach(button=>{if (button.disabled !== locked) button.disabled=locked;});
     for (const id of ['btn-header-settings','header-budget-box']) {
         const control = document.getElementById(id);
         if (control) control.disabled=locked;

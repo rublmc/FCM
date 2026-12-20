@@ -97,14 +97,15 @@
             !FCMStore.pending.size && !backupExportPending;
     }
     function tryIdleUpdate() {
-        if (registration?.waiting && idleStart()) applyUpdate(true);
+        // A first install also passes through waiting. Only replace an active worker.
+        if (registration?.active && registration.waiting && idleStart()) applyUpdate(true);
     }
     window.addEventListener('pageshow', () => { tryIdleUpdate(); checkUpdate(); });
     window.addEventListener('fcm-ready', tryIdleUpdate, {once:true});
     function watchWorker(worker) {
         if (!worker) return;
         worker.addEventListener('statechange', () => {
-            if (worker.state === 'installed' && registration?.waiting) notice = 'Eine neue Version ist bereit. Installiere sie nach dem Speichern.';
+            if (worker.state === "installed" && registration?.active && registration.waiting) notice = 'Eine neue Version ist bereit. Installiere sie nach dem Speichern.';
             if (worker.state === 'installed') setTimeout(tryIdleUpdate,0);
             if (worker.state === 'redundant' && !navigator.serviceWorker.controller) offlineText = 'Offline-Vorbereitung fehlgeschlagen. Bitte erneut online öffnen.';
             render();

@@ -162,7 +162,7 @@ function rollLoanRivals(target, base) {
 }
 function buildLoanRivalsInfoHtml(rivals) {
     if (!rivals || rivals.length === 0) return '';
-    return `<p data-ng-style="ng-de1c6048d4">⚔️ <strong>Konkurrenz:</strong> ${rivals.map(r => `${r.name} (Leihgebühr ${formatMoneyShort(r.fee)}, ${Math.round(r.share * 100)}% Gehalt)`).join(' • ')}<br><span data-ng-style="ng-2c5ec51209">Am Ende entscheiden der Spieler und sein Verein – das höchste Gebot allein reicht nicht.</span></p>`;
+    return `<p data-ui="text-caption fg-warn mt-3">⚔️ <strong>Konkurrenz:</strong> ${rivals.map(r => `${r.name} (Leihgebühr ${formatMoneyShort(r.fee)}, ${Math.round(r.share * 100)}% Gehalt)`).join(' • ')}<br><span data-ui="fg-muted">Am Ende entscheiden der Spieler und sein Verein – das höchste Gebot allein reicht nicht.</span></p>`;
 }
 
 function readLoanSelection() {
@@ -191,15 +191,15 @@ function buildLoanNegotiationHtml() {
         infoHtml: `<p>Pos: <strong>${target.pos}</strong> | Stärke: <strong>${target.rating.toFixed(1)}</strong> | Alter: <strong>${target.age}</strong> | Vertrag bis <strong>${target.contractUntil}</strong></p>
                    <p>Marktwert: <strong>${formatMoneyShort(calculateMarketValue(target))}</strong> • Gehalt: <strong>${formatMoneyShort(target.salary || 0)}/J.</strong> • Dein Budget: <strong>${formatMoneyShort(club.budget)}</strong></p>
 ${n.extra.playerTerms ? `<p>✅ ${target.name} hat der Leihe zugestimmt${n.extra.playerTerms.raise ? ` (+${Math.round(n.extra.playerTerms.raise * 100)} % Gehalt)` : ''}${n.extra.playerTerms.bonus ? `, ${formatMoneyShort(n.extra.playerTerms.bonus)} Leihprämie` : ''}.</p>` : ''}
-<p data-ng-style="ng-1c3908cc39">Schritt 2/2: Einigung mit ${seller ? seller.name : 'dem Verein'} über Leihgebühr, Gehaltsübernahme und Kaufoption. Der Kaufpreis wird bei der Einigung fest vereinbart. Er kommt bis Saisonende ${seasonEnd} und kehrt danach zurück – außer du ziehst die Kaufoption. Scheitert die Verhandlung, gilt die Zusage des Spielers noch ca. 2 Spieltage/Wochen. Kader: ${getClubPlayers().length}/${MAX_SQUAD_USER}.</p>
+<p data-ui="text-caption fg-muted">Schritt 2/2: Einigung mit ${seller ? seller.name : 'dem Verein'} über Leihgebühr, Gehaltsübernahme und Kaufoption. Der Kaufpreis wird bei der Einigung fest vereinbart. Er kommt bis Saisonende ${seasonEnd} und kehrt danach zurück – außer du ziehst die Kaufoption. Scheitert die Verhandlung, gilt die Zusage des Spielers noch ca. 2 Spieltage/Wochen. Kader: ${getClubPlayers().length}/${MAX_SQUAD_USER}.</p>
                    ${buildLoanRivalsInfoHtml(n.extra.rivals)}
-                   ${delayed ? `<p data-ng-style="ng-d271362d1e">⚠️ Transferfenster geschlossen – die Leihe beginnt am ${formatGameDate(w.nextOpenISO, true)} (Vorvertrag).</p>` : ''}`,
+                   ${delayed ? `<p data-ui="text-caption fg-warn">⚠️ Transferfenster geschlossen – die Leihe beginnt am ${formatGameDate(w.nextOpenISO, true)} (Vorvertrag).</p>` : ''}`,
         optionsHtml: `
-            <div data-ng-style="ng-4cee4e4922">
+            <div data-ui="show-grid cols-1fr-1fr gap-6">
                 ${negoSelectHtml('nego-loan-fee', 'LEIHGEBÜHR', feeOpts, n.sel.fee ?? 1.0)}
                 ${negoSelectHtml('nego-loan-share', 'GEHALTSÜBERNAHME', shareOpts, n.sel.share ?? 1.0)}
             </div>
-            <div data-ng-style="ng-2fd7789b39">${negoSelectHtml('nego-loan-option', 'KAUFOPTION', optOpts, n.sel.option ?? 0)}</div>`,
+            <div data-ui="mt-6">${negoSelectHtml('nego-loan-option', 'KAUFOPTION', optOpts, n.sel.option ?? 0)}</div>`,
         submitLabel: 'LEIHANGEBOT ABGEBEN',
 successText: n.extra.resultTxt || 'Leihe vereinbart!',
         abortText: n.extra.commitKept
@@ -466,16 +466,16 @@ function buildMyLoansHtml() {
     if (inn.length === 0 && out.length === 0) return '';
     const seasonEnd = getCurrentSeasonEndYear();
     return `
-        <div class="bmh-box" data-ng-style="ng-d85e498f91">
-            <h3 data-ng-style="ng-3aa821b112">🔁 MEINE LEIHEN (${inn.length + out.length})</h3>
+        <div class="bmh-box" data-ui="p-6 bg-subtle border-color-1c7ed6">
+            <h3 data-ui="text-table-text fg-info mb-4">🔁 MEINE LEIHEN (${inn.length + out.length})</h3>
             ${inn.map(p => `
-                <div class="pc-offer" data-ng-style="ng-30ab6b4784">
-                    <span><strong>${p.pos}</strong> ${p.name} (${p.rating.toFixed(1)}) <span data-ng-style="ng-5fcc5996cb">von ${getAnyClubName(p.loanFrom)} • bis ${p.loanUntil || seasonEnd} • ${Math.round((p.loanShare ?? 1) * 100)}% Gehalt</span></span>
-                    ${p.loanOption ? `<button type="button" class="mini-action-btn btn-exercise-option" data-pid="${p.id}" data-ng-style="ng-45e7b992a0">KAUFOPTION ${formatMoneyShort(p.loanOption)}</button>` : ''}
+                <div class="pc-offer" data-ui="flow-wrap bg-surface">
+                    <span><strong>${p.pos}</strong> ${p.name} (${p.rating.toFixed(1)}) <span data-ui="text-caption">von ${getAnyClubName(p.loanFrom)} • bis ${p.loanUntil || seasonEnd} • ${Math.round((p.loanShare ?? 1) * 100)}% Gehalt</span></span>
+                    ${p.loanOption ? `<button type="button" class="mini-action-btn btn-exercise-option" data-pid="${p.id}" data-ui="width-auto p-3-6">KAUFOPTION ${formatMoneyShort(p.loanOption)}</button>` : ''}
                 </div>`).join('')}
             ${out.map(p => `
-                <div class="pc-offer" data-ng-style="ng-30ab6b4784">
-                    <span>➡️ <strong>${p.pos}</strong> ${p.name} (${p.rating.toFixed(1)}) <span data-ng-style="ng-5fcc5996cb">verliehen an ${getAnyClubName(p.clubId)} • bis ${p.loanUntil || seasonEnd} • sie zahlen ${Math.round((p.loanShare ?? 0) * 100)}%</span></span>
+                <div class="pc-offer" data-ui="flow-wrap bg-surface">
+                    <span>➡️ <strong>${p.pos}</strong> ${p.name} (${p.rating.toFixed(1)}) <span data-ui="text-caption">verliehen an ${getAnyClubName(p.clubId)} • bis ${p.loanUntil || seasonEnd} • sie zahlen ${Math.round((p.loanShare ?? 0) * 100)}%</span></span>
                 </div>`).join('')}
         </div>`;
 }
@@ -549,13 +549,13 @@ function buildLoanPlayerNegotiationHtml() {
         infoHtml: `<p>Pos: <strong>${target.pos}</strong> | Stärke: <strong>${target.rating.toFixed(1)}</strong> | Alter: <strong>${target.age}</strong> | Stammverein: <strong>${seller ? seller.name : '–'}</strong></p>
                    ${x.playerFirst
                          ? `<p>Leihgebühr-Richtwert von ${seller ? seller.name : 'dem Verein'}: <strong>${formatMoneyShort(x.baseFee)}</strong> • Budget: ${formatMoneyShort(club.budget)}</p>
-                     <p data-ng-style="ng-1c3908cc39">Schritt 1/2: Zuerst verhandelst du mit dem Spieler. Er wechselt bis Saisonende zu dir – eine Zulage auf sein Gehalt (nur für die Leihe) und eine Leihprämie machen das Angebot attraktiver. Sagt er zu, verhandelst du danach mit ${seller ? seller.name : 'dem Verein'} über Leihgebühr, Gehaltsübernahme und Kaufoption.</p>`
-                         : `<p>✅ Leihgebühr mit ${seller ? seller.name : 'dem Verein'} vereinbart: <strong style="color:${canAfford ? 'var(--ic-lime)' : '#ff8787'};">${formatMoneyShort(x.fee)}</strong> • du zahlst <strong>${Math.round(x.share * 100)}%</strong> des Gehalts${x.option ? ` • Kaufoption ${formatMoneyShort(loanOptionPrice(target, x.option))}` : ''} • Budget: ${formatMoneyShort(club.budget)}</p>
-                     <p data-ng-style="ng-1c3908cc39">Schritt 2/2: Jetzt verhandelst du mit dem Spieler. Er wechselt bis Saisonende zu dir – eine Zulage auf sein Gehalt (nur für die Leihe) und eine Leihprämie machen das Angebot attraktiver.</p>`}
-                   ${w.open ? '' : `<p data-ng-style="ng-d271362d1e">⚠️ Transferfenster geschlossen – die Leihe beginnt am ${formatGameDate(w.nextOpenISO, true)} (Vorvertrag).</p>`}
+                     <p data-ui="text-caption fg-muted">Schritt 1/2: Zuerst verhandelst du mit dem Spieler. Er wechselt bis Saisonende zu dir – eine Zulage auf sein Gehalt (nur für die Leihe) und eine Leihprämie machen das Angebot attraktiver. Sagt er zu, verhandelst du danach mit ${seller ? seller.name : 'dem Verein'} über Leihgebühr, Gehaltsübernahme und Kaufoption.</p>`
+                         : `<p>✅ Leihgebühr mit ${seller ? seller.name : 'dem Verein'} vereinbart: <strong style="color:${canAfford ? 'var(--good)' : '#ff8787'};">${formatMoneyShort(x.fee)}</strong> • du zahlst <strong>${Math.round(x.share * 100)}%</strong> des Gehalts${x.option ? ` • Kaufoption ${formatMoneyShort(loanOptionPrice(target, x.option))}` : ''} • Budget: ${formatMoneyShort(club.budget)}</p>
+                     <p data-ui="text-caption fg-muted">Schritt 2/2: Jetzt verhandelst du mit dem Spieler. Er wechselt bis Saisonende zu dir – eine Zulage auf sein Gehalt (nur für die Leihe) und eine Leihprämie machen das Angebot attraktiver.</p>`}
+                   ${w.open ? '' : `<p data-ui="text-caption fg-warn">⚠️ Transferfenster geschlossen – die Leihe beginnt am ${formatGameDate(w.nextOpenISO, true)} (Vorvertrag).</p>`}
                    ${buildLoanRivalsInfoHtml(x.rivals)}`,
         optionsHtml: `
-            <div data-ng-style="ng-4cee4e4922">
+            <div data-ui="show-grid cols-1fr-1fr gap-6">
                 ${negoSelectHtml('nego-loanp-raise', 'GEHALT WÄHREND DER LEIHE', raiseOpts, n.sel.raise ?? 0)}
                 ${negoSelectHtml('nego-loanp-bonus', 'LEIHPRÄMIE (SOFORT FÄLLIG)', bonusOpts, n.sel.bonus ?? 0)}
             </div>`,
@@ -667,16 +667,16 @@ function buildLoanBidHtml() {
     let footer;
     if (res) {
         footer = res.won
-            ? `<div class="nego-result success">🏆 ${res.state === 'done' ? `${target.name} spielt bis Saisonende für ${club.name}!` : `Vorvertrag unterschrieben – ${target.name} kommt am ${formatGameDate(getTransferWindow().nextOpenISO, true)}.`}${res.reasons.length ? `<br><span data-ng-style="ng-347fa89922">Den Ausschlag gaben ${res.reasons.join(' und ')}.</span>` : ''}</div>`
-            : `<div class="nego-result fail">💔 Überboten! ${target.name} und ${res.ownerName} haben sich für die Leihe zu ${res.winner.name} entschieden.${res.reasons.length ? `<br><span data-ng-style="ng-347fa89922">Den Ausschlag gaben ${res.reasons.join(' und ')}.</span>` : ''}</div>`;
-        footer += '<button id="btn-lbid-close" type="button" class="bmh-btn gold-btn" data-ng-style="ng-e9fdaa7e34">SCHLIESSEN</button>';
+            ? `<div class="nego-result success">🏆 ${res.state === 'done' ? `${target.name} spielt bis Saisonende für ${club.name}!` : `Vorvertrag unterschrieben – ${target.name} kommt am ${formatGameDate(getTransferWindow().nextOpenISO, true)}.`}${res.reasons.length ? `<br><span data-ui="weight-normal text-caption">Den Ausschlag gaben ${res.reasons.join(' und ')}.</span>` : ''}</div>`
+            : `<div class="nego-result fail">💔 Überboten! ${target.name} und ${res.ownerName} haben sich für die Leihe zu ${res.winner.name} entschieden.${res.reasons.length ? `<br><span data-ui="weight-normal text-caption">Den Ausschlag gaben ${res.reasons.join(' und ')}.</span>` : ''}</div>`;
+        footer += '<button id="btn-lbid-close" type="button" class="bmh-btn gold-btn" data-ui="width-100pct mt-6">SCHLIESSEN</button>';
     } else {
         const canRaise = x.raises < 2 && x.raise < 0.5;
         const raiseFee = roundFee(x.baseFee * 0.10);
         footer = `
-            <p data-ng-style="ng-f93fa746ea">${lead}</p>
-            <div data-ng-style="ng-b22a1acb0e">
-                <button id="btn-lbid-raise" type="button" class="bmh-btn primary" ${canRaise ? '' : 'disabled'}>📈 NACHBESSERN (+${formatMoneyShort(raiseFee)} Leihgebühr, +10% Gehalt) – noch ${2 - x.raises}×</button>
+            <p data-ui="text-caption margin-6-0">${lead}</p>
+            <div data-ui="show-flex flex-direction-column gap-5">
+                <button id="btn-lbid-raise" type="button" class="bmh-btn primary" ${canRaise ? '' : 'disabled'}><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#staff"/></svg> NACHBESSERN (+${formatMoneyShort(raiseFee)} Leihgebühr, +10% Gehalt) – noch ${2 - x.raises}×</button>
                 <button id="btn-lbid-wait" type="button" class="bmh-btn gold-btn">⚖️ ENTSCHEIDUNG ABWARTEN</button>
                 <button id="btn-lbid-withdraw" type="button" class="bmh-btn danger">✕ ZURÜCKZIEHEN</button>
             </div>`;
@@ -684,10 +684,10 @@ function buildLoanBidHtml() {
     return `
         <div class="negotiation-box">
             <h3>⚔️ BIETERKAMPF UM DIE LEIHE: ${target.name}</h3>
-            <p data-ng-style="ng-afb2ae18ff">Spieler und Stammverein sind mit dir grundsätzlich einig – aber andere Vereine bieten mit:</p>
-            <div class="nego-log-entry" data-ng-style="ng-9fc4723d2d"><div class="nego-log-head"><span>🟢 DEIN ANGEBOT (${club.name})</span></div><div data-ng-style="ng-5fcc5996cb">${desc(x.fee, x.share, Math.round(x.ref * (1 + x.raise)), x.bonus)}${x.option ? ' • Kaufoption' : ''}</div></div>
-            ${x.rivals.map(r => `<div class="nego-log-entry" data-ng-style="ng-369c9555cf"><div class="nego-log-head"><span>🔴 ${r.name} (${GameState.leagues[r.leagueId] ? GameState.leagues[r.leagueId].name : ''})</span></div><div data-ng-style="ng-5fcc5996cb">${desc(r.fee, r.share, r.salary, 0)}</div></div>`).join('')}
-            <p data-ng-style="ng-c6c25746f6">Der Stammverein will vor allem Leihgebühr und Gehaltsübernahme, der Spieler Gehalt, Prestige und Einsatzzeiten. Ein bisschen Zufall bleibt immer.</p>
+            <p data-ui="text-caption margin-4-0">Spieler und Stammverein sind mit dir grundsätzlich einig – aber andere Vereine bieten mit:</p>
+            <div class="nego-log-entry" data-ui="border-left-color-line-strong"><div class="nego-log-head"><span>🟢 DEIN ANGEBOT (${club.name})</span></div><div data-ui="text-caption">${desc(x.fee, x.share, Math.round(x.ref * (1 + x.raise)), x.bonus)}${x.option ? ' • Kaufoption' : ''}</div></div>
+            ${x.rivals.map(r => `<div class="nego-log-entry" data-ui="border-left-color-c92a2a"><div class="nego-log-head"><span>🔴 ${r.name} (${GameState.leagues[r.leagueId] ? GameState.leagues[r.leagueId].name : ''})</span></div><div data-ui="text-caption">${desc(r.fee, r.share, r.salary, 0)}</div></div>`).join('')}
+            <p data-ui="text-caption fg-muted mt-4">Der Stammverein will vor allem Leihgebühr und Gehaltsübernahme, der Spieler Gehalt, Prestige und Einsatzzeiten. Ein bisschen Zufall bleibt immer.</p>
             ${footer}
         </div>`;
 }

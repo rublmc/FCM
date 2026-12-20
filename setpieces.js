@@ -93,7 +93,7 @@ function buildSetPiecesHtml() {
         const meta = SET_PIECE_KINDS[k];
         const auto = getAutoSetPieceTaker(k, sq.filter(p => lineupIds.has(p.id)));
         const cur = sp[k] ? sq.find(p => p.id === sp[k]) : null;
-        const warn = cur && !lineupIds.has(cur.id) ? ' <span data-ng-style="ng-c0eb8cbdd5" title="Steht nicht in der Startelf – bis zu seiner Einwechslung schießt der Automatik-Schütze">⚠️</span>' : '';
+        const warn = cur && !lineupIds.has(cur.id) ? ' <span data-ui="fg-bad" title="Steht nicht in der Startelf – bis zu seiner Einwechslung schießt der Automatik-Schütze">⚠️</span>' : '';
         const opts = [`<option value="">🤖 Automatisch${auto ? ` (${escHtml(getAbbrevName(auto.name))})` : ''}</option>`]
             .concat(cand.map(p => `<option value="${p.id}" ${sp[k] === p.id ? 'selected' : ''}>${lineupIds.has(p.id) ? '' : '🪑 '}${escHtml(getAbbrevName(p.name))} (${p.pos})${skillIconsHtml(p).replace(/<[^>]+>/g, '')}</option>`));
         if (cur && !cand.includes(cur)) opts.push(`<option value="${cur.id}" selected>${escHtml(getAbbrevName(cur.name))} (nicht im Kader)</option>`);
@@ -103,13 +103,13 @@ function buildSetPiecesHtml() {
                 </div>`;
     }).join('');
     return `
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
+        <div class="bmh-box" data-ui="p-8">
             <div class="squad-zone-header">
                 <span>🎯 <strong>STANDARDSITUATIONEN</strong></span>
-                <span data-ng-style="ng-1c4d84f36a">Schützen festlegen</span>
+                <span data-ui="text-caption fg-muted">Schützen festlegen</span>
             </div>
             <div class="setpiece-grid">${rows}</div>
-            <p data-ng-style="ng-6155d6657c">Steht ein Schütze nicht auf dem Platz (Bank, Auswechslung, Verletzung), übernimmt automatisch der Beste. Fähigkeiten wie 🎯 Freistoßprofi oder 🥅 Elfmeterkönig wirken besonders, wenn der Spieler auch schießt.</p>
+            <p data-ui="text-caption fg-muted mt-4">Steht ein Schütze nicht auf dem Platz (Bank, Auswechslung, Verletzung), übernimmt automatisch der Beste. Fähigkeiten wie 🎯 Freistoßprofi oder 🥅 Elfmeterkönig wirken besonders, wenn der Spieler auch schießt.</p>
         </div>`;
 }
 
@@ -176,15 +176,15 @@ function buildPenaltyPickHtml() {
     const on = getUserPenaltyCandidates();
     const coach = coachPenaltyOrder();
     const pick = ps.userPick || coach.slice(0, 5);
-    const sel = (i) => `<select class="bmh-select pen-pick" data-idx="${i}" data-ng-style="ng-f0299b4ece">
+    const sel = (i) => `<select class="bmh-select pen-pick" data-idx="${i}" data-ui="mb-3-alt text-caption p-3">
             ${on.map(p => `<option value="${p.id}" ${pick[i] === p.id ? 'selected' : ''}>${i + 1}. ${escHtml(getAbbrevName(p.name))} (${p.pos})${hasSkill(p, 'elfmeter') ? ' 🥅' : ''} – Schuss ${(getPlayerAttr(p, 'shoot') || p.rating).toFixed(1)}</option>`).join('')}
         </select>`;
     const dup = new Set(pick.filter(Boolean)).size < pick.filter(Boolean).length;
     return `
-        <p data-ng-style="ng-a46a3f48c2">Wähle deine 5 Schützen in der Reihenfolge – oder überlasse es dem Co-Trainer. Steht es nach 5 Schützen unentschieden, schießen die übrigen Spieler weiter.</p>
-        <div data-ng-style="ng-49c3f3a861">${[0, 1, 2, 3, 4].map(sel).join('')}</div>
-        ${dup ? '<p data-ng-style="ng-7cadcd97c5">⚠️ Ein Spieler steht doppelt in der Liste – er schießt nur einmal, die Lücke füllt der Co-Trainer.</p>' : ''}
-        <button id="btn-pen-coach" type="button" class="bmh-btn small-btn" data-ng-style="ng-ac7e7e371b">🧑‍🏫 CO-TRAINER WÄHLT DIE SCHÜTZEN</button>`;
+        <p data-ui="text-caption fg-muted margin-4-0">Wähle deine 5 Schützen in der Reihenfolge – oder überlasse es dem Co-Trainer. Steht es nach 5 Schützen unentschieden, schießen die übrigen Spieler weiter.</p>
+        <div data-ui="show-grid cols-1fr gap-2">${[0, 1, 2, 3, 4].map(sel).join('')}</div>
+        ${dup ? '<p data-ui="text-caption fg-bad">⚠️ Ein Spieler steht doppelt in der Liste – er schießt nur einmal, die Lücke füllt der Co-Trainer.</p>' : ''}
+        <button id="btn-pen-coach" type="button" class="bmh-btn small-btn" data-ui="width-100pct margin-4-0"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#trainer"/></svg> CO-TRAINER WÄHLT DIE SCHÜTZEN</button>`;
 }
 
 function bindPenaltyPick(rerender) {
@@ -209,17 +209,17 @@ function buildExtraTimeBreakHtml() {
         : (st.etBreak === 'half' ? '⏸ HALBZEIT IN DER VERLÄNGERUNG (105.)' : '🎯 PAUSE VOR DEM ELFMETERSCHIESSEN');
     const next = st.etBreak === 'start' ? "▶ ANPFIFF VERLÄNGERUNG (91')" : (st.etBreak === 'half' ? "▶ ANPFIFF 2. HÄLFTE DER VERLÄNGERUNG (106')" : '▶ ELFMETERSCHIESSEN STARTEN');
     const talk = st.etBreak !== 'pens' ? `
-        <div class="teamtalk-grid" data-ng-style="ng-6e573243f0">
-            ${ET_TALKS.map(t => `<button type="button" class="teamtalk-btn btn-et-talk ${st.etTalk === t.id ? 'selected' : ''}" data-talk="${t.id}" data-ng-style="ng-a72a7d150b"><strong data-ng-style="ng-5fcc5996cb">${t.icon} ${t.title}</strong><span data-ng-style="ng-c79490b383">${t.desc}</span></button>`).join('')}
+        <div class="teamtalk-grid" data-ui="gap-4 mb-6">
+            ${ET_TALKS.map(t => `<button type="button" class="teamtalk-btn btn-et-talk ${st.etTalk === t.id ? 'selected' : ''}" data-talk="${t.id}" data-ui="p-4-6"><strong data-ui="text-caption">${t.icon} ${t.title}</strong><span data-ui="show-block text-caption fg-muted">${t.desc}</span></button>`).join('')}
         </div>` : buildPenaltyPickHtml();
     return `
-        <div class="negotiation-box" data-ng-style="ng-4f8b51ed8f">
-            <h3 data-ng-style="ng-cd1c5a40ec">${title}</h3>
-            <p data-ng-style="ng-c2080191eb">Stand: <strong>${um.homeName} ${um.homeGoals}:${um.awayGoals} ${um.awayName}</strong> • Wechsel ${st.subsUsed}/${st.maxSubs}</p>
+        <div class="negotiation-box" data-ui="p-8 mb-6">
+            <h3 data-ui="text-caption mb-2">${title}</h3>
+            <p data-ui="text-caption margin-2-0-6-0">Stand: <strong>${um.homeName} ${um.homeGoals}:${um.awayGoals} ${um.awayName}</strong> • Wechsel ${st.subsUsed}/${st.maxSubs}</p>
             ${st.etBreak !== 'pens' ? buildHalftimeGradesHtml() : ''}
             ${talk}
-            ${st.etBreak !== 'pens' ? '<button id="btn-et-open-tactics" type="button" class="bmh-btn small-btn" data-ng-style="ng-d1f20ffa27">📋 TAKTIK, WECHSEL & FORMATION ANPASSEN</button>' : ''}
-            <button id="btn-et-continue" class="bmh-btn gold-btn" data-ng-style="ng-0702f82fec">${next}</button>
+            ${st.etBreak !== 'pens' ? '<button id="btn-et-open-tactics" type="button" class="bmh-btn small-btn" data-ui="width-100pct mb-6"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#matchprep"/></svg> TAKTIK, WECHSEL & FORMATION ANPASSEN</button>' : ''}
+            <button id="btn-et-continue" class="bmh-btn gold-btn" data-ui="width-100pct p-9 text-table-text">${next}</button>
         </div>`;
 }
 
@@ -277,21 +277,25 @@ function buildOppPitchNodesHtml(list, formation, opts = {}) {
     const sentNames = opts.sentNames || [];
     return list.map((x, i) => {
         const c = coords[typeof x.slot === 'number' ? x.slot : i] || { x: 50, y: 50 };
-        const real = x.p || (x.id ? GameState.players.find(pp => pp.id === x.id) : null);
+        const real = x.p || opts.players.get(x.id);
         const sent = sentNames.includes(x.name);
         const kind = real ? positionFitKind(real, x.pos) : 'main';
         const mismatch = kind !== 'main' && kind !== 'second';
         const eff = typeof x.eff === 'number' ? x.eff : (real ? applyPositionPenalty(real.rating, real, x.pos) : null);
         return `<div class="pitch-node opp-node ${sent ? 'empty-slot' : ''} ${mismatch ? 'mismatch' : ''}" style="left:${c.x}%; top:${c.y}%;" title="${escAttr(x.name)}${real ? ` – ${getPlayerPositions(real).join('/')} • ${POSITION_FIT_LABEL[kind]}` : ''}">
-                    <div class="pitch-node-top"><span class="pitch-node-pos">${x.pos}</span>${eff !== null ? `<span class="pitch-node-rating">${eff.toFixed(1)}</span>` : ''}</div>
-                    ${real ? secondPosHtml(real, x.pos) : ''}
-                    <div class="pitch-node-name">${sent ? '🟥 ' : ''}${escHtml(getShortName(x.name))}${real && !opts.noSkills ? ' ' + skillIconsHtml(real) : ''}</div>
+                    <span class="pitch-node-pos ng-pitch-position">${x.pos}</span>
+                    ${opts.shirt(real, x.pos)}
+                    <span class="ng-pitch-caption">
+                        <span class="pitch-node-name">${sent ? '🟥 ' : ''}${escHtml(getShortName(x.name))}</span>
+                        ${eff !== null ? `<span class="pitch-node-rating">${eff.toFixed(1)}</span>` : ''}
+                    </span>
+                    <div class="opp-fit">${real ? secondPosHtml(real, x.pos) : ''}${real && !opts.noSkills ? skillIconsHtml(real) : ''}</div>
                 </div>`;
     }).join('');
 }
-function buildOppBenchHtml(players) {
+function buildOppBenchHtml(players,shirt) {
     if (!players || !players.length) return '';
-    return `<div class="opp-bench"><strong>🪑 Bank:</strong> ${players.map(p => `<span class="opp-bench-item">${posListHtml(p)} ${escHtml(getAbbrevName(p.name))} <b>${(p.rating || 0).toFixed(1)}</b></span>`).join('')}</div>`;
+    return `<div class="opp-bench"><strong><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#bench"/></svg> Bank:</strong> ${players.map(p => `<span class="opp-bench-item">${shirt(p,p.pos)}<span>${escHtml(getAbbrevName(p.name))}<br>${posListHtml(p)} <b>${(p.rating || 0).toFixed(1)}</b></span></span>`).join('')}</div>`;
 }
 
 function buildOpponentPitchHtml() {
@@ -302,14 +306,25 @@ function buildOpponentPitchHtml() {
     const list = (st.xiCache && st.xiCache[oppId]) || [];
     const formation = (st.oppFormation && st.oppFormation[oppId]) || '4-4-2';
     const benchIds = (st.oppBench && st.oppBench[oppId]) || [];
-    const bench = benchIds.map(id => GameState.players.find(p => p.id === id)).filter(Boolean);
+    // One pass for both squads of the opponent, preserving the first match.
+    const wanted = new Set([...benchIds, ...list.map(x => x.id)]);
+    const players = new Map();
+    for (const p of GameState.players) {
+        if (wanted.delete(p.id)) players.set(p.id, p);
+        if (!wanted.size) break;
+    }
+    const bench = benchIds.map(id => players.get(id)).filter(Boolean);
+    const numbers = squadShirtNumbers([...players.values()]);
+    const shirt = (player,pos) => lineupJerseyHtml(GameState.clubs[oppId], numbers.get(player?.id), {
+        goalkeeper:pos==='TW', away:oppId===um.awayId, rival:GameState.clubs[GameState.activeClubId]
+    });
     const oppName = getAnyClubName(oppId);
-    const off = list.filter(x => x.id && positionFitKind(GameState.players.find(p => p.id === x.id), x.pos) !== 'main' && positionFitKind(GameState.players.find(p => p.id === x.id), x.pos) !== 'second').length;
+    const off = list.filter(x => x.id && !['main','second'].includes(positionFitKind(players.get(x.id),x.pos))).length;
     return `
-        <p data-ng-style="ng-08925df33b"><strong>👀 ${escHtml(oppName)} • System ${formation}</strong>${(() => { const cs = getAiCoachStyleInfo(oppId); const t = st.aiTac; return cs ? ` • ${cs.icon} ${cs.label}${t && t.mood ? (t.mood > 0 ? ' • <span data-ng-style="ng-c0eb8cbdd5">⚔️ volles Risiko</span>' : ' • 🧱 mauert') : ''}${t && t.subs ? ` • ${t.subs} Wechsel` : ''}` : ''; })()} • Spielstärke ca. ${calculateLiveClubStrength(oppId, um.homeId === oppId).toFixed(1)}${off ? ` • <span data-ng-style="ng-c0eb8cbdd5">${off} Spieler auf ungewohnter Position</span>` : ''}${list.some(x => x.id) && getAiLineup(oppId).counter ? ' • 🧠 gezielt gegen dein System gewählt' : ''}<br>Dein System ${escHtml(GameState.tactics.formation === 'custom' ? describeCustomFormation() : GameState.tactics.formation)} gegen ${formation}: ${formationMatchupBadge(getFormationSlots(), FORMATIONS[formation] || FORMATIONS['4-4-2'])}</p>
-        <div class="pitch-board live-pitch-board opp-pitch">
+        <p data-ui="text-caption margin-2-0-4-0"><strong><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#scout"/></svg> ${escHtml(oppName)} • System ${formation}</strong>${(() => { const cs = getAiCoachStyleInfo(oppId); const t = st.aiTac; return cs ? ` • ${cs.icon} ${cs.label}${t && t.mood ? (t.mood > 0 ? ' • <span data-ui="fg-bad">⚔️ volles Risiko</span>' : ' • 🧱 mauert') : ''}${t && t.subs ? ` • ${t.subs} Wechsel` : ''}` : ''; })()} • Spielstärke ca. ${calculateLiveClubStrength(oppId, um.homeId === oppId).toFixed(1)}${off ? ` • <span data-ui="fg-bad">${off} Spieler auf ungewohnter Position</span>` : ''}${list.some(x => x.id) && getAiLineup(oppId).counter ? ' • 🧠 gezielt gegen dein System gewählt' : ''}<br>Dein System ${escHtml(GameState.tactics.formation === 'custom' ? describeCustomFormation() : GameState.tactics.formation)} gegen ${formation}: ${formationMatchupBadge(getFormationSlots(), FORMATIONS[formation] || FORMATIONS['4-4-2'])}</p>
+        <div class="pitch-board live-pitch-board ng-pitch live-eleven opp-pitch">
             <div class="pitch-halfline"></div><div class="pitch-circle"></div><div class="pitch-box-top"></div><div class="pitch-box-bottom"></div>
-            ${buildOppPitchNodesHtml(list, formation, { sentNames: st.oppSentOff || [] })}
+            ${buildOppPitchNodesHtml(list, formation, { players, shirt, sentNames: st.oppSentOff || [] })}
         </div>
-        ${buildOppBenchHtml(bench)}`;
+        ${buildOppBenchHtml(bench,shirt)}`;
 }

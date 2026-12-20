@@ -158,7 +158,7 @@ function buildSettingsHtml() {
         return `
             <div class="set-section ${isOpen ? 'open' : ''}">
                 <div class="set-head" data-sec="${id}" role="button" tabindex="0" aria-expanded="${isOpen}">
-                    <span class="set-title">${icon} ${title}</span>
+                    <span class="setting-icon">${icon}</span><span class="set-title">${title}</span>
                     <span class="set-sum">${summary}</span>
                     <span class="set-arrow">${isOpen ? '▾' : '▸'}</span>
                 </div>
@@ -196,12 +196,12 @@ function buildSettingsHtml() {
             ${toggle('set-wakelock', s.wakeLock)}
         </div>`;
     const diffBody = `
-        <div class="setting-row" data-ng-style="ng-8c2171059e">
+        <div class="setting-row" data-ui="flex-direction-column items-stretch">
             <div>
                 <strong>Stufe wählen</strong><br>
                 <span>${getDifficulty().desc}</span>
             </div>
-            <div data-ng-style="ng-49ee9dfa4f">
+            <div data-ui="show-grid cols-repeat-3-1fr gap-4 mt-5">
                 ${Object.keys(DIFFICULTY_LEVELS).map(k => `<button type="button" class="bmh-btn small-btn btn-difficulty ${s.difficulty === k ? 'gold-btn' : ''}" data-d="${k}">${DIFFICULTY_LEVELS[k].icon} ${DIFFICULTY_LEVELS[k].label}</button>`).join('')}
             </div>
         </div>`;
@@ -227,33 +227,33 @@ function buildSettingsHtml() {
             </div>
             ${toggle('set-trnews', s.transferNews !== false)}
         </div>`;
-    const sel = (id, val, opts) => `<select id="${id}" class="bmh-select" data-ng-style="ng-f3e6617389">${opts.map(([v, l]) => `<option value="${v}" ${v === val ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    const sel = (id, val, opts) => `<select id="${id}" class="bmh-select" data-ui="margin-2-0-0-0 text-caption p-3">${opts.map(([v, l]) => `<option value="${v}" ${v === val ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
     const coBody = `
-        <div class="setting-row" data-ng-style="ng-8c2171059e">
-            <div><strong>📅 Wochenplanung (montags)</strong><br><span>Termine, Training, Belastung und Rotationsvorschläge für die Woche</span></div>
+        <div class="setting-row" data-ui="flex-direction-column items-stretch">
+            <div><strong><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#calendar"/></svg> Wochenplanung (montags)</strong><br><span>Termine, Training, Belastung und Rotationsvorschläge für die Woche</span></div>
             ${sel('set-weekplan', s.weekPlan || 'needed', [['always', 'jeden Montag zeigen'], ['needed', 'nur bei Handlungsbedarf'], ['co', 'Co-Trainer übernimmt']])}
         </div>
-        <div class="setting-row" data-ng-style="ng-8c2171059e">
-            <div><strong>⚽ Spielvorbereitung</strong><br><span>Gegneranalyse und eigene Lage vor jedem Pflichtspiel</span></div>
+        <div class="setting-row" data-ui="flex-direction-column items-stretch">
+            <div><strong><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#tactics"/></svg> Spielvorbereitung</strong><br><span>Gegneranalyse und eigene Lage vor jedem Pflichtspiel</span></div>
             ${sel('set-matchprep', s.matchPrep || 'always', [['always', 'vor jedem Spiel zeigen'], ['needed', 'nur bei Handlungsbedarf'], ['co', 'überspringen']])}
         </div>
         <div class="setting-row">
-            <div><strong>🧑‍🏫 Co-Trainer stellt auf</strong><br><span>Vor jedem Spiel stellt der Co-Trainer die beste Elf auf und schont müde Spieler</span></div>
+            <div><strong><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#trainer"/></svg> Co-Trainer stellt auf</strong><br><span>Vor jedem Spiel stellt der Co-Trainer die beste Elf auf und schont müde Spieler</span></div>
             ${toggle('set-colineup', Boolean(s.coLineup))}
         </div>
         <div class="setting-row">
             <div><strong>🐢 Schlussphase in Zeitlupe</strong><br><span>Bei knappem Spielstand läuft der Live-Ticker ab der 85. Minute langsamer (nur bei 2x/4x)</span></div>
             ${toggle('set-dramaslow', s.dramaSlow !== false)}
         </div>
-        <p data-ng-style="ng-1c4d84f36a">Das Training plant der Co-Trainer unter 🏋️ TRAINING („Co-Trainer“).</p>`;
+        <p data-ui="text-caption fg-muted">Das Training plant der Co-Trainer unter 🏋️ TRAINING („Co-Trainer“).</p>`;
     return `
         <div class="bmh-box settings-box">
-            <h3 data-ng-style="ng-6cd8392614">Spiel und Ton</h3>
-            ${section('sound', '🔊', 'Sound', s.sound ? 'an' : 'aus', soundBody)}
-            ${section('screen', '📱', 'Bildschirm', s.wakeLock ? 'bleibt an' : 'normal', screenBody)}
-            ${section('difficulty', '🎚️', 'Schwierigkeit', getDifficulty().label, diffBody)}
-            ${section('media', '🎙️', 'Interviews & Ansprachen', `${s.interviews ? 'Interviews an' : 'Interviews aus'} • ${s.preTalk ? 'Ansprache an' : 'Ansprache aus'}`, mediaBody)}
-            ${section('coach', '🧑‍🏫', 'Co-Trainer & Tempo', `${({ always: 'Woche: immer', needed: 'Woche: bei Bedarf', co: 'Woche: Co-Trainer' })[s.weekPlan || 'needed']}${s.coLineup ? ' • Co stellt auf' : ''}`, coBody)}
+            <h3 data-ui="text-table-text fg-ink mb-4">Spiel und Ton</h3>
+            ${section('sound', '<svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#volume"/></svg>', 'Sound', s.sound ? 'an' : 'aus', soundBody)}
+            ${section('screen', '<svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#screen"/></svg>', 'Bildschirm', s.wakeLock ? 'bleibt an' : 'normal', screenBody)}
+            ${section('difficulty', '<svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#adjust"/></svg>', 'Schwierigkeit', getDifficulty().label, diffBody)}
+            ${section('media', '<svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#mic"/></svg>', 'Interviews & Ansprachen', `${s.interviews ? 'Interviews an' : 'Interviews aus'} • ${s.preTalk ? 'Ansprache an' : 'Ansprache aus'}`, mediaBody)}
+            ${section('coach', '<svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#trainer"/></svg>', 'Co-Trainer & Tempo', `${({ always: 'Woche: immer', needed: 'Woche: bei Bedarf', co: 'Woche: Co-Trainer' })[s.weekPlan || 'needed']}${s.coLineup ? ' • Co stellt auf' : ''}`, coBody)}
 
         </div>`;
 }
@@ -341,25 +341,25 @@ function renderAdminView(viewport) {
             <button type="button" class="bmh-btn" data-fcm-mobile-open>ÖFFNEN</button>
         </div>
         </section><section class="fcm-layout-section" data-layout-section="backup" data-layout-label="Speichern und Backup" data-layout-half><div class="bmh-box">
-            <h3>💾 Speichern & Backup</h3>
-            <p data-ng-style="ng-f93fa746ea">
+            <h3><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#save"/></svg> Speichern & Backup</h3>
+            <p data-ui="text-caption margin-6-0">
                 ✅ <strong>Autosave aktiv:</strong> nach jedem Spieltag, jeder Pausenwoche und jeder Aktion.<br>
                 Letzter Autosave: <strong>${GameState.meta.lastAutosave ? new Date(GameState.meta.lastAutosave).toLocaleString('de-DE') + ' (' + (GameState.meta.lastAutosaveLabel || '') + ')' : '–'}</strong><br>
                 Letztes Datei-Backup: <strong>${GameState.meta.lastFileBackup ? new Date(GameState.meta.lastFileBackup).toLocaleString('de-DE') : 'noch nie'}</strong><br>
                 Dauerhafter Speicher vom Browser bestätigt: <strong>${FCMStore.persisted === true ? '✅ ja' : (FCMStore.persisted === false ? '❌ nein' : 'unbekannt')}</strong>
             </p>
-            <p data-ng-style="ng-a43f6c7890">Löscht Safari die Website-Daten (Verlauf löschen, Speicher knapp oder 7 Tage nicht geöffnet), ist auch der Autosave weg. Sicher ist nur eine Backup-Datei in „Dateien“/iCloud.</p>
-            <button id="btn-admin-backup" type="button" class="bmh-btn gold-btn" data-ng-style="ng-cad980f4b7">💾 JETZT BACKUP-DATEI ERSTELLEN</button>
+            <p data-ui="text-caption fg-bad mb-6">Löscht Safari die Website-Daten (Verlauf löschen, Speicher knapp oder 7 Tage nicht geöffnet), ist auch der Autosave weg. Sicher ist nur eine Backup-Datei in „Dateien“/iCloud.</p>
+            <button id="btn-admin-backup" type="button" class="bmh-btn gold-btn" data-ui="width-100pct"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#save"/></svg> JETZT BACKUP-DATEI ERSTELLEN</button>
         </div>
         </section><section class="fcm-layout-section" data-layout-section="data" data-layout-label="Datenbank" data-layout-half><div class="bmh-box">
             ${packageManagerHtml()}
-            <p data-ng-style="ng-f93fa746ea">Spielwelt: ${Array.isArray(GameState.meta.playableCountries) ? GameState.meta.playableCountries.map(c => COUNTRY_FLAGS[c] || c).join(' ') + ' spielbar, Rest im Hintergrund' : 'alle Länder spielbar'}<br>Datenbank: ${Object.keys(GameState.leagues).length} Ligen • ${Object.keys(GameState.clubs).length} Vereine • ${GameState.players.length} Spieler<br>Spielstand & Datenbank: <strong>${storeUsageKB()} KB</strong><br>Speicherort: ${storeModeLabel()}</p>
-            <button id="btn-reset-db" type="button" class="bmh-btn danger" data-ng-style="ng-cad980f4b7">🗑️ ALLES LÖSCHEN (alle Spielstände & Länderpakete)</button>
+            <p data-ui="text-caption margin-6-0">Spielwelt: ${Array.isArray(GameState.meta.playableCountries) ? GameState.meta.playableCountries.map(c => COUNTRY_FLAGS[c] || c).join(' ') + ' spielbar, Rest im Hintergrund' : 'alle Länder spielbar'}<br>Datenbank: ${Object.keys(GameState.leagues).length} Ligen • ${Object.keys(GameState.clubs).length} Vereine • ${GameState.players.length} Spieler<br>Spielstand & Datenbank: <strong>${storeUsageKB()} KB</strong><br>Speicherort: ${storeModeLabel()}</p>
+            <button id="btn-reset-db" type="button" class="bmh-btn danger" data-ui="width-100pct">🗑️ ALLES LÖSCHEN (alle Spielstände & Länderpakete)</button>
         </div>
         </section>
         </div>
         <div class="bmh-box">
-            <button id="btn-back-to-start" type="button" class="bmh-btn" data-ng-style="ng-cad980f4b7">🏠 ZUM STARTBILDSCHIRM / SPIELSTÄNDE / NEUES SPIEL</button>
+            <button id="btn-back-to-start" type="button" class="bmh-btn" data-ui="width-100pct">🏠 ZUM STARTBILDSCHIRM / SPIELSTÄNDE / NEUES SPIEL</button>
         </div>
     `;
     const mode=viewport.querySelector('#fresh-color-mode');

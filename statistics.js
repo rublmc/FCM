@@ -340,7 +340,7 @@ function renderStatisticsView(viewport) {
 function buildTacticalStatistics(seasons) {
     const clubId = GameState.activeClubId;
     const values = Object.entries(seasons || {}).filter(([,season])=>season[clubId]).reverse();
-    if (!values.length) return '<p>Noch keine erfassten Pflichtspiele für diesen Verein.</p>';
+    if (!values.length) return '<p class="empty-note">Noch keine erfassten Pflichtspiele für diesen Verein.</p>';
     return `<div><p>Erfasst werden eigene Pflichtspiele im Live-Ticker ab Version 1.56.0.</p>
         ${values.map(([season,clubs],index)=>{
             const row = clubs[clubId];

@@ -1228,9 +1228,9 @@ function renderLeagueView(viewport) {
 
         ${nextMatchBanner}
 
-        <div class="bmh-box" data-ng-style="ng-62c79fdaf9">
+        <div class="bmh-box" data-ui="p-6 mb-8">
 
-            <select id="league-view-select" class="bmh-select" data-ng-style="ng-76084ee4e5">
+            <select id="league-view-select" class="bmh-select" data-ui="mb-0">
                 ${leagueOptions}
             </select>
         </div>
@@ -1313,16 +1313,16 @@ function buildStandingsTableHtml(leagueId) {
     }
 
     return `
-        <div class="bmh-box" data-ng-style="ng-885d720aa4">
+        <div class="bmh-box" data-ui="p-6">
             <table class="bmh-table">
                 <thead>
                     <tr>
-                        <th data-ng-style="ng-3b30d0389e">PL</th>
-                        <th data-ng-style="ng-461c03cfa7">VEREIN</th>
-                        <th data-ng-style="ng-b630719e5d">SP</th>
-                        <th data-ng-style="ng-543bb0ca95">S-U-N</th>
-                        <th data-ng-style="ng-226a9d6195">TORE</th>
-                        <th data-ng-style="ng-bc1989dcad">PKT</th>
+                        <th data-ui="width-10pct">PL</th>
+                        <th data-ui="width-38pct">VEREIN</th>
+                        <th data-ui="width-9pct">SP</th>
+                        <th data-ui="width-17pct">S-U-N</th>
+                        <th data-ui="width-14pct">TORE</th>
+                        <th data-ui="width-12pct">PKT</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -1331,18 +1331,18 @@ function buildStandingsTableHtml(leagueId) {
                         const isUser = row.clubId === GameState.activeClubId;
                         const badgeClass = getRankZone(leagueId, rank, standings.length);
                         return `
-                          <tr class="club-row ${isUser ? 'table-row-user' : ''}" data-clubid="${row.clubId}" data-ng-style="ng-63d058f849" title="Kader anzeigen">
+                          <tr class="club-row ${isUser ? 'table-row-user' : ''}" data-clubid="${row.clubId}" data-ui="cursor-pointer" title="Kader anzeigen">
                               <td><span class="rank-badge ${badgeClass}">${rank}</span></td>
-                              <td title="${escHtml(row.name)}">${typeof clubCrestHtml === "function" ? clubCrestHtml(GameState.clubs[row.clubId]) : ""}${escHtml(row.name)} <span data-ng-style="ng-1c4d84f36a">›</span></td>
+                              <td title="${escHtml(row.name)}">${typeof clubCrestHtml === "function" ? clubCrestHtml(GameState.clubs[row.clubId]) : ""}${escHtml(row.name)} <span data-ui="text-caption fg-muted">›</span></td>
                             <td>${row.played}</td>
-                            <td data-ng-style="ng-5fcc5996cb">${row.won}-${row.drawn}-${row.lost}</td>
-                            <td data-ng-style="ng-5fcc5996cb">${row.gf}:${row.ga}</td>
+                            <td data-ui="text-caption">${row.won}-${row.drawn}-${row.lost}</td>
+                            <td data-ui="text-caption">${row.gf}:${row.ga}</td>
                             <td><strong>${row.points}</strong></td>
                         </tr>
                     `}).join('')}
                 </tbody>
             </table>
-            <p data-ng-style="ng-d4dbbfeeb1">
+            <p data-ui="text-caption fg-muted mt-6">
                 ${getRankZoneLegend(leagueId)}<br>👆 Tippe auf einen Verein, um den Kader zu sehen und Spieler abzuwerben.
             </p>
         </div>
@@ -1363,9 +1363,9 @@ function buildFixturesTabHtml(leagueId, mdNum, totalMds) {
 
         reportHtml = `
             <div class="match-report-card">
-                <div data-ng-style="ng-41f999b3fb">
-                    <span data-ng-style="ng-3581abf003">📺 SPIELBERICHT • ST ${report.matchday}</span>
-                    ${m.isHome ? `<span data-ng-style="ng-66fda41559">👥 ${report.visitors.toLocaleString('de-DE')} Zuschauer</span>` : `<span data-ng-style="ng-66fda41559">Auswärtsspiel</span>`}
+                <div data-ui="show-flex justify-space-between items-center">
+                    <span data-ui="fg-warn weight-bold">📺 SPIELBERICHT • ST ${report.matchday}</span>
+                    ${m.isHome ? `<span data-ui="text-caption fg-muted">👥 ${report.visitors.toLocaleString('de-DE')} Zuschauer</span>` : `<span data-ui="text-caption fg-muted">Auswärtsspiel</span>`}
                 </div>
 
                 <div class="match-report-score">
@@ -1377,11 +1377,11 @@ function buildFixturesTabHtml(leagueId, mdNum, totalMds) {
                 <div class="match-events-list">${eventsHtml}</div>
 
                 <div class="finance-recap">
-                    <strong>💰 SPIELTAGS-BILANZ:</strong><br>
-                    ${report.ticketIncome > 0 ? `• Zuschauereinnahmen: <span data-ng-style="ng-89a59037b8">+${formatMoneyShort(report.ticketIncome)}</span><br>` : ''}
-                    ${report.sponsorIncome > 0 ? `• Sponsoren & Prämien: <span data-ng-style="ng-89a59037b8">+${formatMoneyShort(report.sponsorIncome)}</span><br>` : ''}
-                    • Spielergehälter: <span data-ng-style="ng-c0eb8cbdd5">-${formatMoneyShort(report.salaryCost)}</span><br>
-                    • <strong>Netto-Saldo: <span style="color:${report.netBalance >= 0 ? 'var(--ic-lime)' : '#ff8787'};">${report.netBalance >= 0 ? '+' : ''}${formatMoneyShort(report.netBalance)}</span></strong>
+                    <strong><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#finance"/></svg> SPIELTAGS-BILANZ:</strong><br>
+                    ${report.ticketIncome > 0 ? `• Zuschauereinnahmen: <span data-ui="fg-good">+${formatMoneyShort(report.ticketIncome)}</span><br>` : ''}
+                    ${report.sponsorIncome > 0 ? `• Sponsoren & Prämien: <span data-ui="fg-good">+${formatMoneyShort(report.sponsorIncome)}</span><br>` : ''}
+                    • Spielergehälter: <span data-ui="fg-bad">-${formatMoneyShort(report.salaryCost)}</span><br>
+                    • <strong>Netto-Saldo: <span style="color:${report.netBalance >= 0 ? 'var(--good)' : '#ff8787'};">${report.netBalance >= 0 ? '+' : ''}${formatMoneyShort(report.netBalance)}</span></strong>
                     
                 </div>
             </div>
@@ -1396,7 +1396,7 @@ function buildFixturesTabHtml(leagueId, mdNum, totalMds) {
             ? `${m.homeGoals} : ${m.awayGoals}`
             : 'vs.';
         if (m.postponed) scoreText = `${getWeather(m.weather).icon} ABG.`;
-        const wIcon = (m.weather && !m.postponed) ? `<span data-ng-style="ng-5fcc5996cb" title="${getWeather(m.weather).label}">${getWeather(m.weather).icon}</span>` : '';
+        const wIcon = (m.weather && !m.postponed) ? `<span data-ui="text-caption" title="${getWeather(m.weather).label}">${getWeather(m.weather).icon}</span>` : '';
         const mkey = `L:${leagueId}:${mdNum}:${midx}`;
         const played = m.homeGoals !== null && m.awayGoals !== null && !m.postponed;
         const open = played && UI.openMatchKey === mkey;
@@ -1406,7 +1406,7 @@ function buildFixturesTabHtml(leagueId, mdNum, totalMds) {
                 <span class="fixture-score ${m.homeGoals === null ? 'unplayed' : ''}" title="${m.postponed ? 'Abgesagt: ' + getWeather(m.weather).label + ' – wird nachgeholt' : (m.wasPostponed ? 'Nachholspiel' : '')}">${scoreText}</span>
                 <span class="fixture-team away" title="${awayName}">${awayName}</span>
                 ${wIcon}
-                ${played ? `<span data-ng-style="ng-1c4d84f36a">${open ? '▴' : '▾'}</span>` : ''}
+                ${played ? `<span data-ui="text-caption fg-muted">${open ? '▴' : '▾'}</span>` : ''}
             </div>
             ${open ? `<div class="match-detail-wrap">${buildFinishedMatchDetailHtml(m, `${m.homeId}|${m.awayId}|${leagueId}|${mdNum}`, mkey)}</div>` : ''}
         `;
@@ -1415,10 +1415,10 @@ function buildFixturesTabHtml(leagueId, mdNum, totalMds) {
     return `
         ${reportHtml}
 
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <div data-ng-style="ng-e5d6bae933">
+        <div class="bmh-box" data-ui="p-8">
+            <div data-ui="show-flex justify-space-between items-center mb-8">
                 <button id="btn-md-prev" class="bmh-btn small-btn" ${mdNum <= 1 ? 'disabled' : ''}>◀ VOR</button>
-                <strong data-ng-style="ng-67c71ce806">SPIELTAG ${mdNum} / ${totalMds}<br><span data-ng-style="ng-1d8ede155f">${mdObj && mdObj.date ? formatGameDate(mdObj.date, true) : ''}</span></strong>
+                <strong data-ui="text-table-text fg-ink align-center">SPIELTAG ${mdNum} / ${totalMds}<br><span data-ui="text-caption weight-normal">${mdObj && mdObj.date ? formatGameDate(mdObj.date, true) : ''}</span></strong>
                 <button id="btn-md-next" class="bmh-btn small-btn" ${mdNum >= totalMds ? 'disabled' : ''}>ZUR ▶</button>
             </div>
             ${matchesHtml}
@@ -1431,20 +1431,20 @@ function buildTopScorersTabHtml(leagueId) {
     if (scorers.length === 0) {
         return `
             <div class="bmh-box">
-                <p data-ng-style="ng-5fcc5996cb">In dieser Saison wurden noch keine Tore erzielt. Simuliere den 1. Spieltag mit <strong>WEITER ▶</strong>!</p>
+                <p data-ui="text-caption">In dieser Saison wurden noch keine Tore erzielt. Simuliere den 1. Spieltag mit <strong>WEITER ▶</strong>!</p>
             </div>
         `;
     }
 
     return `
-        <div class="bmh-box" data-ng-style="ng-885d720aa4">
+        <div class="bmh-box" data-ui="p-6">
             <table class="bmh-table">
                 <thead>
                     <tr>
-                        <th data-ng-style="ng-40080dbd75">PL</th>
-                        <th data-ng-style="ng-ea558f7c83">SPIELER</th>
-                        <th data-ng-style="ng-25e0563943">VEREIN</th>
-                        <th data-ng-style="ng-226a9d6195">TORE</th>
+                        <th data-ui="width-11pct">PL</th>
+                        <th data-ui="width-41pct">SPIELER</th>
+                        <th data-ui="width-34pct">VEREIN</th>
+                        <th data-ui="width-14pct">TORE</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -1456,7 +1456,7 @@ function buildTopScorersTabHtml(leagueId) {
                             <td><strong>${idx + 1}.</strong></td>
                             <td title="${p.name}"><strong>${p.name}</strong> (${p.pos})</td>
                             <td title="${cName}">${cName}</td>
-                            <td><strong data-ng-style="ng-f2440cb0cb">⚽ ${p.seasonGoals}</strong></td>
+                            <td><strong data-ui="fg-ink"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#tactics"/></svg> ${p.seasonGoals}</strong></td>
                         </tr>
                     `}).join('')}
                 </tbody>

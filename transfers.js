@@ -40,21 +40,21 @@ function getPendingFor(playerId) {
 function buildTransferWindowBannerHtml(compact = false) {
     const w = getTransferWindow();
     if (w.open) {
-        return `<div class="open-window-banner" data-ng-style="ng-e4ad4a163b"><strong>🟢 TRANSFERFENSTER OFFEN (${w.label})</strong><br><span data-ng-style="ng-5fcc5996cb">Wechsel sofort möglich • schließt am ${formatGameDate(w.closesISO, true)}</span></div>`;
+        return `<div class="open-window-banner" data-ui="mb-8"><strong>🟢 TRANSFERFENSTER OFFEN (${w.label})</strong><br><span data-ui="text-caption">Wechsel sofort möglich • schließt am ${formatGameDate(w.closesISO, true)}</span></div>`;
     }
-    return `<div class="locked-banner" data-ng-style="ng-e4ad4a163b"><strong>🔴 TRANSFERFENSTER GESCHLOSSEN</strong><br><span data-ng-style="ng-5fcc5996cb">Öffnet am ${formatGameDate(w.nextOpenISO, true)}.${compact ? '' : ' Du kannst jetzt schon verhandeln – der Wechsel erfolgt dann zum Fensterstart. Vereinslose Spieler sind jederzeit verpflichtbar.'}</span></div>`;
+    return `<div class="locked-banner" data-ui="mb-8"><strong>🔴 TRANSFERFENSTER GESCHLOSSEN</strong><br><span data-ui="text-caption">Öffnet am ${formatGameDate(w.nextOpenISO, true)}.${compact ? '' : ' Du kannst jetzt schon verhandeln – der Wechsel erfolgt dann zum Fensterstart. Vereinslose Spieler sind jederzeit verpflichtbar.'}</span></div>`;
 }
 
 function buildPendingTransfersHtml() {
     const list = getPendingTransfers().filter(pt => pt.dir !== 'aiLoan');
     if (list.length === 0) return '';
     return `
-        <div class="bmh-box" data-ng-style="ng-ed8936660d">
-            <h3 data-ng-style="ng-7d108aeb7b">⏳ VEREINBARTE TRANSFERS (Wechsel zum Fensterstart)</h3>
+        <div class="bmh-box" data-ui="p-6 bg-subtle border-color-b58900">
+            <h3 data-ui="text-caption fg-bad mb-4">⏳ VEREINBARTE TRANSFERS (Wechsel zum Fensterstart)</h3>
             ${list.map(pt => `
-                <div class="fixture-row" data-ng-style="ng-07a3932d5e">
-                    <span data-ng-style="ng-725297c13d">${pt.dir === 'loanIn' ? '🔁 Leihe' : (pt.dir === 'in' ? '📥 Zugang' : '📤 Abgang')}: <strong>${pt.name}</strong> ${(pt.dir === 'in' || pt.dir === 'loanIn') ? `von ${getAnyClubName(pt.fromId)}` : `zu ${getAnyClubName(pt.toId)}`}</span>
-                    <span data-ng-style="ng-a9efa5449f">${pt.fee > 0 ? formatMoneyShort(pt.fee) : 'ablösefrei'} • ab ${formatGameDate(pt.executeFrom)}</span>
+                <div class="fixture-row" data-ui="flow-wrap text-caption">
+                    <span data-ui="flex-1 min-width-0">${pt.dir === 'loanIn' ? '🔁 Leihe' : (pt.dir === 'in' ? '📥 Zugang' : '📤 Abgang')}: <strong>${pt.name}</strong> ${(pt.dir === 'in' || pt.dir === 'loanIn') ? `von ${getAnyClubName(pt.fromId)}` : `zu ${getAnyClubName(pt.toId)}`}</span>
+                    <span data-ui="ws-nowrap">${pt.fee > 0 ? formatMoneyShort(pt.fee) : 'ablösefrei'} • ab ${formatGameDate(pt.executeFrom)}</span>
                 </div>`).join('')}
         </div>`;
 }
@@ -330,33 +330,33 @@ function buildClubSquadHtml(clubId) {
             if (pend) action = `<span title="Wechsel vereinbart">⏳</span>`;
             else if (isTransferBlocked(p.id)) action = `<span title="Gesprächssperre">🔒</span>`;
               else if (p.loanFrom) action = `<span title="Verliehen bis ${p.loanUntil || ''}">🔁</span>`;
-              else action = `<button type="button" class="mini-action-btn btn-club-bid" data-pid="${p.id}">KAUF</button><button type="button" class="mini-action-btn btn-open-loan" data-pid="${p.id}" data-ng-style="ng-b0816963d9">LEIHE</button>`;
+              else action = `<button type="button" class="mini-action-btn btn-club-bid" data-pid="${p.id}">KAUF</button><button type="button" class="mini-action-btn btn-open-loan" data-pid="${p.id}" data-ui="mt-2">LEIHE</button>`;
         }
           const yrs = (p.contractUntil || seasonEnd) - seasonEnd;
         return `
-            <tr class="club-player-row" data-pid="${p.id}" data-ng-style="ng-63d058f849" title="Spielerkarte öffnen">
-                <td><strong>${p.pos}</strong>${getSecondPositions(p).length ? `<br><span data-ng-style="ng-1c4d84f36a">${getSecondPositions(p).join('/')}</span>` : ''}</td>
+            <tr class="club-player-row" data-pid="${p.id}" data-ui="cursor-pointer" title="Spielerkarte öffnen">
+                <td><strong>${p.pos}</strong>${getSecondPositions(p).length ? `<br><span data-ui="text-caption fg-muted">${getSecondPositions(p).join('/')}</span>` : ''}</td>
 <td class="form-cell">${getFormArrow(p)}</td>
-                  <td title="${escAttr(p.name)}">${natFlagHtml(p, 11)} <strong>${getAbbrevName(p.name)}</strong> ${skillIconsHtml(p)} ${p.aiListed ? '<span title="Steht auf der Transferliste">📋</span>' : ''}<br><span data-ng-style="ng-1c4d84f36a">${p.age} J. • Vertrag '${String(p.contractUntil).slice(-2)}${yrs <= 0 ? ' ⚠️' : ''} • Ablöse ${fee === 0 ? 'frei' : formatMoneyShort(fee)}</span></td>
+                  <td title="${escAttr(p.name)}">${natFlagHtml(p, 11)} <strong>${getAbbrevName(p.name)}</strong> ${skillIconsHtml(p)} ${p.aiListed ? '<span title="Steht auf der Transferliste">📋</span>' : ''}<br><span data-ui="text-caption fg-muted">${p.age} J. • Vertrag '${String(p.contractUntil).slice(-2)}${yrs <= 0 ? ' ⚠️' : ''} • Ablöse ${fee === 0 ? 'frei' : formatMoneyShort(fee)}</span></td>
                 <td><strong>${p.rating.toFixed(1)}</strong></td>
-                <td data-ng-style="ng-5fcc5996cb">${formatMoneyShort(calculateMarketValue(p))}</td>
+                <td data-ui="text-caption">${formatMoneyShort(calculateMarketValue(p))}</td>
                 <td>${action}</td>
             </tr>`;
     }).join('');
     const avg = squad.length ? (squad.slice().sort((a, b) => b.rating - a.rating).slice(0, 11).reduce((s, p) => s + p.rating, 0) / Math.min(11, squad.length)).toFixed(1) : '-';
     return `
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <div data-ng-style="ng-cb0524357e">
-                <div data-ng-style="ng-367da999e5">
-                    <h3 data-ng-style="ng-1a6e9b9dc0">🏟️ ${club.name}</h3>
-                    <span data-ng-style="ng-1c4d84f36a">${lg ? lg.name : ''} • ${club.stadium && club.stadium.name ? club.stadium.name + ' • ' : ''}Top-11-Ø ${avg} • ${squad.length} Spieler</span>
+        <div class="bmh-box" data-ui="p-8">
+            <div data-ui="show-flex justify-space-between items-center gap-6 mb-6">
+                <div data-ui="min-width-0">
+                    <h3 data-ui="text-table-text fg-ink overflow-hidden text-overflow-ellipsis ws-nowrap"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#stadium"/></svg> ${club.name}</h3>
+                    <span data-ui="text-caption fg-muted">${lg ? lg.name : ''} • ${club.stadium && club.stadium.name ? club.stadium.name + ' • ' : ''}Top-11-Ø ${avg} • ${squad.length} Spieler</span>
                 </div>
                 <button id="btn-club-back" type="button" class="bmh-btn small-btn">◀ TABELLE</button>
             </div>
-${isOwn ? '<p data-ng-style="ng-9c429f6952">Das ist dein eigener Kader.</p>' : '<p data-ng-style="ng-5bf6b7c51e">👆 Tippe auf einen Spieler für die <strong>Spielerkarte</strong>. Mit <strong>KAUF</strong> wirbst du ihn ab: erst Vertrag mit dem Spieler, dann Ablöse mit dem Verein. Mit <strong>LEIHE</strong> holst du ihn bis Saisonende. Stammspieler sind teuer, und andere Vereine können mitbieten.</p>'}
+${isOwn ? '<p data-ui="text-caption fg-muted mb-4">Das ist dein eigener Kader.</p>' : '<p data-ui="text-caption fg-muted mb-6">👆 Tippe auf einen Spieler für die <strong>Spielerkarte</strong>. Mit <strong>KAUF</strong> wirbst du ihn ab: erst Vertrag mit dem Spieler, dann Ablöse mit dem Verein. Mit <strong>LEIHE</strong> holst du ihn bis Saisonende. Stammspieler sind teuer, und andere Vereine können mitbieten.</p>'}
             ${UI.viewedPlayerId && squad.some(p => p.id === UI.viewedPlayerId) ? buildOtherPlayerCardHtml(squad.find(p => p.id === UI.viewedPlayerId)) : ''}
             <table class="bmh-table">
-<thead><tr><th data-ng-style="ng-b630719e5d">POS</th><th data-ng-style="ng-3b0b62baa8">FORM</th><th data-ng-style="ng-461c03cfa7">SPIELER</th><th data-ng-style="ng-40080dbd75">STÄ</th><th data-ng-style="ng-543bb0ca95">WERT</th><th data-ng-style="ng-543bb0ca95">AKT.</th></tr></thead>
+<thead><tr><th data-ui="width-9pct">POS</th><th data-ui="width-8pct">FORM</th><th data-ui="width-38pct">SPIELER</th><th data-ui="width-11pct">STÄ</th><th data-ui="width-17pct">WERT</th><th data-ui="width-17pct">AKT.</th></tr></thead>
 <tbody>${rows || '<tr><td colspan="6">Keine Spieler.</td></tr>'}</tbody>
             </table>
         </div>`;
@@ -423,22 +423,22 @@ function buildOtherPlayerCardHtml(p) {
     const blocked = isTransferBlocked(p.id);
     const f = p.form || 0;
     let actionHtml = '';
-    if (isOwn) actionHtml = '<p data-ng-style="ng-1c4d84f36a">Das ist ein Spieler deines Vereins – Details unter 👥 KADER.</p>';
-    else if (pend || p.pendingMove) actionHtml = '<p data-ng-style="ng-5fcc5996cb">⏳ <strong>Wechsel vereinbart</strong> – der Spieler ist nicht mehr zu haben.</p>';
-    else if (p.loanFrom) actionHtml = `<p data-ng-style="ng-5fcc5996cb">🔁 Aktuell verliehen bis ${p.loanUntil || ''} – nicht verfügbar.</p>`;
-    else actionHtml = `<button id="btn-oc-bid" type="button" class="bmh-btn primary small-btn" ${blocked ? 'disabled' : ''} data-ng-style="ng-cad980f4b7">${blocked ? '🔒 GESPRÄCHSSPERRE' : (p.clubId === 'free' ? '✍️ VERHANDELN (ablösefrei)' : `💼 ANGEBOT ABGEBEN (Ablöse ca. ${formatMoneyShort(fee)})`)}</button>
-        ${p.clubId !== 'free' ? `<button id="btn-oc-loan" type="button" class="bmh-btn small-btn" ${blocked ? 'disabled' : ''} data-ng-style="ng-c499059e8d" data-pid="${p.id}">🔁 AUSLEIHEN (Gebühr ca. ${formatMoneyShort(loanBaseFee(p))})</button>` : ''}
+    if (isOwn) actionHtml = '<p data-ui="text-caption fg-muted">Das ist ein Spieler deines Vereins – Details unter 👥 KADER.</p>';
+    else if (pend || p.pendingMove) actionHtml = '<p data-ui="text-caption">⏳ <strong>Wechsel vereinbart</strong> – der Spieler ist nicht mehr zu haben.</p>';
+    else if (p.loanFrom) actionHtml = `<p data-ui="text-caption">🔁 Aktuell verliehen bis ${p.loanUntil || ''} – nicht verfügbar.</p>`;
+    else actionHtml = `<button id="btn-oc-bid" type="button" class="bmh-btn primary small-btn" ${blocked ? 'disabled' : ''} data-ui="width-100pct">${blocked ? '🔒 GESPRÄCHSSPERRE' : (p.clubId === 'free' ? '✍️ VERHANDELN (ablösefrei)' : `💼 ANGEBOT ABGEBEN (Ablöse ca. ${formatMoneyShort(fee)})`)}</button>
+        ${p.clubId !== 'free' ? `<button id="btn-oc-loan" type="button" class="bmh-btn small-btn" ${blocked ? 'disabled' : ''} data-ui="width-100pct mt-4" data-pid="${p.id}">🔁 AUSLEIHEN (Gebühr ca. ${formatMoneyShort(loanBaseFee(p))})</button>` : ''}
           ${blocked ? '' : agendaQuickPickHtml('transfertalk', p.id)}`;
     return `
         <div class="player-card">
             <div class="pc-head">
-                <div class="pc-pos">${p.pos}${getSecondPositions(p).length ? `<br><span data-ng-style="ng-5fcc5996cb">${getSecondPositions(p).join('/')}</span>` : ''}</div>
-                <div data-ng-style="ng-725297c13d">
+                <div class="pc-pos">${p.pos}${getSecondPositions(p).length ? `<br><span data-ui="text-caption">${getSecondPositions(p).join('/')}</span>` : ''}</div>
+                <div data-ui="flex-1 min-width-0">
                     <div class="pc-name">${p.name} ${getFormArrow(p)} ${skillIconsHtml(p)}</div>
                     <div class="pc-sub">${natFlagHtml(p, 14)} <strong>${natName(getPlayerNat(p))}</strong> • ${p.age} Jahre • ${club ? club.name : 'vereinslos'} • Talent ${isOwn ? stars : scoutTalentStarsHtml(p)} ${scoutBadgeHtml(p)}</div>
                 </div>
                 <div class="pc-rating">${p.rating.toFixed(1)}</div>
-                <button id="btn-oc-close" type="button" class="bmh-btn danger small-btn" data-ng-style="ng-3d7e5cd98c">✕</button>
+                <button id="btn-oc-close" type="button" class="bmh-btn danger small-btn" data-ui="p-2-7 align-self-flex-start">✕</button>
             </div>
             ${p.aiListed ? `<div class="pc-status"><span class="contract-pill medium">📋 Steht zum Verkauf</span></div>` : ''}
             ${isOwn || getScoutLevel(p) >= 2 ? `<div class="pc-trait"><strong>${trait.icon || '🙂'} Charakter: ${trait.label}</strong><br><span>${trait.desc}</span></div>` : ''}
@@ -579,7 +579,7 @@ function escalateRivals(rivals, asking, chance = 0.55) {
 
 function buildRivalsInfoHtml(rivals) {
     if (!rivals || rivals.length === 0) return '';
-    return `<p data-ng-style="ng-de1c6048d4">⚔️ <strong>Konkurrenz:</strong> ${rivals.map(r => `${r.name} (Ablöse ${r.fee > 0 ? formatMoneyShort(r.fee) : '–'}, Gehalt ${formatMoneyShort(r.salary)}/J.)`).join(' • ')}<br><span data-ng-style="ng-2c5ec51209">Am Ende entscheiden der Spieler und sein Verein – das höchste Gebot allein reicht nicht.</span></p>`;
+    return `<p data-ui="text-caption fg-warn mt-3">⚔️ <strong>Konkurrenz:</strong> ${rivals.map(r => `${r.name} (Ablöse ${r.fee > 0 ? formatMoneyShort(r.fee) : '–'}, Gehalt ${formatMoneyShort(r.salary)}/J.)`).join(' • ')}<br><span data-ui="fg-muted">Am Ende entscheiden der Spieler und sein Verein – das höchste Gebot allein reicht nicht.</span></p>`;
 }
 
 function computeBidTotal(bid, target, ctx) {
@@ -658,17 +658,17 @@ function buildTransferBidHtml() {
     let footer;
     if (res) {
         footer = res.won
-            ? `<div class="nego-result success">🏆 ${res.state === 'done' ? `${target.name} wechselt zu ${club.name}!` : `Vorvertrag unterschrieben – ${target.name} wechselt am ${formatGameDate(getTransferWindow().nextOpenISO, true)}.`}${res.reasons.length ? `<br><span data-ng-style="ng-347fa89922">Den Ausschlag gaben ${res.reasons.join(' und ')}.</span>` : ''}</div>`
-            : `<div class="nego-result fail">💔 Überboten! ${target.name} und ${res.winnerFrom} haben sich für ${res.winner.name} entschieden.${res.reasons.length ? `<br><span data-ng-style="ng-347fa89922">Den Ausschlag gaben ${res.reasons.join(' und ')}.</span>` : ''}</div>`;
-        footer += '<button id="btn-bid-close" type="button" class="bmh-btn gold-btn" data-ng-style="ng-e9fdaa7e34">SCHLIESSEN</button>';
+            ? `<div class="nego-result success">🏆 ${res.state === 'done' ? `${target.name} wechselt zu ${club.name}!` : `Vorvertrag unterschrieben – ${target.name} wechselt am ${formatGameDate(getTransferWindow().nextOpenISO, true)}.`}${res.reasons.length ? `<br><span data-ui="weight-normal text-caption">Den Ausschlag gaben ${res.reasons.join(' und ')}.</span>` : ''}</div>`
+            : `<div class="nego-result fail">💔 Überboten! ${target.name} und ${res.winnerFrom} haben sich für ${res.winner.name} entschieden.${res.reasons.length ? `<br><span data-ui="weight-normal text-caption">Den Ausschlag gaben ${res.reasons.join(' und ')}.</span>` : ''}</div>`;
+        footer += '<button id="btn-bid-close" type="button" class="bmh-btn gold-btn" data-ui="width-100pct mt-6">SCHLIESSEN</button>';
     } else {
         const canRaise = x.raises < 2;
         const raiseFee = x.asking > 0 ? roundFee(x.asking * 0.10) : 0;
         const raiseSal = Math.round((x.marketSalary * 0.10) / 10000) * 10000;
         footer = `
-            <p data-ng-style="ng-f93fa746ea">${lead}</p>
-            <div data-ng-style="ng-b22a1acb0e">
-                <button id="btn-bid-raise" type="button" class="bmh-btn primary" ${canRaise ? '' : 'disabled'}>📈 NACHBESSERN (${raiseFee > 0 ? '+' + formatMoneyShort(raiseFee) + ' Ablöse, ' : ''}+${formatMoneyShort(raiseSal)} Gehalt) – noch ${2 - x.raises}×</button>
+            <p data-ui="text-caption margin-6-0">${lead}</p>
+            <div data-ui="show-flex flex-direction-column gap-5">
+                <button id="btn-bid-raise" type="button" class="bmh-btn primary" ${canRaise ? '' : 'disabled'}><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#staff"/></svg> NACHBESSERN (${raiseFee > 0 ? '+' + formatMoneyShort(raiseFee) + ' Ablöse, ' : ''}+${formatMoneyShort(raiseSal)} Gehalt) – noch ${2 - x.raises}×</button>
                 <button id="btn-bid-wait" type="button" class="bmh-btn gold-btn">⚖️ ENTSCHEIDUNG ABWARTEN</button>
                 <button id="btn-bid-withdraw" type="button" class="bmh-btn danger">✕ ZURÜCKZIEHEN</button>
             </div>`;
@@ -676,10 +676,10 @@ function buildTransferBidHtml() {
     return `
         <div class="negotiation-box">
             <h3>⚔️ BIETERKAMPF: ${target.name}</h3>
-            <p data-ng-style="ng-afb2ae18ff">Spieler und Verein sind mit dir grundsätzlich einig – aber andere Vereine bieten mit:</p>
-            <div class="nego-log-entry" data-ng-style="ng-9fc4723d2d"><div class="nego-log-head"><span>🟢 DEIN ANGEBOT (${club.name})</span></div><div data-ng-style="ng-5fcc5996cb">${money({ fee: x.fee, salary: x.salary })}${x.bonus > 0 ? ` • Handgeld ${formatMoneyShort(x.bonus)}` : ''} • ${x.years} Jahre</div></div>
-            ${x.rivals.map(r => `<div class="nego-log-entry" data-ng-style="ng-369c9555cf"><div class="nego-log-head"><span>🔴 ${r.name} (${GameState.leagues[r.leagueId] ? GameState.leagues[r.leagueId].name : ''})</span></div><div data-ng-style="ng-5fcc5996cb">${money(r)}</div></div>`).join('')}
-            <p data-ng-style="ng-c6c25746f6">Der Verein will vor allem die Ablöse, der Spieler Gehalt, Prestige und Einsatzzeiten. Ein bisschen Zufall bleibt immer.</p>
+            <p data-ui="text-caption margin-4-0">Spieler und Verein sind mit dir grundsätzlich einig – aber andere Vereine bieten mit:</p>
+            <div class="nego-log-entry" data-ui="border-left-color-line-strong"><div class="nego-log-head"><span>🟢 DEIN ANGEBOT (${club.name})</span></div><div data-ui="text-caption">${money({ fee: x.fee, salary: x.salary })}${x.bonus > 0 ? ` • Handgeld ${formatMoneyShort(x.bonus)}` : ''} • ${x.years} Jahre</div></div>
+            ${x.rivals.map(r => `<div class="nego-log-entry" data-ui="border-left-color-c92a2a"><div class="nego-log-head"><span>🔴 ${r.name} (${GameState.leagues[r.leagueId] ? GameState.leagues[r.leagueId].name : ''})</span></div><div data-ui="text-caption">${money(r)}</div></div>`).join('')}
+            <p data-ui="text-caption fg-muted mt-4">Der Verein will vor allem die Ablöse, der Spieler Gehalt, Prestige und Einsatzzeiten. Ein bisschen Zufall bleibt immer.</p>
             ${footer}
         </div>`;
 }
@@ -1197,8 +1197,8 @@ function buildSaleNegotiationHtml() {
     return buildNegotiationPanelHtml({
         title: `💰 VERKAUF: ${p.name} → ${getAnyClubName(off.clubId)}`,
         infoHtml: `<p>${p.pos} • ${p.age} J. • Stärke ${p.rating.toFixed(1)} • Marktwert <strong>${formatMoneyShort(calculateMarketValue(p))}</strong></p>
-                   <p>Angebot von ${getAnyClubName(off.clubId)}: <strong data-ng-style="ng-89a59037b8">${formatMoneyShort(off.fee)}</strong> • Notverkauf wäre nur ${formatMoneyShort(getQuickSalePrice(p))}</p>
-                   <p data-ng-style="ng-1c3908cc39">Das aktuelle Angebot (100%) nimmt der Verein immer an. Höhere Forderungen können ihn verärgern.</p>`,
+                   <p>Angebot von ${getAnyClubName(off.clubId)}: <strong data-ui="fg-good">${formatMoneyShort(off.fee)}</strong> • Notverkauf wäre nur ${formatMoneyShort(getQuickSalePrice(p))}</p>
+                   <p data-ui="text-caption fg-muted">Das aktuelle Angebot (100%) nimmt der Verein immer an. Höhere Forderungen können ihn verärgern.</p>`,
         optionsHtml: negoSelectHtml('nego-sale-demand', 'DEINE FORDERUNG', SALE_DEMAND_STEPS.map(s => ({ value: s.value, label: `${formatMoneyShort(Math.round(off.fee * s.value / 50000) * 50000)} (${s.label})` })), n.sel.demand ?? 1.0),
         submitLabel: 'FORDERUNG STELLEN',
         successText: n.extra.resultTxt || `${p.name} ist verkauft!`,
@@ -1434,7 +1434,7 @@ function buildTransferFeeNegotiationHtml() {
                    <p>Wechselpriorität: <strong>${getTransferPriority(target).label}</strong></p>
                    <p>Marktwert: <strong>${formatMoneyShort(calculateMarketValue(target))}</strong> • Ablöseforderung: <strong>${formatMoneyShort(asking)}</strong> • Dein Budget: <strong>${formatMoneyShort(club.budget)}</strong></p>
                      ${n.extra.playerTerms ? `<p>✅ ${target.name} hat zugesagt: <strong>${formatMoneyShort(n.extra.playerTerms.salary)}/J.</strong>, ${n.extra.playerTerms.years} J.${n.extra.playerTerms.bonus ? `, ${formatMoneyShort(n.extra.playerTerms.bonus)} Handgeld` : ''}</p>` : ''}
-                     <p data-ng-style="ng-1c3908cc39">Schritt 2/2: Einigung mit ${seller ? seller.name : 'dem Verein'} über die Ablöse. Dazu kommen 8 % Beraterhonorar auf die Ablöse. Scheitert die Verhandlung, gilt die Zusage des Spielers ${(() => { const c = getPlayerCommit(target.id, 'transfer'); return c ? playerCommitLeftText(c) : 'noch ca. 2 Spieltage'; })()} – in dieser Zeit kannst du es erneut beim Verein versuchen.</p>
+                     <p data-ui="text-caption fg-muted">Schritt 2/2: Einigung mit ${seller ? seller.name : 'dem Verein'} über die Ablöse. Dazu kommen 8 % Beraterhonorar auf die Ablöse. Scheitert die Verhandlung, gilt die Zusage des Spielers ${(() => { const c = getPlayerCommit(target.id, 'transfer'); return c ? playerCommitLeftText(c) : 'noch ca. 2 Spieltage'; })()} – in dieser Zeit kannst du es erneut beim Verein versuchen.</p>
                      ${buildRivalsInfoHtml(n.extra.rivals)}`,
         optionsHtml: negoSelectHtml('nego-fee', 'DEIN ABLÖSE-ANGEBOT', opts, n.sel.fee ?? 1.0),
         submitLabel: 'ABLÖSE ANBIETEN',
@@ -1530,10 +1530,10 @@ function buildTransferNegotiationPanelHtml() {
         infoHtml: `<p>Pos: <strong>${target.pos}</strong> | Stärke: <strong>${target.rating.toFixed(1)}</strong> | Alter: <strong>${target.age}</strong> | Verein: <strong>${sellerName}</strong></p>
                    ${playerFirst
                        ? `<p>Ablöseforderung von ${sellerName}: <strong>${formatMoneyShort(n.extra.asking || 0)}</strong> (+8 % Beraterhonorar) • Budget: ${formatMoneyShort(club.budget)}</p>
-                   <p data-ng-style="ng-1c3908cc39">Schritt 1/2: Zuerst verhandelst du mit dem Spieler über seinen Vertrag. Sagt er zu, verhandelst du danach mit ${sellerName} über die Ablöse. Seine Zusage gilt ca. 2 Spieltage/Wochen.</p>`
-                       : `<p>${fee === 0 ? '✅ Ablösefrei' : `✅ Ablöse mit ${sellerName} vereinbart: <strong style="color:${canAfford ? 'var(--ic-lime)' : '#ff8787'};">${formatMoneyShort(fee)}</strong>`} • Budget: ${formatMoneyShort(club.budget)}</p>
-                   <p data-ng-style="ng-1c3908cc39">${fee === 0 ? 'Schritt 1/1' : 'Schritt 2/2'}: Jetzt verhandelst du mit dem Spieler über seinen Vertrag.${fee > 0 ? ' Dazu kommen 8% Beraterhonorar auf die Ablöse.' : ''}</p>`}
-                   ${delayed ? `<p data-ng-style="ng-d271362d1e">⚠️ Transferfenster geschlossen – der Wechsel erfolgt erst am ${formatGameDate(w.nextOpenISO, true)} (Vorvertrag).</p>` : ''}
+                   <p data-ui="text-caption fg-muted">Schritt 1/2: Zuerst verhandelst du mit dem Spieler über seinen Vertrag. Sagt er zu, verhandelst du danach mit ${sellerName} über die Ablöse. Seine Zusage gilt ca. 2 Spieltage/Wochen.</p>`
+                       : `<p>${fee === 0 ? '✅ Ablösefrei' : `✅ Ablöse mit ${sellerName} vereinbart: <strong style="color:${canAfford ? 'var(--good)' : '#ff8787'};">${formatMoneyShort(fee)}</strong>`} • Budget: ${formatMoneyShort(club.budget)}</p>
+                   <p data-ui="text-caption fg-muted">${fee === 0 ? 'Schritt 1/1' : 'Schritt 2/2'}: Jetzt verhandelst du mit dem Spieler über seinen Vertrag.${fee > 0 ? ' Dazu kommen 8% Beraterhonorar auf die Ablöse.' : ''}</p>`}
+                   ${delayed ? `<p data-ui="text-caption fg-warn">⚠️ Transferfenster geschlossen – der Wechsel erfolgt erst am ${formatGameDate(w.nextOpenISO, true)} (Vorvertrag).</p>` : ''}
                    ${buildRivalsInfoHtml(n.extra.rivals)}
                    <p>Aktuelles Gehalt: ${formatMoneyShort(target.salary || 0)}/J. • Marktüblich: <strong>${formatMoneyShort(calculateExpectedSalary(target))}/J.</strong> •Kader: ${getClubPlayers().length}/${MAX_SQUAD_USER}</p>`,
         optionsHtml: buildPlayerNegoOptions(target, 'transfer'),

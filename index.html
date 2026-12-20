@@ -45,7 +45,7 @@
         return async function start(render) {
             if (state !== 'loading') return;
             try {
-                if (GAME_VERSION !== '2.3.1') return fail('Unterschiedliche Versionen geladen. Bitte erneut öffnen.');
+                if (GAME_VERSION !== '2.3.2') return fail('Unterschiedliche Versionen geladen. Bitte erneut öffnen.');
                 await Promise.all([storeInit(),PackageStore.init()]);
                 if (state !== 'loading') return;
                 render();
@@ -60,7 +60,7 @@
         };
     })();
     </script>
-    <script defer src="appearance.js?v=66.3"></script>
+    <script defer src="appearance.js?v=66.4"></script>
 
 
 
@@ -70,9 +70,7 @@
 
 
 
-    <link rel="stylesheet" href="geometry.css?v=66.3">
-    <link rel="stylesheet" href="components.css?v=66.3">
-    <link rel="stylesheet" href="next.css?v=66.3">
+    <link rel="stylesheet" href="classic.css?v=66.4">
 </head>
 <body>
     <div id="app-container">
@@ -81,8 +79,8 @@
         <!-- Kopfzeile mit Safe-Area für iPhone Dynamic Island -->
         <header class="bmh-header">
             <div class="header-top-row">
-                <div class="header-left"><span class="fcm-test-banner" role="note">TEST · 2.3.1</span>
-                    <img src="logo.png?v=66.3" alt="" class="header-logo">
+                <div class="header-left"><span class="fcm-test-banner" role="note">TEST · 2.3.2</span>
+                    <img src="logo.png?v=66.4" alt="" class="header-logo">
                     <span class="ng-wordmark">FC MANAGER <em>27</em></span>
                     <div class="club-title-wrap">
                         <h1 id="header-club-name">KEIN VEREIN</h1>
@@ -110,7 +108,7 @@
             </div>
         </header>
 
-        <div id="classic-mast" class="classic-mast"><h1 id="classic-title"></h1><div id="classic-club"></div></div>
+        <div id="classic-mast" class="classic-mast"><div class="mast-copy"><span id="division-label"></span><h1 id="classic-title"></h1></div><div id="classic-club"></div></div>
         <dialog id="classic-drawer" aria-label="Alle Bereiche">
             <header><strong>Alle Bereiche</strong><button type="button" aria-label="Schließen" id="drawer-close">×</button></header>
             <nav id="office-tabs" aria-label="Unterbereiche"></nav>
@@ -132,64 +130,63 @@
         </div>
     </div>
 
-    <script defer src="utils.js?v=66.3"></script>
-    <script defer src="storage.js?v=66.3"></script>
-    <script defer src="settings.js?v=66.3"></script>
-    <script defer src="crowd.js?v=66.3"></script>
-    <script defer src="sound.js?v=66.3"></script>
-    <script defer src="data.js?v=66.3"></script>
-    <script defer src="vendor/pako-inflate.js?v=66.3"></script>
-    <script defer src="zipdata.js?v=66.3"></script>
-    <script defer src="package_audio.js?v=66.3"></script>
-    <script defer src="packages.js?v=66.3"></script>
-    <script defer src="fictional.js?v=66.3"></script>
-    <script defer src="visual.js?v=66.3"></script>
-    <script defer src="standard.js?v=66.3"></script>
-    <script defer src="navigation.js?v=66.3"></script>
-    <script defer src="engine.js?v=66.3"></script>
-    <script defer src="world.js?v=66.3"></script>
-    <script defer src="negotiation.js?v=66.3"></script>
-    <script defer src="cups.js?v=66.3"></script>
-    <script defer src="gameflow.js?v=66.3"></script>
-    <script defer src="life.js?v=66.3"></script>
-    <script defer src="transfers.js?v=66.3"></script>
-    <script defer src="loans.js?v=66.3"></script>
-    <script defer src="stadium.js?v=66.3"></script>
-    <script defer src="stadium3d.js?v=66.3"></script>
-    <script defer src="finance.js?v=66.3"></script>
-    <script defer src="staff.js?v=66.3"></script>
-    <script defer src="sponsors.js?v=66.3"></script>
-    <script defer src="grades.js?v=66.3"></script>
-    <script defer src="interview.js?v=66.3"></script>
-    <script defer src="coach.js?v=66.3"></script>
-    <script defer src="motivation.js?v=66.3"></script>
-    <script defer src="skills.js?v=66.3"></script>
-    <script defer src="setpieces.js?v=66.3"></script>
-    <script defer src="training.js?v=66.3"></script>
-    <script defer src="trainer.js?v=66.3"></script>
-    <script defer src="intl_data.js?v=66.3"></script>
-    <script defer src="intl.js?v=66.3"></script>
-    <script defer src="natlive.js?v=66.3"></script>
-    <script defer src="calendar.js?v=66.3"></script>
-    <script defer src="matchreport.js?v=66.3"></script>
-    <script defer src="matchmetrics.js?v=66.3"></script>
-    <script defer src="tactical.js?v=66.3"></script>
-    <script defer src="league.js?v=66.3"></script>
-    <script defer src="liveticker_engine.js?v=66.3"></script>
-    <script defer src="liveticker_ui.js?v=66.3"></script>
-    <script defer src="texts.js?v=66.3"></script>
-    <script defer src="agenda.js?v=66.3"></script>
-    <script defer src="squad.js?v=66.3"></script>
-    <script defer src="international.js?v=66.3"></script>
-    <script defer src="statistics.js?v=66.3"></script>
-    <script defer src="chronicle.js?v=66.3"></script>
-    <script defer src="academy.js?v=66.3"></script>
-    <script defer src="matchplan.js?v=66.3"></script>
-    <script defer src="captain.js?v=66.3"></script>
-    <script defer src="tactics.js?v=66.3"></script>
-    <script defer src="menu.js?v=66.3"></script>
-    <script defer src="club.js?v=66.3"></script>
-<script defer src="layout.js?v=66.3"></script>
-<script defer src="pwa.js?v=66.3"></script>
+    <script defer src="utils.js?v=66.4"></script>
+    <script defer src="storage.js?v=66.4"></script>
+    <script defer src="settings.js?v=66.4"></script>
+    <script defer src="sound.js?v=66.4"></script>
+    <script defer src="data.js?v=66.4"></script>
+    <script defer src="vendor/pako-inflate.js?v=66.4"></script>
+    <script defer src="zipdata.js?v=66.4"></script>
+    <script defer src="package_audio.js?v=66.4"></script>
+    <script defer src="packages.js?v=66.4"></script>
+    <script defer src="fictional.js?v=66.4"></script>
+    <script defer src="visual.js?v=66.4"></script>
+    <script defer src="standard.js?v=66.4"></script>
+    <script defer src="navigation.js?v=66.4"></script>
+    <script defer src="engine.js?v=66.4"></script>
+    <script defer src="world.js?v=66.4"></script>
+    <script defer src="negotiation.js?v=66.4"></script>
+    <script defer src="cups.js?v=66.4"></script>
+    <script defer src="gameflow.js?v=66.4"></script>
+    <script defer src="life.js?v=66.4"></script>
+    <script defer src="transfers.js?v=66.4"></script>
+    <script defer src="loans.js?v=66.4"></script>
+    <script defer src="stadium.js?v=66.4"></script>
+    <script defer src="stadium3d.js?v=66.4"></script>
+    <script defer src="finance.js?v=66.4"></script>
+    <script defer src="staff.js?v=66.4"></script>
+    <script defer src="sponsors.js?v=66.4"></script>
+    <script defer src="grades.js?v=66.4"></script>
+    <script defer src="interview.js?v=66.4"></script>
+    <script defer src="coach.js?v=66.4"></script>
+    <script defer src="motivation.js?v=66.4"></script>
+    <script defer src="skills.js?v=66.4"></script>
+    <script defer src="setpieces.js?v=66.4"></script>
+    <script defer src="training.js?v=66.4"></script>
+    <script defer src="trainer.js?v=66.4"></script>
+    <script defer src="intl_data.js?v=66.4"></script>
+    <script defer src="intl.js?v=66.4"></script>
+    <script defer src="natlive.js?v=66.4"></script>
+    <script defer src="calendar.js?v=66.4"></script>
+    <script defer src="matchreport.js?v=66.4"></script>
+    <script defer src="matchmetrics.js?v=66.4"></script>
+    <script defer src="tactical.js?v=66.4"></script>
+    <script defer src="league.js?v=66.4"></script>
+    <script defer src="liveticker_engine.js?v=66.4"></script>
+    <script defer src="liveticker_ui.js?v=66.4"></script>
+    <script defer src="texts.js?v=66.4"></script>
+    <script defer src="agenda.js?v=66.4"></script>
+    <script defer src="squad.js?v=66.4"></script>
+    <script defer src="international.js?v=66.4"></script>
+    <script defer src="statistics.js?v=66.4"></script>
+    <script defer src="chronicle.js?v=66.4"></script>
+    <script defer src="academy.js?v=66.4"></script>
+    <script defer src="matchplan.js?v=66.4"></script>
+    <script defer src="captain.js?v=66.4"></script>
+    <script defer src="tactics.js?v=66.4"></script>
+    <script defer src="menu.js?v=66.4"></script>
+    <script defer src="club.js?v=66.4"></script>
+<script defer src="layout.js?v=66.4"></script>
+<script defer src="pwa.js?v=66.4"></script>
 </body>
 </html>

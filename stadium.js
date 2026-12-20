@@ -188,27 +188,26 @@ function renderStadiumView(viewport) {
     if (proj) {
         const info = getStadiumProjectInfo(proj);
         projectHtml = `
-            <div class="bmh-box" data-ng-style="ng-ebefc03be3">
-                <h3 data-ng-style="ng-bf5de6495c">🏗️ AKTIVES BAUPROJEKT</h3>
-                <p data-ng-style="ng-4c62e1c5c3"><strong>${proj.title}</strong></p>
+            <div class="bmh-box" data-ui="bg-subtle border-color-line">
+                <h3 data-ui="text-table-text fg-ink">🏗️ AKTIVES BAUPROJEKT</h3>
+                <p data-ui="text-caption mt-4"><strong>${proj.title}</strong></p>
                 <div class="progress-bar-wrap">
                     <div class="progress-bar-fill" style="width:${info.pct}%;"></div>
                 </div>
-                <p data-ng-style="ng-5fcc5996cb">Baubeginn: <strong>${formatGameDate(proj.startISO, true)}</strong><br>
+                <p data-ui="text-caption">Baubeginn: <strong>${formatGameDate(proj.startISO, true)}</strong><br>
                    Voraussichtliche Fertigstellung: <strong>ca. ${formatGameDate(info.etaISO, true)}</strong> (noch <strong>${info.remainingDays} Tage</strong>)</p>
-                ${(proj.log && proj.log.length) ? `<p data-ng-style="ng-6155d6657c">${proj.log.map(l => `${l.days > 0 ? '⏳' : '⚡'} ${l.title}: ${l.days > 0 ? '+' : ''}${l.days} Tage`).join('<br>')}</p>` : '<p data-ng-style="ng-6155d6657c">Auf Baustellen kann immer etwas passieren – Verzögerungen und Beschleunigungen landen im Postfach.</p>'}
+                ${(proj.log && proj.log.length) ? `<p data-ui="text-caption fg-muted mt-4">${proj.log.map(l => `${l.days > 0 ? '⏳' : '⚡'} ${l.title}: ${l.days > 0 ? '+' : ''}${l.days} Tage`).join('<br>')}</p>` : '<p data-ui="text-caption fg-muted mt-4">Auf Baustellen kann immer etwas passieren – Verzögerungen und Beschleunigungen landen im Postfach.</p>'}
             </div>
         `;
     }
     const upgrades = STADIUM_UPGRADES.map(up => ({ up, offer: getUpgradeOffer(club, up) }));
     viewport.innerHTML = `
-        <header class="ng-page-heading"><h2>Stadion</h2></header>
-        ${stadiumVisualHtml(club,{caption:getStadiumDisplayName(club)})}${GameState.sponsors.naming ? `<p data-ng-style="ng-8fcf9b11f6">Traditionsname: ${escHtml(st.name)} • Namenssponsor ${escHtml(GameState.sponsors.naming.name)} bis ${GameState.sponsors.naming.untilYear}</p>` : ''}
-<div class="fcm-layout-grid" data-layout-region="stadium"><section class="fcm-layout-section" data-layout-section="stadium" data-layout-label="Stadion und Kapazität">        <button id="btn-view-stadium" type="button" class="bmh-btn primary" data-ng-style="ng-44284f0981">🏟️ STADION ANSEHEN</button>
+        ${stadiumVisualHtml(club,{caption:getStadiumDisplayName(club)})}${GameState.sponsors.naming ? `<p data-ui="text-caption fg-muted margin-4-0-6-0">Traditionsname: ${escHtml(st.name)} • Namenssponsor ${escHtml(GameState.sponsors.naming.name)} bis ${GameState.sponsors.naming.untilYear}</p>` : ''}
+<div class="fcm-layout-grid" data-layout-region="stadium"><section class="fcm-layout-section" data-layout-section="stadium" data-layout-label="Stadion und Kapazität">        <button id="btn-view-stadium" type="button" class="bmh-btn primary" data-ui="width-100pct mb-8 p-10"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#stadium"/></svg> STADION ANSEHEN</button>
         <div class="kpi-grid">
             <div class="kpi-card">
                 <span class="kpi-label">GESAMTKAPAZITÄT</span>
-                <span class="kpi-value">${(st.capacity || 0).toLocaleString('de-DE')} <span data-ng-style="ng-5fcc5996cb">/ max. ${maxCap.toLocaleString('de-DE')}</span></span>
+                <span class="kpi-value">${(st.capacity || 0).toLocaleString('de-DE')} <span data-ui="text-caption">/ max. ${maxCap.toLocaleString('de-DE')}</span></span>
             </div>
             <div class="kpi-card">
                 <span class="kpi-label">STEH / SITZ</span>
@@ -232,31 +231,31 @@ function renderStadiumView(viewport) {
             </div>
         </div>
 </section><section class="fcm-layout-section" data-layout-section="tickets" data-layout-label="Eintrittspreise und Prognose" data-layout-fold data-layout-half>        <div class="bmh-box">
-            <h3 data-ng-style="ng-80d5ae78c9">🎟️ EINTRITTSPREIS & ZUSCHAUER-PROGNOSE</h3>
+            <h3 data-ui="text-table-text mb-4">🎟️ EINTRITTSPREIS & ZUSCHAUER-PROGNOSE</h3>
             <div class="price-control-row">
                 <button id="btn-price-down" class="bmh-btn small-btn">- 2 €</button>
-                <div data-ng-style="ng-dac4fe6c9b">
-                    <span data-ng-style="ng-8eb827c4b9">BASIS-TICKETPREIS</span>
-                    <strong data-ng-style="ng-c33e871675">${st.ticketPrice} €</strong>
+                <div data-ui="align-center">
+                    <span data-ui="text-caption fg-muted show-block">BASIS-TICKETPREIS</span>
+                    <strong data-ui="text-1-05rem fg-ink">${st.ticketPrice} €</strong>
                 </div>
                 <button id="btn-price-up" class="bmh-btn small-btn">+ 2 €</button>
             </div>
-            <div data-ng-style="ng-596bc8a4cf">
+            <div data-ui="show-grid cols-repeat-4-1fr gap-4 mb-8">
                 <button class="sort-btn btn-quick-price" data-price="18">18 €</button>
                 <button class="sort-btn btn-quick-price" data-price="25">25 €</button>
                 <button class="sort-btn btn-quick-price" data-price="32">32 €</button>
                 <button class="sort-btn btn-quick-price" data-price="40">40 €</button>
             </div>
-            <div data-ng-style="ng-7c8c191ace">
+            <div data-ui="bg-subtle border-1-solid-767a77 p-6-8 text-caption">
                 <p>Erwartete Auslastung: <strong>${forecast.occupancyPct}%</strong> (${forecast.totalVisitors.toLocaleString('de-DE')} Zuschauer)</p>
-                <p data-ng-style="ng-b0816963d9">Geschätzte Einnahme / Heimspiel: <strong data-ng-style="ng-f2440cb0cb">+${formatMoneyShort(forecast.totalMatchRevenue)}</strong></p>
-                <p data-ng-style="ng-b0816963d9">Fan-Stimmung: <strong>${getFanMoodInfo().icon} ${Math.round(getFanMood())}%</strong> • Fairer Preis ca. ${getIdealTicketPrice(club)} € ${st.ticketPrice > getIdealTicketPrice(club) + 1 ? '<span data-ng-style="ng-c0eb8cbdd5">(zu teuer – Fans werden nach jedem Heimspiel unzufriedener)</span>' : (st.ticketPrice < getIdealTicketPrice(club) - 1 ? '<span data-ng-style="ng-f2440cb0cb">(günstig – Fans freuen sich)</span>' : '')}</p>
+                <p data-ui="mt-2">Geschätzte Einnahme / Heimspiel: <strong data-ui="fg-ink">+${formatMoneyShort(forecast.totalMatchRevenue)}</strong></p>
+                <p data-ui="mt-2">Fan-Stimmung: <strong>${getFanMoodInfo().icon} ${Math.round(getFanMood())}%</strong> • Fairer Preis ca. ${getIdealTicketPrice(club)} € ${st.ticketPrice > getIdealTicketPrice(club) + 1 ? '<span data-ui="fg-bad">(zu teuer – Fans werden nach jedem Heimspiel unzufriedener)</span>' : (st.ticketPrice < getIdealTicketPrice(club) - 1 ? '<span data-ui="fg-ink">(günstig – Fans freuen sich)</span>' : '')}</p>
             </div>
         </div>
 </section><section class="fcm-layout-section" data-layout-section="construction" data-layout-label="Bauprojekt und Ausbau" data-layout-half>        ${projectHtml}
         <div class="bmh-box">
-            <h3 data-ng-style="ng-f24dc60a1c">🏗️ STADION-AUSBAU</h3>
-            <p data-ng-style="ng-5bf6b7c51e">Bauzeit in Tagen – Einweihung nach dem genannten Datum. Pro Verein ist eine Obergrenze von ${maxCap.toLocaleString('de-DE')} Plätzen genehmigt.</p>
+            <h3 data-ui="text-table-text mb-2">🏗️ STADION-AUSBAU</h3>
+            <p data-ui="text-caption fg-muted mb-6">Bauzeit in Tagen – Einweihung nach dem genannten Datum. Pro Verein ist eine Obergrenze von ${maxCap.toLocaleString('de-DE')} Plätzen genehmigt.</p>
             ${upgrades.map(({ up, offer }) => {
                 const canAfford = club.budget >= offer.cost;
                 const disabled = Boolean(proj) || Boolean(offer.blocked) || !canAfford;
@@ -264,12 +263,12 @@ function renderStadiumView(viewport) {
                 return `
                 <div class="sponsor-card">
                     <div class="sponsor-card-header">
-                        <strong data-ng-style="ng-5fcc5996cb">${offer.title}</strong>
+                        <strong data-ui="text-caption">${offer.title}</strong>
                         <span class="sponsor-tag">${offer.blocked ? '—' : offer.days + ' TAGE'}</span>
                     </div>
-                    <p data-ng-style="ng-1c4d84f36a">${up.desc}</p>
-                    ${offer.blocked ? '' : `<p data-ng-style="ng-ba6e9b766c">Fertigstellung bei Baustart heute: ca. ${formatGameDate(eta, true)}</p>`}
-                    <button class="bmh-btn primary small-btn btn-build-stadium" data-id="${up.id}" data-ng-style="ng-e9fdaa7e34" ${disabled ? 'disabled' : ''}>
+                    <p data-ui="text-caption fg-muted">${up.desc}</p>
+                    ${offer.blocked ? '' : `<p data-ui="text-caption fg-ink mt-2">Fertigstellung bei Baustart heute: ca. ${formatGameDate(eta, true)}</p>`}
+                    <button class="bmh-btn primary small-btn btn-build-stadium" data-id="${up.id}" data-ui="width-100pct mt-6" ${disabled ? 'disabled' : ''}>
                         ${offer.blocked ? `🚫 ${offer.blocked}` : (proj ? '⏳ BAUSTELLE LÄUFT' : (canAfford ? `🔨 BAUEN (${formatMoneyShort(offer.cost)})` : `❌ ZU TEUER (${formatMoneyShort(offer.cost)})`))}
                     </button>
                 </div>

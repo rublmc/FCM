@@ -102,13 +102,13 @@ function buildCoachNegotiationHtml() {
         title: '🎓 VERTRAGSGESPRÄCH MIT DEM PRÄSIDIUM',
         infoHtml: `<p>Aktueller Vertrag: <strong>${formatMoneyShort(c.salary)}/J.</strong> bis <strong>${c.untilYear}</strong> • marktüblich: <strong>${formatMoneyShort(market)}/J.</strong></p>
                    <p>Stimmung im Präsidium: <strong>${getBoardMoodInfo().icon} ${Math.round(GameState.board.mood)}% (${getBoardMoodInfo().label})</strong></p>
-                   <p data-ng-style="ng-1c3908cc39">Eine ehrgeizige Zielvorgabe stimmt das Präsidium milder – verfehlst du sie, kostet das am Saisonende Vertrauen. Zufriedene Vorstände binden dich gern länger, unzufriedene wollen kurze Laufzeiten.</p>`,
+                   <p data-ui="text-caption fg-muted">Eine ehrgeizige Zielvorgabe stimmt das Präsidium milder – verfehlst du sie, kostet das am Saisonende Vertrauen. Zufriedene Vorstände binden dich gern länger, unzufriedene wollen kurze Laufzeiten.</p>`,
         optionsHtml: `
-            <div data-ng-style="ng-4cee4e4922">
+            <div data-ui="show-grid cols-1fr-1fr gap-6">
                 ${negoSelectHtml('nego-coach-salary', 'GEHALT / JAHR', salOpts, n.sel.salary ?? 1.0)}
                 ${negoSelectHtml('nego-coach-years', 'VERLÄNGERUNG UM', yearOpts, n.sel.years ?? 2)}
             </div>
-            <div data-ng-style="ng-2fd7789b39">${negoSelectHtml('nego-coach-goal', 'SAISONZIEL', goalOpts, n.sel.goal ?? 'mid')}</div>`,
+            <div data-ui="mt-6">${negoSelectHtml('nego-coach-goal', 'SAISONZIEL', goalOpts, n.sel.goal ?? 'mid')}</div>`,
         submitLabel: 'FORDERUNG STELLEN',
         successText: n.extra.resultTxt || 'Neuer Vertrag unterschrieben!',
         abortText: 'Das Präsidium hat die Gespräche abgebrochen. Ein neuer Versuch ist frühestens in 3 Wochen/Spielen möglich.'
@@ -174,30 +174,30 @@ function buildCoachTabHtml() {
     let goalLine = '';
     if (goal.frac && rk && GameState.meta.phase !== 'preseason') {
         const need = Math.max(1, Math.ceil(rk.size * goal.frac));
-        goalLine = `<p data-ng-style="ng-689b380a4a">Aktuell Platz <strong>${rk.rank}</strong> • Ziel: Platz <strong>${need}</strong> oder besser ${rk.rank <= need ? '✅' : '⚠️'}</p>`;
+        goalLine = `<p data-ui="text-caption mt-3">Aktuell Platz <strong>${rk.rank}</strong> • Ziel: Platz <strong>${need}</strong> oder besser ${rk.rank <= need ? '✅' : '⚠️'}</p>`;
     }
     const hist = (GameState.board.log || []).slice(0, 5);
     const negoHtml = activeNegotiation && activeNegotiation.kind === 'coach' ? buildCoachNegotiationHtml() : '';
     return `
-        <div class="bmh-box" data-ng-style="ng-092a105f20">📅 Gespräch mit dem Präsidium über deinen Vertrag (bessere Stimmung, leichtere Verhandlung): <button type="button" class="sort-btn btn-open-agenda" data-grp="talks">TERMIN PLANEN</button></div>
+        <div class="bmh-box" data-ui="p-6 text-caption">📅 Gespräch mit dem Präsidium über deinen Vertrag (bessere Stimmung, leichtere Verhandlung): <button type="button" class="sort-btn btn-open-agenda" data-grp="talks">TERMIN PLANEN</button></div>
         ${negoHtml}
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <h3 data-ng-style="ng-afd68b10ca">🎓 DEIN TRAINERVERTRAG • ${club ? club.name : ''}</h3>
+        <div class="bmh-box" data-ui="p-8">
+            <h3 data-ui="text-table-text fg-ink mb-6">🎓 DEIN TRAINERVERTRAG • ${club ? club.name : ''}</h3>
             <div class="kpi-grid">
                 <div class="kpi-card"><span class="kpi-label">GEHALT / JAHR</span><span class="kpi-value">${formatMoneyShort(c.salary)}</span></div>
                 <div class="kpi-card"><span class="kpi-label">VERTRAG BIS</span><span class="kpi-value">${c.untilYear} <span class="contract-pill ${pill}">${yrsLeft <= 0 ? 'läuft aus!' : (yrsLeft === 1 ? 'noch 2 Saisons' : 'noch ' + (yrsLeft + 1) + ' Saisons')}</span></span></div>
                 <div class="kpi-card"><span class="kpi-label">MARKTÜBLICH</span><span class="kpi-value">${formatMoneyShort(market)}</span></div>
                 <div class="kpi-card"><span class="kpi-label">PRÄSIDIUM</span><span class="kpi-value">${getBoardMoodInfo().icon} ${Math.round(GameState.board.mood)}%</span></div>
             </div>
-            <p data-ng-style="ng-5fcc5996cb">🎯 Saisonziel: <strong>${goal.label}</strong> <span data-ng-style="ng-1c4d84f36a">(${goal.desc})</span></p>
+            <p data-ui="text-caption">🎯 Saisonziel: <strong>${goal.label}</strong> <span data-ui="text-caption fg-muted">(${goal.desc})</span></p>
             ${goalLine}
-            ${yrsLeft <= 0 ? '<p data-ng-style="ng-6703ae6a88"><strong>⚠️ Dein Vertrag läuft zum Saisonende aus!</strong> Verhandle jetzt – sonst entscheidet das Präsidium allein.</p>' : ''}
-            <button id="btn-coach-nego" type="button" class="bmh-btn primary" data-ng-style="ng-dd920e644a" ${isNegoBlocked('coach') ? 'disabled' : ''}>${isNegoBlocked('coach') ? '🔒 PRÄSIDIUM NICHT GESPRÄCHSBEREIT' : '✍️ VERTRAG VERHANDELN / VERLÄNGERN'}</button>
+            ${yrsLeft <= 0 ? '<p data-ui="text-caption fg-bad mt-4"><strong><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#warn"/></svg> Dein Vertrag läuft zum Saisonende aus!</strong> Verhandle jetzt – sonst entscheidet das Präsidium allein.</p>' : ''}
+            <button id="btn-coach-nego" type="button" class="bmh-btn primary" data-ui="width-100pct mt-8" ${isNegoBlocked('coach') ? 'disabled' : ''}>${isNegoBlocked('coach') ? '🔒 PRÄSIDIUM NICHT GESPRÄCHSBEREIT' : '✍️ VERTRAG VERHANDELN / VERLÄNGERN'}</button>
         </div>
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <h3 data-ng-style="ng-5f0433c16b">🏛️ ZULETZT IM PRÄSIDIUM</h3>
+        <div class="bmh-box" data-ui="p-8">
+            <h3 data-ui="text-caption fg-ink mb-4">🏛️ ZULETZT IM PRÄSIDIUM</h3>
             <table class="bmh-table finance-table"><tbody>
-                ${hist.length ? hist.map(l => `<tr><td data-ng-style="ng-2e34953e3b">${l.reason}</td><td style="text-align:right; font-weight:bold; color:${l.d >= 0 ? 'var(--ic-green)' : 'var(--bad)'};">${l.d >= 0 ? '+' : ''}${l.d}</td></tr>`).join('') : '<tr><td>Noch keine Veränderungen.</td></tr>'}
+                ${hist.length ? hist.map(l => `<tr><td data-ui="ws-normal">${l.reason}</td><td style="text-align:right; font-weight:bold; color:${l.d >= 0 ? 'var(--ink)' : 'var(--bad)'};">${l.d >= 0 ? '+' : ''}${l.d}</td></tr>`).join('') : '<tr><td>Noch keine Veränderungen.</td></tr>'}
             </tbody></table>
         </div>`;
 }

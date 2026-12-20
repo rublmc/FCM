@@ -370,7 +370,7 @@ function buildMatchAnalysisHtml(an, dark = true) {
     return `
         <div class="ana-box ${dark ? '' : 'light'}">
             ${an.headline ? `<div class="ana-headline">${escHtml(an.headline.ic)} ${escHtml(an.headline.t)}</div>` : ''}
-            ${an.verdict ? `<strong class="ana-title">📊 SPIELANALYSE • ${escHtml(an.verdict.ic)} ${escHtml(an.verdict.t)}</strong>` : ''}
+            ${an.verdict ? `<strong class="ana-title"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#league"/></svg> SPIELANALYSE • ${escHtml(an.verdict.ic)} ${escHtml(an.verdict.t)}</strong>` : ''}
             ${an.reasons?.length ? `<ul class="ana-reasons">${an.reasons.map(r => `<li class="${r.neg ? 'neg' : 'pos'}">${escHtml(r.ic)} ${escHtml(r.t)}</li>`).join('')}</ul>` : ''}
         </div>`;
 }
@@ -513,41 +513,41 @@ function renderWeekPlanView(viewport) {
     const upcoming = getUpcomingTrainingDays(7);
     const mode = getSetting('weekPlan') || 'needed';
     viewport.innerHTML = `
-        <h2 class="section-title">📅 WOCHENPLANUNG • KW ${getIsoWeek(fromISODate(from))} (${formatGameDate(from)} – ${formatGameDate(to)})</h2>
-        <div class="bmh-box weekplan-box" data-ng-style="ng-44cd1236df">
-            ${english ? '<div class="locked-banner" data-ng-style="ng-6c002e2180"><strong>⚠️ ENGLISCHE WOCHE</strong><p data-ng-style="ng-a11b87cfd3">Zwei Spiele in kurzer Zeit – Rotation und Regeneration einplanen.</p></div>' : ''}
+        <h2 class="section-title"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#calendar"/></svg> WOCHENPLANUNG • KW ${getIsoWeek(fromISODate(from))} (${formatGameDate(from)} – ${formatGameDate(to)})</h2>
+        <div class="bmh-box weekplan-box" data-ui="p-8">
+            ${english ? '<div class="locked-banner" data-ui="mb-6"><strong><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#warn"/></svg> ENGLISCHE WOCHE</strong><p data-ui="text-caption mt-2">Zwei Spiele in kurzer Zeit – Rotation und Regeneration einplanen.</p></div>' : ''}
             <h3 class="wp-h">🗓️ TERMINE DER WOCHE</h3>
-            <div class="wp-days">${days.map(d => `<div class="wp-day ${d.past ? 'past' : ''} ${matches[d.iso] ? 'match' : ''}"><span class="wp-dl">${formatGameDate(d.iso)}</span>${d.items.length ? d.items.join('<br>') : '<span data-ng-style="ng-62e1938f88">Training</span>'}</div>`).join('')}</div>
-            <button type="button" class="sort-btn" data-wpgo="calendar" data-ng-style="ng-a3a5568692">📅 TERMIN PLANEN</button>
+            <div class="wp-days">${days.map(d => `<div class="wp-day ${d.past ? 'past' : ''} ${matches[d.iso] ? 'match' : ''}"><span class="wp-dl">${formatGameDate(d.iso)}</span>${d.items.length ? d.items.join('<br>') : '<span data-ui="opacity-0-55">Training</span>'}</div>`).join('')}</div>
+            <button type="button" class="sort-btn" data-wpgo="calendar" data-ui="mt-4"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#calendar"/></svg> TERMIN PLANEN</button>
         </div>
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <div data-ng-style="ng-a047252ca4">
-                <h3 class="wp-h" data-ng-style="ng-1da9facb4d">🏋️ TRAINING (${t.mode === 'co' ? 'Co-Trainer plant' : 'eigener Plan'})</h3>
-                <span data-ng-style="ng-15b7c79e67">
-                    <button type="button" class="sort-btn ${t.mode === 'co' ? 'active' : ''}" data-wptm="co">🧑‍🏫 CO</button>
+        <div class="bmh-box" data-ui="p-8">
+            <div data-ui="show-flex justify-space-between items-center gap-6">
+                <h3 class="wp-h" data-ui="margin-0"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#training"/></svg> TRAINING (${t.mode === 'co' ? 'Co-Trainer plant' : 'eigener Plan'})</h3>
+                <span data-ui="show-flex gap-3">
+                    <button type="button" class="sort-btn ${t.mode === 'co' ? 'active' : ''}" data-wptm="co"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#trainer"/></svg> CO</button>
                     <button type="button" class="sort-btn ${t.mode === 'manual' ? 'active' : ''}" data-wptm="manual">✍️ SELBST</button>
                 </span>
             </div>
-            ${upcoming.length ? `<table class="bmh-table train-table" data-ng-style="ng-a3a5568692"><thead><tr><th data-ng-style="ng-101dd69564">TAG</th><th>VORMITTAG</th><th>NACHMITTAG</th></tr></thead><tbody>${upcoming.map(d => `<tr><td>${formatGameDate(d.iso)}${d.daysTo === 1 ? ' <span class="train-tag">Vortag</span>' : ''}</td><td>${unitChip(d.am)}</td><td>${unitChip(d.pm)}</td></tr>`).join('')}</tbody></table>` : '<p data-ng-style="ng-5fcc5996cb">Bis zum nächsten Spiel ist kein Trainingstag mehr.</p>'}
-            <button type="button" class="sort-btn" data-wpgo="training" data-ng-style="ng-a3a5568692">🏋️ TRAININGSPLAN ÖFFNEN</button>
+            ${upcoming.length ? `<table class="bmh-table train-table" data-ui="mt-4"><thead><tr><th data-ui="width-30pct">TAG</th><th>VORMITTAG</th><th>NACHMITTAG</th></tr></thead><tbody>${upcoming.map(d => `<tr><td>${formatGameDate(d.iso)}${d.daysTo === 1 ? ' <span class="train-tag">Vortag</span>' : ''}</td><td>${unitChip(d.am)}</td><td>${unitChip(d.pm)}</td></tr>`).join('')}</tbody></table>` : '<p data-ui="text-caption">Bis zum nächsten Spiel ist kein Trainingstag mehr.</p>'}
+            <button type="button" class="sort-btn" data-wpgo="training" data-ui="mt-4"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#training"/></svg> TRAININGSPLAN ÖFFNEN</button>
         </div>
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
+        <div class="bmh-box" data-ui="p-8">
             <h3 class="wp-h">🔋 BELASTUNG DER STARTELF</h3>
             <div class="wp-load">${xi.map(p => { const f = Math.round(getFitness(p)); return `<span class="wp-pl ${f < 72 ? 'bad' : (f < 85 ? 'mid' : '')}" title="${escAttr(p.name)}">${p.pos} ${escHtml(getShortName(p.name))} <b>${f}%</b></span>`; }).join('')}</div>
-            ${warnings.length ? `<ul class="wp-warn">${warnings.map(w => `<li class="sev${w.sev}">${w.sev >= 2 ? '⚠️' : 'ℹ️'} ${escHtml(w.t)}</li>`).join('')}</ul>` : '<p data-ng-style="ng-01da5032e1">✅ Keine Auffälligkeiten.</p>'}
+            ${warnings.length ? `<ul class="wp-warn">${warnings.map(w => `<li class="sev${w.sev}">${w.sev >= 2 ? '⚠️' : 'ℹ️'} ${escHtml(w.t)}</li>`).join('')}</ul>` : '<p data-ui="text-caption fg-ink mt-4">✅ Keine Auffälligkeiten.</p>'}
         </div>
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <h3 class="wp-h">🧑‍🏫 ROTATIONSVORSCHLAG DES CO-TRAINERS</h3>
-            ${rot.length ? `${rot.map(r => `<div class="wp-rot">${r.pos}: <span data-ng-style="ng-c0eb8cbdd5">${escHtml(getShortName(r.outName))} (🔋${r.outFit}%, ${r.outEff.toFixed(1)})</span> → <strong>${escHtml(getShortName(r.inName))}</strong> (🔋${r.inFit}%, ${r.inEff.toFixed(1)})</div>`).join('')}
-                <button type="button" id="btn-wp-rotate" class="bmh-btn primary small-btn" data-ng-style="ng-f344982213">✅ VORSCHLÄGE ÜBERNEHMEN (${rot.length})</button>` : '<p data-ng-style="ng-5fcc5996cb">Keine Rotation nötig – die Startelf ist frisch genug.</p>'}
+        <div class="bmh-box" data-ui="p-8">
+            <h3 class="wp-h"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#trainer"/></svg> ROTATIONSVORSCHLAG DES CO-TRAINERS</h3>
+            ${rot.length ? `${rot.map(r => `<div class="wp-rot">${r.pos}: <span data-ui="fg-bad">${escHtml(getShortName(r.outName))} (🔋${r.outFit}%, ${r.outEff.toFixed(1)})</span> → <strong>${escHtml(getShortName(r.inName))}</strong> (🔋${r.inFit}%, ${r.inEff.toFixed(1)})</div>`).join('')}
+                <button type="button" id="btn-wp-rotate" class="bmh-btn primary small-btn" data-ui="width-100pct mt-5"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#check"/></svg> VORSCHLÄGE ÜBERNEHMEN (${rot.length})</button>` : '<p data-ui="text-caption">Keine Rotation nötig – die Startelf ist frisch genug.</p>'}
         </div>
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <div data-ng-style="ng-c5f72a8bf3">
-                <button type="button" class="bmh-btn small-btn" data-wpgo="tactics" data-ng-style="ng-7623f05545">📋 TAKTIK</button>
-                <button type="button" id="btn-wp-start" class="bmh-btn gold-btn" data-ng-style="ng-331e925370">▶ WOCHE STARTEN</button>
+        <div class="bmh-box" data-ui="p-8">
+            <div data-ui="show-flex gap-6">
+                <button type="button" class="bmh-btn small-btn" data-wpgo="tactics" data-ui="flex-1"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#matchprep"/></svg> TAKTIK</button>
+                <button type="button" id="btn-wp-start" class="bmh-btn gold-btn" data-ui="flex-2">▶ WOCHE STARTEN</button>
             </div>
-            <label data-ng-style="ng-7932fc8a52">Wochenplanung künftig:
-                <select id="wp-mode" class="bmh-select" data-ng-style="ng-f3e6617389">
+            <label data-ui="show-block text-caption mt-6">Wochenplanung künftig:
+                <select id="wp-mode" class="bmh-select" data-ui="margin-2-0-0-0 text-caption p-3">
                     <option value="always" ${mode === 'always' ? 'selected' : ''}>jeden Montag zeigen</option>
                     <option value="needed" ${mode === 'needed' ? 'selected' : ''}>nur bei Handlungsbedarf (müde Spieler, Englische Woche)</option>
                     <option value="co" ${mode === 'co' ? 'selected' : ''}>Co-Trainer übernimmt (schont müde Spieler selbst)</option>
@@ -669,41 +669,41 @@ function renderMatchPrepView(viewport) {
         ${sectionHeaderHtml('Spielvorbereitung','matchprep',desc?.title || '')}
         ${isHome === null || !oppId ? '' : stadiumVisualHtml(isHome ? club : GameState.clubs[oppId],{compact:true,
             caption:isHome ? getStadiumDisplayName(club) : GameState.clubs[oppId]?.stadium?.name || ''})}
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
+        <div class="bmh-box" data-ui="p-8">
             <div class="prep-head"><strong>${escHtml(club.name)}</strong><span>${isHome ? '🏟️ Heim' : '🚌 Auswärts'}</span><strong>${escHtml(desc && desc.opp ? desc.opp : 'Gegner')}</strong></div>
-            <p data-ng-style="ng-ee1da350e6">📅 ${ev ? formatGameDate(ev.date, true) : ''}</p>
+            <p data-ui="text-caption align-center margin-2-0-4-0">📅 ${ev ? formatGameDate(ev.date, true) : ''}</p>
             ${oppStr !== null ? `<div class="prep-strength"><span>Ø ${myStr.toFixed(2)}</span><div class="mom-bar light"><i style="width:${Math.round(clampNum(50 + diff * 30, 8, 92))}%;"></i></div><span>Ø ${oppStr.toFixed(2)}</span></div>
-            <p data-ng-style="ng-08ae09882d">${diff > 0.25 ? '🦁 Du bist Favorit' : (diff < -0.25 ? '🐺 Du bist Außenseiter' : '⚖️ Offenes Duell')}</p>` : ''}
+            <p data-ui="text-caption align-center">${diff > 0.25 ? '🦁 Du bist Favorit' : (diff < -0.25 ? '🐺 Du bist Außenseiter' : '⚖️ Offenes Duell')}</p>` : ''}
         </div>
         ${oppId && !ext ? `
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <h3 class="wp-h">🔎 GEGNERANALYSE</h3>
-            <p data-ng-style="ng-ad0931ba68">
+        <div class="bmh-box" data-ui="p-8">
+            <h3 class="wp-h"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#scout"/></svg> GEGNERANALYSE</h3>
+            <p data-ui="text-caption line-height-1-45">
                 ${oppRank ? `📊 Tabellenplatz <strong>${oppRank}</strong> • ` : ''}Form: ${oppForm.length ? oppForm.map(f => `<span class="dash-form ${f.res}" title="${f.txt}">${f.res}</span>`).join('') : '–'}<br>
                 ${style ? `${style.icon} Trainer: <strong>${style.label}</strong> – ${style.desc}<br>` : ''}
                 ${lu ? `📋 Erwartetes System: <strong>${lu.formation}</strong> • ${formationMatchupBadge(getFormationSlots(), FORMATIONS[lu.formation] || FORMATIONS['4-4-2'])}<br>` : ''}
                 ${keyPlayers.length ? `⭐ Schlüsselspieler: ${keyPlayers.map(p => `${escHtml(getShortName(p.name))} (${p.pos}, ${p.rating.toFixed(1)})`).join(', ')}` : ''}
             </p>
-            ${style ? `<p data-ng-style="ng-a4f5006bd4">💡 ${style.key === 'konter' ? 'Gegen Konterteams: hohes Pressing birgt Risiko – Ballverluste werden bestraft.' : (style.key === 'defensiv' ? 'Gegen tief stehende Gegner: Geduld, viel Ballbesitz, Standards nutzen.' : (style.key === 'offensiv' ? 'Offensive Gegner lassen hinten Räume – schnelles Umschalten lohnt sich.' : 'Ballbesitzteams mögen keinen Druck – hohes Pressing kann sie aus dem Rhythmus bringen.'))}</p>` : ''}
+            ${style ? `<p data-ui="text-caption fg-muted mt-3">💡 ${style.key === 'konter' ? 'Gegen Konterteams: hohes Pressing birgt Risiko – Ballverluste werden bestraft.' : (style.key === 'defensiv' ? 'Gegen tief stehende Gegner: Geduld, viel Ballbesitz, Standards nutzen.' : (style.key === 'offensiv' ? 'Offensive Gegner lassen hinten Räume – schnelles Umschalten lohnt sich.' : 'Ballbesitzteams mögen keinen Druck – hohes Pressing kann sie aus dem Rhythmus bringen.'))}</p>` : ''}
         </div>` : ''}
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <h3 class="wp-h">📋 DEINE LAGE</h3>
-            <p data-ng-style="ng-5fcc5996cb">System <strong>${GameState.tactics.formation === 'custom' ? describeCustomFormation() : GameState.tactics.formation}</strong> • ${escHtml(({ ultra_def: 'Riegel', defensive: 'Defensiv', normal: 'Normal', offensive: 'Offensiv', all_out: 'Brechstange' })[GameState.tactics.mentality] || 'Normal')} • Einsatz ${escHtml(({ soft: 'Schonen', normal: 'Normal', hard: 'Hart' })[GameState.tactics.aggression] || 'Normal')}</p>
-            <label data-ng-style="ng-0bf878462a">PRESSING
-                <select id="prep-pressing" class="bmh-select" data-ng-style="ng-76d2a880f4">${pressingOptionsHtml(press)}</select>
+        <div class="bmh-box" data-ui="p-8">
+            <h3 class="wp-h"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#matchprep"/></svg> DEINE LAGE</h3>
+            <p data-ui="text-caption">System <strong>${GameState.tactics.formation === 'custom' ? describeCustomFormation() : GameState.tactics.formation}</strong> • ${escHtml(({ ultra_def: 'Riegel', defensive: 'Defensiv', normal: 'Normal', offensive: 'Offensiv', all_out: 'Brechstange' })[GameState.tactics.mentality] || 'Normal')} • Einsatz ${escHtml(({ soft: 'Schonen', normal: 'Normal', hard: 'Hart' })[GameState.tactics.aggression] || 'Normal')}</p>
+            <label data-ui="show-block text-caption mt-4">PRESSING
+                <select id="prep-pressing" class="bmh-select" data-ui="margin-2-0-0-0 text-caption p-4">${pressingOptionsHtml(press)}</select>
             </label>
-            <p data-ng-style="ng-b6a6bb8b26">${PRESSING_LEVELS[press].desc} • Pressing-Training ${Math.round(getTrainingTeam().pressing)} %</p>
-            ${warnings.length ? `<ul class="wp-warn">${warnings.map(w => `<li class="sev${w.sev}">${w.sev >= 2 ? '⚠️' : 'ℹ️'} ${escHtml(w.t)}</li>`).join('')}</ul>` : '<p data-ng-style="ng-01da5032e1">✅ Startelf vollständig und fit.</p>'}
-            ${rot.length ? `<div data-ng-style="ng-a3a5568692">${rot.map(r => `<div class="wp-rot">🔄 ${r.pos}: ${escHtml(getShortName(r.outName))} (🔋${r.outFit}%) → <strong>${escHtml(getShortName(r.inName))}</strong> (🔋${r.inFit}%)</div>`).join('')}<button type="button" id="btn-prep-rotate" class="bmh-btn small-btn" data-ng-style="ng-c499059e8d">🔄 ROTATION ÜBERNEHMEN</button></div>` : ''}
+            <p data-ui="text-caption fg-muted mt-2">${PRESSING_LEVELS[press].desc} • Pressing-Training ${Math.round(getTrainingTeam().pressing)} %</p>
+            ${warnings.length ? `<ul class="wp-warn">${warnings.map(w => `<li class="sev${w.sev}">${w.sev >= 2 ? '⚠️' : 'ℹ️'} ${escHtml(w.t)}</li>`).join('')}</ul>` : '<p data-ui="text-caption fg-ink mt-4">✅ Startelf vollständig und fit.</p>'}
+            ${rot.length ? `<div data-ui="mt-4">${rot.map(r => `<div class="wp-rot">🔄 ${r.pos}: ${escHtml(getShortName(r.outName))} (🔋${r.outFit}%) → <strong>${escHtml(getShortName(r.inName))}</strong> (🔋${r.inFit}%)</div>`).join('')}<button type="button" id="btn-prep-rotate" class="bmh-btn small-btn" data-ui="width-100pct mt-4">🔄 ROTATION ÜBERNEHMEN</button></div>` : ''}
         </div>
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <div data-ng-style="ng-4cee4e4922">
-                <button type="button" class="bmh-btn small-btn" id="btn-prep-tactics" data-ng-style="ng-2e34953e3b">📋 AUFSTELLUNG & TAKTIK</button>
-                <button type="button" class="bmh-btn small-btn" id="btn-prep-co" data-ng-style="ng-2e34953e3b">🧑‍🏫 CO-TRAINER STELLT AUF</button>
+        <div class="bmh-box" data-ui="p-8">
+            <div data-ui="show-grid cols-1fr-1fr gap-6">
+                <button type="button" class="bmh-btn small-btn" id="btn-prep-tactics" data-ui="ws-normal"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#matchprep"/></svg> AUFSTELLUNG & TAKTIK</button>
+                <button type="button" class="bmh-btn small-btn" id="btn-prep-co" data-ui="ws-normal"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#trainer"/></svg> CO-TRAINER STELLT AUF</button>
             </div>
-            <button type="button" id="btn-prep-go" class="bmh-btn gold-btn" data-ng-style="ng-fbafd2da3a">▶ ZUM ANPFIFF</button>
-            <label data-ng-style="ng-7932fc8a52">Spielvorbereitung künftig:
-                <select id="prep-mode" class="bmh-select" data-ng-style="ng-f3e6617389">
+            <button type="button" id="btn-prep-go" class="bmh-btn gold-btn" data-ui="width-100pct p-10 mt-6">▶ ZUM ANPFIFF</button>
+            <label data-ui="show-block text-caption mt-6">Spielvorbereitung künftig:
+                <select id="prep-mode" class="bmh-select" data-ui="margin-2-0-0-0 text-caption p-3">
                     <option value="always" ${mode === 'always' ? 'selected' : ''}>vor jedem Spiel zeigen</option>
                     <option value="needed" ${mode === 'needed' ? 'selected' : ''}>nur bei Handlungsbedarf</option>
                     <option value="co" ${mode === 'co' ? 'selected' : ''}>überspringen (direkt zum Anpfiff)</option>

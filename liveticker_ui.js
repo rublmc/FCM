@@ -67,7 +67,13 @@ function updateLiveClockOnly() {
     const sc = vp.querySelector('.live-score-digits');
     if (sc && st.userMatch) sc.textContent = `${st.userMatch.homeGoals} : ${st.userMatch.awayGoals}`;
     const mps = vp.querySelector('#live-pressure-slot');            // v1.33: Kompakte Druckleiste jede Minute
-    if (mps && st.userMatch) mps.innerHTML = buildLivePressureHtml(st);
+    if (mps && st.userMatch) {
+        const html = buildLivePressureHtml(st);
+        if (mps.lastPressure !== html) {
+            mps.innerHTML = html;
+            mps.lastPressure = html;
+        }
+    }
 }
 
 function renderLiveAfterTick(logBefore) {
@@ -144,10 +150,7 @@ function renderLiveTickerView(viewport) {
                 </div>
                 <div class="next-team">${crest(um.awayId)}<strong class="live-team-name">${escHtml(um.awayName)}</strong></div>
             </div>
-            ${matchReportDecisionHtml(um)}
-            ${st.phase === 'HALFTIME' ? '' : `<div id="live-pressure-slot">${buildLivePressureHtml(st)}</div>`}
-            ${um.homeGoals||um.awayGoals ? `<details id="fresh-live-scorers" class="next-scorers" ${UI.freshLiveScorersOpen!==false?'open':''}>
-                <summary>Torschützen</summary>${matchReportScorersHtml(um,st.tickerLog)}</details>` : ''}` : ''}
+            ${matchReportDecisionHtml(um)}` : ''}
             ${st.userCancelled ? `<div class="next-alert">${escHtml(st.userCancelled.label)} · Spiel abgesagt. Nachholtermin ${st.userCancelled.catchUpDate ? formatGameDate(st.userCancelled.catchUpDate,true) : 'offen'}</div>` : ''}
             ${um ? '' : `<span class="live-minute-pill ${pillClass}">${clockDisplay}</span>`}
         </section>
@@ -157,9 +160,12 @@ function renderLiveTickerView(viewport) {
                 ${[1,2,4].map(speed=>`<button type="button" class="speed-btn btn-live-speed ${st.speed===speed?'active':''}" data-spd="${speed}">${speed}×</button>`).join('')}
             </div>
             <button type="button" id="btn-live-skip" class="bmh-btn">${st.phase === 'FIRST_HALF' ? 'Bis zur Halbzeit' : 'Bis zur nächsten Unterbrechung'}</button>
-            <button type="button" id="btn-toggle-autopause" class="sort-btn" aria-pressed="${st.autoPause}">Auto-Stopp ${st.autoPause?'an':'aus'}</button>
-            <span class="next-match-subs">Wechsel ${st.subsUsed}/${st.maxSubs} · 🟨 ${st.yellowCardIds.length} · 🟥 ${st.sentOffIds.length}</span>
+            <div class="pause-options"><button type="button" id="btn-toggle-autopause" class="sort-btn" aria-pressed="${st.autoPause}">Auto-Stopp ${st.autoPause?'an':'aus'}</button>
+            <span class="next-match-subs">Wechsel ${st.subsUsed}/${st.maxSubs} · 🟨 ${st.yellowCardIds.length} · 🟥 ${st.sentOffIds.length}</span></div>
         </section>` : ''}
+        ${!um || st.phase === 'HALFTIME' ? '' : `<div id="live-pressure-slot">${buildLivePressureHtml(st)}</div>`}
+        ${um && (um.homeGoals || um.awayGoals) ? `<details id="fresh-live-scorers" class="next-scorers" ${UI.freshLiveScorersOpen!==false?'open':''}>
+                <summary>Torschützen</summary>${matchReportScorersHtml(um,st.tickerLog)}</details>` : ''}
     `;
     // 2. Prominente In-App-Benachrichtigung bei Roter / Gelb-Roter Karte oder Verletzung
     let inAppAlertHtml = "";
@@ -175,17 +181,17 @@ function renderLiveTickerView(viewport) {
 
         inAppAlertHtml = `
             <div id="live-inapp-toast" class="live-inapp-toast" style="${cardStyle}">
-                <div data-ng-style="ng-b95c4544fe">
+                <div data-ui="show-flex justify-space-between items-center gap-6 mb-4">
                     <span style="${badgeStyle} font-weight:bold; font-size:var(--caption); padding:2px 6px;">${al.minute} • ${al.title}</span>
-                    <button id="btn-dismiss-inapp-alert" class="bmh-btn small-btn" data-ng-style="ng-7f6c324bd3">✕</button>
+                    <button id="btn-dismiss-inapp-alert" class="bmh-btn small-btn" data-ui="p-1-6 text-caption bg-rgba-255-255-255-0-18 fg-ink border-color-rgba-255-255-255-0-4">✕</button>
                 </div>
-                <div data-ng-style="ng-e9f7e3b07f">${al.headline}</div>
-                <div data-ng-style="ng-614330209a">${al.detail}</div>
-                <div data-ng-style="ng-c5f72a8bf3">
+                <div data-ui="weight-bold text-table-text fg-warn mb-2">${al.headline}</div>
+                <div data-ui="text-caption fg-ink line-height-1-25 mb-6">${al.detail}</div>
+                <div data-ui="show-flex gap-6">
                     ${al.slotIdx !== null && al.slotIdx !== undefined ? `
-                        <button id="btn-alert-sub-now" data-slot="${al.slotIdx}" class="bmh-btn gold-btn small-btn" data-ng-style="ng-331e925370">🔄 ERSATZ EINWECHSELN</button>
+                        <button id="btn-alert-sub-now" data-slot="${al.slotIdx}" class="bmh-btn gold-btn small-btn" data-ui="flex-2">🔄 ERSATZ EINWECHSELN</button>
                     ` : ''}
-                    <button id="btn-alert-ack-resume" class="bmh-btn primary small-btn" data-ng-style="ng-7623f05545">
+                    <button id="btn-alert-ack-resume" class="bmh-btn primary small-btn" data-ui="flex-1">
                         ${st.isPaused ? `▶ WEITERSPIELEN (${st.speed}x)` : '✓ VERSTANDEN'}
                     </button>
                 </div>
@@ -203,32 +209,32 @@ function renderLiveTickerView(viewport) {
         const pt = st.preTalk;
         const fitHint = (id) => {
             const f = preTalkFit(id, pc);
-            return f >= 0.55 ? '<span data-ng-style="ng-3501e13a18"> 👍 passt zur Lage</span>' : (f < 0 ? '<span data-ng-style="ng-395c80f2d7"> ⚠️ riskant in dieser Lage</span>' : '');
+            return f >= 0.55 ? '<span data-ui="fg-good weight-bold"> 👍 passt zur Lage</span>' : (f < 0 ? '<span data-ui="fg-bad weight-bold"> ⚠️ riskant in dieser Lage</span>' : '');
         };
         const sg = (v, d = 0) => (v >= 0 ? '+' : '') + (d ? v.toFixed(d).replace('.', ',') : v);
         const resultHtml = pt ? `
             <div class="nego-result ${pt.result === 'good' ? 'success' : (pt.result === 'meh' ? 'neutral' : 'fail')}">
                 ${pt.icon} ${pt.short}: ${pt.text}
             </div>
-            <p data-ng-style="ng-72a5a0c1d4">
+            <p data-ui="text-caption fg-muted margin-5-0-3-0">
                 Wirkung: Motivation Kader <strong>${sg(pt.mot)}%</strong> • Spielstärke <strong>${sg(pt.str, 2)}</strong> • Kartenrisiko <strong>${pt.card > 1.02 ? 'erhöht' : (pt.card < 0.98 ? 'gesenkt' : 'normal')}</strong>
             </p>
-            ${pt.reactions.map(r => `<p data-ng-style="ng-4ecd1e9e68">${r.text}</p>`).join('')}` : `
-            <p data-ng-style="ng-baa14c16b6">Wähle eine Ansprache – oder pfeife direkt an. Eine Ansprache kann wirken, verpuffen oder nach hinten losgehen.</p>
-            <div class="teamtalk-grid" data-ng-style="ng-ea703858cd">
+            ${pt.reactions.map(r => `<p data-ui="text-caption fg-ink margin-2-0">${r.text}</p>`).join('')}` : `
+            <p data-ui="text-caption fg-muted margin-4-0-6-0-alt">Wähle eine Ansprache – oder pfeife direkt an. Eine Ansprache kann wirken, verpuffen oder nach hinten losgehen.</p>
+            <div class="teamtalk-grid" data-ui="gap-4 mb-8">
                 ${PRE_TALK_OPTIONS.map(t => `
-                    <button type="button" class="teamtalk-btn btn-select-pretalk" data-talk="${t.id}" ${st.halfAudioWaiting?'disabled':''} data-ng-style="ng-1f71ec4de0">
-                        <strong data-ng-style="ng-5fcc5996cb">${t.icon} ${t.title}</strong>${fitHint(t.id)}
-                        <span data-ng-style="ng-c79490b383">${t.desc}</span>
+                    <button type="button" class="teamtalk-btn btn-select-pretalk" data-talk="${t.id}" ${st.halfAudioWaiting?'disabled':''} data-ui="p-5-7">
+                        <strong data-ui="text-caption">${t.icon} ${t.title}</strong>${fitHint(t.id)}
+                        <span data-ui="show-block text-caption fg-muted">${t.desc}</span>
                     </button>`).join('')}
             </div>`;
         prematchHtml = `
-            <div class="negotiation-box" data-ng-style="ng-4f8b51ed8f">
-                <h3 data-ng-style="ng-19d810267c">🗣️ ANSPRACHE VOR DEM SPIEL</h3>
-                <div data-ng-style="ng-adc30efc6c">${pc.lines.map(l => `<div>${l}</div>`).join('')}</div>
+            <div class="negotiation-box" data-ui="p-8 mb-6">
+                <h3 data-ui="text-caption mb-4">🗣️ ANSPRACHE VOR DEM SPIEL</h3>
+                <div data-ui="text-caption fg-ink line-height-1-4 mb-2">${pc.lines.map(l => `<div>${l}</div>`).join('')}</div>
                 ${resultHtml}
-                <button id="btn-prematch-tactics" type="button" class="bmh-btn small-btn" data-ng-style="ng-d4cfd02a73">📋 AUFSTELLUNG & TAKTIK NOCH ANPASSEN</button>
-                <button id="btn-start-match" type="button" class="bmh-btn gold-btn" data-ng-style="ng-0702f82fec">
+                <button id="btn-prematch-tactics" type="button" class="bmh-btn small-btn" data-ui="width-100pct margin-6-0"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#matchprep"/></svg> AUFSTELLUNG & TAKTIK NOCH ANPASSEN</button>
+                <button id="btn-start-match" type="button" class="bmh-btn gold-btn" data-ui="width-100pct p-9 text-table-text">
                     ${pt ? '▶ ANPFIFF' : '⏭ OHNE ANSPRACHE ANPFEIFEN'}
                 </button>
             </div>`;
@@ -267,14 +273,14 @@ function renderLiveTickerView(viewport) {
     let fulltimeHtml = "";
     if (st.phase === 'FULLTIME') {
         fulltimeHtml = `
-            <div class="bmh-box" data-ng-style="ng-084a571917">
-                <p data-ng-style="ng-9304dd9a75">🏁 SCHLUSSPFIFF • ${st.mode === 'league' ? st.matchday + '. SPIELTAG' : (st.mode === 'friendly' ? 'TESTSPIEL' : 'SPIEL')} BEENDET</p>
-                <p data-ng-style="ng-f9e87f822c">
+            <div class="bmh-box" data-ui="bg-surface fg-ink border-color-line-strong align-center p-9 mb-6">
+                <p data-ui="text-table-text fg-warn weight-bold">🏁 SCHLUSSPFIFF • ${st.mode === 'league' ? st.matchday + '. SPIELTAG' : (st.mode === 'friendly' ? 'TESTSPIEL' : 'SPIEL')} BEENDET</p>
+                <p data-ui="text-caption margin-3-0-7-0">
                     Wechsel: ${st.subsUsed}/${st.maxSubs} • Verletzungen: ${st.injuredIds.length} • Platzverweise: ${st.sentOffIds.length}
                 </p>
                 
-                ${st.userMatch && st.mp ? `<div data-ng-style="ng-c28bd948da">${buildMatchAnalysisHtml(buildMatchAnalysis(st))}</div>` : ''}
-                <button id="btn-finalize-live-md" class="bmh-btn gold-btn" data-ng-style="ng-0702f82fec">
+                ${st.userMatch && st.mp ? `<div data-ui="align-left">${buildMatchAnalysisHtml(buildMatchAnalysis(st))}</div>` : ''}
+                <button id="btn-finalize-live-md" class="bmh-btn gold-btn" data-ui="width-100pct p-9 text-table-text">
                     ${st.mode === 'intl' ? '🌍 ERGEBNIS ÜBERNEHMEN ▶' : (st.mode === 'friendly' ? '📅 TESTSPIEL ABSCHLIESSEN & ZUM KALENDER ▶' : '🏢 SPIELTAG BEENDEN & INS BÜRO ▶')}
                 </button>
             </div>
@@ -295,10 +301,10 @@ function renderLiveTickerView(viewport) {
                     return `
                     <div class="ticker-item ${item.type}">
                         <span class="ticker-min">${item.minLabel}</span>
-                        <span data-ng-style="ng-7623f05545">${clubLabel ? `<span class="ticker-club ${clubLabel.own ? 'own' : 'opp'}">${clubLabel.name}</span> ` : ''}${item.text}</span>
+                        <span data-ui="flex-1">${clubLabel ? `<span class="ticker-club ${clubLabel.own ? 'own' : 'opp'}">${clubLabel.name}</span> ` : ''}${item.text}</span>
                     </div>`;
                 }).join('')}
-                ${st.tickerLog.length > LIVE_TICKER_MAX_ROWS ? `<div class="ticker-item info"><span class="ticker-min">…</span><span data-ng-style="ng-7623f05545">${st.tickerLog.length - LIVE_TICKER_MAX_ROWS} ältere Einträge ausgeblendet.</span></div>` : ''}
+                ${st.tickerLog.length > LIVE_TICKER_MAX_ROWS ? `<div class="ticker-item info"><span class="ticker-min">…</span><span data-ui="flex-1">${st.tickerLog.length - LIVE_TICKER_MAX_ROWS} ältere Einträge ausgeblendet.</span></div>` : ''}
             </div>
             ${um ? classicMatchStatisticsHtml(shownStats,st.metrics,true) : ''}</div>
         `;
@@ -307,7 +313,7 @@ function renderLiveTickerView(viewport) {
     } else if (st.activeSubTab === 'conference') {
         subContentHtml = buildConferenceHtml(st, leagueName);
     } else if (st.activeSubTab === 'livetable' && st.mode === 'friendly') {
-        subContentHtml = `<div class="bmh-box" data-ng-style="ng-5fcc5996cb">⚽ Testspiel – es gibt keine Tabelle. Ergebnisse, Karten und Noten zählen nicht für die Saison; Verletzungen und Müdigkeit schon.</div>`;
+        subContentHtml = `<div class="bmh-box" data-ui="text-caption">⚽ Testspiel – es gibt keine Tabelle. Ergebnisse, Karten und Noten zählen nicht für die Saison; Verletzungen und Müdigkeit schon.</div>`;
     } else if (st.activeSubTab === 'livetable' && st.mode === 'intl') {
         subContentHtml = buildIntlLiveTableHtml(st);
     } else if (st.activeSubTab === 'livetable' && isCup) {
@@ -316,32 +322,30 @@ function renderLiveTickerView(viewport) {
         if (round.stage === 'league') {
             const t = computeEuroTable(comp, st.leaguesMatches[comp.id]);
             subContentHtml = `
-                <div class="bmh-box" data-ng-style="ng-885d720aa4">
-                    <h3 data-ng-style="ng-afd68b10ca">📊 LIVE-TABELLE LIGAPHASE (${comp.short})</h3>
-                    <table class="bmh-table"><thead><tr><th data-ng-style="ng-226a9d6195">PL</th><th data-ng-style="ng-9cf0062c4a">VEREIN</th><th data-ng-style="ng-0d8e8d76b7">DIFF</th><th data-ng-style="ng-0d8e8d76b7">PKT</th></tr></thead><tbody>
+                <div class="bmh-box" data-ui="p-6">
+                    <h3 data-ui="text-table-text fg-ink mb-6"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#league"/></svg> LIVE-TABELLE LIGAPHASE (${comp.short})</h3>
+                    <table class="bmh-table"><thead><tr><th data-ui="width-14pct">PL</th><th data-ui="width-56pct">VEREIN</th><th data-ui="width-15pct">DIFF</th><th data-ui="width-15pct">PKT</th></tr></thead><tbody>
                     ${t.map((r, i) => `<tr class="${r.clubId === GameState.activeClubId ? 'table-row-user' : ''}"><td><span class="rank-badge ${i < 8 ? 'cl' : (i < 24 ? 'el' : 'down')}">${i + 1}</span></td><td>${r.name}</td><td>${r.gd > 0 ? '+' + r.gd : r.gd}</td><td><strong>${r.points}</strong></td></tr>`).join('')}
                     </tbody></table>
                 </div>`;
         } else {
-            subContentHtml = `<div class="bmh-box" data-ng-style="ng-5fcc5996cb">K.o.-Runde – keine Tabelle. Das Weiterkommen entscheidet sich ${round.stage === 'leg1' ? 'im Rückspiel' : 'heute (ggf. Verlängerung & Elfmeterschießen)'}.</div>`;
+            subContentHtml = `<div class="bmh-box" data-ui="text-caption">K.o.-Runde – keine Tabelle. Das Weiterkommen entscheidet sich ${round.stage === 'leg1' ? 'im Rückspiel' : 'heute (ggf. Verlängerung & Elfmeterschießen)'}.</div>`;
         }
     } else if (st.activeSubTab === 'livetable') {
         const blitz = computeLiveBlitzStandings(st.userLeagueId);
-        const league = GameState.leagues[st.userLeagueId];
-        const isTopTier = !league || (league.tier || 1) === 1;
 
         subContentHtml = `
-            <div class="bmh-box" data-ng-style="ng-885d720aa4">
-                <h3 data-ng-style="ng-afd68b10ca">📊 LIVE-BLITZTABELLE (${leagueName})</h3>
+            <div class="bmh-box" data-ui="p-6">
+                <h3 data-ui="text-table-text fg-ink mb-6"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#league"/></svg> LIVE-BLITZTABELLE (${leagueName})</h3>
                 <table class="bmh-table blitz-table">
                     <thead>
                         <tr>
-                            <th data-ng-style="ng-0d8e8d76b7">PL</th>
-                            <th data-ng-style="ng-2eef859e27">VEREIN</th>
-                            <th data-ng-style="ng-b630719e5d">SP</th>
-                            <th data-ng-style="ng-37f83849bd">DIFF</th>
-                            <th data-ng-style="ng-bc1989dcad">TORE</th>
-                            <th data-ng-style="ng-bc1989dcad">PKT</th>
+                            <th data-ui="width-15pct">PL</th>
+                            <th data-ui="width-39pct">VEREIN</th>
+                            <th data-ui="width-9pct">SP</th>
+                            <th data-ui="width-13pct">DIFF</th>
+                            <th data-ui="width-12pct">TORE</th>
+                            <th data-ui="width-12pct">PKT</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -361,7 +365,7 @@ function renderLiveTickerView(viewport) {
                                     <td title="${escAttr(row.name)}">${escHtml(row.name)}</td>
                                     <td>${row.played}</td>
                                     <td>${row.gd > 0 ? '+' + row.gd : row.gd}</td>
-                                    <td data-ng-style="ng-5fcc5996cb">${row.gf}:${row.ga}</td>
+                                    <td data-ui="text-caption">${row.gf}:${row.ga}</td>
                                     <td><strong>${row.points}</strong></td>
                                 </tr>
                             `;
@@ -378,6 +382,11 @@ function renderLiveTickerView(viewport) {
         const coords = getFormationCoords(formation);
         const formationOptions = buildFormationOptionsHtml(formation);
 
+        const numbers = squadShirtNumbers(squad);
+        const club = GameState.clubs[GameState.activeClubId];
+        const away = um?.awayId === GameState.activeClubId;
+        const rival = um && GameState.clubs[away ? um.homeId : um.awayId];
+        const shirt = (player, position) => lineupJerseyHtml(club,numbers.get(player.id),{goalkeeper:position==='TW',away,rival});
         const availableBench = getActiveBench().map(pid => {
             if (!pid || st.injuredIds.includes(pid) || st.sentOffIds.includes(pid) || st.subbedOutIds.includes(pid)) return null;
             return squad.find(p => p.id === pid) || null;
@@ -400,15 +409,15 @@ function renderLiveTickerView(viewport) {
                 ? `${selectedSlotPos} • ${selectedSlotPlayer.name}`
                 : (selIsRedLocked ? `${selectedSlotPos} • 🟥 Unterzahl` : `${selectedSlotPos} • Freier Platz`);
             selectionBarHtml = `
-                <div class="swap-banner" data-ng-style="ng-65f0376430">
-                    <span data-ng-style="ng-5fcc5996cb">🎯 <strong>${selLabel}</strong> gewählt – anderes Feld antippen (Tausch) oder Bankspieler einwechseln!</span>
-                    <button id="btn-clear-live-slot" class="bmh-btn danger small-btn" data-ng-style="ng-1cda620a33">✕</button>
+                <div class="swap-banner" data-ui="mb-6 p-5-8">
+                    <span data-ui="text-caption">🎯 <strong>${selLabel}</strong> gewählt – anderes Feld antippen (Tausch) oder Bankspieler einwechseln!</span>
+                    <button id="btn-clear-live-slot" class="bmh-btn danger small-btn" data-ui="p-2-6">✕</button>
                 </div>
             `;
         }
 
         const redHintHtml = selIsRedLocked ? `
-            <p data-ng-style="ng-e9280053ba">
+            <p data-ui="text-caption fg-bad bg-bad-bg border-1-solid-a82424 p-4-6 margin-4-0">
                 ℹ️ Unterzahl-Slot gewählt: Tippe auf einen Feldspieler, um ihn auf diese Position zu verschieben (kein Bank-Wechsel auf diesen Platz möglich).
             </p>
         ` : '';
@@ -427,31 +436,27 @@ function renderLiveTickerView(viewport) {
                 const isMismatch = player && !playsPosition(player, slotPos);
                 const isSelected = UI.liveSelectedPitchSlot === idx;
                 const hasYellow = player && st.yellowCardIds.includes(player.id);
-                const labelText = player
-                    ? `${getShortName(player.name)}${hasYellow ? ' 🟨' : ''}`
-                    : (isRedLocked ? '🟥 ROT' : '+ FREI');
-
                 const editCls = formEdit ? ('edit-node' + (idx === 0 ? ' locked' : '')) : 'btn-pick-live-pitch';
                 return `
                     <div class="pitch-node ${editCls} ${!player ? 'empty-slot' : ''} ${isMismatch ? 'mismatch' : ''} ${isSelected && !formEdit ? 'selected-swap' : ''}"
                          style="left:${posCoord.x}%; top:${posCoord.y}%; ${isRedLocked && !player ? 'border-color:#ff6b6b; background:rgba(168,36,36,0.88); color:var(--ink);' : ''}"
                          data-slot="${idx}" data-index="${idx}">
-                        <div class="pitch-node-top">
-                            <span class="pitch-node-pos">${slotPos}</span>
-                            <span class="pitch-node-form">${player ? getFormArrow(player) : ''}</span>
-                            <span class="pitch-node-rating">${player ? effRating.toFixed(1) : '--'}</span>
-                        </div>
-                        ${player ? secondPosHtml(player, slotPos) : ''}
-                        <div class="pitch-node-name">${labelText}</div>
-                        ${player && typeof liveGrades[player.id] === 'number' ? `<div class="pitch-node-grade ${gradeClass(liveGrades[player.id])}">Note ${gradeLabel(liveGrades[player.id])}</div>` : ''}
-                        ${player && st.phase !== 'PREMATCH' ? (() => { const f = Math.round(getLiveStamina(player.id)); return `<div class="pitch-node-stam ${f < 45 ? 'crit' : (f < 60 ? 'low' : (f < 75 ? 'mid' : ''))}" title="Kondition im Spiel"><i style="width:${f}%;"></i><span>🔋${f}</span></div>`; })() : ''}
+                        <span class="pitch-node-pos ng-pitch-position">${slotPos} ${player ? getFormArrow(player) : ''}</span>
+                        ${player ? `<div class="live-alt-pos">${secondPosHtml(player,slotPos)}</div>` : ''}
+                        ${player ? shirt(player,slotPos) : `<span class="ng-pitch-open">${isRedLocked?'🟥':'+'}</span>`}
+                        <span class="ng-pitch-caption" title="${escAttr(player?.name || 'Freie Position')}">
+                            <span class="pitch-node-name">${player ? escHtml(getShortName(player.name)) : isRedLocked ? 'Rot' : 'Frei'}</span>
+                            ${player ? `<span class="pitch-node-rating">${effRating.toFixed(1)}</span>${hasYellow?'🟨':''}` : ''}
+                        </span>
+                        ${player ? `<span class="match-condition">${typeof liveGrades[player.id]==='number'?`<b title="Note">${gradeLabel(liveGrades[player.id])}</b>`:''}
+                            ${st.phase!=='PREMATCH'?`<span title="Kondition">${Math.round(getLiveStamina(player.id))}%</span>`:''}</span>`:''}
                     </div>
                 `;
             }).join('');
 
             pitchOrListHtml = `
                 ${formEdit ? `<div class="swap-banner"><span>✏️<strong>${st.phase === 'HALFTIME' ? 'HALBZEIT-FORMATION' : (st.phase === 'PREMATCH' ? 'FORMATION VOR DEM ANPFIFF' : 'FORMATION ANPASSEN (Spiel pausiert)')}:</strong> Ziehe die Positionen an die gewünschte Stelle. Die Rolle passt sich automatisch an, der Torwart bleibt fix. Mit „FORMATION FERTIG“ läuft das Spiel weiter.</span></div>` : ''}
-                <div class="pitch-board live-pitch-board ${formEdit ? 'edit-mode' : ''}">
+                <div class="pitch-board live-pitch-board ng-pitch live-eleven ${formEdit ? 'edit-mode' : ''}">
                     <div class="pitch-halfline"></div>
                     <div class="pitch-circle"></div>
                     <div class="pitch-box-top"></div>
@@ -465,11 +470,11 @@ function renderLiveTickerView(viewport) {
         } else if (UI.liveTacticsDisplayMode === 'grades') {
             const gr = getGradeRows(getLiveGrades());
             pitchOrListHtml = `
-                <div class="bmh-box" data-ng-style="ng-9b7a673465">
-                    <p data-ng-style="ng-9c429f6952">📝 Noten (1,0 = Weltklasse • 6,0 = ungenügend). Ab 15 Spielminuten gibt es eine Note. Wer unter 4,0 liegt, ist ein Wechselkandidat.</p>
-                    ${gr.length === 0 ? '<p data-ng-style="ng-5fcc5996cb">Noch keine Noten – das Spiel läuft erst kurz.</p>' : `
+                <div class="bmh-box" data-ui="p-6 margin-0-0-6-0">
+                    <p data-ui="text-caption fg-muted mb-4">📝 Noten (1,0 = Weltklasse • 6,0 = ungenügend). Ab 15 Spielminuten gibt es eine Note. Wer unter 4,0 liegt, ist ein Wechselkandidat.</p>
+                    ${gr.length === 0 ? '<p class="empty-note" data-ui="text-caption">Noch keine Noten – das Spiel läuft erst kurz.</p>' : `
                     <table class="bmh-table">
-                        <thead><tr><th data-ng-style="ng-bc1989dcad">POS</th><th data-ng-style="ng-59b81d354f">SPIELER</th><th data-ng-style="ng-a3a0419ea5">MIN</th><th data-ng-style="ng-a3a0419ea5">NOTE</th></tr></thead>
+                        <thead><tr><th data-ui="width-12pct">POS</th><th data-ui="width-48pct">SPIELER</th><th data-ui="width-20pct">MIN</th><th data-ui="width-20pct">NOTE</th></tr></thead>
                         <tbody>${gr.map(r => `<tr><td><strong>${r.pos}</strong></td><td>${r.name}${st.subbedOutIds.includes(r.id) ? ' 🔄' : ''}${st.sentOffIds.includes(r.id) ? ' 🟥' : ''}</td><td>${r.mins}'</td><td>${gradeBadgeHtml(r.grade)}</td></tr>`).join('')}</tbody>
                     </table>`}
                 </div>`;
@@ -483,12 +488,12 @@ function renderLiveTickerView(viewport) {
                 const hasYellow = p && st.yellowCardIds.includes(p.id);
 
                 return `
-                    <div class="live-sub-row ${(!p && isRedLocked) ? 'sent-off' : ''}" style="${isSel ? 'border:2px solid var(--ibd-gold); background:#fff3bf;' : ''}">
-                        <span data-ng-style="ng-76fdd21aaf">${slotPos}</span>
-                        <span data-ng-style="ng-dafb69adda">
+                    <div class="live-sub-row ${(!p && isRedLocked) ? 'sent-off' : ''}" style="${isSel ? 'border:2px solid var(--line-strong); background:#fff3bf;' : ''}">
+                        <span data-ui="width-14pct weight-bold fg-ink">${slotPos}</span>
+                        <span data-ui="flex-1 overflow-hidden text-overflow-ellipsis ws-nowrap">
                           ${p ? `${natFlagHtml(p, 9)} <strong title="${escAttr(p.name)}">${getAbbrevName(p.name)}</strong> ${hasYellow ? '🟨' : ''} (${calculateSlotEffectiveRating(p, slotPos).toFixed(1)}) ${typeof liveGradesList[p.id] === 'number' ? gradeBadgeHtml(liveGradesList[p.id]) : ''}` : (isRedLocked ? '🟥 UNTERZAHL (Position frei)' : '— Freier Platz —')}
                         </span>
-                        <button class="mini-action-btn btn-pick-live-pitch" data-slot="${idx}" data-ng-style="ng-98c466cb71">
+                        <button class="mini-action-btn btn-pick-live-pitch" data-slot="${idx}" data-ui="width-auto p-3-7">
                             ${isSel ? '✓ GEWÄHLT' : 'WÄHLEN'}
                         </button>
                     </div>
@@ -502,49 +507,50 @@ function renderLiveTickerView(viewport) {
             if (!player) return `<div class="player-chip empty-bench">Platz ${benchIdx + 1} frei</div>`;
             const fit = selectedSlotPos ? positionFitKind(player, selectedSlotPos) : null;
             return `
-                <div class="player-chip live-bench-slot">
-                    <strong class="chip-name" title="${escAttr(player.name)}">${natFlagHtml(player, 9)} ${getAbbrevName(player.name)}</strong>
-                    <span>${posListHtml(player, selectedSlotPos)} · <b>${player.rating.toFixed(1)}</b> · ⚡${Math.round(getFitness(player))}%</span>
-                    ${fit ? `<span title="${escAttr(POSITION_FIT_LABEL[fit])}">Als ${selectedSlotPos} <b class="${fit === 'main' || fit === 'second' ? '' : 'live-bench-mismatch'}">${calculateSlotEffectiveRating(player, selectedSlotPos).toFixed(1)}</b></span>` : ''}
-                    <button type="button" class="mini-action-btn youth btn-exec-live-sub" data-bidx="${benchIdx}"
-                            ${!canSubOntoSelected ? 'disabled' : ''}>
-                        Einwechseln
-                    </button>
-                </div>
+                <button type="button" class="player-chip live-bench-slot btn-exec-live-sub" data-bidx="${benchIdx}"
+                    aria-label="${escAttr(player.name)} einwechseln" ${!canSubOntoSelected ? 'disabled' : ''}>
+                    ${shirt(player,player.pos)}
+                    <span class="reserve-info">
+                        <strong title="${escAttr(player.name)}">${natFlagHtml(player,9)} ${escHtml(getShortName(player.name))}</strong>
+                        <span>${posListHtml(player,selectedSlotPos)} · <b>${player.rating.toFixed(1)}</b> · ${Math.round(getFitness(player))}%</span>
+                        ${fit ? `<span title="${escAttr(POSITION_FIT_LABEL[fit])}">Als ${selectedSlotPos} <b class="${fit === 'main' || fit === 'second' ? '' : 'live-bench-mismatch'}">${calculateSlotEffectiveRating(player, selectedSlotPos).toFixed(1)}</b></span>` : ''}
+                        ${canSubOntoSelected ? '<span class="reserve-call">Einwechseln</span>' : ''}
+                    </span>
+                </button>
             `;
         }).join('');
 
         subContentHtml = `
-            <div class="bmh-box" data-ng-style="ng-44cd1236df">
-                <div data-ng-style="ng-cb0524357e">
-                    <h3 data-ng-style="ng-731feaea86">📋 LIVE-TAKTIK & WECHSEL (${st.subsUsed}/${st.maxSubs})</h3>
-                    <div data-ng-style="ng-24fbae5249">
-                        <button type="button" class="sort-btn btn-live-tac-mode ${UI.liveTacticsDisplayMode === 'pitch' ? 'active' : ''}" data-mode="pitch" data-ng-style="ng-a159b3ffdc">⚽ SPIELFELD</button>
-                        <button type="button" class="sort-btn btn-live-tac-mode ${UI.liveTacticsDisplayMode === 'grades' ? 'active' : ''}" data-mode="grades" data-ng-style="ng-a159b3ffdc">📝 NOTEN</button>
-                        <button type="button" class="sort-btn btn-live-tac-mode ${UI.liveTacticsDisplayMode === 'opp' ? 'active' : ''}" data-mode="opp" data-ng-style="ng-a159b3ffdc">👀 GEGNER</button>
+            <div class="bmh-box" data-ui="p-8">
+                <div class="live-tools">
+                    <h3 data-ui="text-table-text fg-ink margin-0"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#matchprep"/></svg> Taktik & Wechsel (${st.subsUsed}/${st.maxSubs})</h3>
+                    <div data-ui="show-flex gap-4">
+                        <button type="button" class="sort-btn btn-live-tac-mode ${UI.liveTacticsDisplayMode === 'pitch' ? 'active' : ''}" data-mode="pitch" data-ui="p-2-7 text-caption"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#tactics"/></svg> Spielfeld</button>
+                        <button type="button" class="sort-btn btn-live-tac-mode ${UI.liveTacticsDisplayMode === 'grades' ? 'active' : ''}" data-mode="grades" data-ui="p-2-7 text-caption"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#contracts"/></svg> Noten</button>
+                        <button type="button" class="sort-btn btn-live-tac-mode ${UI.liveTacticsDisplayMode === 'opp' ? 'active' : ''}" data-mode="opp" data-ui="p-2-7 text-caption"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#scout"/></svg> Gegner</button>
                     </div>
                 </div>
 
-                <div data-ng-style="ng-34a8688049">
-                    <select id="live-formation" class="bmh-select" data-ng-style="ng-30e987331a">
+                <div data-ui="show-grid cols-repeat-3-1fr gap-4 mb-6">
+                    <select id="live-formation" class="bmh-select" data-ui="mb-0 text-caption p-4">
                         ${formationOptions}
                     </select>
-                    <select id="live-mentality" class="bmh-select" data-ng-style="ng-30e987331a">
+                    <select id="live-mentality" class="bmh-select" data-ui="mb-0 text-caption p-4">
                         <option value="ultra_def" ${GameState.tactics.mentality === 'ultra_def' ? 'selected' : ''}>Riegel</option>
                         <option value="defensive" ${GameState.tactics.mentality === 'defensive' ? 'selected' : ''}>Defensiv</option>
                         <option value="normal" ${GameState.tactics.mentality === 'normal' ? 'selected' : ''}>Normal</option>
                         <option value="offensive" ${GameState.tactics.mentality === 'offensive' ? 'selected' : ''}>Offensiv</option>
                         <option value="all_out" ${GameState.tactics.mentality === 'all_out' ? 'selected' : ''}>Brechst.</option>
                     </select>
-                    <select id="live-aggression" class="bmh-select" data-ng-style="ng-30e987331a">
+                    <select id="live-aggression" class="bmh-select" data-ui="mb-0 text-caption p-4">
                         <option value="soft" ${GameState.tactics.aggression === 'soft' ? 'selected' : ''}>Schonen</option>
                         <option value="normal" ${GameState.tactics.aggression === 'normal' ? 'selected' : ''}>Normal</option>
                         <option value="hard" ${GameState.tactics.aggression === 'hard' ? 'selected' : ''}>Hart</option>
                     </select>
                 </div>
-                <div data-ng-style="ng-de5651a559">
-                    <select id="live-pressing" class="bmh-select" data-ng-style="ng-30e987331a">${pressingOptionsHtml(getPressing())}</select>
-                    <span data-ng-style="ng-1c4d84f36a">🔋 Ø Kondition <strong>${Math.round(getUserAbsStamina())} %</strong> • Gegner ca. <strong>${Math.round(st.mp ? st.mp.oppStam : 100)} %</strong></span>
+                <div data-ui="show-grid cols-1fr-1fr gap-4 margin-2-0-6-0-alt items-center">
+                    <select id="live-pressing" class="bmh-select" data-ui="mb-0 text-caption p-4">${pressingOptionsHtml(getPressing())}</select>
+                    <span data-ui="text-caption fg-muted">🔋 Ø Kondition <strong>${Math.round(getUserAbsStamina())} %</strong> • Gegner ca. <strong>${Math.round(st.mp ? st.mp.oppStam : 100)} %</strong></span>
                 </div>
 
                 ${st.phase !== 'FULLTIME' ? `<div class="tactical-grid live-orders">
@@ -554,16 +560,16 @@ function renderLiveTickerView(viewport) {
                 </div>` : ''}
 
                 ${st.phase !== 'FULLTIME' ? `
-                    <div data-ng-style="ng-8eb4757385">
-                        <button id="btn-live-edit-formation" type="button" class="bmh-btn ${UI.liveFormationEditMode ? 'gold-btn' : ''} small-btn" data-ng-style="ng-7623f05545">${UI.liveFormationEditMode ? '✅ FORMATION FERTIG' : '✏️ EIGENE FORMATION'}</button>
-                        ${GameState.tactics.formation === 'custom' ? `<button id="btn-live-reset-formation" type="button" class="bmh-btn small-btn" data-ng-style="ng-7623f05545">↩ ZURÜCK ZU ${GameState.tactics.lastStandardFormation || '4-4-2'}</button>` : ''}
+                    <div data-ui="show-flex gap-6 mb-6">
+                        <button id="btn-live-edit-formation" type="button" class="bmh-btn ${UI.liveFormationEditMode ? 'gold-btn' : ''} small-btn" data-ui="flex-1">${UI.liveFormationEditMode ? '✅ FORMATION FERTIG' : '✏️ EIGENE FORMATION'}</button>
+                        ${GameState.tactics.formation === 'custom' ? `<button id="btn-live-reset-formation" type="button" class="bmh-btn small-btn" data-ui="flex-1">↩ ZURÜCK ZU ${GameState.tactics.lastStandardFormation || '4-4-2'}</button>` : ''}
                     </div>
-${!UI.liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH' ? '<p data-ng-style="ng-241a3fd838">Beim Anpassen pausiert das Spiel automatisch.</p>' : ''}
+${!UI.liveFormationEditMode && st.phase !== 'HALFTIME' && st.phase !== 'PREMATCH' ? '<p data-ui="text-caption fg-muted margin-3-0-4-0">Beim Anpassen pausiert das Spiel automatisch.</p>' : ''}
                 ` : ''}
                 ${selectionBarHtml}
                 ${pitchOrListHtml}
 
-                <h4 data-ng-style="ng-9d78dcb30b">🪑 ERSATZBANK (${availableBench.filter(Boolean).length}/${MAX_BENCH_SIZE} verfügbar)</h4>
+                <h4 data-ui="text-caption fg-ink margin-8-0-4-0"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#bench"/></svg> ERSATZBANK (${availableBench.filter(Boolean).length}/${MAX_BENCH_SIZE} verfügbar)</h4>
                 <div class="bench-grid match-bench-grid live-bench-grid">${benchHtml}</div>
             </div>
         `;
@@ -921,31 +927,31 @@ function ensureMatchDetail(m) {
 // Torschützen, Karten, Wechsel und Aufstellungen eines Spiels (cur = bis zu welcher Minute)
 function buildMatchDetailHtml(m, cur, opts = {}) {
     const goals = opts.scorerSummary ? [] : (m.events || []).filter(ev => ev.type === 'goal' && ev.minute <= cur);
-    const lines = goals.map(ev => ({ min: ev.minute, text: `⚽ <strong>${ev.minute}'</strong> ${ev.playerName} <span data-ng-style="ng-e3f916eccd">(${ev.side === 'home' ? m.homeName : m.awayName})</span>` }));
+    const lines = goals.map(ev => ({ min: ev.minute, text: `⚽ <strong>${ev.minute}'</strong> ${ev.playerName} <span data-ui="fg-muted">(${ev.side === 'home' ? m.homeName : m.awayName})</span>` }));
     let lineupHtml = '';
     if (!m.isUserMatch) {
         const d = ensureMatchDetail(m);
         ['home', 'away'].forEach(side => {
-            d[side].subs.filter(x => x.minute <= cur).forEach(x => lines.push({ min: x.minute, text: `🔄 <strong>${x.minute}'</strong> ${side === 'home' ? m.homeName : m.awayName}: <span data-ng-style="ng-f2440cb0cb">${x.inn}</span> für <span data-ng-style="ng-c0eb8cbdd5">${x.out}</span>` }));
-            d[side].cards.filter(x => x.minute <= cur).forEach(x => lines.push({ min: x.minute, text: `${x.red ? '🟥' : '🟨'} <strong>${x.minute}'</strong> ${x.name} <span data-ng-style="ng-e3f916eccd">(${side === 'home' ? m.homeName : m.awayName})</span>` }));
+            d[side].subs.filter(x => x.minute <= cur).forEach(x => lines.push({ min: x.minute, text: `🔄 <strong>${x.minute}'</strong> ${side === 'home' ? m.homeName : m.awayName}: <span data-ui="fg-ink">${x.inn}</span> für <span data-ui="fg-bad">${x.out}</span>` }));
+            d[side].cards.filter(x => x.minute <= cur).forEach(x => lines.push({ min: x.minute, text: `${x.red ? '🟥' : '🟨'} <strong>${x.minute}'</strong> ${x.name} <span data-ui="fg-muted">(${side === 'home' ? m.homeName : m.awayName})</span>` }));
         });
         const col = (side, name) => `
-            <div data-ng-style="ng-725297c13d">
-                <strong data-ng-style="ng-5fcc5996cb">${name}</strong><br>
-                ${d[side].xi.map(p => `<span data-ng-style="ng-5fcc5996cb"><em>${p.pos}</em> ${p.name}</span>`).join('<br>')}
-                <br><span data-ng-style="ng-1c4d84f36a">Bank: ${d[side].bench.map(p => p.name).join(', ')}</span>
+            <div data-ui="flex-1 min-width-0">
+                <strong data-ui="text-caption">${name}</strong><br>
+                ${d[side].xi.map(p => `<span data-ui="text-caption"><em>${p.pos}</em> ${p.name}</span>`).join('<br>')}
+                <br><span data-ui="text-caption fg-muted">Bank: ${d[side].bench.map(p => p.name).join(', ')}</span>
             </div>`;
-        lineupHtml = `<div data-ng-style="ng-2bb97d0f63">${col('home', m.homeName)}${col('away', m.awayName)}</div>`;
+        lineupHtml = `<div data-ui="show-flex gap-8 mt-6 border-top-1-dashed-b5bab7 padding-top-4">${col('home', m.homeName)}${col('away', m.awayName)}</div>`;
     } else {
-        lineupHtml = `<p data-ng-style="ng-6155d6657c">${opts.userNote || 'Dein Spiel – alle Details findest du im Ticker und unter Taktik.'}</p>`;
+        lineupHtml = `<p data-ui="text-caption fg-muted mt-4">${opts.userNote || 'Dein Spiel – alle Details findest du im Ticker und unter Taktik.'}</p>`;
     }
     lines.sort((a, b) => a.min - b.min);
     return `
         <div class="conf-detail">
-            ${opts.headline ? `<div data-ng-style="ng-16083b6eae">${opts.headline}</div>` : ''}
+            ${opts.headline ? `<div data-ui="text-caption weight-bold mb-3-alt">${opts.headline}</div>` : ''}
             ${opts.scorerSummary || ''}
-            ${lines.length ? lines.map(l => `<div data-ng-style="ng-5fcc5996cb">${l.text}</div>`).join('') : `<div data-ng-style="ng-1c4d84f36a">${opts.noEvents || 'Noch keine Ereignisse.'}</div>`}
-            ${opts.note ? `<div data-ng-style="ng-a4f5006bd4">${opts.note}</div>` : ''}
+            ${lines.length ? lines.map(l => `<div data-ui="text-caption">${l.text}</div>`).join('') : `<div data-ui="text-caption fg-muted">${opts.noEvents || 'Noch keine Ereignisse.'}</div>`}
+            ${opts.note ? `<div data-ui="text-caption fg-muted mt-3">${opts.note}</div>` : ''}
             ${lineupHtml}
         </div>`;
 }
@@ -980,21 +986,21 @@ function buildConferenceHtml(st, leagueName) {
         const open = UI.liveConfOpenKey === key;
         const detailHtml = open ? buildMatchDetailHtml(m, cur) : '';
         return `
-            <div class="fixture-row conf-row ${m.isUserMatch ? 'user-match' : ''}" data-ckey="${key}" data-ng-style="ng-c362129015">
-                <div data-ng-style="ng-66593cc25e">
+            <div class="fixture-row conf-row ${m.isUserMatch ? 'user-match' : ''}" data-ckey="${key}" data-ui="flex-direction-column items-stretch gap-2 cursor-pointer">
+                <div data-ui="show-flex justify-space-between items-center gap-4">
                     <span class="fixture-team" title="${m.homeName}">${m.homeName}</span>
                     <span class="fixture-score">${sc.h} : ${sc.a}</span>
                     <span class="fixture-team away" title="${m.awayName}">${m.awayName}</span>
-                    <span data-ng-style="ng-1c4d84f36a">${open ? '▴' : '▾'}</span>
+                    <span data-ui="text-caption fg-muted">${open ? '▴' : '▾'}</span>
                 </div>
                 ${detailHtml}
             </div>`;
     }).join('');
     return `
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <h3 data-ng-style="ng-6cd8392614">📻 KONFERENZ • ${goalsTotal} Tore</h3>
-            ${keys.length > 1 ? `<select id="live-conf-league" class="bmh-select" data-ng-style="ng-6c002e2180">${keys.map(k => `<option value="${k}" ${k === UI.liveConfLeagueId ? 'selected' : ''}>${nameOf(k)} (${st.leaguesMatches[k].length})</option>`).join('')}</select>` : ''}
-            <p data-ng-style="ng-9c429f6952">👆 Tippe auf ein Spiel: Torschützen, Karten, Wechsel und Aufstellungen.</p>
-            ${rows || '<p data-ng-style="ng-5fcc5996cb">Keine Spiele.</p>'}
+        <div class="bmh-box" data-ui="p-8">
+            <h3 data-ui="text-table-text fg-ink mb-4">📻 KONFERENZ • ${goalsTotal} Tore</h3>
+            ${keys.length > 1 ? `<select id="live-conf-league" class="bmh-select" data-ui="mb-6">${keys.map(k => `<option value="${k}" ${k === UI.liveConfLeagueId ? 'selected' : ''}>${nameOf(k)} (${st.leaguesMatches[k].length})</option>`).join('')}</select>` : ''}
+            <p data-ui="text-caption fg-muted mb-4">👆 Tippe auf ein Spiel: Torschützen, Karten, Wechsel und Aufstellungen.</p>
+            ${rows || '<p data-ui="text-caption">Keine Spiele.</p>'}
         </div>`;
 }

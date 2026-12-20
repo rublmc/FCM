@@ -221,21 +221,6 @@ function exportCurrentBackup() {
     });
 }
 
-function buildBackupReminderHtml() {
-    if (!needsBackupReminder()) return '';
-    return `
-        <div class="backup-banner">
-            <div><strong>💾 SPIELSTAND EXTERN SICHERN</strong><br>
-            <span>Seit ${GameState.meta.roundsSinceBackup} Spielen kein Datei-Backup. Die Datei heißt immer gleich – beim Sichern in „Dateien“ einfach „Ersetzen“ wählen. Löscht Safari die Website-Daten, rettet nur diese Datei deinen Spielstand.</span></div>
-            <button id="btn-backup-now" type="button" class="bmh-btn gold-btn small-btn">💾 BACKUP</button>
-        </div>`;
-}
-
-function bindBackupReminder(rerender) {
-    const b = document.getElementById('btn-backup-now');
-    if (b) b.addEventListener('click', () => { exportCurrentBackup().then(() => { if (rerender) rerender(); }); });
-}
-
 // Speichern & dann zu einer anderen Seite wechseln (wartet auf IndexedDB)
 function saveAndNavigate(url) {
     saveGameNow().then(ok => storeFlush().then(flushed => {

@@ -19,7 +19,6 @@ const NAT_LEAGUE_KEY = '__NAT';
 function natPid(code) { return 'NAT_' + code; }
 function isNatPid(id) { return typeof id === 'string' && id.startsWith('NAT_'); }
 function natCodeOfPid(id) { return String(id).slice(4); }
-function natCtxActive() { return Boolean(GameState.natCtx); }
 
 // ---------- Umleitungen während des Nationalmannschafts-Modus ----------
 // (tactics.js wird erst nach diesem Modul geladen – daher beim ersten Umschalten installieren)
@@ -176,13 +175,13 @@ function natCtxDecorateTactics(viewport) {
         <div class="natctx-banner">
             <div class="natctx-head">
                 <span>${natFlagSvg(c.h, 12)} <strong>${natName(c.h)}</strong> – <strong>${natName(c.a)}</strong> ${natFlagSvg(c.a, 12)}</span>
-                <button type="button" id="btn-natctx-back" class="bmh-btn danger small-btn" data-ng-style="ng-585933f067">✕ ZURÜCK</button>
+                <button type="button" id="btn-natctx-back" class="bmh-btn danger small-btn" data-ui="p-2-7">✕ ZURÜCK</button>
             </div>
             <p>🌍 ${escHtml(c.label)} • ${formatGameDate(c.date, true)}${c.neutral ? ' • neutraler Ort' : (c.h === c.me ? ' • 🏟️ Heimspiel' : ' • 🚌 Auswärtsspiel')}${c.knockout ? ' • K.-o.-Spiel' : ''}</p>
             <p>${natName(opp)} spielt voraussichtlich im <strong>${oppLu.formation}</strong>. Kader: ${c.squads[c.me].length} Spieler • Startelf ${ls.onPitch}/${ls.required}${ls.ok ? ' ✅' : ' ⚠️'}</p>
-            <div data-ng-style="ng-95d2b31884">
-                <button type="button" id="btn-natctx-kickoff" class="bmh-btn primary" data-ng-style="ng-331e925370">▶ ANPFIFF (LIVE-TICKER)</button>
-                <button type="button" id="btn-natctx-sim" class="bmh-btn small-btn" data-ng-style="ng-7623f05545">⏩ NUR ERGEBNIS</button>
+            <div data-ui="show-flex gap-6 mt-5">
+                <button type="button" id="btn-natctx-kickoff" class="bmh-btn primary" data-ui="flex-2">▶ ANPFIFF (LIVE-TICKER)</button>
+                <button type="button" id="btn-natctx-sim" class="bmh-btn small-btn" data-ui="flex-1">⏩ NUR ERGEBNIS</button>
             </div>
         </div>`;
     viewport.insertAdjacentHTML('afterbegin', html);
@@ -384,7 +383,7 @@ function buildIntlLiveTableHtml(st) {
     const c = GameState.natCtx;
     const tour = GameState.intl && GameState.intl.tour;
     if (!c || c.kind !== 'tour' || !tour || !String(c.stage).startsWith('g')) {
-        return `<div class="bmh-box" data-ng-style="ng-5fcc5996cb">${c && c.knockout ? 'K.-o.-Spiel – keine Tabelle. Wer verliert, ist raus.' : 'Länderspiel – keine Tabelle.'}</div>`;
+        return `<div class="bmh-box" data-ui="text-caption">${c && c.knockout ? 'K.-o.-Spiel – keine Tabelle. Wer verliert, ist raus.' : 'Länderspiel – keine Tabelle.'}</div>`;
     }
     const live = st.leaguesMatches[NAT_LEAGUE_KEY] || [];
     const groups = tour.groups.filter(g => g.t.includes(c.h) || g.t.includes(c.a) || live.some(lm => g.t.includes(natCodeOfPid(lm.homeId))));
@@ -392,7 +391,7 @@ function buildIntlLiveTableHtml(st) {
         const ms = g.m.map(m => m.slice());
         live.forEach(lm => { const h = natCodeOfPid(lm.homeId), a = natCodeOfPid(lm.awayId); if (g.t.includes(h)) ms.push([h, a, lm.homeGoals, lm.awayGoals]); });
         const tab = natGroupTable(g.t, ms, tour.comp === 'EM' ? 'uefa' : 'fifa');
-        return `<div class="bmh-box" data-ng-style="ng-885d720aa4"><h3 data-ng-style="ng-5f0433c16b">📊 LIVE-TABELLE GRUPPE ${g.n}</h3>${natGroupTableHtml(tab, c.me, 2, true)}</div>`;
+        return `<div class="bmh-box" data-ui="p-6"><h3 data-ui="text-caption fg-ink mb-4"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#league"/></svg> LIVE-TABELLE GRUPPE ${g.n}</h3>${natGroupTableHtml(tab, c.me, 2, true)}</div>`;
     }).join('');
 }
 
@@ -401,9 +400,9 @@ function buildNatLiveBannerHtml() {
     if (!natLiveHasPending()) return '';
     const q = natLiveQueue();
     return `<div class="bmh-box natlive-wait">
-        <div data-ng-style="ng-a047252ca4">
-            <div data-ng-style="ng-5fcc5996cb"><strong>🌍 LÄNDERSPIEL${q.length > 1 ? 'E' : ''} WARTEN (${q.length})</strong><br>${q.map(e => `${formatGameDate(e.d)}: ${natFlagSvg(e.h, 9)} ${natName(e.h)} – ${natName(e.a)} ${natFlagSvg(e.a, 9)}`).join('<br>')}</div>
-            <button type="button" id="btn-natlive-open" class="bmh-btn primary small-btn">📋 AUFSTELLEN</button>
+        <div data-ui="show-flex justify-space-between items-center gap-6">
+            <div data-ui="text-caption"><strong>🌍 LÄNDERSPIEL${q.length > 1 ? 'E' : ''} WARTEN (${q.length})</strong><br>${q.map(e => `${formatGameDate(e.d)}: ${natFlagSvg(e.h, 9)} ${natName(e.h)} – ${natName(e.a)} ${natFlagSvg(e.a, 9)}`).join('<br>')}</div>
+            <button type="button" id="btn-natlive-open" class="bmh-btn primary small-btn"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#matchprep"/></svg> AUFSTELLEN</button>
         </div></div>`;
 }
 function bindNatLiveBanner() {

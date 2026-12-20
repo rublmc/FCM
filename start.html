@@ -45,7 +45,7 @@
         return async function start(render) {
             if (state !== 'loading') return;
             try {
-                if (GAME_VERSION !== '2.3.1') return fail('Unterschiedliche Versionen geladen. Bitte erneut öffnen.');
+                if (GAME_VERSION !== '2.3.2') return fail('Unterschiedliche Versionen geladen. Bitte erneut öffnen.');
                 await Promise.all([storeInit(),PackageStore.init()]);
                 if (state !== 'loading') return;
                 render();
@@ -60,7 +60,7 @@
         };
     })();
     </script>
-    <script defer src="appearance.js?v=66.3"></script>
+    <script defer src="appearance.js?v=66.4"></script>
 
 
 
@@ -69,9 +69,7 @@
 
 
 
-    <link rel="stylesheet" href="geometry.css?v=66.3">
-    <link rel="stylesheet" href="components.css?v=66.3">
-    <link rel="stylesheet" href="next.css?v=66.3">
+    <link rel="stylesheet" href="classic.css?v=66.4">
 </head>
 <body class="setup-page">
     <div id="app-container">
@@ -83,7 +81,7 @@
                     <button id="fresh-setup-mode" type="button" class="bmh-btn" aria-pressed="false">Dunkel</button>
                     <div class="stat-box">
                         <span class="label">VERSION</span>
-                        <span class="value" id="setup-version">v2.3.1</span>
+                        <span class="value" id="setup-version">v2.3.2</span>
                     </div>
                 </div>
             </div>
@@ -96,22 +94,22 @@
 
         <!-- Fixierte Fußzeile -->
         <div class="bmh-bottom-dock">
-            <div class="bmh-footer" data-ng-style="ng-e19d95e034">
+            <div class="bmh-footer" data-ui="border-bottom-none">
                 <span id="setup-status">Bereit für Spielstart.</span>
-                <button id="btn-setup-admin" class="bmh-btn small-btn" data-ng-style="ng-0f9da4218e">Datenverwaltung</button>
+                <button id="btn-setup-admin" class="bmh-btn small-btn" data-ui="bg-subtle">Datenverwaltung</button>
             </div>
         </div>
     </div>
 
-    <script defer src="utils.js?v=66.3"></script>
-    <script defer src="storage.js?v=66.3"></script>
-    <script defer src="data.js?v=66.3"></script>
-    <script defer src="vendor/pako-inflate.js?v=66.3"></script>
-    <script defer src="zipdata.js?v=66.3"></script>
-    <script defer src="package_audio.js?v=66.3"></script>
-    <script defer src="packages.js?v=66.3"></script>
-    <script defer src="fictional.js?v=66.3"></script>
-    <script defer src="setup.js?v=66.3"></script>
-<script defer src="pwa.js?v=66.3"></script>
+    <script defer src="utils.js?v=66.4"></script>
+    <script defer src="storage.js?v=66.4"></script>
+    <script defer src="data.js?v=66.4"></script>
+    <script defer src="vendor/pako-inflate.js?v=66.4"></script>
+    <script defer src="zipdata.js?v=66.4"></script>
+    <script defer src="package_audio.js?v=66.4"></script>
+    <script defer src="packages.js?v=66.4"></script>
+    <script defer src="fictional.js?v=66.4"></script>
+    <script defer src="setup.js?v=66.4"></script>
+<script defer src="pwa.js?v=66.4"></script>
 </body>
 </html>

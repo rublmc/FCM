@@ -320,7 +320,7 @@ function buildNegotiationPanelHtml(opts) {
                     <span class="nego-mood" style="background:${m.color};">${m.icon} ${m.label}</span>
                 </div>
                 <div class="nego-quote">„${e.quote}“</div>
-                ${e.conceded ? `<div class="nego-hint" data-ng-style="ng-f6f4248cc9">🤝 ${e.mood === 'happy' ? 'Die Gegenseite gibt nach und akzeptiert dein Angebot!' : 'Die Gegenseite kommt dir ein gutes Stück entgegen.'}</div>` : ''}
+                ${e.conceded ? `<div class="nego-hint" data-ui="bg-good-bg fg-ink">🤝 ${e.mood === 'happy' ? 'Die Gegenseite gibt nach und akzeptiert dein Angebot!' : 'Die Gegenseite kommt dir ein gutes Stück entgegen.'}</div>` : ''}
                 ${e.hint ? `<div class="nego-hint">💡 ${e.hint}</div>` : ''}
             </div>
         `;
@@ -331,34 +331,35 @@ function buildNegotiationPanelHtml(opts) {
         const left = n.maxRounds - n.round;
         footerHtml = `
             ${opts.optionsHtml}
-            <p data-ng-style="ng-6f1e956921">Noch ${left} ${left === 1 ? 'Versuch' : 'Versuche'} – zu schwache Angebote können zum Abbruch führen!</p>
-            <div data-ng-style="ng-df3c5c9e84">
-                <button id="btn-nego-submit" type="button" class="bmh-btn primary" data-ng-style="ng-331e925370">📨 ${opts.submitLabel || 'ANGEBOT VORLEGEN'}</button>
-                <button id="btn-nego-cancel" type="button" class="bmh-btn danger" data-ng-style="ng-7623f05545">ABBRUCH</button>
+            <p data-ui="text-caption fg-muted mt-6">Noch ${left} ${left === 1 ? 'Versuch' : 'Versuche'} – zu schwache Angebote können zum Abbruch führen!</p>
+            <div data-ui="show-flex gap-6 mt-6">
+                <button id="btn-nego-submit" type="button" class="bmh-btn primary" data-ui="flex-2"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#inbox"/></svg> ${opts.submitLabel || 'ANGEBOT VORLEGEN'}</button>
+                <button id="btn-nego-cancel" type="button" class="bmh-btn danger" data-ui="flex-1">ABBRUCH</button>
             </div>
         `;
     } else if (n.status === 'accepted') {
         footerHtml = `
             <div class="nego-result success">✅ ${opts.successText || 'Einigung erzielt!'}</div>
-            <button id="btn-nego-close" type="button" class="bmh-btn gold-btn" data-ng-style="ng-e9fdaa7e34">SCHLIESSEN</button>
+            <button id="btn-nego-close" type="button" class="bmh-btn gold-btn" data-ui="width-100pct mt-6">SCHLIESSEN</button>
         `;
     } else {
         footerHtml = `
             <div class="nego-result fail">🚪 ${opts.abortText || 'Die Verhandlungen sind gescheitert.'}</div>
-            <button id="btn-nego-close" type="button" class="bmh-btn gold-btn" data-ng-style="ng-e9fdaa7e34">SCHLIESSEN</button>
+            <button id="btn-nego-close" type="button" class="bmh-btn gold-btn" data-ui="width-100pct mt-6">SCHLIESSEN</button>
         `;
     }
 
     return `
-        <div class="negotiation-box">
-            <div data-ng-style="ng-a047252ca4">
-                <h3 data-ng-style="ng-1da9facb4d">${opts.title}</h3>
+        <section class="negotiation-box">
+            <header class="offer-heading">
+                ${navigationIcon('deals')}
+                <h3 data-ui="margin-0">${opts.title}</h3>
                 <span class="nego-dots">${dots}</span>
-            </div>
-            <div data-ng-style="ng-8cc0fe2a19">${opts.infoHtml || ''}</div>
+            </header>
+            <div class="offer-terms">${opts.infoHtml || ''}</div>
             ${logHtml}
-            ${footerHtml}
-        </div>
+            <footer class="offer-actions">${footerHtml}</footer>
+        </section>
     `;
 }
 
@@ -374,8 +375,8 @@ function bindNegotiationPanel(handlers) {
 function negoSelectHtml(id, label, options, selectedValue) {
     return `
         <div>
-            <label for="${id}" data-ng-style="ng-d59be64d2f">${label}</label>
-            <select id="${id}" class="bmh-select" data-ng-style="ng-30e987331a">
+            <label for="${id}" data-ui="text-caption show-block mb-2">${label}</label>
+            <select id="${id}" class="bmh-select" data-ui="mb-0 text-caption p-4">
                 ${options.map(o => `<option value="${o.value}" ${String(o.value) === String(selectedValue) ? 'selected' : ''}>${o.label}</option>`).join('')}
             </select>
         </div>

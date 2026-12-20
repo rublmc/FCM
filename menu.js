@@ -108,39 +108,6 @@ function getUpcomingOverview(days = 21, max = 5) {
     if (iw) list.push({ iso: iw.d[0], icon: '🌍', text: 'Länderspielpause beginnt' });
     return list.sort((a, b) => a.iso.localeCompare(b.iso)).slice(0, max);
 }
-function renderMenuView(viewport) {
-    const preference = getSetting('menuGroups');
-    const groups = Array.isArray(preference) ? preference : ['team','planning'];
-    viewport.innerHTML = `
-        <div class="manager-menu clean-menu">
-            <section class="manager-heading">
-                <h2>Manager-Menü</h2>
-                <p>Saison ${escHtml(GameState.meta.season)}</p>
-            </section>
-            <div class="fcm-layout-grid" data-layout-region="menu">
-            ${ManagerLayout.menuGroups(NAV_GROUPS).map(([key,label,icon,items])=>`
-                <section class="fcm-layout-section" data-layout-section="${key}" data-layout-label="${label}">
-                <details class="menu-section" data-menu-group="${key}" ${groups.includes(key) ? 'open' : ''}>
-                    <summary>${navigationIcon(icon)}<span>${label}</span><small aria-label="${items.length} Einträge">${items.length}</small><i aria-hidden="true"></i></summary>
-                    <div class="menu-grid">${items.map(id=>`
-                        <div class="fcm-menu-tile" data-layout-tile="${id}" data-layout-label="${escAttr(NAV_ITEMS[id][0])}"><button type="button" class="menu-tile" data-mview="${id}">
-                            <span class="menu-icon">${navigationIcon(id)}</span>
-                            <span class="menu-title">${MENU_LABELS[id] || navigationLabel(id)}</span>
-                        </button></div>`).join('')}</div>
-                </details></section>`).join('')}
-            </div>
-        </div>`;
-    viewport.querySelectorAll('[data-mview]').forEach(button=>button.addEventListener('click',()=>openNavigationItem(button.dataset.mview)));
-    const sections = [...viewport.querySelectorAll('[data-menu-group]')];
-    sections.forEach(section => section.addEventListener('toggle', () => {
-        if (!section.isConnected || ManagerLayout.editing()) return;
-        const open = sections.filter(group=>group.open).map(group=>group.dataset.menuGroup);
-        const saved = getSetting('menuGroups');
-        const previous = Array.isArray(saved) ? saved : ['team','planning'];
-        if (open.length !== previous.length || open.some(id=>!previous.includes(id))) setSetting('menuGroups',open);
-    }));
-}
-
 // „TERMIN PLANEN“-Knöpfe (Stab, Trainer, Sponsoren …) öffnen den Termin-Dialog im Kalender
 document.addEventListener('click', (e) => {
     const b = e.target && e.target.closest ? e.target.closest('.btn-open-agenda') : null;

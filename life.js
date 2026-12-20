@@ -37,11 +37,6 @@ function hasTrait(p, key) {
     return getPlayerTrait(p) === key;
 }
 
-function traitBadgeHtml(p) {
-    const t = PLAYER_TRAITS[getPlayerTrait(p)];
-    return t.icon ? `<span title="${t.label}: ${t.desc}">${t.icon}</span>` : '';
-}
-
 // Gewichtete Auswahl (für Karten, Verletzungen …)
 function pickWeighted(list, weightFn) {
     const total = list.reduce((s, x) => s + weightFn(x), 0);
@@ -350,22 +345,22 @@ function buildSeasonFanEventsHtml() {
         const done = se.booked.filter(b => b.evId === ev.id && b.status === 'done').length;
         const chk = canBookSeasonEvent(ev);
         let action;
-        if (booked) action = `<button type="button" class="mini-action-btn sell btn-cancel-fanev" data-ev="${ev.id}" data-ng-style="ng-45e7b992a0">✕ STORNO</button>`;
-        else action = `<button type="button" class="mini-action-btn btn-book-fanev" data-ev="${ev.id}" data-ng-style="ng-45e7b992a0" ${chk.ok ? '' : 'disabled'}>BUCHEN</button>`;
+        if (booked) action = `<button type="button" class="mini-action-btn sell btn-cancel-fanev" data-ev="${ev.id}" data-ui="width-auto p-3-6">✕ STORNO</button>`;
+        else action = `<button type="button" class="mini-action-btn btn-book-fanev" data-ev="${ev.id}" data-ui="width-auto p-3-6" ${chk.ok ? '' : 'disabled'}>BUCHEN</button>`;
         return `
             <div class="fanev-row ${booked ? 'booked' : ''}">
-                <div data-ng-style="ng-725297c13d">
-                    <strong>${ev.icon} ${ev.title}</strong> <span data-ng-style="ng-5fcc5996cb">(${formatMoneyShort(ev.cost)})</span><br>
-                    <span data-ng-style="ng-1c4d84f36a">${ev.desc}</span><br>
-                    <span style="font-size:var(--caption); color:${booked ? 'var(--ic-green)' : 'var(--bad)'}; font-weight:bold;">${booked ? '✅ Gebucht' : (chk.ok ? '' : chk.reason)}${done ? ` • diese Saison ${done}× durchgeführt` : ''}</span>
+                <div data-ui="flex-1 min-width-0">
+                    <strong>${ev.icon} ${ev.title}</strong> <span data-ui="text-caption">(${formatMoneyShort(ev.cost)})</span><br>
+                    <span data-ui="text-caption fg-muted">${ev.desc}</span><br>
+                    <span style="font-size:var(--caption); color:${booked ? 'var(--ink)' : 'var(--bad)'}; font-weight:bold;">${booked ? '✅ Gebucht' : (chk.ok ? '' : chk.reason)}${done ? ` • diese Saison ${done}× durchgeführt` : ''}</span>
                 </div>
                 ${action}
             </div>`;
     }).join('');
     return `
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <h3 data-ng-style="ng-6cd8392614">🎉 FAN-TERMINE WÄHREND DER SAISON</h3>
-            <p data-ng-style="ng-5bf6b7c51e">Fan-Stimmung: <strong>${getFanMoodInfo().icon} ${Math.round(getFanMood())}% (${getFanMoodInfo().label})</strong>. Regelmäßige Aktionen halten die Fans bei Laune.</p>
+        <div class="bmh-box" data-ui="p-8">
+            <h3 data-ui="text-table-text fg-ink mb-4">🎉 FAN-TERMINE WÄHREND DER SAISON</h3>
+            <p data-ui="text-caption fg-muted mb-6">Fan-Stimmung: <strong>${getFanMoodInfo().icon} ${Math.round(getFanMood())}% (${getFanMoodInfo().label})</strong>. Regelmäßige Aktionen halten die Fans bei Laune.</p>
             ${rows}
         </div>`;
 }
@@ -498,8 +493,8 @@ function resolvePlayerTalk(pid,key){
 function buildPlayerTalkHtml(p){
     const st=playerTalkStatus(p),last=st.last;
     return `<div class="pc-trait"><strong>💬 PERSÖNLICHES GESPRÄCH</strong>
-    ${last?`<p data-ng-style="ng-5fcc5996cb">Letztes Gespräch: ${escHtml(last.text)} (${last.delta>0?'+':''}${last.delta} Motivation)</p>`:''}
-    ${st.ok?`<p data-ng-style="ng-5fcc5996cb">Noch ${st.left} Gespräche in diesem Zeitraum. Keine Einsatzgarantie.</p><div data-ng-style="ng-2430c7f848">${getPlayerTalkChoices(p).map(c=>`<button type="button" class="bmh-btn small-btn btn-player-talk" data-choice="${c.key}">${escHtml(c.label)}</button>`).join('')}</div>`:`<p data-ng-style="ng-5fcc5996cb">${escHtml(st.reason)}</p>`}</div>`;
+    ${last?`<p data-ui="text-caption">Letztes Gespräch: ${escHtml(last.text)} (${last.delta>0?'+':''}${last.delta} Motivation)</p>`:''}
+    ${st.ok?`<p data-ui="text-caption">Noch ${st.left} Gespräche in diesem Zeitraum. Keine Einsatzgarantie.</p><div data-ui="show-grid gap-4">${getPlayerTalkChoices(p).map(c=>`<button type="button" class="bmh-btn small-btn btn-player-talk" data-choice="${c.key}">${escHtml(c.label)}</button>`).join('')}</div>`:`<p data-ui="text-caption">${escHtml(st.reason)}</p>`}</div>`;
 }
 function bindPlayerTalk(viewport,p,rerender){
     viewport.querySelectorAll('.btn-player-talk').forEach(b=>b.addEventListener('click',()=>{
@@ -531,10 +526,10 @@ function getDressingRoomTargetFactor(climate){
 }
 function buildDressingRoomHtml(){
     const d=getDressingRoomClimate(),names={captain:'Kapitän',vice:'Vizekapitän',leader:'Führungskreis',talent:'Talent',veteran:'Routinier',member:'Mannschaft'};
-    return `<div class="bmh-box" data-ng-style="ng-44cd1236df"><h3 data-ng-style="ng-5fcc5996cb">🤝 KABINENHIERARCHIE</h3>
-    <p data-ng-style="ng-5fcc5996cb">Klima: <strong>${d.score}%</strong> • ${d.unrest.length} unzufriedene Spieler • Motivation-Zielwert ${getDressingRoomTargetFactor(d)>=0?'+':''}${getDressingRoomTargetFactor(d)}</p>
-    <p data-ng-style="ng-5fcc5996cb">Der Führungskreis hat größeres Gewicht. Die bestehende Kapitänswahl bleibt unverändert.</p>
-    ${d.hierarchy.slice().sort((a,b)=>b.influence-a.influence).map(x=>`<div class="fixture-row" data-ng-style="ng-7403818cb9"><span data-ng-style="ng-7623f05545">${escHtml(x.p.name)}</span><strong>${names[x.role]}</strong><span>${Math.round(currentMotivationFloat(x.p))}%${d.unrest.includes(x)?' ⚠️':''}</span></div>`).join('')}</div>`;
+    return `<div class="bmh-box" data-ui="p-8"><h3 data-ui="text-caption"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#deals"/></svg> KABINENHIERARCHIE</h3>
+    <p data-ui="text-caption">Klima: <strong>${d.score}%</strong> • ${d.unrest.length} unzufriedene Spieler • Motivation-Zielwert ${getDressingRoomTargetFactor(d)>=0?'+':''}${getDressingRoomTargetFactor(d)}</p>
+    <p data-ui="text-caption">Der Führungskreis hat größeres Gewicht. Die bestehende Kapitänswahl bleibt unverändert.</p>
+    ${d.hierarchy.slice().sort((a,b)=>b.influence-a.influence).map(x=>`<div class="fixture-row" data-ui="text-caption gap-4"><span data-ui="flex-1">${escHtml(x.p.name)}</span><strong>${names[x.role]}</strong><span>${Math.round(currentMotivationFloat(x.p))}%${d.unrest.includes(x)?' ⚠️':''}</span></div>`).join('')}</div>`;
 }
 
 // v1.49: Vereinsprofil basiert auf der simulierten Saisonerwartung und der eigenen Historie.
@@ -645,12 +640,12 @@ function buildBoardMeetingHtml(){
     const p=getClubIdentityProfile(),m=getBoardMeetingState(),tick=Number(GameState.meta.tick)||0;
     const available=!m.active&&(m.lastTick===null||tick-m.lastTick>=8)&&GameState.meta.phase==='season'&&!GameState.natCtx;
     const last=m.history[0];
-    return `<div class="bmh-box" data-ng-style="ng-44cd1236df"><h3 data-ng-style="ng-5fcc5996cb">🏛️ PRÄSIDIUM & VEREINSIDENTITÄT</h3>
-    <p data-ng-style="ng-5fcc5996cb">Fan-Erwartung: <strong>${escHtml(p?.label||'–')}</strong> • Saisonerwartung Platz ${p?.rank||'–'}/${p?.size||'–'} • Eigengewächse: ${p?.homegrown||0} • dokumentierte Saisons: ${p?.seasons||0}</p>
-    <p data-ng-style="ng-5fcc5996cb">Das Profil entsteht aus der Spielwelt; es behauptet keine echten historischen Vereinstraditionen. Derbys und hohe Ansprüche beeinflussen die Fanreaktion.</p>
-    <p data-ng-style="ng-5fcc5996cb">${m.active?'Vereinbart: '+escHtml(m.active.label):available?'Lege einen überprüfbaren Kurs mit dem Präsidium fest.':'Keine neue Sitzung möglich – frühestens nach acht Runden in der Saison.'}</p>
-    ${available?getBoardMeetingOptions().map(o=>`<button type="button" class="bmh-btn small-btn" data-ng-style="ng-5d0ee155b6" data-board-meeting="${o.key}" ${o.key==='youth'&&!getClubPlayers().some(p=>(p.age||25)<=21)?'disabled':''}>${escHtml(o.label)}</button>`).join(''):''}
-    ${last?`<p data-ng-style="ng-5fcc5996cb">Letzte Bilanz: ${escHtml(last.label)} – ${last.success===null?'nicht bewertbar':last.success?'erfüllt':'verfehlt'}</p>`:''}</div>`;
+    return `<div class="bmh-box" data-ui="p-8"><h3 data-ui="text-caption">🏛️ PRÄSIDIUM & VEREINSIDENTITÄT</h3>
+    <p data-ui="text-caption">Fan-Erwartung: <strong>${escHtml(p?.label||'–')}</strong> • Saisonerwartung Platz ${p?.rank||'–'}/${p?.size||'–'} • Eigengewächse: ${p?.homegrown||0} • dokumentierte Saisons: ${p?.seasons||0}</p>
+    <p data-ui="text-caption">Das Profil entsteht aus der Spielwelt; es behauptet keine echten historischen Vereinstraditionen. Derbys und hohe Ansprüche beeinflussen die Fanreaktion.</p>
+    <p data-ui="text-caption">${m.active?'Vereinbart: '+escHtml(m.active.label):available?'Lege einen überprüfbaren Kurs mit dem Präsidium fest.':'Keine neue Sitzung möglich – frühestens nach acht Runden in der Saison.'}</p>
+    ${available?getBoardMeetingOptions().map(o=>`<button type="button" class="bmh-btn small-btn" data-ui="width-100pct margin-2-0" data-board-meeting="${o.key}" ${o.key==='youth'&&!getClubPlayers().some(p=>(p.age||25)<=21)?'disabled':''}>${escHtml(o.label)}</button>`).join(''):''}
+    ${last?`<p data-ui="text-caption">Letzte Bilanz: ${escHtml(last.label)} – ${last.success===null?'nicht bewertbar':last.success?'erfüllt':'verfehlt'}</p>`:''}</div>`;
 }
 
 function ensureLifeInitialized() {
@@ -788,7 +783,7 @@ function resolveCareerTeamDecision(choice) {
 function buildCareerWorldHtml() {
     const d=getActiveCareerTeamDecision();
     const news=(GameState.inbox||[]).filter(m=>m.action?.type==='newspaper').slice(0,8);
-    const decision=d?'<div class="bmh-box"><h3>⚠️ KABINENENTSCHEIDUNG</h3><p>'+d.players.map(p=>careerEscape(p.name)).join(', ')+' möchten mehr Einsatzzeit.</p><p data-ng-style="ng-12e1c604e5">Einzelgespräche stärken die Motivation (+4). Eine klare Leistungsansage kann Musterprofis motivieren, belastet aber die Betroffenen (−1).</p><button class="bmh-btn" type="button" data-team-choice="talk">EINZELGESPRÄCHE</button> <button class="bmh-btn" type="button" data-team-choice="discipline">LEISTUNG EINFORDERN</button></div>':'<div class="bmh-box"><h3>KABINE</h3><p>Keine offene Mannschaftsentscheidung.</p></div>';
+    const decision=d?'<div class="bmh-box"><h3><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#warn"/></svg> KABINENENTSCHEIDUNG</h3><p>'+d.players.map(p=>careerEscape(p.name)).join(', ')+' möchten mehr Einsatzzeit.</p><p data-ui="text-caption">Einzelgespräche stärken die Motivation (+4). Eine klare Leistungsansage kann Musterprofis motivieren, belastet aber die Betroffenen (−1).</p><button class="bmh-btn" type="button" data-team-choice="talk">EINZELGESPRÄCHE</button> <button class="bmh-btn" type="button" data-team-choice="discipline">LEISTUNG EINFORDERN</button></div>':'<div class="bmh-box"><h3>KABINE</h3><p>Keine offene Mannschaftsentscheidung.</p></div>';
     return buildBoardMeetingHtml()+buildDressingRoomHtml()+decision+buildClubReputationHtml()+buildAiCoachWorldHtml()+'<div class="bmh-box"><h3>SPORTPRESSE</h3><p>Nachrichten und ausdrücklich gekennzeichnete Gerüchte aus deiner simulierten Fußballwelt.</p></div>'+
         (news.length?news.map(m=>'<div class="bmh-box">'+buildNewspaperHtml(m.action,m.date)+'</div>').join(''):'<div class="bmh-box">Noch keine Zeitungsberichte.</div>');
 }

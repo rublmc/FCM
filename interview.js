@@ -606,21 +606,20 @@ function finishInterview() {
 function renderInterviewView(viewport) {
     const st = interviewState;
     if (!st) { switchToView('office'); return; }
-    const club = GameState.clubs[GameState.activeClubId];
     const titleCtx = st.ctx.kind === 'pre' ? 'VOR DEM SPIEL' : 'NACH DEM SPIEL';
     if (st.done) {
         const t = st.totals;
         viewport.innerHTML = `
-            <h2 class="section-title">🎙️ INTERVIEW BEENDET</h2>
+            <h2 class="section-title"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#mic"/></svg> INTERVIEW BEENDET</h2>
             <div class="bmh-box">
-                <p data-ng-style="ng-20acc54642">Das war's! ${st.reporter} bedankt sich. So kamen deine Antworten an:</p>
+                <p data-ui="text-caption mb-6">Das war's! ${st.reporter} bedankt sich. So kamen deine Antworten an:</p>
                 <div class="iv-meters">
                     <div class="iv-meter ${t.b >= 0 ? 'pos' : 'neg'}">🏛️ PRÄSIDIUM<br><strong>${t.b >= 0 ? '+' : ''}${t.b}</strong></div>
                     <div class="iv-meter ${t.f >= 0 ? 'pos' : 'neg'}">📣 FANS<br><strong>${t.f >= 0 ? '+' : ''}${Math.round(t.f * 0.8)}</strong></div>
                     <div class="iv-meter ${t.p >= 0 ? 'pos' : 'neg'}">📰 ÖFFENTLICHKEIT<br><strong>${t.p >= 0 ? '+' : ''}${t.p}</strong></div>
                 </div>
-                <p data-ng-style="ng-0f90fe851e">Deine Antworten: ${Object.keys(st.counts).filter(k => st.counts[k] > 0).map(k => `${INTERVIEW_STYLES[k].icon} ${INTERVIEW_STYLES[k].label} ×${st.counts[k]}`).join(' • ')}</p>
-                <button id="btn-interview-finish" type="button" class="bmh-btn primary" data-ng-style="ng-8bfcc9b786">${st.ctx.kind === 'pre' ? '⚽ ZUM ANPFIFF ▶' : '🏢 INS BÜRO ▶'}</button>
+                <p data-ui="text-caption margin-8-0">Deine Antworten: ${Object.keys(st.counts).filter(k => st.counts[k] > 0).map(k => `${INTERVIEW_STYLES[k].icon} ${INTERVIEW_STYLES[k].label} ×${st.counts[k]}`).join(' • ')}</p>
+                <button id="btn-interview-finish" type="button" class="bmh-btn primary" data-ui="width-100pct p-10">${st.ctx.kind === 'pre' ? '⚽ ZUM ANPFIFF ▶' : '🏢 INS BÜRO ▶'}</button>
             </div>`;
         document.getElementById('btn-interview-finish').addEventListener('click', () => finishInterview());
         return;
@@ -628,7 +627,7 @@ function renderInterviewView(viewport) {
     const q = INTERVIEW_BANK[st.questions[st.idx]];
     const picked = st.picked;
     viewport.innerHTML = `
-        <h2 class="section-title">🎙️ PRESSEKONFERENZ ${titleCtx} (${st.idx + 1}/${st.questions.length})</h2>
+        <h2 class="section-title"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#mic"/></svg> PRESSEKONFERENZ ${titleCtx} (${st.idx + 1}/${st.questions.length})</h2>
         <div class="bmh-box">
             <div class="iv-reporter">📸 ${st.reporter} ${st.fuIds && st.fuIds.includes(st.questions[st.idx]) ? 'hakt nach:' : 'fragt:'}</div>
             ${st.fuIds && st.fuIds.includes(st.questions[st.idx]) ? '<span class="iv-followup">↪ NACHFRAGE</span>' : (st.cbInfo && st.cbInfo[st.questions[st.idx]] ? '<span class="iv-followup">🗂️ DIE PRESSE ERINNERT SICH</span>' : '')}
@@ -644,14 +643,14 @@ function renderInterviewView(viewport) {
             }).join('')}
             ${picked !== null ? `
                 <div class="iv-feedback">
-                    <p data-ng-style="ng-045fdafefe">${st.reaction}</p>
-                    <div class="iv-meters" data-ng-style="ng-2fd7789b39">
+                    <p data-ui="text-caption font-style-italic">${st.reaction}</p>
+                    <div class="iv-meters" data-ui="mt-6">
                         <div class="iv-meter ${st.lastEff.b >= 0 ? 'pos' : 'neg'}">🏛️ PRÄSIDIUM<br><strong>${st.lastEff.b >= 0 ? '+' : ''}${st.lastEff.b}</strong></div>
                         <div class="iv-meter ${st.lastEff.f >= 0 ? 'pos' : 'neg'}">📣 FANS<br><strong>${st.lastEff.f >= 0 ? '+' : ''}${Math.round(st.lastEff.f * 0.8)}</strong></div>
                         <div class="iv-meter ${st.lastEff.p >= 0 ? 'pos' : 'neg'}">📰 ÖFFENTL.<br><strong>${st.lastEff.p >= 0 ? '+' : ''}${st.lastEff.p}</strong></div>
                     </div>
-                    <button id="btn-interview-next" type="button" class="bmh-btn gold-btn" data-ng-style="ng-dd920e644a">${st.idx + 1 >= st.questions.length ? '✅ INTERVIEW ABSCHLIESSEN' : 'NÄCHSTE FRAGE ▶'}</button>
-                </div>` : '<p data-ng-style="ng-d4dbbfeeb1">Wähle klug: Witz kommt bei Fans gut an, provokante Sprüche spalten, Ärger kostet Sympathien.</p>'}
+                    <button id="btn-interview-next" type="button" class="bmh-btn gold-btn" data-ui="width-100pct mt-8">${st.idx + 1 >= st.questions.length ? '✅ INTERVIEW ABSCHLIESSEN' : 'NÄCHSTE FRAGE ▶'}</button>
+                </div>` : '<p data-ui="text-caption fg-muted mt-6">Wähle klug: Witz kommt bei Fans gut an, provokante Sprüche spalten, Ärger kostet Sympathien.</p>'}
         </div>`;
     viewport.querySelectorAll('.iv-answer').forEach(btn => btn.addEventListener('click', (e) => {
         chooseInterviewAnswer(parseInt(e.currentTarget.dataset.ans, 10));

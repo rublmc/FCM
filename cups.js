@@ -992,7 +992,7 @@ function buildBracketHtml(comp) {
             const playedLp = comp.rounds.filter(r => r.stage === 'league' && r.played).length;
             info = `Der Turnierbaum erscheint nach der Ligaphase (gespielt: <strong>${playedLp}/${comp.lpRounds}</strong>). Platz 1–8 zieht direkt ins Achtelfinale ein, Platz 9–24 spielt die Play-offs.`;
         }
-        return `<div class="bmh-box" data-ng-style="ng-5fcc5996cb">🌳 ${info}</div>`;
+        return `<div class="bmh-box" data-ui="text-caption">🌳 ${info}</div>`;
     }
     orderBracketStages(stages);
     const visible = stages.slice(firstDrawn);
@@ -1035,11 +1035,11 @@ function buildBracketHtml(comp) {
     }).join('');
     const champion = comp.winner ? `<div class="br-champion">🏆 ${getAnyClubName(comp.winner)}</div>` : '';
     return `
-        <div class="bmh-box" data-ng-style="ng-885d720aa4">
-            <h3 data-ng-style="ng-6cd8392614">🌳 TURNIERBAUM ${comp.name.toUpperCase()}</h3>
+        <div class="bmh-box" data-ui="p-6">
+            <h3 data-ui="text-table-text fg-ink mb-4">🌳 TURNIERBAUM ${comp.name.toUpperCase()}</h3>
             ${champion}
             <div class="bracket-scroll"><div class="bracket">${columns}</div></div>
-            <p data-ng-style="ng-6155d6657c">Wird nach jeder Runde neu ausgelost. ➡️ Seitlich wischen für weitere Runden.</p>
+            <p data-ui="text-caption fg-muted mt-4">Wird nach jeder Runde neu ausgelost. ➡️ Seitlich wischen für weitere Runden.</p>
         </div>`;
 }
 
@@ -1047,7 +1047,7 @@ function renderCupsView(viewport) {
     ensureCompetitionsInitialized();
     const cups = GameState.cups;
     if (!cups) {
-        viewport.innerHTML = `<h2 class="section-title">🏆 POKAL & EUROPA</h2><div class="bmh-box">Keine Wettbewerbe verfügbar.</div>`;
+        viewport.innerHTML = `<h2 class="section-title"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#cups"/></svg> POKAL & EUROPA</h2><div class="bmh-box">Keine Wettbewerbe verfügbar.</div>`;
         return;
     }
     const uid = GameState.activeClubId;
@@ -1071,11 +1071,11 @@ function renderCupsView(viewport) {
     } else if (UI.cupsSubTab === 'table' && comp.type === 'euro') {
         const table = computeEuroTable(comp);
         bodyHtml = `
-            <div class="bmh-box" data-ng-style="ng-885d720aa4">
-                <h3 data-ng-style="ng-6cd8392614">📊 TABELLE LIGAPHASE</h3>
-                <p data-ng-style="ng-9c429f6952">🟩 1–8 Achtelfinale • 🟦 9–24 Play-offs • 🟥 25–36 ausgeschieden</p>
+            <div class="bmh-box" data-ui="p-6">
+                <h3 data-ui="text-table-text fg-ink mb-4"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#league"/></svg> TABELLE LIGAPHASE</h3>
+                <p data-ui="text-caption fg-muted mb-4">🟩 1–8 Achtelfinale • 🟦 9–24 Play-offs • 🟥 25–36 ausgeschieden</p>
                 <table class="bmh-table">
-                    <thead><tr><th data-ng-style="ng-bc1989dcad">PL</th><th data-ng-style="ng-13f1e535d3">VEREIN</th><th data-ng-style="ng-3b30d0389e">SP</th><th data-ng-style="ng-37f83849bd">DIFF</th><th data-ng-style="ng-37f83849bd">PKT</th></tr></thead>
+                    <thead><tr><th data-ui="width-12pct">PL</th><th data-ui="width-52pct">VEREIN</th><th data-ui="width-10pct">SP</th><th data-ui="width-13pct">DIFF</th><th data-ui="width-13pct">PKT</th></tr></thead>
                     <tbody>
                         ${table.map((r, i) => {
                             const cls = i < 8 ? 'cl' : (i < 24 ? 'el' : 'down');
@@ -1099,23 +1099,23 @@ function renderCupsView(viewport) {
             const mkey = `C:${comp.id}:${UI.selectedCupRoundIdx}:${midx}`;
             const open = m.played && UI.openMatchKey === mkey;
             return `
-                <div class="fixture-row ${isUser ? 'user-match' : ''} ${m.played ? 'mrow' : ''}" data-ng-style="ng-9deb4d0bcc" ${m.played ? `data-mkey="${mkey}" role="button" tabindex="0" title="Torschützen, Karten & Wechsel anzeigen"` : ''}>
+                <div class="fixture-row ${isUser ? 'user-match' : ''} ${m.played ? 'mrow' : ''}" data-ui="flow-wrap" ${m.played ? `data-mkey="${mkey}" role="button" tabindex="0" title="Torschützen, Karten & Wechsel anzeigen"` : ''}>
                     <span class="fixture-team" title="${getAnyClubName(m.homeId)}">${getAnyClubName(m.homeId)}${winMark(m.homeId)}</span>
-                    <span class="fixture-score ${!m.played ? 'unplayed' : ''}" data-ng-style="ng-f75971f9f3">${formatCupScore(m)}</span>
+                    <span class="fixture-score ${!m.played ? 'unplayed' : ''}" data-ui="min-width-58">${formatCupScore(m)}</span>
                     <span class="fixture-team away" title="${getAnyClubName(m.awayId)}">${getAnyClubName(m.awayId)}${winMark(m.awayId)}</span>
-                    ${m.played ? `<span data-ng-style="ng-1c4d84f36a">${open ? '▴' : '▾'}</span>` : ''}
-                    ${leg1 && leg1.played ? `<div data-ng-style="ng-1e83cacfc0">Hinspiel ${leg1.homeGoals}:${leg1.awayGoals}</div>` : ''}
+                    ${m.played ? `<span data-ui="text-caption fg-muted">${open ? '▴' : '▾'}</span>` : ''}
+                    ${leg1 && leg1.played ? `<div data-ui="width-100pct text-caption fg-muted align-center">Hinspiel ${leg1.homeGoals}:${leg1.awayGoals}</div>` : ''}
                 </div>
                 ${open ? `<div class="match-detail-wrap">${buildFinishedMatchDetailHtml(m, `${m.homeId}|${m.awayId}|${comp.id}|${UI.selectedCupRoundIdx}|${midx}`, mkey)}</div>` : ''}`;
         }).join('');
         bodyHtml = `
-            <div class="bmh-box" data-ng-style="ng-885d720aa4">
-                <div data-ng-style="ng-134ec08bf5">
-                    <button id="btn-cup-prev" type="button" class="sort-btn" data-ng-style="ng-433e8acd82" ${posInDrawn <= 0 ? 'disabled' : ''}>◀</button>
-                    <strong data-ng-style="ng-08ae09882d">${round.name}<br><span data-ng-style="ng-1d8ede155f">${formatGameDate(round.date, true)}${round.stage === 'final' ? ' • neutraler Ort' : ''}</span></strong>
-                    <button id="btn-cup-next" type="button" class="sort-btn" data-ng-style="ng-433e8acd82" ${posInDrawn >= drawnIdx.length - 1 ? 'disabled' : ''}>▶</button>
+            <div class="bmh-box" data-ui="p-6">
+                <div data-ui="show-flex justify-space-between items-center mb-6 gap-4">
+                    <button id="btn-cup-prev" type="button" class="sort-btn" data-ui="p-3-8" ${posInDrawn <= 0 ? 'disabled' : ''}>◀</button>
+                    <strong data-ui="text-caption align-center">${round.name}<br><span data-ui="text-caption weight-normal">${formatGameDate(round.date, true)}${round.stage === 'final' ? ' • neutraler Ort' : ''}</span></strong>
+                    <button id="btn-cup-next" type="button" class="sort-btn" data-ui="p-3-8" ${posInDrawn >= drawnIdx.length - 1 ? 'disabled' : ''}>▶</button>
                 </div>
-                ${matchesHtml || '<p data-ng-style="ng-5fcc5996cb">Noch nicht ausgelost.</p>'}
+                ${matchesHtml || '<p data-ui="text-caption">Noch nicht ausgelost.</p>'}
             </div>`;
     }
 
@@ -1126,13 +1126,13 @@ function renderCupsView(viewport) {
     viewport.innerHTML = `
         ${sectionHeaderHtml('Pokal und Europa', 'cups', GameState.meta.season)}
         <div class="sub-tab-bar" style="grid-template-columns: repeat(${order.length}, 1fr);">${tabsHtml}</div>
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <div data-ng-style="ng-a047252ca4">
-                <strong data-ng-style="ng-47fb094e8d">${comp.icon} ${comp.name}</strong>
+        <div class="bmh-box" data-ui="p-8">
+            <div data-ui="show-flex justify-space-between items-center gap-6">
+                <strong data-ui="text-table-text">${comp.icon} ${comp.name}</strong>
                 <span class="contract-pill ${status.inComp ? (comp.alive[uid] || comp.winner === uid ? 'long' : 'expiring') : 'medium'}">${status.text}</span>
             </div>
-            ${comp.winner ? `<p data-ng-style="ng-4c62e1c5c3">🏆 Sieger: <strong>${getAnyClubName(comp.winner)}</strong></p>` : ''}
-            <p data-ng-style="ng-6155d6657c">${prizeInfo} (Richtwerte)</p>
+            ${comp.winner ? `<p data-ui="text-caption mt-4">🏆 Sieger: <strong>${getAnyClubName(comp.winner)}</strong></p>` : ''}
+            <p data-ui="text-caption fg-muted mt-4">${prizeInfo} (Richtwerte)</p>
         </div>
         ${sectionPickerHtml('Wettbewerbsübersicht','data-cupsub',
             [['rounds','Spiele'],['bracket','Turnierbaum'],...(comp.type==='euro'?[['table','Ligaphase']]:[])],UI.cupsSubTab)}

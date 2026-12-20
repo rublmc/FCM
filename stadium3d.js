@@ -437,7 +437,7 @@ function showStadiumView(club) {
                 <button id="btn-st3d-auto" type="button" class="bmh-btn small-btn" style="flex:1;">🔄 AUTO</button>
                 <button id="btn-st3d-right" type="button" class="bmh-btn small-btn" style="flex:1;" aria-label="Nach rechts drehen">DREHEN ▶</button>
             </div>
-            <p style="font-size:var(--caption); color:#ddd; margin:3px 0 0 0;">Tipp: Mit dem Finger über das Bild wischen, um das Stadion zu drehen.</p>
+            <p style="font-size:var(--caption); color:var(--muted); margin:3px 0 0 0;">Tipp: Mit dem Finger über das Bild wischen, um das Stadion zu drehen.</p>
             <div class="trophy-title" style="font-size:var(--table-text); margin-top:6px;">${(st.capacity || 0).toLocaleString('de-DE')} PLÄTZE</div>
             <div class="trophy-sub" id="stadium3d-sub">${stadiumSizeLabel(st.capacity || 0)} • Steh ${(st.standing || 0).toLocaleString('de-DE')} / Sitz ${(st.seated || 0).toLocaleString('de-DE')} • ${st.roof ? '🏗️ komplett überdacht' : 'Teildach über der Haupttribüne'}${st.vipLevel ? ` • VIP-Stufe ${st.vipLevel}` : ''}</div>
             ${canPreviewRoof ? '<button id="btn-stadium-roofprev" type="button" class="bmh-btn small-btn" style="width:100%; margin-top:6px;">👁️ VORSCHAU: MIT KOMPLETT-ÜBERDACHUNG</button>' : ''}

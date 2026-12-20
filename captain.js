@@ -211,32 +211,32 @@ function buildCaptainBoxHtml() {
     const vote = c.vote && c.vote.ranking && c.vote.ranking.length ? c.vote : null;
     const voteHtml = UI.captainShowVote && vote ? `
         <div class="captain-vote">
-            <strong data-ng-style="ng-5fcc5996cb">🗳️ ABSTIMMUNG ${vote.season}${vote.date ? ` (${formatGameDate(vote.date)})` : ''} • ${vote.total} Spieler</strong>
+            <strong data-ui="text-caption">🗳️ ABSTIMMUNG ${vote.season}${vote.date ? ` (${formatGameDate(vote.date)})` : ''} • ${vote.total} Spieler</strong>
             ${vote.ranking.slice(0, 5).map((r, i) => `<div class="cv-row"><span>${i + 1}. ${escHtml(r.name)}</span><span class="cv-bar"><i style="width:${Math.round(r.votes / Math.max(1, vote.total) * 100)}%;"></i></span><span>${r.votes}</span></div>`).join('')}
         </div>` : '';
     return `
-        <div class="bmh-box captain-box" data-ng-style="ng-44cd1236df">
-            <div data-ng-style="ng-a047252ca4">
-                <strong data-ng-style="ng-5fcc5996cb">©️ KAPITÄN</strong>
-                <span data-ng-style="ng-1c4d84f36a">${c.mode === 'team' ? '🗳️ von der Mannschaft gewählt' : '👔 vom Trainer bestimmt'}</span>
+        <div class="bmh-box captain-box" data-ui="p-8">
+            <div data-ui="show-flex justify-space-between items-center gap-6">
+                <strong data-ui="text-caption">©️ KAPITÄN</strong>
+                <span data-ui="text-caption fg-muted">${c.mode === 'team' ? '🗳️ von der Mannschaft gewählt' : '👔 vom Trainer bestimmt'}</span>
             </div>
-            <p data-ng-style="ng-afb2ae18ff">
+            <p data-ui="text-caption margin-4-0">
                 ©️ <strong>${cap ? escHtml(cap.name) + t(cap) : '–'}</strong> • Vize: <strong>${vice ? escHtml(vice.name) + t(vice) : '–'}</strong>
-                ${arm && cap && arm.id !== cap.id ? `<br><span data-ng-style="ng-7cadcd97c5">Der Kapitän steht nicht in der Startelf – die Binde trägt ${escHtml(arm.name)}.</span>` : ''}
+                ${arm && cap && arm.id !== cap.id ? `<br><span data-ui="text-caption fg-bad">Der Kapitän steht nicht in der Startelf – die Binde trägt ${escHtml(arm.name)}.</span>` : ''}
             </p>
-            <div data-ng-style="ng-1efa65b79d">
-                <select id="cap-pick" class="bmh-select" data-ng-style="ng-7544c09ed4">${opts}</select>
-                <span data-ng-style="ng-15b7c79e67">
-                    <button type="button" id="btn-cap-set" class="sort-btn" data-ng-style="ng-7935d6db37">©️ KAPITÄN</button>
-                    <button type="button" id="btn-vice-set" class="sort-btn" data-ng-style="ng-7935d6db37">VIZE</button>
+            <div data-ui="show-grid cols-1fr-auto gap-4 items-center">
+                <select id="cap-pick" class="bmh-select" data-ui="margin-0 text-caption p-3">${opts}</select>
+                <span data-ui="show-flex gap-3">
+                    <button type="button" id="btn-cap-set" class="sort-btn" data-ui="p-3-6">©️ KAPITÄN</button>
+                    <button type="button" id="btn-vice-set" class="sort-btn" data-ui="p-3-6">VIZE</button>
                 </span>
             </div>
-            <div data-ng-style="ng-76b216b775">
-                <button type="button" id="btn-cap-vote" class="bmh-btn small-btn" data-ng-style="ng-331e925370">🗳️ MANNSCHAFT WÄHLEN LASSEN</button>
-                ${vote ? `<button type="button" id="btn-cap-showvote" class="bmh-btn small-btn" data-ng-style="ng-7623f05545">${UI.captainShowVote ? '▴ ERGEBNIS' : '▾ ERGEBNIS'}</button>` : ''}
+            <div data-ui="show-flex gap-4 mt-5">
+                <button type="button" id="btn-cap-vote" class="bmh-btn small-btn" data-ui="flex-2">🗳️ MANNSCHAFT WÄHLEN LASSEN</button>
+                ${vote ? `<button type="button" id="btn-cap-showvote" class="bmh-btn small-btn" data-ui="flex-1">${UI.captainShowVote ? '▴ ERGEBNIS' : '▾ ERGEBNIS'}</button>` : ''}
             </div>
             ${voteHtml}
-            <p data-ng-style="ng-6155d6657c">Kapitän auf dem Platz: kleiner Stärke-Bonus, ein 👑 Führungsspieler wirkt doppelt. Gegen das Votum der Mannschaft zu entscheiden oder einen Kapitän abzusetzen kostet Stimmung. Höchstens eine Abstimmung pro Saisonhälfte.</p>
+            <p data-ui="text-caption fg-muted mt-4">Kapitän auf dem Platz: kleiner Stärke-Bonus, ein 👑 Führungsspieler wirkt doppelt. Gegen das Votum der Mannschaft zu entscheiden oder einen Kapitän abzusetzen kostet Stimmung. Höchstens eine Abstimmung pro Saisonhälfte.</p>
         </div>`;
 }
 

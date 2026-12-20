@@ -258,16 +258,15 @@ function buildScoutingTabHtml() {
     const s = ensureScouting();
     const q = scoutQuality();
     const ui = UI.scoutCrit || (UI.scoutCrit = { pos: 'ALL', maxAge: 21, maxFee: 0, region: 'ALL' });
-    const club = GameState.clubs[GameState.activeClubId];
     const countries = [...new Set(Object.values(GameState.leagues).map(l => l.country || 'DE'))].sort();
     const posOpts = ['ALL', ...Object.keys(POS_ORDER).sort((a, b) => POS_ORDER[a] - POS_ORDER[b])];
-    const sel = (id, val, opts) => `<select id="${id}" class="bmh-select" data-ng-style="ng-7544c09ed4">${opts.map(([v, l]) => `<option value="${v}" ${String(v) === String(val) ? 'selected' : ''}>${escHtml(l)}</option>`).join('')}</select>`;
+    const sel = (id, val, opts) => `<select id="${id}" class="bmh-select" data-ui="margin-0 text-caption p-3">${opts.map(([v, l]) => `<option value="${v}" ${String(v) === String(val) ? 'selected' : ''}>${escHtml(l)}</option>`).join('')}</select>`;
     const row = (p) => {
         const pe = getScoutedPotential(p);
         const fee = calculateTransferFee(p);
-        return `<tr class="mkt-row scout-row" data-pid="${p.id}" data-ng-style="ng-63d058f849">
+        return `<tr class="mkt-row scout-row" data-pid="${p.id}" data-ui="cursor-pointer">
             <td><strong>${p.pos}</strong></td>
-            <td>${natFlagHtml(p, 10)} <strong>${escHtml(getAbbrevName(p.name))}</strong> ${scoutBadgeHtml(p)}<br><span data-ng-style="ng-1c4d84f36a">${p.clubId === 'free' ? 'vereinslos' : escHtml(getAnyClubName(p.clubId))}</span></td>
+            <td>${natFlagHtml(p, 10)} <strong>${escHtml(getAbbrevName(p.name))}</strong> ${scoutBadgeHtml(p)}<br><span data-ui="text-caption fg-muted">${p.clubId === 'free' ? 'vereinslos' : escHtml(getAnyClubName(p.clubId))}</span></td>
             <td>${p.age}</td><td><strong>${p.rating.toFixed(1)}</strong></td>
             <td title="geschätztes Potenzial (${SCOUT_LEVEL_LABEL[pe.lvl]})">${pe.lo.toFixed(1)}–${pe.hi.toFixed(1)}</td>
             <td>${fee ? formatMoneyShort(fee) : 'FREI'}</td></tr>`;
@@ -276,34 +275,34 @@ function buildScoutingTabHtml() {
     const shortlist=getScoutShortlist().map(id=>GameState.players.find(p=>p.id===id)).filter(Boolean);
     const reported = Object.keys(s.reports).map(id => GameState.players.find(p => p.id === id)).filter(p => p && p.clubId !== GameState.activeClubId).slice(-10).reverse();
     return `
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <div data-ng-style="ng-a047252ca4">
-                <h3 data-ng-style="ng-bf5de6495c">🔭 SCOUTING</h3>
-                <span data-ng-style="ng-5fcc5996cb">Chefscout: ${q ? '★'.repeat(q) : '<span data-ng-style="ng-c0eb8cbdd5">keiner</span>'} • Aufträge ${s.jobs.length}/${scoutMaxJobs()}</span>
+        <div class="bmh-box" data-ui="p-8">
+            <div data-ui="show-flex justify-space-between items-center gap-6">
+                <h3 data-ui="text-table-text fg-ink">🔭 SCOUTING</h3>
+                <span data-ui="text-caption">Chefscout: ${q ? '★'.repeat(q) : '<span data-ui="fg-bad">keiner</span>'} • Aufträge ${s.jobs.length}/${scoutMaxJobs()}</span>
             </div>
-            <p data-ng-style="ng-ad04eac384">Fremde Spieler kennst du nicht genau: Potenzial, Talent und Charakter werden erst durch Beobachtung sicher. Spieler deiner Liga sind „beobachtet“, ein Scout-Bericht macht sie „gescoutet“. ${q ? '' : 'Ohne Chefscout dauert alles länger und die Suche trifft öfter daneben (✍️ VERTRÄGE → STAB).'}</p>
-            <strong data-ng-style="ng-5fcc5996cb">🎯 SUCHAUFTRAG</strong>
+            <p data-ui="text-caption fg-muted margin-3-0-6-0">Fremde Spieler kennst du nicht genau: Potenzial, Talent und Charakter werden erst durch Beobachtung sicher. Spieler deiner Liga sind „beobachtet“, ein Scout-Bericht macht sie „gescoutet“. ${q ? '' : 'Ohne Chefscout dauert alles länger und die Suche trifft öfter daneben (✍️ VERTRÄGE → STAB).'}</p>
+            <strong data-ui="text-caption"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#tactics"/></svg> SUCHAUFTRAG</strong>
             <div class="market-filter-grid">
                 <label>POSITION${sel('sc-pos', ui.pos, posOpts.map(p => [p, p === 'ALL' ? 'alle' : p]))}</label>
                 <label>ALTER BIS${sel('sc-age', ui.maxAge, [[19, '19'], [21, '21'], [23, '23'], [26, '26'], [30, '30'], [40, 'egal']])}</label>
                 <label>ABLÖSE BIS${sel('sc-fee', ui.maxFee, [[0, 'egal'], [500000, '500k'], [1000000, '1 Mio'], [3000000, '3 Mio'], [8000000, '8 Mio'], [20000000, '20 Mio']])}</label>
                 <label>REGION${sel('sc-reg', ui.region, [['ALL', 'weltweit'], ...countries.map(c => [c, COUNTRY_LABELS[c] || c])])}</label>
             </div>
-            <button type="button" id="btn-sc-search" class="bmh-btn primary small-btn" data-ng-style="ng-cad980f4b7">🔭 SUCHAUFTRAG STARTEN (${formatMoneyShort(scoutSearchCost(ui))})</button>
-            ${s.jobs.length ? `<div data-ng-style="ng-f2f09bad41"><strong>⏳ LAUFENDE AUFTRÄGE</strong>${s.jobs.map(j => `<div class="wp-rot">${j.type === 'player' ? `👤 ${escHtml(j.name)}` : `🎯 ${escHtml(describeScoutCrit(j.crit))}`} • fertig am ${formatGameDate(j.doneISO)}</div>`).join('')}</div>` : ''}
+            <button type="button" id="btn-sc-search" class="bmh-btn primary small-btn" data-ui="width-100pct">🔭 SUCHAUFTRAG STARTEN (${formatMoneyShort(scoutSearchCost(ui))})</button>
+            ${s.jobs.length ? `<div data-ui="mt-6 text-caption"><strong>⏳ LAUFENDE AUFTRÄGE</strong>${s.jobs.map(j => `<div class="wp-rot">${j.type === 'player' ? `👤 ${escHtml(j.name)}` : `🎯 ${escHtml(describeScoutCrit(j.crit))}`} • fertig am ${formatGameDate(j.doneISO)}</div>`).join('')}</div>` : ''}
         </div>
         ${UI.viewedPlayerId && GameState.players.some(p => p.id === UI.viewedPlayerId) ? buildOtherPlayerCardHtml(GameState.players.find(p => p.id === UI.viewedPlayerId)) : ''}
-        <div class="bmh-box" data-ng-style="ng-885d720aa4"><strong data-ng-style="ng-5fcc5996cb">⭐ MERKLISTE (${shortlist.length}/30)</strong>
-        ${shortlist.length?shortlist.map(p=>`<div class="fixture-row" data-ng-style="ng-7403818cb9"><button type="button" class="mini-action-btn scout-short-open" data-pid="${escAttr(p.id)}" data-ng-style="ng-54e04bd4a3">${escHtml(p.name)} • ${p.pos} • ${p.rating.toFixed(1)}</button><button type="button" class="mini-action-btn btn-scout-shortlist" data-pid="${escAttr(p.id)}" data-ng-style="ng-2f8e8ab1f2">✕</button></div>`).join(''):'<p data-ng-style="ng-5fcc5996cb">Merke interessante Spieler auf ihrer Spielerkarte.</p>'}</div>
+        <div class="bmh-box" data-ui="p-6"><strong data-ui="text-caption">⭐ MERKLISTE (${shortlist.length}/30)</strong>
+        ${shortlist.length?shortlist.map(p=>`<div class="fixture-row" data-ui="text-caption gap-4"><button type="button" class="mini-action-btn scout-short-open" data-pid="${escAttr(p.id)}" data-ui="flex-1 align-left">${escHtml(p.name)} • ${p.pos} • ${p.rating.toFixed(1)}</button><button type="button" class="mini-action-btn btn-scout-shortlist" data-pid="${escAttr(p.id)}" data-ui="width-auto">✕</button></div>`).join(''):'<p data-ui="text-caption">Merke interessante Spieler auf ihrer Spielerkarte.</p>'}</div>
         ${latest.map(r => {
             const ps = r.ids.map(id => GameState.players.find(p => p.id === id)).filter(Boolean);
-            return `<div class="bmh-box" data-ng-style="ng-885d720aa4">
-                <strong data-ng-style="ng-5fcc5996cb">🎯 ${escHtml(describeScoutCrit(r.crit))} • ${formatGameDate(r.date)}</strong>
-                ${ps.length ? `<table class="bmh-table" data-ng-style="ng-b7ecdfaf5a"><thead><tr><th data-ng-style="ng-3b30d0389e">POS</th><th>SPIELER</th><th data-ng-style="ng-b630719e5d">ALT</th><th data-ng-style="ng-3b30d0389e">STÄ</th><th data-ng-style="ng-876bfbf194">POTENZIAL</th><th data-ng-style="ng-543bb0ca95">ABLÖSE</th></tr></thead><tbody>${ps.map(row).join('')}</tbody></table>` : '<p data-ng-style="ng-5fcc5996cb">Keine passenden Spieler gefunden.</p>'}
+            return `<div class="bmh-box" data-ui="p-6">
+                <strong data-ui="text-caption"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#tactics"/></svg> ${escHtml(describeScoutCrit(r.crit))} • ${formatGameDate(r.date)}</strong>
+                ${ps.length ? `<table class="bmh-table" data-ui="mt-3"><thead><tr><th data-ui="width-10pct">POS</th><th>SPIELER</th><th data-ui="width-9pct">ALT</th><th data-ui="width-10pct">STÄ</th><th data-ui="width-19pct">POTENZIAL</th><th data-ui="width-17pct">ABLÖSE</th></tr></thead><tbody>${ps.map(row).join('')}</tbody></table>` : '<p class="empty-note" data-ui="text-caption">Keine passenden Spieler gefunden.</p>'}
             </div>`;
         }).join('')}
-        ${reported.length ? `<div class="bmh-box" data-ng-style="ng-885d720aa4"><strong data-ng-style="ng-5fcc5996cb">📁 SCOUT-BERICHTE</strong><table class="bmh-table" data-ng-style="ng-b7ecdfaf5a"><thead><tr><th data-ng-style="ng-3b30d0389e">POS</th><th>SPIELER</th><th data-ng-style="ng-b630719e5d">ALT</th><th data-ng-style="ng-3b30d0389e">STÄ</th><th data-ng-style="ng-876bfbf194">POTENZIAL</th><th data-ng-style="ng-543bb0ca95">ABLÖSE</th></tr></thead><tbody>${reported.map(row).join('')}</tbody></table></div>` : ''}
-        <p data-ng-style="ng-1c4d84f36a">👆 Tippe auf einen Spieler für Spielerkarte, Scout-Bericht und Angebot. Einzelne Spieler kannst du auch direkt auf ihrer Spielerkarte beobachten lassen.</p>`;
+        ${reported.length ? `<div class="bmh-box" data-ui="p-6"><strong data-ui="text-caption">📁 SCOUT-BERICHTE</strong><table class="bmh-table" data-ui="mt-3"><thead><tr><th data-ui="width-10pct">POS</th><th>SPIELER</th><th data-ui="width-9pct">ALT</th><th data-ui="width-10pct">STÄ</th><th data-ui="width-19pct">POTENZIAL</th><th data-ui="width-17pct">ABLÖSE</th></tr></thead><tbody>${reported.map(row).join('')}</tbody></table></div>` : ''}
+        <p data-ui="text-caption fg-muted">👆 Tippe auf einen Spieler für Spielerkarte, Scout-Bericht und Angebot. Einzelne Spieler kannst du auch direkt auf ihrer Spielerkarte beobachten lassen.</p>`;
 }
 
 function bindScoutingTab(viewport, rerender) {
@@ -330,12 +329,12 @@ function buildScoutCardBlockHtml(p) {
     const lvl = getScoutLevel(p);
     const rep = s.reports[p.id];
     const running = s.jobs.find(j => j.type === 'player' && j.pid === p.id);
-    const traitLine = lvl >= 2 ? '' : '<br><span data-ng-style="ng-5fcc5996cb">Charakter: ❔ unbekannt – erst ein Scout-Bericht zeigt, wie der Spieler tickt.</span>';
+    const traitLine = lvl >= 2 ? '' : '<br><span data-ui="text-caption">Charakter: ❔ unbekannt – erst ein Scout-Bericht zeigt, wie der Spieler tickt.</span>';
     return `<div class="pc-trait scout-block">
         <strong>🔭 Wissensstand: ${SCOUT_LEVEL_LABEL[lvl]}</strong>${traitLine}
-        <button type="button" class="bmh-btn small-btn btn-scout-shortlist" data-pid="${escAttr(p.id)}" data-ng-style="ng-8f40fe2d88">${getScoutShortlist().includes(p.id)?'★ VON MERKLISTE ENTFERNEN':'☆ AUF MERKLISTE'}</button>
-        ${rep ? `<div data-ng-style="ng-80db33818e">${rep.lines.map(l => escHtml(l)).join('<br>')}<br><strong>➡️ ${escHtml(rep.rec)}</strong> <span data-ng-style="ng-e3f916eccd">(${rep.date ? formatGameDate(rep.date) : ''})</span></div>` : ''}
-        ${lvl < 2 ? (running ? `<p data-ng-style="ng-689b380a4a">⏳ Scout ist unterwegs – Bericht am ${formatGameDate(running.doneISO)}.</p>` : `<button type="button" class="bmh-btn small-btn btn-scout-player" data-pid="${p.id}" data-ng-style="ng-c499059e8d">🔭 BEOBACHTEN LASSEN (${formatMoneyShort(scoutPlayerCost(p))}, ca. ${scoutPlayerDays(p)} Tage)</button>`) : ''}
+        <button type="button" class="bmh-btn small-btn btn-scout-shortlist" data-pid="${escAttr(p.id)}" data-ui="width-100pct mt-4">${getScoutShortlist().includes(p.id)?'★ VON MERKLISTE ENTFERNEN':'☆ AUF MERKLISTE'}</button>
+        ${rep ? `<div data-ui="text-caption mt-3 line-height-1-4">${rep.lines.map(l => escHtml(l)).join('<br>')}<br><strong>➡️ ${escHtml(rep.rec)}</strong> <span data-ui="fg-muted">(${rep.date ? formatGameDate(rep.date) : ''})</span></div>` : ''}
+        ${lvl < 2 ? (running ? `<p data-ui="text-caption mt-3">⏳ Scout ist unterwegs – Bericht am ${formatGameDate(running.doneISO)}.</p>` : `<button type="button" class="bmh-btn small-btn btn-scout-player" data-pid="${p.id}" data-ui="width-100pct mt-4">🔭 BEOBACHTEN LASSEN (${formatMoneyShort(scoutPlayerCost(p))}, ca. ${scoutPlayerDays(p)} Tage)</button>`) : ''}
     </div>`;
 }
 
@@ -427,14 +426,14 @@ function buildNlzBoxHtml() {
     const info = getNlzInfo();
     const next = n.level < 5 ? NLZ_LEVELS[n.level + 1] : null;
     return `
-        <div class="bmh-box nlz-box" data-ng-style="ng-44cd1236df">
-            <div data-ng-style="ng-a047252ca4">
-                <strong data-ng-style="ng-5fcc5996cb">🏫 ${escHtml(info.label)} • Stufe ${n.level}/5</strong>
+        <div class="bmh-box nlz-box" data-ui="p-8">
+            <div data-ui="show-flex justify-space-between items-center gap-6">
+                <strong data-ui="text-caption">🏫 ${escHtml(info.label)} • Stufe ${n.level}/5</strong>
                 <span class="nlz-stars">${'■'.repeat(n.level)}${'□'.repeat(5 - n.level)}</span>
             </div>
-            <p data-ng-style="ng-58fe9f25bb">Jahrgang: <strong>${info.intake} Talente</strong> je Saison • Qualität +${info.quality.toFixed(2)} • Entwicklung der Eigengewächse bis 21 J. +${info.dev.toFixed(2)}/Saison • Kosten ${formatMoneyShort(info.monthly)}/Monat</p>
-            ${n.build ? `<p data-ng-style="ng-c9b64bc905">🏗️ Ausbau auf Stufe ${n.build.to} läuft – fertig am ${formatGameDate(n.build.doneISO)}.</p>`
-                : (next ? `<button type="button" id="btn-nlz-up" class="bmh-btn small-btn" data-ng-style="ng-cad980f4b7">🏗️ AUSBAUEN AUF STUFE ${n.level + 1} „${escHtml(next.label)}“ (${formatMoneyShort(next.cost)}, ${next.days} Tage)</button>` : '<p data-ng-style="ng-5fcc5996cb">🏆 Höchste Ausbaustufe erreicht.</p>')}
+            <p data-ui="text-caption margin-3-0">Jahrgang: <strong>${info.intake} Talente</strong> je Saison • Qualität +${info.quality.toFixed(2)} • Entwicklung der Eigengewächse bis 21 J. +${info.dev.toFixed(2)}/Saison • Kosten ${formatMoneyShort(info.monthly)}/Monat</p>
+            ${n.build ? `<p data-ui="text-caption fg-ink">🏗️ Ausbau auf Stufe ${n.build.to} läuft – fertig am ${formatGameDate(n.build.doneISO)}.</p>`
+                : (next ? `<button type="button" id="btn-nlz-up" class="bmh-btn small-btn" data-ui="width-100pct">🏗️ AUSBAUEN AUF STUFE ${n.level + 1} „${escHtml(next.label)}“ (${formatMoneyShort(next.cost)}, ${next.days} Tage)</button>` : '<p data-ui="text-caption">🏆 Höchste Ausbaustufe erreicht.</p>')}
         </div>`;
 }
 
@@ -468,7 +467,7 @@ function buildLegendPathHtml(p) {
         <strong>${st.icon} Weg zur Vereinslegende: ${st.label}</strong>${p.isYouthProduct ? ' <span class="youth-badge">🌱 Eigengewächs</span>' : ''}
         <div class="lg-row"><span>Spiele</span>${bar(p.clubApps || 0, t.a)}<b>${p.clubApps || 0}/${t.a}</b></div>
         <div class="lg-row"><span>Tore</span>${bar(p.clubGoals || 0, t.g)}<b>${p.clubGoals || 0}/${t.g}</b></div>
-        <span data-ng-style="ng-1c4d84f36a">${Math.max(0, nowY - since)} Jahre im Verein • Legende wird man mit ${t.a} Pflichtspielen oder ${t.g} Toren${p.isYouthProduct ? ' (Eigengewächse schneller)' : ''}.</span>
+        <span data-ui="text-caption fg-muted">${Math.max(0, nowY - since)} Jahre im Verein • Legende wird man mit ${t.a} Pflichtspielen oder ${t.g} Toren${p.isYouthProduct ? ' (Eigengewächse schneller)' : ''}.</span>
     </div>`;
 }
 // Nach jedem Pflichtspiel: neue Legenden feiern (einmalig)
@@ -613,20 +612,20 @@ function buildCreditBoxHtml() {
     const amounts = [0.1, 0.2, 0.3, 0.5, 0.75, 1].map(f => Math.round(limit * f / 100000) * 100000).filter((v, i, arr) => v > 0 && arr.indexOf(v) === i);
     if (!amounts.includes(ui.amount)) ui.amount = amounts[Math.min(2, amounts.length - 1)];
     return `
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <h3 data-ng-style="ng-6cd8392614">🏦 BANKKREDIT</h3>
-            ${a ? `<p data-ng-style="ng-ad0931ba68">Laufender Kredit: <strong>${formatMoneyShort(a.amount)}</strong> zu ${(a.rate * 100).toFixed(1)} %<br>
+        <div class="bmh-box" data-ui="p-8">
+            <h3 data-ui="text-table-text fg-ink mb-4"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#finance"/></svg> BANKKREDIT</h3>
+            ${a ? `<p data-ui="text-caption line-height-1-45">Laufender Kredit: <strong>${formatMoneyShort(a.amount)}</strong> zu ${(a.rate * 100).toFixed(1)} %<br>
                 Restschuld <strong>${formatMoneyShort(a.remaining)}</strong> • Rate ${formatMoneyShort(a.inst)}/Monat • ${a.months - a.paidMonths} Raten offen • bisher ${formatMoneyShort(a.interestPaid)} Zinsen</p>
-                <span class="lg-bar" data-ng-style="ng-cad980f4b7"><i style="width:${Math.round((1 - a.remaining / a.amount) * 100)}%;"></i></span>
-                <button type="button" id="btn-credit-repay" class="bmh-btn small-btn" data-ng-style="ng-f344982213">💶 VORZEITIG TILGEN (${formatMoneyShort(a.remaining + Math.round(a.remaining * 0.01))})</button>`
-            : `<p data-ng-style="ng-1c4d84f36a">Ein Kredit kann einen Aufstiegskampf, einen Stadion- oder NLZ-Ausbau vorfinanzieren – die monatliche Rate belastet aber jede Saison. Rahmen <strong>${formatMoneyShort(limit)}</strong> • Zins aktuell <strong>${(rate * 100).toFixed(1)} %</strong> p. a.</p>
-                <div data-ng-style="ng-26e7ddfc79">
-                    <label data-ng-style="ng-5fcc5996cb">BETRAG<select id="cr-amount" class="bmh-select" data-ng-style="ng-7544c09ed4">${amounts.map(v => `<option value="${v}" ${v === ui.amount ? 'selected' : ''}>${formatMoneyShort(v)}</option>`).join('')}</select></label>
-                    <label data-ng-style="ng-5fcc5996cb">LAUFZEIT<select id="cr-years" class="bmh-select" data-ng-style="ng-7544c09ed4">${[1, 2, 3, 4].map(y => `<option value="${y}" ${y === ui.years ? 'selected' : ''}>${y} ${y === 1 ? 'Jahr' : 'Jahre'}</option>`).join('')}</select></label>
+                <span class="lg-bar" data-ui="width-100pct"><i style="width:${Math.round((1 - a.remaining / a.amount) * 100)}%;"></i></span>
+                <button type="button" id="btn-credit-repay" class="bmh-btn small-btn" data-ui="width-100pct mt-5"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#finance"/></svg> VORZEITIG TILGEN (${formatMoneyShort(a.remaining + Math.round(a.remaining * 0.01))})</button>`
+            : `<p data-ui="text-caption fg-muted">Ein Kredit kann einen Aufstiegskampf, einen Stadion- oder NLZ-Ausbau vorfinanzieren – die monatliche Rate belastet aber jede Saison. Rahmen <strong>${formatMoneyShort(limit)}</strong> • Zins aktuell <strong>${(rate * 100).toFixed(1)} %</strong> p. a.</p>
+                <div data-ui="show-grid cols-1fr-1fr gap-6 mt-4">
+                    <label data-ui="text-caption">BETRAG<select id="cr-amount" class="bmh-select" data-ui="margin-0 text-caption p-3">${amounts.map(v => `<option value="${v}" ${v === ui.amount ? 'selected' : ''}>${formatMoneyShort(v)}</option>`).join('')}</select></label>
+                    <label data-ui="text-caption">LAUFZEIT<select id="cr-years" class="bmh-select" data-ui="margin-0 text-caption p-3">${[1, 2, 3, 4].map(y => `<option value="${y}" ${y === ui.years ? 'selected' : ''}>${y} ${y === 1 ? 'Jahr' : 'Jahre'}</option>`).join('')}</select></label>
                 </div>
-                <p data-ng-style="ng-4c62e1c5c3">Rate: <strong>${formatMoneyShort(creditInstallment(ui.amount, rate, ui.years * 12))}/Monat</strong> • Zinsen gesamt ca. ${formatMoneyShort(creditInstallment(ui.amount, rate, ui.years * 12) * ui.years * 12 - ui.amount)}</p>
-                <button type="button" id="btn-credit-take" class="bmh-btn primary small-btn" data-ng-style="ng-cad980f4b7" ${isTransferEmbargo() ? 'disabled' : ''}>🏦 KREDIT AUFNEHMEN</button>`}
-            ${c.history.length ? `<p data-ng-style="ng-6155d6657c">Frühere Kredite: ${c.history.slice(0, 3).map(h => `${formatMoneyShort(h.amount)} (Zinsen ${formatMoneyShort(h.interest)})`).join(', ')}</p>` : ''}
+                <p data-ui="text-caption mt-4">Rate: <strong>${formatMoneyShort(creditInstallment(ui.amount, rate, ui.years * 12))}/Monat</strong> • Zinsen gesamt ca. ${formatMoneyShort(creditInstallment(ui.amount, rate, ui.years * 12) * ui.years * 12 - ui.amount)}</p>
+                <button type="button" id="btn-credit-take" class="bmh-btn primary small-btn" data-ui="width-100pct" ${isTransferEmbargo() ? 'disabled' : ''}><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#finance"/></svg> KREDIT AUFNEHMEN</button>`}
+            ${c.history.length ? `<p data-ui="text-caption fg-muted mt-4">Frühere Kredite: ${c.history.slice(0, 3).map(h => `${formatMoneyShort(h.amount)} (Zinsen ${formatMoneyShort(h.interest)})`).join(', ')}</p>` : ''}
         </div>`;
 }
 
@@ -703,11 +702,11 @@ function buildBoardBudgetHtml() {
     const pctT = s.transfer > 0 ? Math.round(Math.max(0, s.spent) / s.transfer * 100) : 0;
     const pctP = s.payrollCap > 0 ? Math.round(s.payroll / s.payrollCap * 100) : 0;
     return `
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">
-            <h3 data-ng-style="ng-6cd8392614">📋 BUDGETVORGABE DES PRÄSIDIUMS ${s.season}</h3>
+        <div class="bmh-box" data-ui="p-8">
+            <h3 data-ui="text-table-text fg-ink mb-4"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#matchprep"/></svg> BUDGETVORGABE DES PRÄSIDIUMS ${s.season}</h3>
             <div class="lg-row"><span>Transfers netto</span><span class="lg-bar ${s.overT ? 'over' : ''}"><i style="width:${Math.min(100, pctT)}%;"></i></span><b>${formatMoneyShort(s.spent)} / ${formatMoneyShort(s.transfer)}</b></div>
             <div class="lg-row"><span>Gehälter</span><span class="lg-bar ${s.overP ? 'over' : ''}"><i style="width:${Math.min(100, pctP)}%;"></i></span><b>${formatMoneyShort(s.payroll)} / ${formatMoneyShort(s.payrollCap)}</b></div>
-            <p data-ng-style="ng-a4f5006bd4">${s.overT || s.overP ? '⚠️ Vorgabe überschritten – das kostet Rückhalt im Präsidium.' : `Noch ${formatMoneyShort(Math.max(0, s.left))} Transferspielraum. Verkäufe erhöhen ihn.`}</p>
+            <p data-ui="text-caption fg-muted mt-3">${s.overT || s.overP ? '⚠️ Vorgabe überschritten – das kostet Rückhalt im Präsidium.' : `Noch ${formatMoneyShort(Math.max(0, s.left))} Transferspielraum. Verkäufe erhöhen ihn.`}</p>
         </div>`;
 }
 function bindFinanceExtras(rerender) {
@@ -869,15 +868,15 @@ function buildYouthLeagueHtml() {
     const game = last && ownGame(last);
     const staff = GameState.staff?.youth;
     return `
-        <details class="bmh-box" data-ng-style="ng-8634fceed7" open>
+        <details class="bmh-box" data-ui="p-8 mb-8" open>
             <summary><strong>U19-Nachwuchsliga • ${league.played}/${league.matchdays.length} Spieltage</strong></summary>
-            <p data-ng-style="ng-5fcc5996cb">${next ? `Nächstes Spiel ${formatGameDate(next.date)} gegen ${opponent(next)}` : 'Die Saison ist abgeschlossen.'}
+            <p data-ui="text-caption">${next ? `Nächstes Spiel ${formatGameDate(next.date)} gegen ${opponent(next)}` : 'Die Saison ist abgeschlossen.'}
                 ${last ? `<br>Letztes Spiel gegen ${opponent(last)}: ${game.home === uid ? game.hg : game.ag}:${game.home === uid ? game.ag : game.hg}` : ''}
                 <br>Jugendtrainer: ${staff ? escHtml(staff.name) : 'unbesetzt'} • NLZ: ${formatMoneyShort(getNlzInfo().monthly)}/Monat</p>
             <table class="bmh-table">
                 <thead><tr><th>MANNSCHAFT</th><th>SP</th><th>TORE</th><th>PKT</th></tr></thead>
                 <tbody>${getYouthStandings(league).map(r => `
-                    <tr${r.clubId === uid ? ' data-ng-style="ng-c4b2bc0ed3"' : ''}>
+                    <tr${r.clubId === uid ? ' data-ui="weight-bold"' : ''}>
                         <td>${escHtml(r.name)} U19</td><td>${r.played}</td><td>${r.gf}:${r.ga}</td><td>${r.points}</td>
                     </tr>`).join('')}</tbody>
             </table>
@@ -892,7 +891,7 @@ function buildYouthHistoryHtml(history) {
 
 function buildYouthDevelopmentHtml(y) {
     return `
-        <div class="bmh-box" data-ng-style="ng-5fcc5996cb">
+        <div class="bmh-box" data-ui="text-caption">
             <label for="youth-plan"><strong>Förderplan</strong></label>
             <select id="youth-plan" data-yid="${escAttr(y.id)}">
                 ${Object.entries(YOUTH_PLAN_LABELS).map(([key, label]) =>

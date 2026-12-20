@@ -143,8 +143,8 @@ function buildStaffTabHtml() {
             const yearOpts = [1, 2, 3].map(y => ({ value: y, label: `${y} ${y === 1 ? 'Jahr' : 'Jahre'} (bis ${seasonEnd + y - 1})` }));
             negotiationHtml = buildNegotiationPanelHtml({
                 title: `${role.icon} ${role.title.toUpperCase()}: ${cand.name}`,
-                infoHtml: `<p>Qualität: <strong>${'★'.repeat(cand.quality)}${'☆'.repeat(5 - cand.quality)}</strong> • Alter: ${cand.age} • Gehaltsforderung: <strong>${formatMoneyShort(cand.salary)}/J.</strong>${cand.prefYears ? ` • Wunsch: ${cand.prefYears} ${cand.prefYears === 1 ? 'Jahr' : 'Jahre'}` : ''}</p><p data-ng-style="ng-1c3908cc39">${role.desc}</p>`,
-                optionsHtml: `<div data-ng-style="ng-4cee4e4922">
+                infoHtml: `<p>Qualität: <strong>${'★'.repeat(cand.quality)}${'☆'.repeat(5 - cand.quality)}</strong> • Alter: ${cand.age} • Gehaltsforderung: <strong>${formatMoneyShort(cand.salary)}/J.</strong>${cand.prefYears ? ` • Wunsch: ${cand.prefYears} ${cand.prefYears === 1 ? 'Jahr' : 'Jahre'}` : ''}</p><p data-ui="text-caption fg-muted">${role.desc}</p>`,
+                optionsHtml: `<div data-ui="show-grid cols-1fr-1fr gap-6">
                         ${negoSelectHtml('nego-staff-salary', 'GEHALT / JAHR', salOpts, n.sel.salary ?? 1.0)}
                         ${negoSelectHtml('nego-staff-years', 'LAUFZEIT', yearOpts, n.sel.years ?? (cand.prefYears || 2))}
                     </div>`,
@@ -161,37 +161,37 @@ function buildStaffTabHtml() {
         return `
             <div class="sponsor-card ${cur ? 'active-deal' : ''}">
                 <div class="sponsor-card-header"><strong>${role.icon} ${role.title}</strong><span class="sponsor-tag">${cur ? 'BESETZT' : 'VAKANT'}</span></div>
-                <p data-ng-style="ng-1c4d84f36a">${role.desc}</p>
+                <p data-ui="text-caption fg-muted">${role.desc}</p>
                 ${cur ? `
-                    <div data-ng-style="ng-e2431546f9">
+                    <div data-ui="show-flex justify-space-between items-center gap-6 mt-4 text-caption">
                         <span><strong>${cur.name}</strong> ${'★'.repeat(cur.quality)} • ${formatMoneyShort(cur.salary)}/J. • bis ${cur.untilYear}</span>
-                        <button type="button" class="mini-action-btn sell btn-fire-staff" data-role="${roleKey}" data-ng-style="ng-45e7b992a0" title="Abfindung ${formatMoneyShort(getStaffSeverance(cur))}">ENTLASSEN</button>
+                        <button type="button" class="mini-action-btn sell btn-fire-staff" data-role="${roleKey}" data-ui="width-auto p-3-6" title="Abfindung ${formatMoneyShort(getStaffSeverance(cur))}">ENTLASSEN</button>
                     </div>
                 ` : (offers.length ? offers.map(o => {
                     const blocked = isNegoBlocked('staff:' + o.id);
                     return `
-                    <div data-ng-style="ng-3032db11f5">
+                    <div data-ui="show-flex justify-space-between items-center gap-6 mt-4 text-caption bg-surface border-1-solid-b5bab7 p-4-6">
                         <span><strong>${o.name}</strong> (${o.age}) ${'★'.repeat(o.quality)}${'☆'.repeat(5 - o.quality)} • ${formatMoneyShort(o.salary)}/J.</span>
-                        <button type="button" class="mini-action-btn btn-open-staff" data-sid="${o.id}" data-ng-style="ng-45e7b992a0" ${blocked ? 'disabled' : ''}>${blocked ? '🔒' : 'VERHANDELN'}</button>
+                        <button type="button" class="mini-action-btn btn-open-staff" data-sid="${o.id}" data-ui="width-auto p-3-6" ${blocked ? 'disabled' : ''}>${blocked ? '🔒' : 'Verhandeln'}</button>
                     </div>`;
-                }).join('') : `<p data-ng-style="ng-6155d6657c">Aktuell keine Bewerber – neue Kandidaten melden sich in Kürze.</p>`)}
+                }).join('') : `<p class="empty-note" data-ui="text-caption fg-muted mt-4">Aktuell keine Bewerber – neue Kandidaten melden sich in Kürze.</p>`)}
             </div>
         `;
     };
     const coachKeys = Object.keys(STAFF_ROLES).filter(k => STAFF_ROLES[k].group !== 'emp');
     const empKeys = Object.keys(STAFF_ROLES).filter(k => STAFF_ROLES[k].group === 'emp');
     const roleCards = `
-        <h3 data-ng-style="ng-afd68b10ca">🧑‍🏫 TRAINERSTAB</h3>
+        <h3 data-ui="text-table-text fg-ink mb-6"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#trainer"/></svg> TRAINERSTAB</h3>
         ${coachKeys.map(roleCard).join('')}
-        <h3 data-ng-style="ng-fe6978ed14">🏢 MITARBEITER</h3>
-        <p data-ng-style="ng-5bf6b7c51e">Gute Mitarbeiter (viele ★) sorgen öfter für positive Ereignisse, schlechte auch mal für Ärger.</p>
+        <h3 data-ui="text-table-text fg-ink margin-10-0-6-0">🏢 MITARBEITER</h3>
+        <p data-ui="text-caption fg-muted mb-6">Gute Mitarbeiter (viele ★) sorgen öfter für positive Ereignisse, schlechte auch mal für Ärger.</p>
         ${empKeys.map(roleCard).join('')}`;
 
     return `
-        <div class="bmh-box" data-ng-style="ng-092a105f20">📅 Vorstellungsgespräch mit einem Kandidaten (Gehalt −10 %) oder Stabsbesprechung (Training +8 %): <button type="button" class="sort-btn btn-open-agenda" data-grp="talks">TERMIN PLANEN</button></div>
-        <p data-ng-style="ng-5bf6b7c51e">Trainerstab und Mitarbeiter kannst du jederzeit einstellen und entlassen – auch während der Saison. Das Gehalt wird pro Liga-Spieltag abgerechnet.</p>
+        <div class="bmh-box" data-ui="p-6 text-caption">📅 Vorstellungsgespräch mit einem Kandidaten (Gehalt −10 %) oder Stabsbesprechung (Training +8 %): <button type="button" class="sort-btn btn-open-agenda" data-grp="talks">TERMIN PLANEN</button></div>
+        <p data-ui="text-caption fg-muted mb-6">Trainerstab und Mitarbeiter kannst du jederzeit einstellen und entlassen – auch während der Saison. Das Gehalt wird pro Liga-Spieltag abgerechnet.</p>
         ${negotiationHtml}
-        <div class="bmh-box" data-ng-style="ng-44cd1236df">${roleCards}</div>
+        <div class="bmh-box" data-ui="p-8">${roleCards}</div>
     `;
 }
 
