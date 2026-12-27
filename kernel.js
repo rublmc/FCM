@@ -2,7 +2,7 @@ import { copyPreviousLiveStorage } from './live-migration.js';
 // Generated from FCM-TEST 91237f8 by reports/v4.0.0/extract.cjs
 import {assertPlayableClub,clubCompetitionCountry,isUefaClubCountry,isWorldClubId,initializeWorldPlayer,playerFlagCode,hasRosterFlagCode,readLegacyWorldPlayers,unifyDatabasePlayers,validateWorldDatabase,legacyClubIdentity,legacyClubSlug as slugify,migrateWorldClubs,resolveClubName} from './world-clubs.js';
 // v4.1.1 changes are maintained against the v4.0.2 candidate.
-const FCM_TEST_MODE=false, FCM_TEST_BUILD='4101';
+const FCM_TEST_MODE=false, FCM_TEST_BUILD='4200';
 function setStatus(message){window.dispatchEvent(new CustomEvent('fcm-status',{detail:message}))}
 
 // utils.js
@@ -2321,7 +2321,7 @@ const SoundFX = {
 };
 
 // data.js
-const GAME_VERSION = "4.1.1";
+const GAME_VERSION = "4.2.0";
 const FORMATIONS = {
     "4-4-2":   ["TW", "LV", "IV", "IV", "RV", "LM", "ZM", "ZM", "RM", "ST", "ST"],
     "4-3-3":   ["TW", "LV", "IV", "IV", "RV", "ZM", "ZM", "OM", "LA", "ST", "RA"],
@@ -3803,13 +3803,13 @@ const PackageAudio = (() => {
 // packages.js
 const PackageStore = (() => {
     const positions = new Set(['TW','IV','LV','RV','DM','ZM','OM','LM','RM','LA','RA','ST']);
-    const types = { database: 'Fußballdatenbank', sound: 'Soundpaket', graphics: 'Grafikpaket' };
-    const entries = { database: 'database.json', sound: 'soundmap.json', graphics: 'graphicsmap.json' };
+    const types = { database: 'Fußballdatenbank', sound: 'Soundpaket', graphics: 'Grafikpaket', stadiums: 'Stadionpaket' };
+    const entries = { database: 'database.json', sound: 'soundmap.json', graphics: 'graphicsmap.json', stadiums: 'stadiums.json' };
     const idPattern = /^[A-Za-z0-9_.:-]{1,120}$/;
     const reservedKeys = new Set(['__proto__', 'constructor', 'prototype']);
     const mime = { mp3:'audio/mpeg', wav:'audio/wav', png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', webp:'image/webp' };
     const forbiddenAudio = /^(radio_eigenwerbung|werbung_lokalwerbung_hair|trixi|oma|quiz03)\.mp3$/i;
-    const records = new Map(), urls = new Map(), graphicsReaders = new WeakMap();
+    const records = new Map(), urls = new Map(), mediaReaders = new WeakMap();
     let database;
     let opening;
     let busy = false;
@@ -4019,7 +4019,48 @@ const PackageStore = (() => {
             catch { throw Error('Ein Stadionbild konnte nicht gelesen werden.'); }
             requireValue(image.naturalWidth > 0 && image.naturalWidth <= 4096 &&
                 image.naturalHeight > 0 && image.naturalHeight <= 4096, 'Stadionbild darf höchstens 4096 × 4096 Pixel groß sein.');
+            return [image.naturalWidth,image.naturalHeight];
         } finally { URL.revokeObjectURL(url); }
+    }
+
+    async function validateStadiumPackage(data,zip,allowed,mediaTypes) {
+        requireValue(record(data?.stadiums), 'Stadionzuordnungen fehlen.');
+        const assignments=Object.entries(data.stadiums);
+        requireValue(assignments.length > 0, 'Das Stadionpaket ist leer.');
+        const checked=new Map();
+        const ids=new Set();
+        let total=0;
+        for(const [id,entry] of assignments){
+            requireValue(validId(id)&&!ids.has(id.toLowerCase()), 'Ungültige oder doppelte Stadion-Vereins-ID: '+id);
+            ids.add(id.toLowerCase());
+            requireValue(record(entry), 'Ungültige Stadionzuordnung: '+id);
+            const {path,sha256,width,height}=entry;
+            requireValue(typeof path==='string'&&path.startsWith('stadiums/')&&/\.webp$/i.test(path)&&PackageZip.validPath(path),
+                'Ungültiger Stadionbildpfad: '+id);
+            requireValue(typeof sha256==='string'&&/^[a-f0-9]{64}$/i.test(sha256), 'Ungültige SHA-256-Angabe: '+id);
+            requireValue([width,height].every(n=>Number.isInteger(n)&&n>0&&n<=4096),'Ungültige Bildmaße: '+id);
+            const checkKey=sha256.toLowerCase()+':'+width+':'+height;
+            if(checked.has(path)){
+                requireValue(checked.get(path)===checkKey,'Widersprüchliche Angaben zum gemeinsam genutzten Stadionbild: '+path);
+                continue;
+            }
+            const size=zip.entries.get(path)?.size;
+            requireValue(size>0&&size<=4*1024*1024,'Stadionbild fehlt oder überschreitet 4 MiB: '+path);
+            total+=size;
+            requireValue(total<=128*1024*1024,'Stadionbilder überschreiten zusammen 128 MiB.');
+            const bytes=zip.extract(path);
+            requireValue(mediaSignature('webp',bytes),'Ungültige WebP-Datei: '+path);
+            requireValue(crypto.subtle,'Für die Stadion-Prüfsummen ist eine sichere Verbindung erforderlich.');
+            const digest=await crypto.subtle.digest('SHA-256',bytes);
+            const hex=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+            requireValue(hex===sha256.toLowerCase(),'SHA-256-Prüfsumme stimmt nicht: '+path);
+            const measures=await validateStadiumImage({bytes,type:mime.webp});
+            requireValue(measures[0]===width&&measures[1]===height,'Bildgröße stimmt nicht: '+path);
+            checked.set(path,checkKey);
+            allowed.add(path);
+            mediaTypes[path]=mime.webp;
+        }
+        return assignments.length;
     }
 
     async function inspect(file, expected) {
@@ -4037,13 +4078,19 @@ const PackageStore = (() => {
             return value;
         }
         const manifest = readJson('manifest.json', 65536);
+        if(record(manifest)&&manifest.packageType==='stadiums'&&manifest.name===undefined)manifest.name=types.stadiums;
         requireValue(record(manifest) && manifest.schemaVersion === 1 && Object.hasOwn(types, manifest.packageType) &&
             validId(manifest.packageId) && typeof manifest.name === 'string' && manifest.name.length > 0 && manifest.name.length <= 150 &&
             typeof manifest.version === 'string' && /^\d+(?:\.\d+){0,2}(?:[-+][\w.-]+)?$/.test(manifest.version),
             'Manifest fehlt oder ist ungültig.');
         const type = manifest.packageType;
         requireValue(!expected || expected === type, 'Dieser Pakettyp passt hier nicht.');
-        requireValue(compatible(manifest.compatibleGameVersions) || compatible(manifest.compatibleGameVersions,'4.0.2') || compatible(manifest.compatibleGameVersions,'4.0.1') || compatible(manifest.compatibleGameVersions,'4.0.0') || compatible(manifest.compatibleGameVersions,'3.6.3') || compatible(manifest.compatibleGameVersions,'3.6.2') || compatible(manifest.compatibleGameVersions,'3.6.1') || compatible(manifest.compatibleGameVersions,'3.6.0') || compatible(manifest.compatibleGameVersions,'3.5.0') || compatible(manifest.compatibleGameVersions,'3.4.0') || compatible(manifest.compatibleGameVersions,'3.3.0') || compatible(manifest.compatibleGameVersions,'3.2.0') || compatible(manifest.compatibleGameVersions,'3.1.0') || compatible(manifest.compatibleGameVersions,'2.3.3') || compatible(manifest.compatibleGameVersions,'2.3.2') || compatible(manifest.compatibleGameVersions,'2.3.1') || compatible(manifest.compatibleGameVersions,'2.3.0') || compatible(manifest.compatibleGameVersions,'2.2.1') || compatible(manifest.compatibleGameVersions,'2.2.0') || compatible(manifest.compatibleGameVersions,'2.1.0'), 'Paket ist mit dieser Spielversion nicht kompatibel.');
+        const currentCompatibility=compatible(manifest.compatibleGameVersions);
+        const previousVersions=['4.1.1','4.0.2','4.0.1','4.0.0','3.6.3','3.6.2','3.6.1','3.6.0','3.5.0',
+            '3.4.0','3.3.0','3.2.0','3.1.0','2.3.3','2.3.2','2.3.1','2.3.0','2.2.1','2.2.0','2.1.0'];
+        requireValue(currentCompatibility||(type!=='stadiums'&&previousVersions.some(version=>compatible(manifest.compatibleGameVersions,version))),
+            'Paket ist mit dieser Spielversion nicht kompatibel.');
+        requireValue(type!=='stadiums'||manifest.packageId==='fcm27-stadiums','Unbekannte Stadionpaket-ID.');
         requireValue(manifest.entryPoint === entries[type], 'Unbekannter Einstiegspunkt für dieses Paket.');
         const payload = readJson(manifest.entryPoint, type === 'database' ? 40*1024*1024 : 4*1024*1024);
         const data = type==='database' && record(payload) ? unifyDatabasePlayers(payload) : payload;
@@ -4066,6 +4113,7 @@ const PackageStore = (() => {
         };
         let count;
         if (type==='database') count=validateDatabase(data);
+        else if(type==='stadiums')count=await validateStadiumPackage(data,zip,allowed,mediaTypes);
         else if (type==='graphics') {
             requireValue(record(data) && (data.clubs || data.players || data.stadiums || data.clubColors), 'Grafikzuordnungen fehlen.');
             count=0;
@@ -4119,7 +4167,7 @@ const PackageStore = (() => {
             requireValue(extraAudio || original, 'Nicht zugelassene Datei: ' + path);
             zip.extract(path);
         }
-        const media=type==='graphics'?{mediaTypes,storageFormat:2}:{files};
+        const media=type==='graphics'||type==='stadiums'?{mediaTypes,storageFormat:2}:{files};
         return { key:type==='database'?type+':'+manifest.packageId:type, manifest, data, ...media, count, warnings,
             archive:type==='database'?undefined:zip.archive, archiveName:file.name || manifest.packageId+'.zip', size:file.size, importedAt:new Date().toISOString() };
     }
@@ -4127,10 +4175,10 @@ const PackageStore = (() => {
     function mediaFor(item,path){
         if(item?.files)return item.files[path]||null;
         if(item?.storageFormat!==2||!Object.hasOwn(item.mediaTypes,path))return null;
-        let reader=graphicsReaders.get(item);
+        let reader=mediaReaders.get(item);
         if(!reader){
             reader=PackageZip.readBytes(item.archive);
-            graphicsReaders.set(item,reader);
+            mediaReaders.set(item,reader);
         }
         return {bytes:reader.extract(path),type:item.mediaTypes[path]};
     }
@@ -4230,6 +4278,14 @@ const PackageStore = (() => {
         urls.set(id,resolved);
         return resolved;
     }
+    function stadiumPhoto(id){
+        const map=records.get('stadiums')?.data.stadiums;
+        const entry=map&&Object.hasOwn(map,id)?map[id]:null;
+        const path=entry?.path;
+        if(!path){clearUrls('stadiums');return '';}
+        if(!urls.has('stadiums|'+path))clearUrls('stadiums');
+        return url('stadiums',path);
+    }
     function image(group,id) {
         for (const key of ['graphics','graphics:legacy-crests']) {
             const map=records.get(key)?.data[group];
@@ -4247,7 +4303,7 @@ const PackageStore = (() => {
         a.remove();
         setTimeout(()=>URL.revokeObjectURL(href),30000);
     }
-    return { init, install, remove, inspect, image, url, download, types, migrateLegacyCrests,
+    return { init, install, remove, inspect, image, url, stadiumPhoto, download, types, migrateLegacyCrests,
         clubColors:id=>records.get('graphics')?.data.clubColors?.[id] || null,
         all:()=>[...records.values()], get:key=>records.get(key) };
 })();
@@ -22392,12 +22448,14 @@ export const core={
         activeNegotiation=null;
         GameState=JSON.parse(initialState);
     },
-    packages:()=>PackageStore.all().map(p=>({name:p.manifest.name,key:p.key,version:p.manifest.version,size:p.size,warnings:[...(p.warnings||[])]})),
+    stadiumPhoto:()=>PackageStore.stadiumPhoto(GameState.natCtx?undefined:GameState.activeClubId),
+    releaseStadiumPhoto:()=>PackageStore.stadiumPhoto(undefined),
+    packages:()=>PackageStore.all().map(p=>({name:p.manifest.name,key:p.key,version:p.manifest.version,size:p.size,count:p.count,images:p.key==='stadiums'?Object.keys(p.mediaTypes).length:undefined,warnings:[...(p.warnings||[])]})),
     install:(file,type)=>PackageStore.install(file,type),removePackage:key=>PackageStore.remove(key),
     download(key){
         const p=PackageStore.get(key);
         if(p.manifest.packageType==='database'){
-            const manifest=p.data.worldClubs ? {...p.manifest,compatibleGameVersions:['>=4.1.1 <4.2.0']} : p.manifest;
+            const manifest=p.data.worldClubs ? {...p.manifest,compatibleGameVersions:['>=4.1.1 <4.3.0']} : p.manifest;
             PackageStore.download(PackageZip.createStored({
                 'manifest.json':JSON.stringify(manifest),[manifest.entryPoint]:JSON.stringify(p.data)
             }),p.archiveName);

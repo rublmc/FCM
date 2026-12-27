@@ -11,6 +11,8 @@ export function clubbar(g){
   return g?`<section class="clubbar"><div>${crest(g.crest)}<span><b>${e(g.name)}</b><small>${e(g.league)}</small><small class="game-date">${e(g.date)}</small></span></div><div>${icon('calendar')}<span><small>Saison</small><b>${e(g.season)}</b></span></div><div>${icon('pitch')}<span><small>Spieltag</small><b>${e(g.day)} / ${e(g.total)}</b></span></div></section>`:'';
 }
 function stadium(s){
+  const photo=core.stadiumPhoto();
+  if(photo)return `<figure class="stadium-art individual-stadium"><img src="${e(photo)}" alt="${e(s.name)}" decoding="async"></figure>`;
   const art=stadiumGraphic({...s,name:e(s.name)},true);
   return s.image?art.replace('<svg ',`<img class="venue" src="${e(s.image)}" alt=""><svg `):art;
 }
@@ -70,16 +72,16 @@ function settings(){
     }).join('')+options('stadiumCrossfade','Stadion-Crossfade',
       [[0,'Nach Paketangabe'],[220,'220 ms'],[400,'400 ms']],Number(s.stadiumCrossfade)||0)+
       '<p>Lautstärke und Soundart können getrennt eingestellt werden.</p>',{symbol:'play'}),
-    panel('Daten & Import',row('Daten importieren','Datenbank-, Grafik- und Soundpakete','import','arrows')+row('Spielstände','Laden, speichern und JSON-Backup','load','file')+row('App & Offline','Installationsstatus','offline','power'),{symbol:'file'}),
-    panel('Über FC Manager 27',row('Version 4.1.1','Rest der Welt','about','shield'),{symbol:'shield'}));
+    panel('Daten & Import',row('Daten importieren','Datenbank-, Grafik-, Sound- und Stadionpakete','import','arrows')+row('Spielstände','Laden, speichern und JSON-Backup','load','file')+row('App & Offline','Installationsstatus','offline','power'),{symbol:'file'}),
+    panel('Über FC Manager 27',row('Version 4.2.0','Individuelle Stadien','about','shield'),{symbol:'shield'}));
 }
 export function careerPage(route,tab,g){
   if(route==='settings')return settings();
   if(route==='start'){
     const last=core.slots().find(s=>s.id===(core.current||core.last()));
-    return `<section class="start-hero"><div class="start-brand">FC MANAGER <em>27</em><small>4.1.1</small></div>${crest()}<div class="start-actions">
+    return `<section class="start-hero"><div class="start-brand">FC MANAGER <em>27</em><small>4.2.0</small></div>${crest()}<div class="start-actions">
       ${last?row('Spielstand fortsetzen',e(last.club)+' · '+e(last.manager),'continue','play'):''}
-      ${row('Neue Karriere','Datenbank und Verein auswählen','career','play')}${row('Spielstand laden','Spielstände und JSON-Backups','load','file')}${row('Daten importieren','Datenbank, Grafik und Sound','import','arrows')}${row('Einstellungen','Spiel, Anzeige und Daten','go:settings','gear')}${row('Über das Spiel','Version 4.1.1','about','shield')}
+      ${row('Neue Karriere','Datenbank und Verein auswählen','career','play')}${row('Spielstand laden','Spielstände und JSON-Backups','load','file')}${row('Daten importieren','Datenbank, Grafik, Sound und Stadien','import','arrows')}${row('Einstellungen','Spiel, Anzeige und Daten','go:settings','gear')}${row('Über das Spiel','Version 4.2.0','about','shield')}
     </div></section>`;
   }
   if(!g)return panel('Keine Karriere geöffnet',row('Neue Karriere','Verein auswählen','career','play')+row('Spielstand laden','Lokale Spielstände','load'));

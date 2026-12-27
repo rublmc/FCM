@@ -74,7 +74,7 @@ export function resolveClubName(state,name,country) {
 }
 
 export function migrateWorldClubs(state){
-    if((state.worldClubsSchema??0)>schema)throw Error('Das Vereinsregister benötigt eine neuere Testversion.');
+    if((state.worldClubsSchema??0)>schema)throw Error('Das Vereinsregister benötigt eine neuere Version.');
     const saved=state.worldClubs||{};
     for(const id of Object.keys(saved)){
         if(!canonical.has(id))throw Error('Unbekannte Vereins-ID im Spielstand: '+id);

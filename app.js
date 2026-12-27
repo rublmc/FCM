@@ -18,7 +18,7 @@ const symbol=id=>routes[id]?.[1]||'shield';
 const primaryGroup={training:'squad',prep:'prep',live:'prep',report:'prep',league:'prep',statistics:'prep',calendar:'prep',academy:'club',finance:'club',sponsor:'club',office:'club',stadium:'club',settings:'club'};
 const navItem=([id,label],active)=>`<a href="#${id}" ${active?'aria-current="page"':''}>${icon(symbol(id))}<span>${label}</span></a>`;
 const menu=()=>groups.map(([label,ids])=>`<section class="menu-group"><h3>${label}</h3><div>${ids.map(id=>link(name(id),id,{icon:symbol(id)})).join('')}</div></section>`).join('');
-const brand=`<a class="brand" href="#start">FC MANAGER <em>27</em><small>4.1.1</small></a>`;
+const brand=`<a class="brand" href="#start">FC MANAGER <em>27</em><small>4.2.0</small></a>`;
 function currentTab() {return tabs[route]?.[activeTabs[route]||0]||'';}
 const integrated=['home','start','office','settings'];
 function renderContent(snapshot) {
@@ -30,6 +30,7 @@ function renderContent(snapshot) {
     :teamRoutes.includes(route)?teamPage(route,currentTab())
     :clubRoutes.includes(route)?clubPage(route,currentTab())
     :menu();
+  if(!document.querySelector('.individual-stadium'))core.releaseStadiumPhoto();
   formatVisibleDates(document.querySelector('#content'));
   if(route==='squad')filterRoster();
   if(['home','office','calendar'].includes(route)){
@@ -56,7 +57,8 @@ function render(scroll=false) {
        <nav class="dock" aria-label="Hauptnavigation">${direct.map(item=>navItem(item,item[0]===active)).join('')}</nav>
     </div>`;
   formatVisibleDates(document.querySelector('.chrome'));
-  if(route==='club') document.querySelector('#content').innerHTML=menu();else renderContent(snapshot);
+  if(route==='club'){core.releaseStadiumPhoto();document.querySelector('#content').innerHTML=menu();}
+  else renderContent(snapshot);
   if(scroll||initial)window.scrollTo(0,0);else window.scrollTo(0,oldY);
 }
 function show(title,contents) {

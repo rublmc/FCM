@@ -108,7 +108,8 @@ function finances(tab){
 }
 function stadium(tab){
   const s=clubOps.stadium(),f=s.facilities;
-  const visual=s.stadium.image?`<img class="venue club-venue" src="${e(s.stadium.image)}" alt="${e(s.stadium.name)}">`:
+  const photo=tab==='Übersicht'||!tab?core.stadiumPhoto():'';
+  const visual=photo?`<figure class="stadium-art individual-stadium"><img src="${e(photo)}" alt="${e(s.stadium.name)}" decoding="async"></figure>`:s.stadium.image?`<img class="venue club-venue" src="${e(s.stadium.image)}" alt="${e(s.stadium.name)}">`:
     stadiumGraphic({...s.stadium,name:e(s.stadium.name)},false);
   const overview=panel(e(s.stadium.name),visual+action('Stadion von allen Seiten ansehen','stadium-view')+items([['Kapazität',num(f.capacity)],['Stehplätze',num(f.standing)],['Sitzplätze',num(f.seated)],
     ['Größenlimit',num(s.limit)],['Überdachung',f.roof?'Vorhanden':'–'],['Rasenheizung',f.heating?'Vorhanden':'–'],['VIP-Stufe',num(f.vipLevel||0)]]),{symbol:'stadium'});

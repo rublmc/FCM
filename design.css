@@ -474,3 +474,6 @@ html{scroll-padding-bottom:calc(70px + env(safe-area-inset-bottom))}
   .table-training-week td:first-child{width:auto;grid-column:1/-1}
   .table-training-week .cell-label{display:block;color:var(--muted);font-size:.85em}
 }
+
+.individual-stadium{width:100%;margin-inline:0;overflow:hidden}
+.individual-stadium img{display:block;width:100%;height:clamp(170px,45vw,360px);object-fit:cover;object-position:center}

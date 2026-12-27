@@ -51,11 +51,10 @@ export function connect({show,go,render}){
       '<br>Karriere: '+e(a.leagues)+' Ligen · '+e(a.clubs)+' Vereine · '+e(a.players)+' Spieler'+
       '<br>Lokale Länderpaket-Datenbank: '+e(a.legacy)+' Spieler'+
       '<br>Letzter Autosave: '+e(metaDate(a.lastSave))+' · Letztes Backup: '+e(metaDate(a.backup))+'</p>';
-    show('Datenverwaltung',note+pick('Datenbank · ZIP','database')+pick('Grafikpaket · ZIP','graphics')+pick('Soundpaket · ZIP','sound')+pick('Spielstand als Kopie · JSON','save')+
+    show('Datenverwaltung',note+pick('Datenbank · ZIP','database')+pick('Grafikpaket · ZIP','graphics')+pick('Soundpaket · ZIP','sound')+pick(installed.some(p=>p.key==='stadiums')?'Stadionpaket aktualisieren · ZIP':'Stadionpaket · ZIP','stadiums')+pick('Spielstand als Kopie · JSON','save')+
       '<details><summary>Lokale Datenbank und Administration</summary>'+stats+
-      pick('Älteres Länderpaket mit Spielern und Vereinen · JSON','league')+
-      btn('Lokale TEST-Karrieren und alte Länderpakete löschen','reset-local')+'</details>'+
-      installed.map((p,i)=>`<b>${e(p.name)} · ${e(p.version)}</b>${p.warnings.length?'<details><summary>'+e(p.warnings.length)+' nicht automatisch verwendete Zuordnungen</summary><ul>'+p.warnings.map(w=>'<li>'+e(w)+'</li>').join('')+'</ul></details>':''}<div class="toolbar">${btn('Export','zip:'+i)}${btn('Entfernen','remove:'+i)}</div>`).join('')+btn('Neue Karriere','career'));
+      pick('Älteres Länderpaket mit Spielern und Vereinen · JSON','league')+'</details>'+
+      installed.map((p,i)=>`<b>${e(p.name)} · ${e(p.version)}</b>${p.key==='stadiums'?'<p>'+e(p.images)+' Stadionbilder · '+e(p.count)+' Zuordnungen · '+e(Math.ceil(p.size/1024))+' KiB</p>':''}${p.warnings.length?'<details><summary>'+e(p.warnings.length)+' nicht automatisch verwendete Zuordnungen</summary><ul>'+p.warnings.map(w=>'<li>'+e(w)+'</li>').join('')+'</ul></details>':''}<div class="toolbar">${btn('Export','zip:'+i)}${btn('Entfernen','remove:'+i)}</div>`).join('')+btn('Neue Karriere','career'));
   }
   function world(){
     show('Manager & Spielwelt',`<label class="field">Managername<input id="manager" maxlength="24" autocomplete="off" value="${e(manager)}"></label>
@@ -120,12 +119,6 @@ export function connect({show,go,render}){
       await draft.create(manager,allowed.map(c=>c.id),country,id);draft=null;go('home');
     },
     load:()=>slots(),import:()=>packages(),
-    async 'reset-local'(){
-      if(confirm('Alle Spielstände und die alte Länderpaket-Datenbank dieser TEST-Version löschen?')) {
-        await core.resetLocalCareers();
-        go('start');
-      }
-    },
     'open-important'(){selectInbox('important');go('office/Nachrichten')},
     'open-staff'(){go('market',5)},
     async continue(){if(!core.current)await core.open(core.last());go('home')},
@@ -165,7 +158,7 @@ export function connect({show,go,render}){
     'mail-filter'(group){selectInbox(group);render()},
     'clear-read'(){if(confirm('Alle gelesenen Nachrichten aus allen Kategorien löschen?')){core.clearRead();render()}},
     'mark-read'(){core.read(-1);render()},
-    about(){show('FC Manager 27','<p>4.1.1 · Rest der Welt</p><p>Lokale Spielstände und Datenpakete.</p>')},
+    about(){show('FC Manager 27','<p>4.2.0 · Build 4200 · Individuelle Stadien</p><p>Lokale Spielstände und Datenpakete.</p>')},
     offline(){show('App & Offline','<p>'+(navigator.serviceWorker?.controller?'Offline-Cache aktiv.':'Noch kein aktiver Offline-Cache. Online erneut öffnen.')+'</p>')}
   };
   return (key,value)=>{
