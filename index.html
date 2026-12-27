@@ -1,193 +1,21 @@
-<!DOCTYPE html>
-<html lang="de" data-theme="classic">
+<!doctype html>
+<html lang="de">
 <head>
-    <meta charset="UTF-8">
-    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <meta http-equiv="Pragma" content="no-cache">
-    <meta http-equiv="Expires" content="0">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <!-- Nicht in Suchmaschinen aufnehmen -->
-    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
-    <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
-    <meta name="bingbot" content="noindex, nofollow, noarchive, nosnippet">
-    <meta name="referrer" content="no-referrer">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>FC MANAGER 27 · Classic</title>
-    <link rel="icon" type="image/png" href="app-icon-192.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="app-icon-180.png">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="theme-color" content="#090b0f">
-    <script>
-    // Must run before external resources, including the first stylesheet.
-    window.FCMStart = (() => {
-        let state = 'loading';
-        const deadline = setTimeout(() => fail('Der Start dauert zu lange. Bitte prüfe die Verbindung und schließe andere geöffnete Spielfenster.'), 18000);
-        function fail(reason) {
-            if (state !== 'loading') return;
-            state = 'failed';
-            clearTimeout(deadline);
-            const box = document.createElement('dialog');
-            box.setAttribute('role','alertdialog');
-            box.setAttribute('aria-label','Start fehlgeschlagen');
-            box.style.cssText = 'background:#16191f;color:white;border:1px solid #939da9;border-radius:12px;padding:20px;max-width:min(86vw,410px);font:16px/1.5 system-ui';
-            box.innerHTML = '<strong>FC MANAGER 27 · Start unterbrochen</strong><p></p><button id="boot-retry" style="min-height:44px;padding:8px 18px">Erneut versuchen</button>';
-            box.querySelector('p').textContent = reason;
-            box.querySelector('button').onclick = () => location.reload();
-            box.oncancel = e => e.preventDefault();
-            document.documentElement.append(box);
-            if (box.showModal) box.showModal(); else box.setAttribute('open','');
-        }
-        window.addEventListener('error', event => {
-            if (event.target?.tagName === 'SCRIPT' || event.target?.rel === 'stylesheet' || event.message)
-                fail('Die Programmdateien konnten nicht vollständig geladen werden. Bitte erneut online starten.');
-        },true);
-        return async function start(render) {
-            if (state !== 'loading') return;
-            try {
-                if (GAME_VERSION !== '2.3.3') return fail('Unterschiedliche Versionen geladen. Bitte erneut öffnen.');
-                await Promise.all([storeInit(),PackageStore.init()]);
-                if (state !== 'loading') return;
-                render();
-                state = 'ready';
-                clearTimeout(deadline);
-                window.FCM_APP_LOADED = true;
-                window.dispatchEvent(new Event('fcm-ready'));
-            } catch (error) {
-                fail(error?.name === 'StorageBusy' ? error.message : 'Fehler beim Öffnen. Bitte schließe weitere Spielfenster und versuche es erneut.');
-                console.warn('FCM-Start',error);
-            }
-        };
-    })();
-    </script>
-    <script defer src="appearance.js?v=66.5"></script>
-
-
-
-    <link rel="manifest" href="manifest.webmanifest">
-
-
-
-
-
-    <link rel="stylesheet" href="bindings.css?v=66.5">
-    <link rel="stylesheet" href="tribune.css?v=66.5">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#030d16">
+<title>FC Manager 27 · 4.1.1</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="app-icon-180.png"><link rel="icon" href="app-icon-192.png">
+<link rel="stylesheet" href="design.css">
 </head>
 <body>
-    <div id="app-container">
-        <aside class="standard-sidebar"><span class="ng-wordmark"><b>FC MANAGER</b> <em>27</em></span><nav class="standard-sidebar-nav" aria-label="Hauptnavigation"></nav></aside>
-
-        <!-- Kopfzeile mit Safe-Area für iPhone Dynamic Island -->
-        <header class="bmh-header">
-            <div class="header-top-row">
-                <div class="header-left"><span class="fcm-test-banner" role="note">TEST · 2.3.3</span>
-                    <img src="logo.png?v=66.5" alt="" class="header-logo">
-                    <span class="ng-wordmark"><b>FC MANAGER</b> <em>27</em></span>
-                    <div class="club-title-wrap">
-                        <h1 id="header-club-name">KEIN VEREIN</h1>
-                        <span id="header-league-info" class="sub-info">Bitte Update laden</span>
-                    </div>
-                    
-                    <div class="standard-tools">
-                        <button class="header-gear" type="button" data-standard-view="search" aria-label="Funktion suchen" title="Funktion suchen"></button>
-                        <button class="header-gear" type="button" data-standard-view="inbox" aria-label="Postfach" title="Postfach"></button>
-                    </div>
-                </div>
-                <div class="header-right">
-                    <button class="header-gear" type="button" id="classic-menu" aria-label="Alle Bereiche" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 5h16M4 12h16M4 19h16"/></svg></button>
-                    <button id="btn-navigation-back" type="button" class="header-gear" aria-label="Zurück" title="Zurück" disabled>‹</button>
-                    <button id="btn-header-settings" type="button" class="header-gear" title="Einstellungen">⚙️</button>
-                    <button id="header-date-box" type="button" class="stat-box" title="Kalender öffnen" aria-label="Kalender öffnen">
-                        <span id="header-phase-label" class="label">DATUM</span>
-                        <span id="header-date" class="value">26/27 | W1</span>
-                    </button>
-                    <button id="header-budget-box" type="button" class="stat-box" title="Finanzen öffnen">
-                        <span class="label">BUDGET</span>
-                        <span id="header-budget" class="value money">0 €</span>
-                    </button>
-                </div>
-            </div>
-        </header>
-
-        <header id="classic-mast"><div id="classic-club"></div><hgroup><h1 id="classic-title"></h1><p id="division-label"></p></hgroup></header>
-        <dialog id="classic-drawer" aria-label="Alle Bereiche">
-            <header><strong>Alle Bereiche</strong><button type="button" aria-label="Schließen" id="drawer-close">×</button></header>
-            <nav id="office-tabs" aria-label="Unterbereiche"></nav>
-        </dialog>
-
-        <!-- Vertikal scrollbarer Hauptbereich -->
-        <main id="main-viewport" class="bmh-panel">
-            <!-- Inhalte werden dynamisch von den Spiel-Modulen gerendert -->
-        </main>
-
-        <!-- Fixierter unterer Bereich: Status/Weiter-Button + Schnellzugriff (alle Bereiche im 🏠 MENÜ) -->
-        <div class="bmh-bottom-dock">
-            <div class="bmh-footer">
-                <span id="status-message">Bereit</span>
-                <button id="btn-next-day" class="bmh-btn primary small-btn">WEITER ▶</button>
-            </div>
-
-            <nav class="bmh-nav" aria-label="Hauptnavigation"></nav>
-        </div>
-    </div>
-
-    <script defer src="utils.js?v=66.5"></script>
-    <script defer src="storage.js?v=66.5"></script>
-    <script defer src="settings.js?v=66.5"></script>
-    <script defer src="sound.js?v=66.5"></script>
-    <script defer src="data.js?v=66.5"></script>
-    <script defer src="vendor/pako-inflate.js?v=66.5"></script>
-    <script defer src="zipdata.js?v=66.5"></script>
-    <script defer src="package_audio.js?v=66.5"></script>
-    <script defer src="packages.js?v=66.5"></script>
-    <script defer src="fictional.js?v=66.5"></script>
-    <script defer src="visual.js?v=66.5"></script>
-    <script defer src="standard.js?v=66.5"></script>
-    <script defer src="navigation.js?v=66.5"></script>
-    <script defer src="engine.js?v=66.5"></script>
-    <script defer src="world.js?v=66.5"></script>
-    <script defer src="negotiation.js?v=66.5"></script>
-    <script defer src="cups.js?v=66.5"></script>
-    <script defer src="gameflow.js?v=66.5"></script>
-    <script defer src="life.js?v=66.5"></script>
-    <script defer src="transfers.js?v=66.5"></script>
-    <script defer src="loans.js?v=66.5"></script>
-    <script defer src="stadium.js?v=66.5"></script>
-    <script defer src="stadium3d.js?v=66.5"></script>
-    <script defer src="finance.js?v=66.5"></script>
-    <script defer src="staff.js?v=66.5"></script>
-    <script defer src="sponsors.js?v=66.5"></script>
-    <script defer src="grades.js?v=66.5"></script>
-    <script defer src="interview.js?v=66.5"></script>
-    <script defer src="coach.js?v=66.5"></script>
-    <script defer src="motivation.js?v=66.5"></script>
-    <script defer src="skills.js?v=66.5"></script>
-    <script defer src="setpieces.js?v=66.5"></script>
-    <script defer src="training.js?v=66.5"></script>
-    <script defer src="trainer.js?v=66.5"></script>
-    <script defer src="intl_data.js?v=66.5"></script>
-    <script defer src="intl.js?v=66.5"></script>
-    <script defer src="natlive.js?v=66.5"></script>
-    <script defer src="calendar.js?v=66.5"></script>
-    <script defer src="matchreport.js?v=66.5"></script>
-    <script defer src="matchmetrics.js?v=66.5"></script>
-    <script defer src="tactical.js?v=66.5"></script>
-    <script defer src="league.js?v=66.5"></script>
-    <script defer src="liveticker_engine.js?v=66.5"></script>
-    <script defer src="liveticker_ui.js?v=66.5"></script>
-    <script defer src="texts.js?v=66.5"></script>
-    <script defer src="agenda.js?v=66.5"></script>
-    <script defer src="squad.js?v=66.5"></script>
-    <script defer src="international.js?v=66.5"></script>
-    <script defer src="statistics.js?v=66.5"></script>
-    <script defer src="chronicle.js?v=66.5"></script>
-    <script defer src="academy.js?v=66.5"></script>
-    <script defer src="matchplan.js?v=66.5"></script>
-    <script defer src="captain.js?v=66.5"></script>
-    <script defer src="tactics.js?v=66.5"></script>
-    <script defer src="menu.js?v=66.5"></script>
-    <script defer src="club.js?v=66.5"></script>
-<script defer src="layout.js?v=66.5"></script>
-<script defer src="pwa.js?v=66.5"></script>
+<div id="app"></div>
+<dialog id="dialog" aria-labelledby="dialog-title">
+  <header><h2 id="dialog-title"></h2><form method="dialog"><button class="icon-button" aria-label="Schließen">×</button></form></header>
+  <div id="dialog-body"></div>
+</dialog>
+<script src="vendor/pako-inflate.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>
