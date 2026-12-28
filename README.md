@@ -1,5 +1,5 @@
-# FC MANAGER 27 · 4.2.1 LIVE · Build 4201
+# FC MANAGER 27 · 4.2.2 LIVE · Build 4202
 
-[Startseite](https://rublmc.github.io/FCM/start.html) · [Prüfbericht](https://github.com/rublmc/FCM-TEST/blob/dev/v4.2.1/reports/v4.2.1/TESTBERICHT.md)
+[Spiel starten](https://rublmc.github.io/FCM/start.html)
 
-Die Vereinsauswahl hält Wappen proportional im 38-Pixel-Rahmen. Bestehende Karrieren und installierte Datenbank-, Grafik-, Sound- und Stadionpakete verwenden denselben LIVE-Speicher. Private Pakete bleiben separat.
+Unter **Einstellungen → App & Offline** lassen sich Updates suchen, sicher installieren und Offline-Dateien ergänzen. Spielstände und installierte Datenpakete bleiben im bestehenden Live-Speicher. Datenpakete werden weiterhin separat installiert.

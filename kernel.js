@@ -2,7 +2,7 @@ import { copyPreviousLiveStorage } from './live-migration.js';
 // Generated from FCM-TEST 91237f8 by reports/v4.0.0/extract.cjs
 import {assertPlayableClub,clubCompetitionCountry,isUefaClubCountry,isWorldClubId,initializeWorldPlayer,playerFlagCode,hasRosterFlagCode,readLegacyWorldPlayers,unifyDatabasePlayers,validateWorldDatabase,legacyClubIdentity,legacyClubSlug as slugify,migrateWorldClubs,resolveClubName} from './world-clubs.js';
 // v4.1.1 changes are maintained against the v4.0.2 candidate.
-const FCM_TEST_MODE=false, FCM_TEST_BUILD='4201';
+const FCM_TEST_MODE=false, FCM_TEST_BUILD='4202';
 function setStatus(message){window.dispatchEvent(new CustomEvent('fcm-status',{detail:message}))}
 
 // utils.js
@@ -2321,7 +2321,7 @@ const SoundFX = {
 };
 
 // data.js
-const GAME_VERSION = "4.2.1";
+const GAME_VERSION = "4.2.2";
 const FORMATIONS = {
     "4-4-2":   ["TW", "LV", "IV", "IV", "RV", "LM", "ZM", "ZM", "RM", "ST", "ST"],
     "4-3-3":   ["TW", "LV", "IV", "IV", "RV", "ZM", "ZM", "OM", "LA", "ST", "RA"],
@@ -4086,8 +4086,8 @@ const PackageStore = (() => {
         const type = manifest.packageType;
         requireValue(!expected || expected === type, 'Dieser Pakettyp passt hier nicht.');
         const currentCompatibility=compatible(manifest.compatibleGameVersions)||
-            (type==='stadiums'&&compatible(manifest.compatibleGameVersions,'4.2.0'));
-        const previousVersions=['4.1.1','4.0.2','4.0.1','4.0.0','3.6.3','3.6.2','3.6.1','3.6.0','3.5.0',
+            (type==='stadiums'&&['4.2.1','4.2.0'].some(version=>compatible(manifest.compatibleGameVersions,version)));
+        const previousVersions=['4.2.1','4.2.0','4.1.1','4.0.2','4.0.1','4.0.0','3.6.3','3.6.2','3.6.1','3.6.0','3.5.0',
             '3.4.0','3.3.0','3.2.0','3.1.0','2.3.3','2.3.2','2.3.1','2.3.0','2.2.1','2.2.0','2.1.0'];
         requireValue(currentCompatibility||(type!=='stadiums'&&previousVersions.some(version=>compatible(manifest.compatibleGameVersions,version))),
             'Paket ist mit dieser Spielversion nicht kompatibel.');
@@ -22204,7 +22204,7 @@ const COUNTRY_NAMES = {
 const initialState = JSON.stringify(GameState);
 let sessionSlot=null, activating=false, boot;
 function initialize(){
-    return boot ??= copyPreviousLiveStorage(FCM_IDB_NAME).then(()=>Promise.all([storeInit(),PackageStore.init()])).then(()=>{
+    return boot ??= (FCM_TEST_MODE?Promise.resolve():copyPreviousLiveStorage(FCM_IDB_NAME)).then(()=>Promise.all([storeInit(),PackageStore.init()])).then(()=>{
         window.addEventListener('pagehide',flushPendingSaveOnHide);
         document.addEventListener('visibilitychange',()=>{
             if(document.hidden) flushPendingSaveOnHide();
@@ -22370,6 +22370,14 @@ export const core={
     initialize,prepare,databases:()=>databases().map(d=>d.name),
     get current(){return sessionSlot},last:getActiveSlotId,slots:getSlotIndex,
     open:id=>activate(id),save:async()=>{if(sessionSlot)checked(await saveGameNow())},
+    async saveBeforeAppUpdate(){
+        if(matchBusy()||activating)throw Error('Bitte schließe zuerst das Spiel oder den laufenden Vorgang ab.');
+        const pendingSaved=saveInFlight?await saveInFlight.promise:true;
+        const saved=sessionSlot?await saveGameNow():true;
+        const settled=await storeFlush();
+        checked(pendingSaved&&saved&&settled);
+        if(matchBusy()||activating||hasPendingSave())throw Error('Weitere Änderungen stehen noch aus. Bitte versuche es erneut.');
+    },
     async remove(id){if(matchBusy())throw Error('Bitte die aktuelle Begegnung abschließen.');await flush();checked(await deleteSlot(id));if(id===sessionSlot){sessionSlot=null;GameState=JSON.parse(initialState)}},
     async export(id, confirmSaved = () => false){
         if(backupExportPending)return false;

@@ -1,3 +1,4 @@
+import {inspectApp,checkAppUpdate,prepareOffline,installAppUpdate} from './app-update.js';
 import {selectInbox} from './career.js';
 import {core,clubOps} from './kernel.js';
 import {pressArticle} from './office.js';
@@ -99,6 +100,38 @@ export function connect({show,go,render}){
       else await core.preference(key,value);
     });
   });
+  function appPanel(notice,state,working=false){
+    const attrs=working?'disabled':'';
+    const status=state?.ready?'Offline verfügbar.':'Offline-Status noch nicht bestätigt.';
+    show('App & Offline','<p id="app-offline-status">'+status+'</p><p role="status" id="app-update-status">'+e(notice)+'</p>'+
+      '<div class="toolbar">'+btn('Nach Updates suchen','app-check',{attrs})+
+      (state?.waiting?btn('Update installieren','app-install',{attrs,primary:true}):'')+
+      btn('Offline-Dateien vorbereiten','app-offline',{attrs})+'</div>');
+  }
+
+  async function showAppPanel(notice=''){
+    let state;
+    try{state=await inspectApp();}
+    catch(error){notice=notice||error.message;}
+    if(!state?.supported&&!notice)notice='Updates sind in diesem Browser nicht verfügbar.';
+    appPanel(notice,state);
+  }
+
+  async function appAction(action,installing=false){
+    appPanel(installing?'Spielstand wird gesichert …':'App-Speicher wird geprüft …',null,true);
+    const dialog=document.querySelector('#dialog');
+    const close=dialog.querySelector('form button');
+    const preventCancel=event=>event.preventDefault();
+    close.disabled=installing;
+    if(installing)dialog.addEventListener('cancel',preventCancel);
+    try{await showAppPanel(await action());}
+    catch(error){await showAppPanel(error.message);}
+    finally{
+      close.disabled=false;
+      dialog.removeEventListener('cancel',preventCancel);
+    }
+  }
+
   const commands={
     career(){draft=null;show('Neue Karriere',core.databases().map((name,i)=>row(e(name),'Datenbank auswählen','database:'+i,'shield')).join('')+btn('Eigene Datenbank importieren','import'))},
     database(i){draft=core.prepare(+i);world()},world,
@@ -160,8 +193,14 @@ export function connect({show,go,render}){
     'mail-filter'(group){selectInbox(group);render()},
     'clear-read'(){if(confirm('Alle gelesenen Nachrichten aus allen Kategorien löschen?')){core.clearRead();render()}},
     'mark-read'(){core.read(-1);render()},
-    about(){show('FC Manager 27','<p>4.2.1 · Build 4201 · Individuelle Stadien</p><p>Lokale Spielstände und Datenpakete.</p>')},
-    offline(){show('App & Offline','<p>'+(navigator.serviceWorker?.controller?'Offline-Cache aktiv.':'Noch kein aktiver Offline-Cache. Online erneut öffnen.')+'</p>')}
+    about(){show('FC Manager 27','<p>4.2.2 · Build 4202 · Individuelle Stadien</p><p>Lokale Spielstände und Datenpakete.</p>')},
+    offline:()=>showAppPanel(),
+    'app-check':()=>appAction(async()=>await checkAppUpdate()?'Ein Update steht zur Installation bereit.':'Die installierte Version ist aktuell.'),
+    'app-offline':()=>appAction(async()=>{await prepareOffline();return 'Die App ist offline verfügbar.'}),
+    'app-install':()=>appAction(async()=>{
+      await installAppUpdate(()=>core.saveBeforeAppUpdate());
+      return 'Update aktiviert. Die App startet neu.';
+    },true)
   };
   return (key,value)=>{
     if(!Object.hasOwn(commands,key))return false;

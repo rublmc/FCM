@@ -1,21 +1,22 @@
 const files={
-  "actions.js": "5ed553a915c08425f7757cc1bafbe8146fb60d501c41df2e82b5a82f096a1424",
+  "actions.js": "9ed2c2d2f8914b088ad61516e14ff900f559909ff61d5ed64e6c884bc26faab3",
   "app-icon-180.png": "4119a695c24bcc5b3c362b432104d2d16bfdc8a9aff479b838a3186e033f57f9",
   "app-icon-192.png": "289a9e72a32b940f7911b08433064c8e2d0be416e94d2b98f68967c0500f17e5",
   "app-icon-512.png": "48ccdb08c2de227a92a574e9d96fb689a831b656763c0ccf089d9b21c9a040c2",
   "app-icon-maskable-512.png": "a8b2428f3886d56d241b6068d1d7f1cc32ca371813871fbc37f70994f7acd134",
-  "app.js": "3aa66ee65d031718b58e8042281d7f1017a86d3c7013355853cb028b3b3eef3c",
+  "app-update.js": "ba37e85d87b0a3a0c9b3fa9280ac481ace7190c025ce3dcba21f59687c7e4bac",
+  "app.js": "dad00d8292eaa62e4ffc8e10e38c3faf59306407141e74967e5c1bac2daae77c",
   "assets/CondBold.woff": "2957318ea20dc5c1686a49118caea7b019ebb44428bdd35f86603f19f836e3bd",
   "assets/ExtraBoldItalic.woff": "02e1c9ccac1d8bbc6c4dc77cc0c50afed8361cfae8bbe353697390963511c2bb",
   "assets/LICENSE.txt": "f80fe4ae92b3121c26e720dacd631316960a3d28ce3550d38fee934884e9ab84",
   "assets/arena.webp": "ed902fc45353b7e8cf4dba62f87bc05f354a00cbe75d82407a920b5e0e9504b9",
-  "career.js": "16f4563b247e6dc74a11258b5b09ff5d447d3ab1451c47b26389d38d7ddbc471",
+  "career.js": "5759a9aa0935cc01a7bef614208194ed603cb30d3bf633f213f09d849e11fe93",
   "club.js": "010a3aea7bb9ab30023cb80a405719a4c9383b1b8ae8b206d6f38881400f222c",
   "contracts-display.js": "4153ff9a30b8d549b3927d8960857a349b29091cb8326b28b1fd62c43d5c9574",
   "design.css": "48619372f4ebab7095f587a5368511169a4f4ca610ab6be1bcf76e3165a60aec",
   "formation-editor.js": "78169e6c78181d3904400548b1fc0a4f3a5204b00b56251c247c115d1df4c5a3",
-  "index.html": "5996572885e0b2bb887511d49da757824bc3d5716ff1a6f66abb4164b9671ae4",
-  "kernel.js": "823bb8852281d6d07dfdcb0c1cb12f63f8bb297f949150cfa41a52c03fcf39d6",
+  "index.html": "6020cd05fbf7bf04c709ba9a6f9338f684a2e0c9b4c89b0e46b69e8ac0b3fab0",
+  "kernel.js": "70a205ed89f1b8572e9ff08727f6930af298a0b0d34e5c5b98578e47328c6b53",
   "live-migration.js": "c8703b068d26089056af255ff38bd2422befde04e96c2b59062f3b38855fdf34",
   "manifest.webmanifest": "95e071f09eb5d4f859126d8906e5b716f23171e09dcf59d11447cb9b36b6553f",
   "match.js": "60c654efacd4a5885bee031532f8d2fe30e6c9aa8e727a31d47a21e59c6dfb6f",
@@ -23,7 +24,7 @@ const files={
   "routes.js": "9d8583bc3c672fd1f8ead236f44b9dc10daaa361fb5ac6bd113cceaaedda4cc7",
   "stadium-scene.js": "e92696fd98586801cfbe4d9c72ec2f892ca7697ddc8559c4493878eb42dad279",
   "stadium-viewer.js": "574191fe230a7b9c6bc52d614a3d0f3587fb09a7b1dd7df7ca7eaa8a026bad89",
-  "start.html": "5996572885e0b2bb887511d49da757824bc3d5716ff1a6f66abb4164b9671ae4",
+  "start.html": "6020cd05fbf7bf04c709ba9a6f9338f684a2e0c9b4c89b0e46b69e8ac0b3fab0",
   "statistics.js": "56d614aaa4784703c6e5c2c6ecc606b96a422f7d15b5ff2e19b8afbcd0ffa322",
   "team-actions.js": "90fb22ca7893f66a167c8ddac09fab82f471efbdfe6088fbab7830cd4abaab46",
   "team.js": "d6c077eae6a98de7c1e0f5090672a239d993c4656630884684f68afdbef4499e",
@@ -34,47 +35,70 @@ const files={
   "world-clubs.js": "422b8b661c542bf45839f292dfd36c02d327cdae46450e814b05b40951097145"
 };
 const prefix="fcm-live-4:"+self.registration.scope+":";
-const version=prefix+"0bf867bafed2a37f";
-self.addEventListener('install',event=>event.waitUntil((async()=>{
+const version=prefix+"f8ba6f8d2eca35b9";
+const APP_VERSION='4.2.2';
+const scope=self.registration.scope;
+
+async function cacheStatus() {
   const cache=await caches.open(version);
-  await Promise.all(Object.entries(files).map(async ([path,digest])=>{
-    const url=new URL(path,self.registration.scope);
-    const res=await fetch(url,{cache:'no-store'});
-    if(!res.ok)throw Error(path);
-    const hash=await crypto.subtle.digest('SHA-256',await res.clone().arrayBuffer());
-    if(Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')!==digest)throw Error('Integrität: '+path);
-    await cache.put(url,res);
-  }));
-})()));
+  const entries=await Promise.all(Object.keys(files).map(path=>cache.match(new URL(path,scope))));
+  return {version:APP_VERSION,complete:entries.every(Boolean)};
+}
+
+let preparation;
+function prepareOffline() {
+  return preparation ??= (async()=>{
+    const cache=await caches.open(version);
+    const entries=Object.entries(files);
+    for(let i=0;i<entries.length;i+=4){
+      await Promise.all(entries.slice(i,i+4).map(async([path,digest])=>{
+        const url=new URL(path,scope);
+        if(await cache.match(url))return;
+        const response=await fetch(url,{cache:'no-store'});
+        if(!response.ok||response.redirected)throw Error(path);
+        const hash=await crypto.subtle.digest('SHA-256',await response.clone().arrayBuffer());
+        if(Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('')!==digest)
+          throw Error('Integrität: '+path);
+        await cache.put(url,response);
+      }));
+    }
+    const result=await cacheStatus();
+    if(!result.complete)throw Error('Offline-Cache unvollständig.');
+    return result;
+  })().finally(()=>{preparation=null;});
+}
+
+self.addEventListener('install',event=>event.waitUntil(prepareOffline()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
   for(const key of await caches.keys())if(key.startsWith(prefix)&&key!==version)await caches.delete(key);
   await self.clients.claim();
 })()));
 self.addEventListener('fetch',event=>{
   const url=new URL(event.request.url);
-  if(event.request.method!=='GET'||!url.href.startsWith(self.registration.scope))return;
-  const path=url.pathname.slice(new URL(self.registration.scope).pathname.length)||'index.html';
-  if(Object.hasOwn(files,path))event.respondWith(caches.open(version).then(cache=>cache.match(new URL(path,self.registration.scope))).then(r=>r||fetch(event.request)));
+  if(event.request.method!=='GET'||!url.href.startsWith(scope))return;
+  const path=url.pathname.slice(new URL(scope).pathname.length)||'index.html';
+  if(Object.hasOwn(files,path))
+    event.respondWith(caches.open(version).then(cache=>cache.match(new URL(path,scope))).then(hit=>hit||fetch(event.request)));
 });
-self.addEventListener('message', event => {
+self.addEventListener('message',event=>{
   const reply=result=>event.ports[0]?.postMessage(result);
-  const scope=self.registration.scope;
-  const status=async()=>{
-    const cache=await caches.open(version);
-    const entries=await Promise.all(Object.keys(files).map(path=>cache.match(new URL(path,scope))));
-    return {version:'4.2.1',complete:entries.every(Boolean)};
-  };
-  if(event.data?.type==='FCM_OFFLINE_STATUS'||event.data?.type==='FCM_PREPARE_OFFLINE'){
-    event.waitUntil(status().then(reply));
+  const unavailable=()=>reply({version:APP_VERSION,complete:false});
+  if(event.data?.type==='FCM_OFFLINE_STATUS'){
+    event.waitUntil(cacheStatus().then(reply,unavailable));
+  } else if(event.data?.type==='FCM_PREPARE_OFFLINE'){
+    event.waitUntil(prepareOffline().then(reply,unavailable));
   } else if(event.data?.type==='FCM_ACTIVATE_UPDATE'){
     event.waitUntil((async()=>{
-      if(!event.source?.id)return reply({accepted:false,reason:'unknown-client'});
-      const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});
-      if(windows.some(client=>client.url.startsWith(scope)&&client.id!==event.source.id))
-        return reply({accepted:false,reason:'other-clients'});
-      if(!(await status()).complete)return reply({accepted:false,reason:'incomplete'});
+      if(!(await cacheStatus()).complete)return reply({accepted:false,reason:'incomplete'});
+      const windows=(await self.clients.matchAll({type:'window',includeUncontrolled:true}))
+        .filter(client=>client.url.startsWith(scope));
+      if(windows.length>1)return reply({accepted:false,reason:'other-clients'});
+      // Some WebKit releases omit the sender on a waiting worker message.
+      // Activation still requires exactly one window in this registration's scope.
+      if(windows.length!==1||(event.source?.id&&windows[0].id!==event.source.id))
+        return reply({accepted:false,reason:'unknown-client'});
       reply({accepted:true});
       await self.skipWaiting();
-    })());
+    })().catch(()=>reply({accepted:false,reason:'unavailable'})));
   }
 });
