@@ -399,6 +399,10 @@ export function connectMatch({show,refresh}){
           const m=matchOps.calendar(ui.month?.year,ui.month?.month),d=new Date(m.year,m.month+Number(arg),1);
           ui.month={year:d.getFullYear(),month:d.getMonth()};refresh();break;
         }
+        case 'match-plan-fan':{
+          const day=matchOps.planFanDay();
+          agendaDate=day.iso;ui.agendaType=day.type;showDay(day.iso);break;
+        }
         case 'match-day':
           agendaDate=arg;ui.agendaType='';showDay(arg);break;
         case 'match-booking':

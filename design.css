@@ -479,3 +479,6 @@ html{scroll-padding-bottom:calc(70px + env(safe-area-inset-bottom))}
 
 .individual-stadium{width:100%;margin-inline:0;overflow:hidden}
 .individual-stadium img{display:block;width:100%;height:clamp(170px,45vw,360px);object-fit:cover;object-position:center}
+
+.reminder-row{min-width:0}
+.reminder-row .text-button{margin:.15rem 0 .45rem .75rem}

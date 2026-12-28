@@ -1,8 +1,10 @@
+import {reminderIsDue,reconcileReminders,reminderCommand,reminderPreferences,addDays as reminderDate} from './manager-reminders.js';
+import {contractEndISO} from './contracts-display.js';
 import { copyPreviousLiveStorage } from './live-migration.js';
 // Generated from FCM-TEST 91237f8 by reports/v4.0.0/extract.cjs
 import {assertPlayableClub,clubCompetitionCountry,isUefaClubCountry,isWorldClubId,initializeWorldPlayer,playerFlagCode,hasRosterFlagCode,readLegacyWorldPlayers,unifyDatabasePlayers,validateWorldDatabase,legacyClubIdentity,legacyClubSlug as slugify,migrateWorldClubs,resolveClubName} from './world-clubs.js';
 // v4.1.1 changes are maintained against the v4.0.2 candidate.
-const FCM_TEST_MODE=false, FCM_TEST_BUILD='4202';
+const FCM_TEST_MODE=false, FCM_TEST_BUILD='4203';
 function setStatus(message){window.dispatchEvent(new CustomEvent('fcm-status',{detail:message}))}
 
 // utils.js
@@ -2321,7 +2323,7 @@ const SoundFX = {
 };
 
 // data.js
-const GAME_VERSION = "4.2.2";
+const GAME_VERSION = "4.2.3";
 const FORMATIONS = {
     "4-4-2":   ["TW", "LV", "IV", "IV", "RV", "LM", "ZM", "ZM", "RM", "ST", "ST"],
     "4-3-3":   ["TW", "LV", "IV", "IV", "RV", "ZM", "ZM", "OM", "LA", "ST", "RA"],
@@ -4456,6 +4458,7 @@ function natSaveView() {
     return { ...GameState, activeClubId: c.realClubId, tactics: c.realTactics, natCtx: null, clubs, players: GameState.players.filter(p => !p.virtual) };
 }
 function serializeGameState() {
+    refreshManagerReminders();
     return encodeSaveState(natSaveView(), compactPlayerTuple);
 }
 let saveWarnedFull = false;
@@ -4845,7 +4848,7 @@ function pruneInbox() {
     const inbox = GameState.inbox;
     if (inbox.length <= INBOX_LIMIT) return;
     const drop = (pred) => {
-        for (let i = inbox.length - 1; i >= 0 && inbox.length > INBOX_LIMIT; i--) if (pred(inbox[i])) inbox.splice(i, 1);
+        for (let i = inbox.length - 1; i >= 0 && inbox.length > INBOX_LIMIT; i--) if (!reminderIsDue(inbox[i].reminder?.status) && pred(inbox[i])) inbox.splice(i, 1);
     };
     drop(m => m.read && !isInboxImportant(m));
     drop(m => m.read);
@@ -7005,16 +7008,13 @@ function updateFansWeekly() {
     if (fanrepQ > 0) changeFanMood(fanrepQ * 0.12, 'Arbeit des Fan-Beauftragten');
     if (tick - (f.lastEventTick || 0) > 8) {
         changeFanMood(-1, 'Zu wenige Fan-Veranstaltungen');
-        if (!f.warnedNoEvents) {
-            f.warnedNoEvents = true;
-            addInbox('📣', 'Fans vermissen Aktionen', 'Der Fanclub-Dachverband beklagt, dass es lange keine Veranstaltung mehr mit den Fans gab. Buche eine Autogrammstunde, einen Fanclub-Besuch oder ein öffentliches Training (📅 KALENDER → Tag antippen → 🎉 FANS).', 'fans');
-        }
     }
 }
-function markFanEventHeld() {
+function markFanEventHeld(iso) {
     const f = ensureFans();
     f.lastEventTick = GameState.meta.tick || 0;
     f.warnedNoEvents = false;
+    noteManagerAction('fan',iso);
 }
 function getFanOccupancyBonus() { return (getFanMood() - 70) * 0.003; }
 function getFanMerchMult() { return 0.85 + getFanMood() * 0.0025; }
@@ -19367,6 +19367,7 @@ function processAgenda(fromISO, toISO) {
             text = 'Offene Runde mit den Journalisten – die Berichterstattung wird freundlicher.';
         } else if (a.type === 'scouting') {
             const [y] = addYouthTalentsToAcademy(1);
+            if(y)noteManagerAction('youth',a.iso);
             text = y ? `Beim Sichtungstag ist ${y.name} (${y.pos}, ${y.age} J., Stärke ${y.rating.toFixed(1)}) aufgefallen. Er ergänzt die U19.` :
                 'Der U19-Kader ist voll. Beim Sichtungstag wurde kein weiteres Talent aufgenommen.';
         } else if (a.type === 'transfertalk') {
@@ -19414,7 +19415,7 @@ function processAgenda(fromISO, toISO) {
             changeFanMood(fan, T.label);
             const rev = T.revenue || (a.type === 'fanday' ? Math.round(15000 + Math.random() * 25000) : 0);
             if (rev) bookMoney('merch', rev);
-            markFanEventHeld();
+            markFanEventHeld(a.iso);
             text = `${title}: Fans und Mannschaft hatten einen tollen Tag. Fan-Stimmung +${fan}${mot ? `, Motivation +${mot} %` : ''}${rev ? `, Einnahmen +${formatMoneyShort(rev)}` : ''}.`;
         } else if (a.type === 'medical') {
             let healed = 0;
@@ -20498,6 +20499,7 @@ function startScoutPlayer(pid) {
     bookMoney('youth', -cost);
     const today = GameState.meta.currentDate || getCurrentGameDate();
     s.jobs.push({ id: `sj_${Date.now().toString(36)}_${Math.floor(Math.random() * 1e4)}`, type: 'player', pid, name: p.name, startISO: today, doneISO: toISODate(addDaysDate(fromISODate(today), days)), cost });
+    noteManagerAction('scouting',today);
     setStatus(`🔭 Scout beobachtet ${p.name} – Bericht in ca. ${days} Tagen (${formatMoneyShort(cost)}).`);
     saveGame();
     return true;
@@ -20516,6 +20518,7 @@ function startScoutSearch(crit) {
     const days = Math.max(5, Math.round(15 - scoutQuality() * 1.5 + (crit.region === 'ALL' ? 3 : 0)));
     const today = GameState.meta.currentDate || getCurrentGameDate();
     s.jobs.push({ id: `sj_${Date.now().toString(36)}_${Math.floor(Math.random() * 1e4)}`, type: 'search', crit: { ...crit }, startISO: today, doneISO: toISODate(addDaysDate(fromISODate(today), days)), cost });
+    noteManagerAction('scouting',today);
     setStatus(`🔭 Suchauftrag gestartet – Ergebnisse in ca. ${days} Tagen (${formatMoneyShort(cost)}).`);
     saveGame();
     return true;
@@ -22121,13 +22124,70 @@ function calculateTeamStrength() {
     return Math.min(10.0, avg).toFixed(1);
 }
 
+// The cache is invalidated by game-day changes and existing save revisions.
+let managerReminderCache;
+function refreshManagerReminders(){
+    const g=GameState, clubId=g.activeClubId, today=g.meta.currentDate;
+    const club=g.clubs[clubId];
+    if(!club||!today||g.natCtx)return [];
+    if(managerReminderCache?.game===g&&managerReminderCache.today===today
+        &&managerReminderCache.clubId===clubId&&managerReminderCache.revision===saveRevision)return managerReminderCache.tasks;
+    const agenda=g.agenda||[];
+    const breakEvents=g.meta.phase==='preseason'?g.preseason?.weeks:g.meta.phase==='winter'?g.winterBreak?.weeks:null;
+    const booked=agenda.some(a=>a.iso>=today&&!a.done&&AGENDA_TYPES[a.type]?.group==='fans')||
+        g.seasonEvents?.booked?.some(b=>b.status==='booked')||
+        breakEvents?.some(w=>!w.completed&&!w.booking?.played&&w.booking?.category==='event');
+    const fanLast=agenda.filter(a=>a.done&&a.iso<=today&&AGENDA_TYPES[a.type]?.group==='fans'&&a.result?.includes('Fan-Stimmung'))
+        .map(a=>a.iso).sort().at(-1);
+    const scout=g.scouting||{};
+    const youth=g.youthAcademy?.players||[];
+    const canReviewYouth=youth.some(p=>(p.fee||0)<=club.budget&&!getYouthPromotionBlock(p))||!youthScoutBlock();
+    const oldScoutProof=g.managerReminders?.clubs?.[clubId]?.items?.scouting?null:
+        [...(scout.jobs||[]).map(j=>j.startISO),...(scout.results||[]).map(r=>r.date),
+         ...Object.values(scout.reports||{}).map(r=>r.date)].filter(d=>d&&d<=today).sort().at(-1);
+    const expiry=(id,year)=>({id:String(id),end:contractEndISO(year)});
+    const tasks=reconcileReminders(g,{clubId,today,
+        activity:{
+            fan:{last:fanLast,blocked:booked?'Geplant':club.budget<15000?'Derzeit nicht nötig':null},
+            youth:{blocked:agenda.some(a=>a.type==='scouting'&&!a.done&&a.iso>=today)?'Geplant':
+                !canReviewYouth?'Derzeit nicht nötig':null},
+            scouting:{last:oldScoutProof,blocked:scout.jobs?.length?'Auftrag läuft':
+                club.budget<scoutSearchCost({region:'ALL'})&&!(scout.results?.length||Object.keys(scout.reports||{}).length)
+                    ?'Derzeit nicht nötig':null},
+        },
+        contracts:{
+            players:getClubPlayers(clubId).filter(p=>!p.loanFrom&&!p.pendingMove).map(p=>expiry(p.id,p.contractUntil)),
+            sponsors:['main','boards','kit','naming'].flatMap(k=>g.sponsors?.[k]&&!g.sponsors[k].renewal
+                ?[expiry(k,g.sponsors[k].untilYear)]:[]),
+            staff:Object.entries(g.staff||{}).filter(([,v])=>v).map(([k,v])=>expiry(k+':'+(v.id||v.name||''),v.untilYear)),
+        }
+    });
+    pruneInbox();
+    managerReminderCache={game:g,clubId,today,revision:saveRevision,tasks};
+    return tasks;
+}
+function noteManagerAction(kind,at){
+    if(GameState.meta.currentDate&&!GameState.natCtx){
+        reminderCommand(GameState,GameState.activeClubId,GameState.meta.currentDate,'action',kind,at);
+        managerReminderCache=null;
+    }
+}
+function changeManagerReminder(command,key,value){
+    requireClubAction();
+    refreshManagerReminders();
+    if(!reminderCommand(GameState,GameState.activeClubId,GameState.meta.currentDate,command,key,value)){
+        throw Error('Diese Erinnerung kann derzeit nicht geändert werden.');
+    }
+    saveGame();
+    refreshManagerReminders();
+}
+
 // menu.js
 function buildActionItems() {
     const items = [];
     const club = GameState.clubs[GameState.activeClubId];
     if (!club) return items;
     const phase = GameState.meta.phase;
-    const seasonEnd = getCurrentSeasonEndYear();
     const squad = getClubPlayers();
     if (natLiveHasPending()) items.push({ sev: 3, icon: '🌍', text: `Länderspiel wartet: <strong>${natLivePendingLabel()}</strong> – Aufstellung festlegen`, act: 'natlive' });
     if (phase === 'season' && isSeasonComplete() && !getNextUserEvent()) items.push({ sev: 3, icon: '🏆', text: '<strong>Saison beendet</strong> – jetzt abschließen', act: 'finishseason' });
@@ -22136,8 +22196,6 @@ function buildActionItems() {
     const offers = (GameState.transferOffers || []).filter(o => o.status === 'open');
     if (offers.length) items.push({ sev: 2, icon: '💰', text: `<strong>${offers.length}</strong> Angebot${offers.length > 1 ? 'e' : ''} für deine Spieler offen`, goto: 'inbox', filter: 'important' });
     if (GameState.intl && GameState.intl.offers && GameState.intl.offers.length) items.push({ sev: 2, icon: '📨', text: `Angebot als <strong>Nationaltrainer</strong>`, goto: 'intl' });
-    const expiring = squad.filter(p => (p.contractUntil || seasonEnd) <= seasonEnd && !p.loanFrom && !p.pendingMove).length;
-    if (expiring) items.push({ sev: phase === 'season' && GameState.meta.matchday > getFirstHalfLastMatchday(club.leagueId) ? 2 : 1, icon: '✍️', text: `<strong>${expiring}</strong> Vertr${expiring > 1 ? 'äge laufen' : 'ag läuft'} zum Saisonende aus`, goto: 'contracts', cfilter: 'EXPIRING' });
     const openSp = ['main', 'boards', 'kit'].filter(k => !GameState.sponsors[k]).length;
     if (openSp) items.push({ sev: phase === 'preseason' ? 2 : 1, icon: '💼', text: `<strong>${openSp}</strong> ${openSp > 1 ? 'Sponsorplätze' : 'Sponsorplatz'} frei`, goto: 'sponsors' });
     if (!GameState.staff || !GameState.staff.co) items.push({ sev: 1, icon: '🧑‍🏫', text: 'Kein <strong>Co-Trainer</strong> – Training wirkt schwächer', goto: 'contracts', sub: 'staff' });
@@ -22145,8 +22203,10 @@ function buildActionItems() {
     const today = GameState.meta.currentDate || getCurrentGameDate();
     const soon = ensureAgenda().filter(a => !a.done && a.iso >= today && a.iso <= toISODate(addDaysDate(fromISODate(today), 3)));
     if (soon.length) items.push({ sev: 0, icon: '📅', text: `${soon.length === 1 ? 'Termin' : soon.length + ' Termine'}: ${soon.slice(0, 2).map(a => `${formatGameDate(a.iso)} ${escHtml(a.title)}`).join(' • ')}`, goto: 'calendar' });
-    if (typeof getFanMood === 'function' && getFanMood() < 45) items.push({ sev: 1, icon: '📣', text: `Fan-Stimmung niedrig (<strong>${Math.round(getFanMood())}%</strong>) – Fan-Termin planen`, act: 'agenda', group: 'fans' });
-    const unreadImp = (GameState.inbox || []).filter(m => !m.read && isInboxImportant(m) && !(m.action && m.action.type === 'transferOffer')).length;
+    for (const reminder of refreshManagerReminders()) items.push({
+        sev:reminder.deadline?2:1, text:reminder.label, reminder
+    });
+    const unreadImp = (GameState.inbox || []).filter(m => !m.read && isInboxImportant(m) && !m.reminder && !(m.action && m.action.type === 'transferOffer')).length;
     if (unreadImp) items.push({ sev: 1, icon: '⭐', text: `<strong>${unreadImp}</strong> wichtige Nachricht${unreadImp > 1 ? 'en' : ''} ungelesen`, goto: 'inbox', filter: 'important' });
     if (needsBackupReminder()) items.push({ sev: 0, icon: '💾', text: `Backup fällig (seit ${GameState.meta.roundsSinceBackup} Spielen)`, act: 'backup' });
     return items.sort((a, b) => b.sev - a.sev);
@@ -22281,6 +22341,7 @@ async function activate(id, draft){
             restoreMissingWorldFlags();
         }
         initGameWorld();
+        managerReminderCache=null;
         const snapshot=dashboard();
         checked(await saveSlotAtomic(id,serializeGameState(),GameState,{activate:true, origin:draft?'local':undefined}));
         sessionSlot=id;
@@ -22361,12 +22422,19 @@ function dashboard(){
         stadium:{name:getStadiumDisplayName(c),capacity:cap,roof:Boolean(c.stadium.roof),standing:c.stadium.standing,rings:cap<12000?1:cap<30000?2:cap<60000?3:4,
             sides:cap<6000?1:cap<15000?2:4,image:PackageStore.image('stadiums',c.id)},
         next:nextMatch(c),lastResult:g.lastMatchReport?.match?fixtureProjection(g.lastMatchReport.match):null,rank:rank-first,table:standings.slice(first,first+7).map((r,i)=>[first+i+1,r.name,r.played,r.gf+':'+r.ga,r.points,clubCrestById(r.clubId,r.name)]),
-        tasks:buildActionItems().map(t=>({text:t.text.replace(/<\/?strong>/g,''),target:t.goto||t.act,sub:t.sub,filter:t.filter,group:t.group})),
-        unread:getUnreadInboxCount(),groups:INBOX_GROUPS,messages:g.inbox.map((m,index)=>({index,group:inboxGroupOf(m),title:m.title,text:m.text,date:m.date,read:m.read,action:m.action?.type})),
+        tasks:buildActionItems().map(t=>({text:t.text.replace(/<\/?strong>/g,''),target:t.goto||t.act,sub:t.sub,filter:t.filter,group:t.group,reminder:t.reminder})),
+        unread:getUnreadInboxCount(),groups:INBOX_GROUPS,messages:g.inbox.map((m,index)=>({index,group:inboxGroupOf(m),title:m.title,text:m.text,date:m.date,read:m.read,action:m.action?.type,reminder:m.reminder})),
         events:getUpcomingOverview().map(e=>({date:formatGameDate(e.iso,true),iso:e.iso,text:e.text}))
     };
 }
 export const core={
+    reminderPreferences:()=>sessionSlot?reminderPreferences(GameState.managerReminders):null,
+    reminderAction:changeManagerReminder,
+    reminderCanSnooze(kind,ref){
+        refreshManagerReminders();
+        const item=GameState.managerReminders?.clubs?.[GameState.activeClubId]?.items?.[kind];
+        return item?.ref===ref&&reminderIsDue(item.status)&&(!item.deadline||item.deadline>GameState.meta.currentDate);
+    },
     initialize,prepare,databases:()=>databases().map(d=>d.name),
     get current(){return sessionSlot},last:getActiveSlotId,slots:getSlotIndex,
     open:id=>activate(id),save:async()=>{if(sessionSlot)checked(await saveGameNow())},
@@ -22673,7 +22741,7 @@ function trainingCommand(command,key,value) {
     requireCareer();
     const t = ensureTrainingInitialized();
     switch (command) {
-        case 'mode': if (['co','manual'].includes(key)) t.mode=key; break;
+        case 'mode': if (!['co','manual'].includes(key)) return; t.mode=key; break;
         case 'unit': {
             const [day,half] = key.split('-');
             if (!/^[0-6]$/.test(day) || !['am','pm'].includes(half) || !Object.hasOwn(TRAINING_UNITS,value)) return;
@@ -22694,6 +22762,7 @@ function trainingCommand(command,key,value) {
         }
         default: throw Error('Unbekannte Trainingsaktion.');
     }
+    noteManagerAction('training');
     saveGame();
 }
 export const team = {
@@ -23153,6 +23222,18 @@ function seasonFanEvents(){
     })};
 }
 export const matchOps={
+    planFanDay(){
+        requireClubAction();
+        const today=GameState.meta.currentDate||getCurrentGameDate();
+        for(let offset=1; offset<=42; offset++){
+            const iso=reminderDate(today,offset);
+            if(agendaDayBlockReason(iso))continue;
+            const type=Object.keys(AGENDA_TYPES).find(key=>AGENDA_TYPES[key].group==='fans'&&
+                managedClub().budget>=AGENDA_TYPES[key].cost&&!agendaTypeBlockReason(iso,key));
+            if(type)return {iso,type};
+        }
+        throw Error('Im Kalender ist derzeit kein geeigneter Fan-Termin verfügbar.');
+    },
     seasonFanEvents,
     seasonFanAction(action,id){
         requireClubAction();
@@ -23409,6 +23490,7 @@ export const clubOps={
           case 'youth-plan':{
             const prospect=GameState.youthAcademy?.players.find(y=>y.id===id);
             if(!prospect||!Object.hasOwn(YOUTH_PLAN_LABELS,values.plan))return;
+            if(prospect.plan!==values.plan)noteManagerAction('youth');
             prospect.plan=values.plan;
             break;
           }
@@ -23416,6 +23498,7 @@ export const clubOps={
             if(youthScoutBlock())throw Error(youthScoutBlock());
             if(bookMoney('youth',-250000)){
                 const added=ensureYouthPool(true);
+                if(added.length)noteManagerAction('youth');
                 setStatus(`${added.length} Jugendtalente gescoutet (−250k €).`);
             }
             break;
@@ -23482,6 +23565,7 @@ function sponsorAction(action,slot,id){
         if(!confirm(`Vertrag mit ${deal.name} bis ${deal.untilYear} kündigen? Vertragsstrafe: ${formatMoneyShort(penalty)}.`))return;
         bookMoney('sponsors',-penalty);
         s[slot]=null;
+        noteManagerAction('sponsors');
         if(slot==='naming'){changeFanMood(3,'Alter Stadionname ist zurück');s.offersNaming=[];ensureNamingOffers();}
         else s[pool]=decorateSponsorOffers(generateSponsorOffersForSlot(slot));
         addInbox('✂️',`Sponsorvertrag gekündigt: ${deal.name}`,
@@ -23649,6 +23733,7 @@ Object.assign(clubOps,{
             if(!confirm(`${current.name} entlassen? Abfindung: ${formatMoneyShort(cost)}.`))return;
             bookMoney('staff',-cost);
             GameState.staff[id]=null;
+            noteManagerAction('staff');
             const fresh=refreshStaffApplicants(id);
             addInbox(STAFF_ROLES[id].icon,`${STAFF_ROLES[id].title} entlassen`,
                 `${current.name} wurde freigestellt. Abfindung: ${formatMoneyShort(cost)}. ${fresh.length} Kandidaten haben sich gemeldet.`,'staff');
@@ -23668,7 +23753,13 @@ Object.assign(clubOps,{
     },
     inboxAction(index){
         if(!sessionSlot)return null;
-        const a=GameState.inbox[index]?.action;
+        const message=GameState.inbox[index];
+        const a=message?.action;
+        if(a?.type==='managerReminder'){
+            const item=GameState.managerReminders?.clubs?.[GameState.activeClubId]?.items?.[a.kind];
+            return message.reminder?.clubId===GameState.activeClubId&&item?.ref===a.ref&&reminderIsDue(item.status)
+                ?{type:a.type,kind:a.kind,ref:a.ref}:null;
+        }
         if(a?.type==='transferOffer')return (GameState.transferOffers||[]).some(o=>o.id===a.offerId&&o.status==='open')?a:null;
         if(a?.type==='intlOffer')return GameState.intl.offers.some(o=>o.nat===a.nat)?a:null;
         if(a?.type==='newspaper')return structuredClone(a);
@@ -24181,6 +24272,7 @@ const club=managedClub(),squad=getClubPlayers(),seasonEnd=getCurrentSeasonEndYea
                     bookMoney('transfersOut', -sel.bonus);
                     player.salary = newSalary;
                     player.contractUntil = seasonEnd + sel.years;
+                    noteManagerAction('players');
                     adjustPlayerMotivation(player, 6);
                     setStatus(`✍️ ${player.name} verlängert bis ${player.contractUntil} (${formatMoneyShort(newSalary)}/J.)!`);
                 } else if (n.status === 'aborted') {
@@ -24217,6 +24309,7 @@ function submitYouth(values){
             });
             if (res.status === 'accepted') {
                 const p = promoteYouthTalent(y.id, years, sal);
+                if(p)noteManagerAction('youth');
                 res.extra.resultTxt = p ? `${y.name} unterschreibt bis ${p.contractUntil} für ${formatMoneyShort(sal)}/J.!` : 'Der Profivertrag konnte nicht gebucht werden.';
                 UI.youthCardId = null;
             }
@@ -24287,6 +24380,7 @@ const club=managedClub();
                 });
                 if (n.status === 'accepted') {
                     GameState.staff[cand.role] = { ...cand, salary, untilYear: getCurrentSeasonEndYear() + years - 1 };
+                    noteManagerAction('staff');
                     GameState.staffOffers = GameState.staffOffers.filter(o => o.id !== cand.id);
                     ensureStaffOffersInitialized();
                     addInbox(STAFF_ROLES[cand.role].icon, `Neuer ${STAFF_ROLES[cand.role].title}`, `${cand.name} (${'★'.repeat(cand.quality)}) hat unterschrieben: ${formatMoneyShort(salary)}/J. bis ${getCurrentSeasonEndYear() + years - 1}.`, 'staff');
@@ -24323,6 +24417,7 @@ const club=managedClub(),seasonEnd=getCurrentSeasonEndYear();
                     return step ? `Bei ${years} J. Laufzeit${share !== null ? ` und ${Math.round(share * 100)}% Beteiligung` : ''} ist höchstens „${step.label}“ drin.` : '';
                 });
                 if (n.status === 'accepted' && offer.renewalOf && GameState.sponsors[slot]) {
+                    noteManagerAction('sponsors');
                     // v1.30: Verlängerung – gilt ab nächster Saison (Antrittsprämie bei Inkrafttreten)
                     const mult = demand * sponsorYearsMult(years);
                     GameState.sponsors[slot].renewal = {

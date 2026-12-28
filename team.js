@@ -198,7 +198,8 @@ function training(tab) {
     (report.skills||[]).map(x=>'<p>'+e(x)+'</p>').join(''):'<p>Für diese Karriere ist noch kein Trainingsbericht gespeichert.</p>',{symbol:'file'});
   const teamValues=panel('Mannschaftswerte','<p>Trainingswirkung '+number(t.efficiency*100,0)+' %</p>'+meter('Taktik',Math.round(t.team.tactics))+meter('Pressing',Math.round(t.team.pressing))+
     meter('Standards',Math.round(t.team.standards))+meter('Frische',Math.round(t.fitness)),{symbol:'chart'});
-  if(tab==='Trainingsplan')return arranged('training',{mode,week:plan});
+  if(tab==='Trainingsplan')return arranged('training',{mode,week:plan})+
+    btn('Mannschaftstrainingsplan als geprüft bestätigen','reminder-review:training');
   return arranged('training',{upcoming,team:teamValues,report:reportPanel});
 }
 export const teamRoutes=['squad','tactics','training'];

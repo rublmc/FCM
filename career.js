@@ -1,3 +1,4 @@
+import {reminderKinds,dayIntervals,monthIntervals} from './manager-reminders.js';
 import {officeReports,pressReports,clubArchive} from './office.js';
 import {matchOps} from './kernel.js';
 import {core} from './kernel.js';
@@ -44,21 +45,31 @@ function mailbox(g){
     '</div>'+messages({messages:sorted},Infinity);
 }
 function messages(g,n){
-  return g.messages.slice(0,n).map((m,i)=>row((m.read?'':'<strong class="new-dot">● </strong>')+e(m.title),e(String(m.text||'').slice(0,n===3?36:68))+(m.text?.length>(n===3?36:68)?'…':''),'message:'+(m.index??i),'mail',n===3?'›':e(m.date)).replace('class="', 'class="message-row ')).join('')||'<p>Keine Nachrichten.</p>';
+  return g.messages.slice(0,n).map((m,i)=>row((m.read?'':'<strong class="new-dot">● </strong>')+e(m.title),(m.reminder?'Vereinsgeschäftsstelle · '+e(m.reminder.status)+' · ':'')+e(String(m.text||'').slice(0,n===3?36:68))+(m.text?.length>(n===3?36:68)?'…':''),'message:'+(m.index??i),'mail',n===3?'›':e(m.date)).replace('class="', 'class="message-row ')).join('')||'<p>Keine Nachrichten.</p>';
 }
 function tasks(g){
   const targets={inbox:'go:office/Nachrichten',contracts:'go:market/Verträge',sponsors:'go:sponsor/Angebote',
     tactics:'go:tactics/Aufstellung',squadmarket:'go:market/Spielersuche',calendar:'go:calendar/Termine',
     agenda:'go:calendar/Monat',intl:'go:league/Nationalteams',natlive:'match-go:normal',backup:'backup-current',finishseason:'match-go:normal'};
-  return g.tasks.map(t=>row(e(t.text),'',t.sub==='staff'?'go:market/Personal':
-    t.filter==='important'?'open-important':targets[t.target]||'go:office/Aufgaben','check')).join('')||'<p>Keine offenen Aufgaben.</p>';
+  return g.tasks.map(t=>{
+    const r=t.reminder;
+    if(r)return '<div class="reminder-row">'+row(e(r.label),e(r.status+' · Fällig seit '+r.due+' · '+r.reason),r.target,'check')+
+      (r.snooze?btn('Verschieben','reminder-details:'+r.kind,{className:'text-button'}):'')+'</div>';
+    return row(e(t.text),'',t.sub==='staff'?'go:market/Personal':
+      t.filter==='important'?'open-important':targets[t.target]||'go:office/Aufgaben','check');
+  }).join('')||'<p>Keine offenen Aufgaben.</p>';
 }
 function options(key,label,list,selected){
   return `<label class="field">${label}<select data-option="${key}">${list.map(([id,text])=>`<option value="${id}" ${selected===id?'selected':''}>${text}</option>`).join('')}</select></label>`;
 }
 const toggle=(label,key,on)=>`<label class="toggle">${label}<input type="checkbox" data-option="${key}" ${on?'checked':''}></label>`;
 function settings(){
-  const s=core.profile();
+  const s=core.profile(), p=core.reminderPreferences();
+  const manager=p?panel('Manager-Erinnerungen',toggle('Erinnerungen aktiviert','reminder:enabled',p.enabled)+
+    options('reminder:display','Anzeige',[['tasks','Nur Aufgaben'],['inbox','Nur Posteingang'],['both','Aufgaben und Posteingang']],p.display)+
+    '<details><summary>Intervalle und Vertragsfristen</summary>'+Object.entries(reminderKinds).map(([kind,def])=>
+      options('reminder:'+kind,def.setting,(def.contract?monthIntervals:dayIntervals).map(n=>[n,n?
+        n+(def.contract?n===1?' Monat':' Monate':' Tage'):'Aus']),p.intervals[kind])).join('')+'</details>',{symbol:'check'}):'';
   return grid(panel('Spiel',toggle('Kompakte Ansicht','compact',s.dashboard?.compact===true)+
     options('difficulty','Schwierigkeit',[['easy','Leicht'],['normal','Normal'],['hard','Schwer']],s.difficulty)+
     toggle('Interviews','interviews',s.interviews)+toggle('Vorbesprechung','preTalk',s.preTalk)+toggle('Transfernachrichten','transferNews',s.transferNews)+
@@ -73,15 +84,15 @@ function settings(){
       [[0,'Nach Paketangabe'],[220,'220 ms'],[400,'400 ms']],Number(s.stadiumCrossfade)||0)+
       '<p>Lautstärke und Soundart können getrennt eingestellt werden.</p>',{symbol:'play'}),
     panel('Daten & Import',row('Daten importieren','Datenbank-, Grafik-, Sound- und Stadionpakete','import','arrows')+row('Spielstände','Laden, speichern und JSON-Backup','load','file')+row('App & Offline','Spielupdates und Offline-Status','offline','power'),{symbol:'file'}),
-    panel('Über FC Manager 27',row('Version 4.2.2','Individuelle Stadien','about','shield'),{symbol:'shield'}));
+    manager,panel('Über FC Manager 27',row('Version 4.2.3','Individuelle Stadien','about','shield'),{symbol:'shield'}));
 }
 export function careerPage(route,tab,g){
   if(route==='settings')return settings();
   if(route==='start'){
     const last=core.slots().find(s=>s.id===(core.current||core.last()));
-    return `<section class="start-hero"><div class="start-brand">FC MANAGER <em>27</em><small>4.2.2</small></div>${crest()}<div class="start-actions">
+    return `<section class="start-hero"><div class="start-brand">FC MANAGER <em>27</em><small>4.2.3</small></div>${crest()}<div class="start-actions">
       ${last?row('Spielstand fortsetzen',e(last.club)+' · '+e(last.manager),'continue','play'):''}
-      ${row('Neue Karriere','Datenbank und Verein auswählen','career','play')}${row('Spielstand laden','Spielstände und JSON-Backups','load','file')}${row('Daten importieren','Datenbank, Grafik, Sound und Stadien','import','arrows')}${row('Einstellungen','Spiel, Anzeige und Daten','go:settings','gear')}${row('Über das Spiel','Version 4.2.2','about','shield')}
+      ${row('Neue Karriere','Datenbank und Verein auswählen','career','play')}${row('Spielstand laden','Spielstände und JSON-Backups','load','file')}${row('Daten importieren','Datenbank, Grafik, Sound und Stadien','import','arrows')}${row('Einstellungen','Spiel, Anzeige und Daten','go:settings','gear')}${row('Über das Spiel','Version 4.2.3','about','shield')}
     </div></section>`;
   }
   if(!g)return panel('Keine Karriere geöffnet',row('Neue Karriere','Verein auswählen','career','play')+row('Spielstand laden','Lokale Spielstände','load'));

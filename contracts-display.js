@@ -3,9 +3,13 @@ const date=(year,month,day)=>new Date(Date.UTC(year,month,day));
 const dateLabel=new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'});
 
 // The simulation stores the expiry season as a year. Display its 30 June cut-off.
+export function contractEndISO(year){
+  const limit=Number(year);
+  return Number.isInteger(limit)&&limit>=1900&&limit<=9999?limit+'-06-30':null;
+}
 export function contractTerm(year,today){
   const limit=Number(year);
-  if(!Number.isInteger(limit)||limit<1900||limit>9999||!/^\d{4}-\d{2}-\d{2}$/.test(today)){
+  if(!contractEndISO(year)||!/^\d{4}-\d{2}-\d{2}$/.test(today)){
     return {text:'–',end:null,days:Infinity,tone:'neutral'};
   }
   const [y,m,d]=today.split('-').map(Number);

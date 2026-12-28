@@ -1,3 +1,4 @@
+import {reminderKinds,snoozeOptions} from './manager-reminders.js';
 import {inspectApp,checkAppUpdate,prepareOffline,installAppUpdate} from './app-update.js';
 import {selectInbox} from './career.js';
 import {core,clubOps} from './kernel.js';
@@ -93,7 +94,15 @@ export function connect({show,go,render}){
     if(option)run(async()=>{
       const [key,channel]=option.split(':');
       const value=f.type==='checkbox'?f.checked:f.type==='range'?Number(f.value)/100:f.value;
-      if(channel){
+      if(key==='reminder'){
+        core.reminderAction('preference',channel,value);
+        const details=f.closest('details')?.open;
+        const id=f.dataset.option;
+        render();
+        const restored=document.querySelector('[data-option="'+id+'"]');
+        if(details&&restored?.closest('details'))restored.closest('details').open=true;
+        restored?.focus();
+      }else if(channel){
         const groups=core.profile().packageAudio||{};
         groups[channel]={...core.audio(channel),[key]:value};await core.preference('packageAudio',groups);
       }else if(key==='compact'){await core.preference('dashboard',{...core.profile().dashboard,compact:value});render();}
@@ -132,6 +141,8 @@ export function connect({show,go,render}){
     }
   }
 
+  const setReminderStatus=message=>{document.querySelector('#game-status').textContent=message;};
+  const snooze=kind=>snoozeOptions.map(days=>btn(days+' Tage','reminder-snooze:'+kind+':'+days)).join('');
   const commands={
     career(){draft=null;show('Neue Karriere',core.databases().map((name,i)=>row(e(name),'Datenbank auswählen','database:'+i,'shield')).join('')+btn('Eigene Datenbank importieren','import'))},
     database(i){draft=core.prepare(+i);world()},world,
@@ -171,6 +182,17 @@ export function connect({show,go,render}){
     },
     zip:i=>core.download(core.packages()[i].key),
     async remove(i){if(confirm('Paket entfernen? Karrieren bleiben erhalten.')){await core.removePackage(core.packages()[i].key);render();packages()}},
+    'reminder-review'(kind){core.reminderAction('review',kind);render();setReminderStatus('Überprüfung bestätigt.');},
+    'reminder-details'(kind){
+      const task=core.snapshot()?.tasks.find(t=>t.reminder?.kind===kind)?.reminder;
+      if(task?.snooze)show(task.label,'<p>'+e(task.reason)+'</p><p>Verschieben'+
+        (task.deadline?' · höchstens bis '+e(task.deadline):'')+'</p><div class="toolbar">'+snooze(kind)+'</div>');
+    },
+    'reminder-snooze'(value){
+      const [kind,days]=value.split(':');
+      core.reminderAction('snooze',kind,days);document.querySelector('#dialog').close();render();
+      setReminderStatus('Erinnerung verschoben.');
+    },
     message(i){
       const m=core.snapshot()?.messages[i];if(!m)return;
       core.read(+i);render();
@@ -187,13 +209,18 @@ export function connect({show,go,render}){
         if(a.kind==='sponsors')contact=btn('Zu den Sponsoren','go:sponsor/Angebote');
       }
       if(a?.type==='player')contact=button('Spieler öffnen','player',a.pid);
-      show(m.title,'<small>'+e(m.date)+'</small><p class="letter">'+e(m.text)+'</p>'+
+      if(a?.type==='managerReminder'&&Object.hasOwn(reminderKinds,a.kind)){
+        contact=btn('Zum Spielbereich',reminderKinds[a.kind].target)+
+          (core.reminderCanSnooze(a.kind,a.ref)?snooze(a.kind):'');
+      }
+      show(m.title,'<small>'+(m.reminder?'Vereinsgeschäftsstelle · '+e(m.reminder.status)+' · ':'')+
+        e(m.date)+'</small><p class="letter">'+e(m.text)+'</p>'+
         (contact?'<div class="toolbar">'+contact+'</div>':m.action?'<p>Zu dieser Nachricht ist keine Aktion mehr verfügbar.</p>':''));
     },
     'mail-filter'(group){selectInbox(group);render()},
     'clear-read'(){if(confirm('Alle gelesenen Nachrichten aus allen Kategorien löschen?')){core.clearRead();render()}},
     'mark-read'(){core.read(-1);render()},
-    about(){show('FC Manager 27','<p>4.2.2 · Build 4202 · Individuelle Stadien</p><p>Lokale Spielstände und Datenpakete.</p>')},
+    about(){show('FC Manager 27','<p>4.2.3 · Build 4203 · Individuelle Stadien</p><p>Lokale Spielstände und Datenpakete.</p>')},
     offline:()=>showAppPanel(),
     'app-check':()=>appAction(async()=>await checkAppUpdate()?'Ein Update steht zur Installation bereit.':'Die installierte Version ist aktuell.'),
     'app-offline':()=>appAction(async()=>{await prepareOffline();return 'Die App ist offline verfügbar.'}),

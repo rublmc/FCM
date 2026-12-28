@@ -166,7 +166,7 @@ function scouting(){
     choose('Alter bis','age',[19,21,23,26,30,40].map(v=>[v,v===40?'Alle':v]),state.scout.age)+
     choose('Ablöse bis','fee',[0,500000,1000000,3000000,8000000,20000000].map(v=>[v,v?money(v):'Keine Grenze']),state.scout.fee)+
     choose('Region','region',[['ALL','Weltweit'],...s.countries],state.scout.region)+action('Suchauftrag starten','search','',{primary:true}));
-  return panel('Scouting',search,{symbol:'search'})+panel('Laufende Aufträge',cellRows(['Auftrag','Fällig','Kosten'],
+  return panel('Scouting',search+btn('Scouting als geprüft bestätigen','reminder-review:scouting'),{symbol:'search'})+panel('Laufende Aufträge',cellRows(['Auftrag','Fällig','Kosten'],
     s.jobs.map(j=>[j.label,j.doneISO,money(j.cost)])),{symbol:'clock'})+
     panel('Merkliste',items([['Beobachtete Spieler',s.shortlistCount]])+link('Zur Beobachtungsliste','market/Beobachtung'),{symbol:'team'})+
     s.results.map(r=>panel(e(r.label)+' · '+e(r.date),playerRows(r.players),{symbol:'search'})).join('')+
@@ -188,7 +188,7 @@ function academy(tab){
   if(tab==='Talente')return panel('Talentsichtung',items([['Jugendkader',a.players.length+' / '+a.limit]])+
     (a.scoutBlocked?'<p>'+e(a.scoutBlocked)+'</p>':'')+
     action('Talentsichtung · 250.000 €','youth-scout','',{attrs:a.scoutBlocked?'disabled':''}),{symbol:'search'});
-  if(tab==='Jugend')return panel('Jugendspieler',youthTable,{symbol:'team'});
+  if(tab==='Jugend')return panel('Jugendspieler',youthTable+btn('Jugendbereich als geprüft bestätigen','reminder-review:youth'),{symbol:'team'});
   const standings=panel('U19-Liga',cellRows(['#','Verein','Sp.','Tore','Pkt.'],a.league.map((r,i)=>[i+1,r.name,r.played,r.gf+':'+r.ga,r.points])),{symbol:'cup'});
   return facility+panel('Jugendübersicht',items([['Jugendspieler',a.players.length+' / '+a.limit]])+
     link('Zum Jugendkader','academy/Jugend')+' '+link('Zur Talentsichtung','academy/Talente'),{symbol:'team'})+standings;
