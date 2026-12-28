@@ -1,5 +1,4 @@
 const files={
-  ".git": "64e66e178ab26b303c244e092a5f8f8a1f90558aa04d69a28172b3a4715f54ec",
   "actions.js": "4871461c0806d502311bb38b7e52560965e039a7c92e926575d430eceab4f533",
   "app-icon-180.png": "4119a695c24bcc5b3c362b432104d2d16bfdc8a9aff479b838a3186e033f57f9",
   "app-icon-192.png": "289a9e72a32b940f7911b08433064c8e2d0be416e94d2b98f68967c0500f17e5",
@@ -37,7 +36,7 @@ const files={
   "world-clubs.js": "422b8b661c542bf45839f292dfd36c02d327cdae46450e814b05b40951097145"
 };
 const prefix="fcm-live-4:"+self.registration.scope+":";
-const version=prefix+"e526160276c78ca3";
+const version=prefix+"a17160361f59b4ff";
 const APP_VERSION='4.2.3';
 const scope=self.registration.scope;
 
