@@ -112,7 +112,9 @@ export function connect({show,go,render}){
     backCountries:countries,
     country(i){
       country=allowed[i].id;choices=[];
-      show('Verein auswählen',draft.leagues(country).map(l=>'<h3>'+e(l.name)+'</h3>'+l.clubs.map(c=>row('<span class="club-choice">'+crest(c.crest)+e(c.name)+'</span>','Ø '+c.rating+' · '+e(c.budget),'create:'+(choices.push(c.id)-1),'shield')).join('')).join('')+btn('Zurück','backCountries'));
+      show('Verein auswählen',draft.leagues(country).map(l=>'<h3>'+e(l.name)+'</h3>'+l.clubs.map(c=>
+        btn(crest(c.crest)+`<span class="club-choice-copy"><b>${e(c.name)}</b><small>Ø ${e(c.rating)} · ${e(c.budget)}</small></span><i aria-hidden="true">›</i>`,
+          'create:'+(choices.push(c.id)-1),{className:'list-row club-choice-row'})).join('')).join('')+btn('Zurück','backCountries'));
     },
     async create(i){
       const id=choices[i];show('Karriere erstellen','<p role="status">Spielwelt wird vorbereitet …</p>');
@@ -158,7 +160,7 @@ export function connect({show,go,render}){
     'mail-filter'(group){selectInbox(group);render()},
     'clear-read'(){if(confirm('Alle gelesenen Nachrichten aus allen Kategorien löschen?')){core.clearRead();render()}},
     'mark-read'(){core.read(-1);render()},
-    about(){show('FC Manager 27','<p>4.2.0 · Build 4200 · Individuelle Stadien</p><p>Lokale Spielstände und Datenpakete.</p>')},
+    about(){show('FC Manager 27','<p>4.2.1 · Build 4201 · Individuelle Stadien</p><p>Lokale Spielstände und Datenpakete.</p>')},
     offline(){show('App & Offline','<p>'+(navigator.serviceWorker?.controller?'Offline-Cache aktiv.':'Noch kein aktiver Offline-Cache. Online erneut öffnen.')+'</p>')}
   };
   return (key,value)=>{
