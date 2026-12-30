@@ -103,10 +103,23 @@ function liveSection(title,id,open,content){
     'match-section:'+id,{attrs:'aria-expanded="'+open+'"'})+'</h2>'+
     (open?'<div class="live-section-content">'+content+'</div>':'')+'</section>';
 }
-const fixtureCells=(m,score)=>[clubLabel(m.homeName,m.homeCrest),score,clubLabel(m.awayName,m.awayCrest)];
+function fixtureCells(m,score){
+  const name=n=>'<td title="'+e(n)+'">'+e(n)+'</td>';
+  const badge=src=>'<td>'+crest(src)+'</td>';
+  const pens=m.pens;
+  const shootout=typeof pens==='string'&&/^\d+:\d+$/.test(pens)?pens:
+    Number.isFinite(pens?.h)&&Number.isFinite(pens?.a)?pens.h+':'+pens.a:'';
+  const note=pens?'i. E. '+shootout:m.et?'n. V.':'';
+  return '<tr>'+name(m.homeName)+badge(m.homeCrest)+'<td><span class="cell-value">'+score+'</span>'+
+    (note?'<small>'+e(note)+'</small>':'')+'</td>'+badge(m.awayCrest)+name(m.awayName)+'</tr>';
+}
+function fixtureTable(rows,title='Ergebnis'){
+  return '<div class="data-table fixtures"><table><colgroup><col><col class="badge-col"><col class="score-col"><col class="badge-col"><col></colgroup>'+
+    '<thead><tr><th colspan="2">Heim</th><th>'+title+'</th><th colspan="2">Gast</th></tr></thead><tbody>'+rows.join('')+'</tbody></table></div>';
+}
 function liveCompetitionPanels(live){
   const conf=liveSection('Konferenz','conference',live.conferenceOpen,
-    live.conference.length?table(['Heim','Ergebnis','Gast'],live.conference.map(m=>fixtureCells(m,e(m.homeGoals+':'+m.awayGoals))),-1,{layout:'flow'}):
+    live.conference.length?fixtureTable(live.conference.map(m=>fixtureCells(m,e(m.homeGoals+':'+m.awayGoals)))):
       '<p>Keine weiteren Begegnungen.</p>');
   if(!live.liveTable?.length)return conf;
   const rows=live.liveTable;
@@ -235,7 +248,7 @@ function league(tab){
       {className:'text-button',attrs:`aria-label="Spielbericht ${e(m.homeName)} – ${e(m.awayName)} ${e(m.homeGoals+':'+m.awayGoals)}"`}):
       e(m.kickoffTime||'–')));
   const body=selected?choice('Spieltag oder Runde','day',c.days.map(d=>[d.key,[d.label,d.date].filter(Boolean).join(' · ')]),selected.key,
-    `data-day-view="${e(storageKey)}"`)+table(['Heim',past?'Ergebnis':'Anstoß','Gast'],rows,-1,{layout:'flow'}):
+    `data-day-view="${e(storageKey)}"`)+fixtureTable(rows,past?'Ergebnis':'Anstoß'):
     `<p>${past?'Keine abgeschlossenen Begegnungen.':'Keine bevorstehenden Begegnungen angesetzt.'}</p>`;
   return menu+panel(tab,body,{symbol:'calendar'});
 }

@@ -504,3 +504,23 @@ html{scroll-padding-bottom:calc(70px + env(safe-area-inset-bottom))}
 .live-pitch .shirt-player .shirt-name{white-space:nowrap;overflow-wrap:normal}
 
 .live-reserves button.reserve-player>small{white-space:normal;overflow-wrap:anywhere}
+
+.mood-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:12px 20px}
+.mood-item{min-width:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mood-item>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px}
+.mood-track{margin:4px 0;background:#183c50;border-radius:4px}
+.mood-track i{height:7px;border-radius:inherit}
+.mood-item ul{padding-left:1em;font-size:.95em}
+.mood-item li{margin:.35em 0}
+
+.data-table.fixtures table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.fixtures .badge-col{width:30px}
+.fixtures .score-col{width:74px}
+.data-table.fixtures :is(th,td){padding:4px 2px;height:36px;text-align:center;vertical-align:middle;overflow-wrap:anywhere;line-height:1.15}
+.data-table.fixtures :is(th,td):first-child{text-align:right}
+.data-table.fixtures :is(th,td):last-child{text-align:left}
+.data-table.fixtures .crest{width:26px;height:26px;margin:auto}
+.data-table.fixtures td:nth-child(3){font-weight:bold;white-space:nowrap}
+.data-table.fixtures .cell-value{display:block;text-align:center}
+.data-table.fixtures .text-button{justify-content:center;white-space:nowrap;padding:2px;width:100%}
+.data-table.fixtures small{display:block;white-space:normal}

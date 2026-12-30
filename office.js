@@ -1,4 +1,4 @@
-import {restOps} from './kernel.js';
+import {restOps,managerMood} from './kernel.js';
 import {btn,escape as e,exactEuro,grid,link,panel,row,table} from './ui.js';
 
 export function officeReports(){
@@ -20,7 +20,7 @@ export function officeReports(){
     [x.season,x.club||x.clubName,x.league||x.leagueName,x.rank].map(e))):'<p>Keine abgeschlossene Saison.</p>')+
     (titles.length?table(['Saison','Titel'],titles.map(x=>[e(x.season),e(x.name)])):''),
     {symbol:'cup'});
-  return info+`<div class="grid office-governance">${board}${room}</div>`+archive;
+  return moodPanel(true)+info+`<div class="grid office-governance">${board}${room}</div>`+archive;
 }
 
 const entities={'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&#39;':"'",'&#039;':"'"};
@@ -65,4 +65,21 @@ export function clubArchive(){
     `<article><h3>${e(s.title)}</h3><small>${e(s.date||s.season)}</small><p class="letter">${e(s.text)}</p></article>`
   ).join('')}</details>`).join(''):'<p>Noch keine Geschichten vorhanden.</p>'),{symbol:'file'});
   return seasons+grid(records,players)+stories;
+}
+
+export function moodPanel(detail=false){
+  const groups=managerMood();
+  if(!groups.length)return '';
+  const signed=x=>(x>0?'+':'')+x.toLocaleString('de-DE');
+  const body=groups.map(({key,label,value,text,log})=>{
+    const last=log[0];
+    const hint=last&&Number.isFinite(last.d)?'<small title="'+e(last.reason)+'">Impuls '+signed(last.d)+'</small>':'';
+    const history=!detail?'':key==='squad'?'<p>Durchschnittliche Motivation des aktuellen Kaders.</p>':
+      log.length?'<ul>'+log.map(l=>'<li>'+e(l.date?l.date.split('-').reverse().join('.')+' · ':'')+e(l.reason)+' <b>'+e(Number.isFinite(l.d)?signed(l.d):'')+'</b></li>').join('')+'</ul>':'<p>Noch keine Einträge.</p>';
+    return '<div class="mood-item" data-mood="'+key+'"><div><b>'+label+'</b><strong>'+value.toLocaleString('de-DE')+' %</strong></div>'+
+      '<div class="mood-track"><i style="background:'+(['Ultimatum','Fan-Proteste!','Verrissen'].includes(text)?'#ff856b':value<60?'#ffd267':'#88e636')+';width:'+value+'%"></i></div><div>'+e(text)+hint+'</div>'+(detail?history:'')+'</div>';
+  }).join('');
+  return panel(detail?'Managerbewertung':'Stimmung','<div class="mood-grid">'+body+'</div>'+
+    (detail?'<p>Impulse zeigen die protokollierten Einflüsse in Punkten. Grenzwerte und wöchentliche Anpassungen können die tatsächliche Änderung beeinflussen.</p>':''),
+    {symbol:'chart',side:detail?'':link('Berichte ›','office/Berichte')});
 }

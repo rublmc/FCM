@@ -1,5 +1,5 @@
 import {reminderKinds,dayIntervals,monthIntervals} from './manager-reminders.js';
-import {officeReports,pressReports,clubArchive} from './office.js';
+import {moodPanel,officeReports,pressReports,clubArchive} from './office.js';
 import {matchOps} from './kernel.js';
 import {core} from './kernel.js';
 import {btn,link,grid,panel,tile,table,row,icon,crest,stadiumGraphic,moneyCell,escape as e} from './ui.js';
@@ -84,15 +84,15 @@ function settings(){
       [[0,'Nach Paketangabe'],[220,'220 ms'],[400,'400 ms']],Number(s.stadiumCrossfade)||0)+
       '<p>Lautstärke und Soundart können getrennt eingestellt werden.</p>',{symbol:'play'}),
     panel('Daten & Import',row('Daten importieren','Datenbank-, Grafik-, Sound- und Stadionpakete','import','arrows')+row('Spielstände','Laden, speichern und JSON-Backup','load','file')+row('App & Offline','Spielupdates und Offline-Status','offline','power'),{symbol:'file'}),
-    manager,panel('Über FC Manager 27',row('Version 4.5.2','Individuelle Stadien','about','shield'),{symbol:'shield'}));
+    manager,panel('Über FC Manager 27',row('Version 4.5.3','Individuelle Stadien','about','shield'),{symbol:'shield'}));
 }
 export function careerPage(route,tab,g){
   if(route==='settings')return settings();
   if(route==='start'){
     const last=core.slots().find(s=>s.id===(core.current||core.last()));
-    return `<section class="start-hero"><div class="start-brand">FC MANAGER <em>27</em><small>4.5.2</small></div>${crest()}<div class="start-actions">
+    return `<section class="start-hero"><div class="start-brand">FC MANAGER <em>27</em><small>4.5.3</small></div>${crest()}<div class="start-actions">
       ${last?row('Spielstand fortsetzen',e(last.club)+' · '+e(last.manager),'continue','play'):''}
-      ${row('Neue Karriere','Datenbank und Verein auswählen','career','play')}${row('Spielstand laden','Spielstände und JSON-Backups','load','file')}${row('Daten importieren','Datenbank, Grafik, Sound und Stadien','import','arrows')}${row('Einstellungen','Spiel, Anzeige und Daten','go:settings','gear')}${row('Über das Spiel','Version 4.5.2','about','shield')}
+      ${row('Neue Karriere','Datenbank und Verein auswählen','career','play')}${row('Spielstand laden','Spielstände und JSON-Backups','load','file')}${row('Daten importieren','Datenbank, Grafik, Sound und Stadien','import','arrows')}${row('Einstellungen','Spiel, Anzeige und Daten','go:settings','gear')}${row('Über das Spiel','Version 4.5.3','about','shield')}
     </div></section>`;
   }
   if(!g)return panel('Keine Karriere geöffnet',row('Neue Karriere','Verein auswählen','career','play')+row('Spielstand laden','Lokale Spielstände','load'));
@@ -115,5 +115,5 @@ export function careerPage(route,tab,g){
   };
   const metrics=tile('Kader',g.count+' Spieler','team','squad')+tile('Finanzen',moneyCell(g.budgetValue),'coins','finance')+tile('Stadion',s.capacity.toLocaleString('de-DE')+' Plätze','stadium','stadium')+tile('Spielzeit',e(g.date),'calendar','calendar');
   return `<section class="club-hero">${stadium(s)}<small class="venue-name">${e(s.name)} · ${e(g.manager)}</small><div class="shortcuts metrics">${metrics}</div></section>`+
-    grid(...Object.values(blocks))+panel('Schnellaktionen','<div class="shortcuts">'+[['Kader','squad','team'],['Taktik','tactics','pitch'],['Training','training','training'],['Transfers','market','arrows'],['Scouting','academy/Scouting','search'],['Stadion','stadium','stadium']].map(([label,id,ic])=>link(label,id,{icon:ic})).join('')+'</div>',{symbol:'bolt'});
+    grid(...Object.values(blocks))+moodPanel()+panel('Schnellaktionen','<div class="shortcuts">'+[['Kader','squad','team'],['Taktik','tactics','pitch'],['Training','training','training'],['Transfers','market','arrows'],['Scouting','academy/Scouting','search'],['Stadion','stadium','stadium']].map(([label,id,ic])=>link(label,id,{icon:ic})).join('')+'</div>',{symbol:'bolt'});
 }

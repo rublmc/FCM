@@ -5,7 +5,7 @@ import { copyPreviousLiveStorage } from './live-migration.js';
 // Generated from FCM-TEST 91237f8 by reports/v4.0.0/extract.cjs
 import {assertPlayableClub,clubCompetitionCountry,isUefaClubCountry,isWorldClubId,initializeWorldPlayer,playerFlagCode,hasRosterFlagCode,readLegacyWorldPlayers,unifyDatabasePlayers,validateWorldDatabase,legacyClubIdentity,legacyClubSlug as slugify,migrateWorldClubs,resolveClubName} from './world-clubs.js';
 // v4.1.1 changes are maintained against the v4.0.2 candidate.
-const FCM_TEST_MODE=false, FCM_TEST_BUILD='4502';
+const FCM_TEST_MODE=false, FCM_TEST_BUILD='4530';
 function setStatus(message){window.dispatchEvent(new CustomEvent('fcm-status',{detail:message}))}
 
 // utils.js
@@ -2351,7 +2351,7 @@ const SoundFX = {
 };
 
 // data.js
-const GAME_VERSION = "4.5.2";
+const GAME_VERSION = "4.5.3";
 const FORMATIONS = {
     "4-4-2":   ["TW", "LV", "IV", "IV", "RV", "LM", "ZM", "ZM", "RM", "ST", "ST"],
     "4-3-3":   ["TW", "LV", "IV", "IV", "RV", "ZM", "ZM", "OM", "LA", "ST", "RA"],
@@ -21642,6 +21642,7 @@ function maybeShowWeekPlan() {
     GameState.meta.weekPlanKey = key;
     const mode = getSetting('weekPlan') || 'needed';
     if (mode === 'co') {
+        if (!getSetting('coLineup')) return false;
         const r = getRotationSuggestions();
         if (r.length) { applyRotationSuggestions(r); setStatus(`🧑‍🏫 Co-Trainer hat die Woche geplant und ${r.length} müde Spieler geschont.`); }
         return false;
@@ -22700,6 +22701,27 @@ function dashboard(){
         unread:getUnreadInboxCount(),groups:INBOX_GROUPS,messages:g.inbox.map((m,index)=>({index,group:inboxGroupOf(m),title:m.title,text:m.text,date:m.date,read:m.read,action:m.action?.type,reminder:m.reminder})),
         events:getUpcomingOverview().map(e=>({date:formatGameDate(e.iso,true),iso:e.iso,text:e.text}))
     };
+}
+// Read-only projection. Weekly drift and clamping mean log entries are
+// event weights, not a series of historical absolute values.
+export function managerMood(){
+    if(GameState.natCtx)return [];
+    const squad=getClubPlayers();
+    const rows=[];
+    function add(key,label,initial,describe){
+        const source=GameState[key];
+        const value=Number.isFinite(source?.mood)?source.mood:initial;
+        rows.push({key,label,value,text:describe(value),log:Array.isArray(source?.log)?source.log:[]});
+    }
+    add('board','Präsidium',70,v=>getBoardMoodInfo(v).label);
+    add('fans','Fans',70,v=>v>=85?'Euphorisch':v>=68?'Zufrieden':v>=50?'Durchwachsen':v>=35?'Verärgert':'Fan-Proteste!');
+    add('press','Presse',60,v=>getPressMoodInfo(v).label);
+    if(squad.length){
+        const value=Math.round(squad.reduce((sum,p)=>sum+(p.motivation??78),0)/squad.length);
+        const text={'😊':'Motiviert','😐':'Neutral','😞':'Unzufrieden'}[getMotivationIcon(value)];
+        rows.push({key:'squad',label:'Mannschaft',value,text,log:[]});
+    }
+    return rows;
 }
 export const core={
     reminderPreferences:()=>sessionSlot?reminderPreferences(GameState.managerReminders):null,

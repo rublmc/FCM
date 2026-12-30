@@ -88,11 +88,16 @@ function shirtLayout(coords, live){
   for(const {x,y,i} of coords.map((c,i)=>({...c,i})).sort((a,b)=>a.y-b.y)){
     const left=Math.max(10,Math.min(90,x));
     let top=42+y*4;
-    for(const other of placed)if(Math.abs(other.x-left)<19.8)top=Math.max(top,other.top+(live?128:80));
+    for(const other of placed)if(Math.abs(other.x-left)<19.8)top=Math.max(top,other.top+80);
     slots[i]={x:left,top};
     placed.push(slots[i]);
   }
-  return {slots,height:Math.max(...placed.map(s=>s.top))+(live?80:48)};
+  // The ticker needs taller labels. Scale the entire pitch instead of
+  // displacing only players with neighbours in the same lane.
+  const scale=live?1.6:1;
+  const height=Math.max(...placed.map(s=>s.top))+48;
+  for(const slot of slots) slot.top*=scale;
+  return {slots,height:height*scale};
 }
 export function playerPositions(player){
   return '<span class="player-positions"><strong>'+e(player.pos)+'</strong>'+
