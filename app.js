@@ -19,7 +19,7 @@ const symbol=id=>routes[id]?.[1]||'shield';
 const primaryGroup={training:'squad',prep:'prep',live:'prep',report:'prep',league:'prep',statistics:'prep',calendar:'prep',academy:'club',finance:'club',sponsor:'club',office:'club',stadium:'club',settings:'club'};
 const navItem=([id,label],active)=>`<a href="#${id}" ${active?'aria-current="page"':''}>${icon(symbol(id))}<span>${label}</span></a>`;
 const menu=()=>groups.map(([label,ids])=>`<section class="menu-group"><h3>${label}</h3><div>${ids.map(id=>link(name(id),id,{icon:symbol(id)})).join('')}</div></section>`).join('');
-const brand=`<a class="brand" href="#start">FC MANAGER <em>27</em><small>4.2.3</small></a>`;
+const brand=`<a class="brand" href="#start">FC MANAGER <em>27</em><small>4.3.2</small></a>`;
 function currentTab() {return tabs[route]?.[activeTabs[route]||0]||'';}
 const integrated=['home','start','office','settings'];
 function renderContent(snapshot) {

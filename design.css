@@ -482,3 +482,25 @@ html{scroll-padding-bottom:calc(70px + env(safe-area-inset-bottom))}
 
 .reminder-row{min-width:0}
 .reminder-row .text-button{margin:.15rem 0 .45rem .75rem}
+
+.live-pitch .shirt-player .shirt-name{white-space:normal;overflow-wrap:anywhere}
+.live-pitch .player-positions{font-size:10px;line-height:12px;padding:1px 2px;background:#102337;color:#fff}
+.player-positions span{opacity:.78;white-space:nowrap}
+.live-reserves button.reserve-player{grid-template-columns:minmax(0,1fr) auto}
+.live-reserves .reserve-player small{overflow-wrap:normal}
+.live-section h2{margin:0}
+.live-section h2 button{width:100%;display:flex;justify-content:space-between;text-align:left}
+.live-section-content{min-width:0;padding:8px}
+.live-rank-up{color:#9df245}
+.live-rank-down{color:#ff8585}
+
+/* Shared result cells keep the score centered beside the two club labels. */
+.live-section-content .table-flow th:nth-child(2),
+.live-section-content .table-flow td:nth-child(2){text-align:center}
+.live-section-content .table-flow td:nth-child(2){white-space:nowrap;width:1%}
+.live-section-content td .crest{width:24px;height:27px;margin-inline:auto}
+.live-reserves .reserve-name{min-width:0;overflow-wrap:anywhere}
+.live-reserves .player-positions{white-space:normal;overflow-wrap:normal}
+.live-pitch .shirt-player .shirt-name{white-space:nowrap;overflow-wrap:normal}
+
+.live-reserves button.reserve-player>small{white-space:normal;overflow-wrap:anywhere}

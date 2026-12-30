@@ -1,34 +1,35 @@
 const files={
-  "actions.js": "4871461c0806d502311bb38b7e52560965e039a7c92e926575d430eceab4f533",
+  "actions.js": "abfe4fa731c7d616cb2e329092829589f23e0431f85a38ade71ee3bdcd95a286",
   "app-icon-180.png": "4119a695c24bcc5b3c362b432104d2d16bfdc8a9aff479b838a3186e033f57f9",
   "app-icon-192.png": "289a9e72a32b940f7911b08433064c8e2d0be416e94d2b98f68967c0500f17e5",
   "app-icon-512.png": "48ccdb08c2de227a92a574e9d96fb689a831b656763c0ccf089d9b21c9a040c2",
   "app-icon-maskable-512.png": "a8b2428f3886d56d241b6068d1d7f1cc32ca371813871fbc37f70994f7acd134",
   "app-update.js": "ba37e85d87b0a3a0c9b3fa9280ac481ace7190c025ce3dcba21f59687c7e4bac",
-  "app.js": "561ff3617eecb0ac46bf879d47b6ec15999a50ee1905bee08b7e77221a8254c0",
+  "app.js": "9a069a141607e81fe790e3622cc51f70fe0abae61c1085760801c1c5b02f943a",
   "assets/CondBold.woff": "2957318ea20dc5c1686a49118caea7b019ebb44428bdd35f86603f19f836e3bd",
   "assets/ExtraBoldItalic.woff": "02e1c9ccac1d8bbc6c4dc77cc0c50afed8361cfae8bbe353697390963511c2bb",
   "assets/LICENSE.txt": "f80fe4ae92b3121c26e720dacd631316960a3d28ce3550d38fee934884e9ab84",
   "assets/arena.webp": "ed902fc45353b7e8cf4dba62f87bc05f354a00cbe75d82407a920b5e0e9504b9",
-  "career.js": "0c1e354f4047fd189b8b85e21571c35f739ed39745752af1f0a2e71dca1c03cd",
-  "club.js": "a3d806ba6b6243377ad0df651e422524d18a3b307039c685e71dce8e79abce6c",
+  "career.js": "8f8dc5b58bff0541ac4aa43e8a535475087fb17bea02b68a2c99ca51cfbfe553",
+  "club.js": "2063b2d0b7f87c384604372760f6f4123834d0cc751d59dffeb01451b8d246e7",
   "contracts-display.js": "13de6c5f3dfeee532e397cb5976ff9956be1f7ae637035d04498630959ee2526",
-  "design.css": "85ae39f96e59f9126d30d07f8303fe1fca237b5ecf4b53b9e167994195d2d248",
+  "design.css": "daa8893594f3d94fd92f4786999eb73dba4bc8dade9e44a193b18f14af92df3f",
+  "fan-funding.js": "f9151023f5da9a6a32da28551eb91a76c56a7439892827a1ab7160cc14fc0cfd",
   "formation-editor.js": "78169e6c78181d3904400548b1fc0a4f3a5204b00b56251c247c115d1df4c5a3",
-  "index.html": "26488319bcf474c44eaa74a217688d988da1a5b3c757f064a903fe88e33fa571",
-  "kernel.js": "5206fc0d75465188c1896b27a9e9224d6a185e1e5de295ef54ae61debc33efee",
+  "index.html": "8f3ab00684b340491560f376e11818e6ecf0de2b0e50da3d0068353af29554bc",
+  "kernel.js": "282add36cd8180e7852f660c148ad07f428298af64e02a2555c2a2bfcef3e3f9",
   "live-migration.js": "c8703b068d26089056af255ff38bd2422befde04e96c2b59062f3b38855fdf34",
   "manager-reminders.js": "2a9aae0b315cf557210c5cc7f9eaaafe7c1c39fff844c02cec86d41bbb92525f",
   "manifest.webmanifest": "95e071f09eb5d4f859126d8906e5b716f23171e09dcf59d11447cb9b36b6553f",
-  "match.js": "53ebf8bb2798639890966459cb73ffb324c77b7bd544f534bcf9564f1c5bedac",
+  "match.js": "94c6ec7cd97228a0ff551bc37c4499aabcefb81d5ad2c7efafa17679b8ff32a6",
   "office.js": "f1902ffd05e2fd1c49c2f54be2d3cdc0e10506d3ace59501326843666eefdce4",
   "routes.js": "9d8583bc3c672fd1f8ead236f44b9dc10daaa361fb5ac6bd113cceaaedda4cc7",
   "stadium-scene.js": "e92696fd98586801cfbe4d9c72ec2f892ca7697ddc8559c4493878eb42dad279",
   "stadium-viewer.js": "574191fe230a7b9c6bc52d614a3d0f3587fb09a7b1dd7df7ca7eaa8a026bad89",
-  "start.html": "26488319bcf474c44eaa74a217688d988da1a5b3c757f064a903fe88e33fa571",
+  "start.html": "8f3ab00684b340491560f376e11818e6ecf0de2b0e50da3d0068353af29554bc",
   "statistics.js": "56d614aaa4784703c6e5c2c6ecc606b96a422f7d15b5ff2e19b8afbcd0ffa322",
   "team-actions.js": "90fb22ca7893f66a167c8ddac09fab82f471efbdfe6088fbab7830cd4abaab46",
-  "team.js": "c8843f79e0f9c1ee2c5a56c81bb5a6f697828178f7cbcba10c362664f2c76638",
+  "team.js": "4bc3856dd5c04f2b4070c23a3a5f95f3c80d335d59316cec95050b22bb9e4db2",
   "ui.js": "48349f596f0c1f68d52a5bb5055fa0fdaf3fc9d893f0e763fc86d3957a27961b",
   "vendor/pako-LICENSE.txt": "a04665b3b2de56c66730c1f720f528175739e4104f79073614aa611da1e85539",
   "vendor/pako-inflate.js": "2ca27e9a8dae569cdeac42752ed1aed1afeff7f19282d3cc12c0aaa54a08bc04",
@@ -36,8 +37,8 @@ const files={
   "world-clubs.js": "422b8b661c542bf45839f292dfd36c02d327cdae46450e814b05b40951097145"
 };
 const prefix="fcm-live-4:"+self.registration.scope+":";
-const version=prefix+"a17160361f59b4ff";
-const APP_VERSION='4.2.3';
+const version=prefix+"cd988a664270e9f3";
+const APP_VERSION='4.3.2';
 const scope=self.registration.scope;
 
 async function cacheStatus() {

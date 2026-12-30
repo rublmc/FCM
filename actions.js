@@ -200,6 +200,7 @@ export function connect({show,go,render}){
       const button=(label,key,id)=>btn(label,'club:'+key+':'+encodeURIComponent(id));
       if(a?.type==='newspaper'){show(m.title,pressArticle(a,m.date));return;}
       let contact='';
+      if(a?.type==='fanFunding')contact=button('Annehmen','fan-funding-accept',a.id)+button('Ablehnen','fan-funding-decline',a.id);
       if(a?.type==='transferOffer')contact=button('Verhandeln','sale',a.offerId)+button('Ablehnen','reject',a.offerId);
       if(a?.type==='intlOffer')contact=button('Nationaltrainer werden','intl-accept',a.nat)+button('Ablehnen','intl-decline',a.nat);
       if(a?.type==='agendaGo'){
@@ -220,7 +221,7 @@ export function connect({show,go,render}){
     'mail-filter'(group){selectInbox(group);render()},
     'clear-read'(){if(confirm('Alle gelesenen Nachrichten aus allen Kategorien löschen?')){core.clearRead();render()}},
     'mark-read'(){core.read(-1);render()},
-    about(){show('FC Manager 27','<p>4.2.3 · Build 4203 · Individuelle Stadien</p><p>Lokale Spielstände und Datenpakete.</p>')},
+    about(){show('FC Manager 27','<p>4.3.2 · Build 4302 · Individuelle Stadien</p><p>Lokale Spielstände und Datenpakete.</p>')},
     offline:()=>showAppPanel(),
     'app-check':()=>appAction(async()=>await checkAppUpdate()?'Ein Update steht zur Installation bereit.':'Die installierte Version ist aktuell.'),
     'app-offline':()=>appAction(async()=>{await prepareOffline();return 'Die App ist offline verfügbar.'}),

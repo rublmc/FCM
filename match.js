@@ -1,9 +1,9 @@
 import {core, team, matchOps, restOps} from './kernel.js';
-import {pitch} from './team.js';
+import {pitch,playerPositions,reservePlayerName} from './team.js';
 import {strength,btn, clubLabel, crest, escape as e, exactEuro, flag, grid, icon, link, panel, row, table} from './ui.js';
 
 export const matchRoutes=['prep','live','report','league','calendar','interview','career-block'];
-const ui={competition:'',days:new Map(),month:null,report:0,out:'',in:'',nation:'',nationalGroup:'',agendaType:''};
+const ui={competition:'',days:new Map(),month:null,report:0,pick:null,nation:'',nationalGroup:'',agendaType:''};
 const choice=(label,key,items,value,attrs='')=>`<label class="field">${e(label)}<select data-match-change="${key}" ${attrs}>${items.map(([id,text])=>`<option value="${e(id)}" ${String(id)===String(value)?'selected':''}>${e(text)}</option>`).join('')}</select></label>`;
 const options=(label,key,items,value,attrs)=>choice(label,key,Object.entries(items),value,attrs);
 const advance=(label,kind='normal')=>btn(e(label),'match-go:'+kind,{primary:true,className:'wide',icon:'play'});
@@ -63,8 +63,8 @@ function tacticsLive(live){
   if(!live.match||live.phase==='FULLTIME')return '';
   const t=team.tactics();
   const name=id=>t.squad.find(p=>p.id===id)?.name||'Freier Platz';
-  const out=t.lineup.map((id,i)=>[i,t.positions[i]+' · '+name(id)]);
-  const bench=t.bench.flatMap((id,i)=>id?[[i,name(id)]]:[]);
+  const sel=ui.pick?.fixture===live.fixtureKey?ui.pick:null;
+  const availability=new Map(live.playerStatus);
   const players=new Map(t.squad.map(p=>[p.id,p]));
   const status=new Map(live.playerStatus.map(([id,p])=>[id,[
     p.fitness==null?'':Math.round(p.fitness)+'\u00a0%',p.yellow?'Gelb':'',p.red?'Platzverweis':'',
@@ -72,25 +72,21 @@ function tacticsLive(live){
     p.grade==null?'':'Note '+p.grade.toLocaleString('de-DE',{minimumFractionDigits:1})
   ].filter(Boolean).join(' · ')]));
   const locked=live.phase!=='PREMATCH'&&live.subUsed>=live.maxSubs;
-  const availability=new Map(live.playerStatus);
   const reserves=t.bench.map((id,i)=>{
     const p=players.get(id), state=availability.get(id);
     if(!p)return '<div class="reserve-empty">Freier Platz</div>';
-    return btn(`<span>${e(p.pos)}</span><b>${e(p.short)}</b><span>${e(strength(p.rating))}</span><small>${e(status.get(id))}</small><span>⇄</span>`,
-      'match-pick:bench:'+i,{className:'reserve-player',attrs:`aria-label="Einwechseln: ${e(p?.name||'Freier Platz')} ${e(status.get(id))}" aria-pressed="${ui.in===String(i)}" ${!p||locked||state?.unavailable||state?.injured||state?.red||state?.subbed?'disabled':''}`});
+    return btn(`<span class="reserve-name">${reservePlayerName(p)}${p.armband?'<span aria-label="Kapitän"> ©</span>':''}</span>${playerPositions(p)}<span>${e(strength(p.rating))}</span><small>${e(status.get(id))}</small>`,
+      'match-pick:bench:'+i,{className:'reserve-player',attrs:`aria-label="Einwechseln: ${e(p?.name||'Freier Platz')} ${e(status.get(id))}" aria-pressed="${sel?.zone==='bench'&&sel.slot===String(i)}" ${!p||locked||state?.unavailable||state?.injured||state?.red||state?.subbed?'disabled':''}`});
   });
   const departed=live.playerStatus.filter(([,state])=>state.subbed||state.red).map(([id])=>
     `<li>${e(name(id))} · ${e(status.get(id))}</li>`).join('');
-  return '<div class="live-team">'+panel('Spielfeld',pitch(t,players,{selected:['pitch',ui.out],editing:false,arrows:false,
+  return '<div class="live-team">'+panel('Spielfeld',pitch(t,players,{selected:sel?[sel.zone,sel.slot]:null,editing:false,arrows:false,
     action:'match-pick',draggable:false,status,availability})+
-    (ui.out!==''?`<p>${e(name(t.lineup[Number(ui.out)]))} · ${e(status.get(t.lineup[Number(ui.out)]))}</p>`:''),
+    (sel?`<div class="toolbar"><p>${e(name(sel.id))} ausgewählt</p>${btn('Abbrechen','match-cancel-pick')}</div>`:''),
     {symbol:'pitch'})+
     panel('Ersatzbank',`<p>${e(live.subUsed)} / ${e(live.maxSubs)} Wechsel</p>`+
      '<div class="live-reserves">'+reserves.join('')+'</div>'+
-     (departed?'<ul>'+departed+'</ul>':'')+
-     choice('Vom Platz','out',[['','Auswählen'],...out],ui.out)+
-     choice('Von der Ersatzbank','in',[['','Auswählen'],...bench],ui.in)+
-     btn('Wechsel ausführen','match-sub',{icon:'arrows',attrs:!bench.length||locked?'disabled':''}),
+     (departed?'<ul>'+departed+'</ul>':''),
      {symbol:'arrows'})+
     panel('Live-Taktik',
     options('Formation','tactic:formation',Object.fromEntries(t.formations.map(f=>[f,f])),t.formation)+
@@ -99,6 +95,27 @@ function tacticsLive(live){
     options('Einsatz','tactic:aggression',t.aggressionLevels,t.aggression)+
     options('Spieltempo','tactic:tempo',t.fields.tempo[1],t.plan.tempo),
     {symbol:'pitch'})+'</div>';
+}
+function liveSection(title,id,open,content){
+  const arrow=open?'▾':'▸';
+  return '<section class="panel live-section"><h2>'+btn(
+    '<span>'+e(title)+'</span><span aria-hidden="true">'+arrow+'</span>',
+    'match-section:'+id,{attrs:'aria-expanded="'+open+'"'})+'</h2>'+
+    (open?'<div class="live-section-content">'+content+'</div>':'')+'</section>';
+}
+const fixtureCells=(m,score)=>[clubLabel(m.homeName,m.homeCrest),score,clubLabel(m.awayName,m.awayCrest)];
+function liveCompetitionPanels(live){
+  const conf=liveSection('Konferenz','conference',live.conferenceOpen,
+    live.conference.length?table(['Heim','Ergebnis','Gast'],live.conference.map(m=>fixtureCells(m,e(m.homeGoals+':'+m.awayGoals))),-1,{layout:'flow'}):
+      '<p>Keine weiteren Begegnungen.</p>');
+  if(!live.liveTable?.length)return conf;
+  const rows=live.liveTable;
+  const tableContent=live.tableOpen?table(['#','Verein','Sp.','Diff.','Pkt.','Δ'],rows.map(r=>[
+    e(r.rank),r.flag?'<span role="img" aria-label="'+e(r.name)+'" title="'+e(r.name)+'">'+flag(r.flag)+'</span>':crest(r.crest,r.name),e(r.played),e(r.gd),e(r.points),
+    r.move?'<span class="'+(r.move>0?'live-rank-up':'live-rank-down')+'" aria-label="'+
+      (r.move>0?'Aufstieg um ':'Abstieg um ')+Math.abs(r.move)+' Plätze">'+(r.move>0?'↑':'↓')+Math.abs(r.move)+'</span>':'–'
+  ]),rows.findIndex(r=>r.own),{compact:true}):'';
+  return conf+liveSection('Livetabelle','table',live.tableOpen,tableContent);
 }
 export function liveScore(live){
   if(!live)return '';
@@ -131,10 +148,10 @@ function livePage(tab){
   let body;
   if(tab==='Aufstellungen'){
     body=tacticsLive(live)+(live.opponent.length?panel('Gegnerische Aufstellung',
-      table(['Pos','Gegner'],live.opponent.map(r=>r.map(e))),{symbol:'team'}):'')+panel('Konferenz',table(['Heim','Gast','Tore Heim','Tore Gast'],live.conference.map(r=>r.map(e))),{symbol:'team'});
+      table(['Pos','Gegner'],live.opponent.map(r=>r.map(e))),{symbol:'team'}):'')+liveCompetitionPanels(live);
   }else if(tab==='Statistik')body=stats;
   else if(tab==='Spielverlauf')body=panel('Spielverlauf',eventList(live.events),{symbol:'mail'});
-  else body=panel('Letzte Ereignisse',eventList(live.events.slice(0,8))+btn('Zum vollständigen Spielverlauf','tab:3'),{symbol:'mail'});
+  else body=panel('Letzte Ereignisse',eventList(live.events.slice(0,8))+btn('Zum vollständigen Spielverlauf','tab:3'),{symbol:'mail'})+liveCompetitionPanels(live);
   return score+warning+control+pauseInfo+talks(live)+kickoff+body;
 }
 function reports(tab){
@@ -213,12 +230,10 @@ function league(tab){
   }
   const past=tab==='Ergebnisse', storageKey=JSON.stringify([tab,c.id]);
   const selected=c.days.find(d=>d.key===ui.days.get(storageKey))||(past?c.days.at(-1):c.days[0]);
-  const rows=selected?.matches.map(m=>[
-    clubLabel(m.homeName,m.homeCrest),
+  const rows=selected?.matches.map(m=>fixtureCells(m,
     past?btn(e(m.homeGoals+':'+m.awayGoals),'match-result:'+encodeURIComponent(c.id)+':'+encodeURIComponent(m.key),
       {className:'text-button',attrs:`aria-label="Spielbericht ${e(m.homeName)} – ${e(m.awayName)} ${e(m.homeGoals+':'+m.awayGoals)}"`}):
-      e(m.kickoffTime||'–'),
-    clubLabel(m.awayName,m.awayCrest)]);
+      e(m.kickoffTime||'–')));
   const body=selected?choice('Spieltag oder Runde','day',c.days.map(d=>[d.key,[d.label,d.date].filter(Boolean).join(' · ')]),selected.key,
     `data-day-view="${e(storageKey)}"`)+table(['Heim',past?'Ergebnis':'Anstoß','Gast'],rows,-1,{layout:'flow'}):
     `<p>${past?'Keine abgeschlossenen Begegnungen.':'Keine bevorstehenden Begegnungen angesetzt.'}</p>`;
@@ -332,7 +347,6 @@ export function connectMatch({show,refresh}){
     if(!ctrl.dataset.matchChange)return;
     const [key,field]=ctrl.dataset.matchChange.split(':');
     switch(key){
-      case 'out':case 'in':ui[key]=ctrl.value;return;
       case 'agenda-target':return;
       case 'booking-category':show('Termin buchen',bookingDialog(bookingWeek,ctrl.value));return;
       case 'agendaType':ui.agendaType=ctrl.value;showDay(agendaDate);return;
@@ -383,17 +397,36 @@ export function connectMatch({show,refresh}){
           break;
         case 'match-tournament':matchOps.tournament(arg);break;
         case 'match-control':matchOps.control(arg,val);break;
-        case 'match-pick':
-          if(arg==='pitch'){
-            const from=ui.out;
-            ui.out=from===''?val:'';
-            if(from!=='')ui.in='';
-            if(from!==''&&from!==val)matchOps.swapLiveSlots(Number(from),Number(val));
-          }else if(arg==='bench')ui.in=ui.in===val?'':val;
+        case 'match-section':{
+          const key=arg==='conference'?'liveConferenceOpen':arg==='table'?'liveTableOpen':null;
+          if(key)core.preference(key,core.profile()[key]===false).then(refresh).catch(error=>show('Anzeige', '<p>'+e(error.message)+'</p>'));
+          break;
+        }
+        case 'match-cancel-pick':ui.pick=null;refresh();break;
+        case 'match-pick': {
+          const live=matchOps.live('Aufstellungen');
+          if(!live?.match||live.phase==='FULLTIME'||!['bench','pitch'].includes(arg)||!/^\d+$/.test(val))break;
+          const t=team.tactics();
+          const slots=zone=>zone==='pitch'?t.lineup:t.bench;
+          if(Number(val)>=slots(arg).length)break;
+          const state=new Map(live.playerStatus);
+          const id=slots(arg)[Number(val)];
+          const available=id=>id&&!['injured','red','subbed','unavailable'].some(flag=>state.get(id)?.[flag]);
+          if(arg==='bench'&&(!available(id)||live.phase!=='PREMATCH'&&live.subUsed>=live.maxSubs))break;
+          const first=ui.pick;
+          const next={fixture:live.fixtureKey,zone:arg,slot:val,id};
+          ui.pick=null;
+          if(!first||first.fixture!==live.fixtureKey||first.id!==slots(first.zone)[Number(first.slot)])ui.pick=next;
+          else if(first.zone!==arg){
+            const pitch=arg==='pitch'?next:first;
+            const bench=arg==='bench'?next:first;
+            if(available(bench.id))matchOps.sub(pitch.slot,bench.slot);
+          }else if(first.slot!==val){
+            if(arg==='pitch')matchOps.swapLiveSlots(Number(first.slot),Number(val));
+            else ui.pick=next;
+          }
           refresh();break;
-        case 'match-sub':
-          if(ui.out===''||ui.in==='')throw Error('Bitte einen Platz auf dem Spielfeld und einen Ersatzspieler wählen.');
-          matchOps.sub(ui.out,ui.in);ui.out='';ui.in='';break;
+        }
         case 'match-interview':matchOps.interviewAction(arg);break;
         case 'match-month': {
           const m=matchOps.calendar(ui.month?.year,ui.month?.month),d=new Date(m.year,m.month+Number(arg),1);

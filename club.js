@@ -98,7 +98,14 @@ function finances(tab){
   if(tab==='Ausgaben')return balance+panel('Ausgaben',ledger(f.ledger.expenseItems),{symbol:'coins'});
   if(tab==='Gehälter')return balance+panel('Jährliche Kosten',items([['Spielergehälter',money(f.payroll)],['Stab',money(f.staff)],['Betrieb',money(f.costs)]]),{symbol:'team'});
   if(tab==='Transfers')return balance+panel('Transferbuchungen',ledger(Object.fromEntries(Object.entries(f.ledger.items).filter(([k])=>['transfersIn','transfersOut','agents'].includes(k)))),{symbol:'arrows'});
-  return balance+grid(panel('Saisonbilanz',ledger(f.ledger.items),{symbol:'chart'}),panel('Bankkredit',credits,{symbol:'coins'}))+
+  const budget=f.boardBudget;
+  const budgetPanel=budget?panel('Vorgaben des Präsidiums',items([
+    ['Transferbudget der Saison',money(budget.transfer)],
+    ['Verbleibendes Transferbudget',money(budget.left)],
+    ['Gehaltsobergrenze pro Jahr',money(budget.payrollCap)],
+    ['Laufende Kadergehälter pro Jahr',money(budget.payroll)]
+  ]),{symbol:'coins'}):'';
+  return balance+budgetPanel+grid(panel('Saisonbilanz',ledger(f.ledger.items),{symbol:'chart'}),panel('Bankkredit',credits,{symbol:'coins'}))+
     panel('Finanzplanung',f.plan.map((scenario,i)=>'<h3>'+['Basis','Vorsichtig'][i]+'</h3>'+
       scenario.map(y=>'<details><summary>'+e(y.end)+' · Saldo '+moneyCell(y.net)+' · Kontostand '+moneyCell(y.cash)+'</summary>'+
         items([['Ligaspiele',y.games],['Heimspiele',y.home],['Angenommener Tabellenplatz',y.seasonRank],
@@ -182,7 +189,8 @@ function academy(tab){
   const reason=f.build?'Ein weiterer Ausbau ist erst nach der Fertigstellung möglich.':f.blocked;
   const facility=panel('Nachwuchsleistungszentrum',items([['Aktuelle Stufe',f.level],['Anlage',f.label],['Kosten pro Monat',money(f.monthly)],
     ...(f.build?[['Zielstufe',f.build.to],['Fertigstellung',f.build.doneISO],['Baukosten',money(f.build.cost)],
-      ['Monatlich nach Ausbau',money(f.build.monthly)]]:f.next?[['Nächster Ausbau',money(f.next.cost)],['Bauzeit',f.next.days+' Tage']]:[])])+
+      ...(f.build.fanFunding?[['Fan-Förderung',money(f.build.fanFunding)]]:[]),
+      ['Monatlich nach Ausbau',money(f.build.monthly)]]:f.next?[['Nächster Ausbau',money(f.next.cost-f.contribution)],...(f.contribution?[['Fan-Förderung',money(f.contribution)]]:[]),['Bauzeit',f.next.days+' Tage']]:[])])+
     (reason?'<p>'+e(reason)+'</p>':'')+
     (f.next&&!f.build?action('Ausbau prüfen','nlz','',{attrs:reason?'disabled':''}):'')+' '+link('Personalverwaltung','market/Personal'),{symbol:'stadium'});
   if(tab==='Talente')return panel('Talentsichtung',items([['Jugendkader',a.players.length+' / '+a.limit]])+
@@ -318,7 +326,7 @@ export function connectClub({show,go,refresh,currentView}){
         if(key==='search')state.scout=data;
         const completed=clubOps.action(key,id,data);
         if(key==='credit'&&completed)creditDrafts.delete(core.current);
-        if(key==='reject'&&modal().open)modal().close();
+        if((key==='reject'||key.startsWith('fan-funding-'))&&modal().open)modal().close();
         if(['watch','scout','list','option','lend','quick-sell'].includes(key)&&modal().open)player(id);
       }
       refresh();

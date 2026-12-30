@@ -83,35 +83,40 @@ export function playerDialog(id, notice='') {
     panel('Persönliches Gespräch',conversation,{symbol:'mail'})];
 }
 // Keep tactical coordinates untouched. Separate only intersecting shirt labels.
-function shirtLayout(coords){
+function shirtLayout(coords, live){
   const slots=[], placed=[];
   for(const {x,y,i} of coords.map((c,i)=>({...c,i})).sort((a,b)=>a.y-b.y)){
     const left=Math.max(10,Math.min(90,x));
     let top=42+y*4;
-    for(const other of placed)if(Math.abs(other.x-left)<19.8)top=Math.max(top,other.top+80);
+    for(const other of placed)if(Math.abs(other.x-left)<19.8)top=Math.max(top,other.top+(live?128:80));
     slots[i]={x:left,top};
     placed.push(slots[i]);
   }
-  return {slots,height:Math.max(...placed.map(s=>s.top))+48};
+  return {slots,height:Math.max(...placed.map(s=>s.top))+(live?80:48)};
 }
+export function playerPositions(player){
+  return '<span class="player-positions"><strong>'+e(player.pos)+'</strong>'+
+    player.positions.filter(pos=>pos!==player.pos).map(pos=>' <span>/ '+e(pos)+'</span>').join('')+'</span>';
+}
+export const reservePlayerName=p=>`<b>${e(p.number)}</b> <span>${e(p.short)}</span>`;
 export function pitch(t,players,{selected=view.selected, editing=view.editing, arrows=view.arrows,
   action='pick-slot', draggable=!editing, status=new Map(), availability}={}) {
-  const layout=shirtLayout(t.coords);
+  const layout=shirtLayout(t.coords,Boolean(availability));
   const parts=t.coords.map(({x,y},i)=>{
     const p=players.get(t.lineup[i]);
     const kit=t.kits[i===0?1:0];
     const note=status.get(p?.id)||'';
-    const label=[p?.name||'Freier Platz',t.positions[i],note].filter(Boolean).join(' · ');
+    const label=[p?.name||'Freier Platz',p?.positions.join(' / ')||t.positions[i],note].filter(Boolean).join(' · ');
     const sel=selected?.[0]==='pitch'&&selected[1]===String(i);
     const role=arrows?t.roles.find(r=>r.slot===i):null;
-    return `<button class="shirt-player ${i===0?'keeper':''}" style="--x:${layout.slots[i].x}%;--y:${layout.slots[i].top}px;--kit:${kit.primary};--trim:${kit.trim};--number:${kit.number}" data-action="${action}:pitch:${i}" data-pitch-slot="${i}" draggable="${draggable&&Boolean(p)}" aria-label="${e(label)}" aria-pressed="${sel}" title="${e(label)}"><b>${e(p?.number??t.positions[i])}</b><small>${e(p?.short??t.positions[i])}</small>${p?`<small class="slot-strength">${strength(t.effective[i],2)}</small><small>${availability?number(availability.get(p.id)?.grade)+' · '+number(availability.get(p.id)?.fitness,0)+'%':e(p.positions.join('/'))}</small>`:''}${p?.armband?'<span class="armband">©</span>':''}${role?.role?`<small class="role-arrow">${role.duty==='attack'?'↑':role.duty==='hold'?'↓':role.duty==='press'?'↗':''}</small>`:''}</button>`;
+    return `<button class="shirt-player ${i===0?'keeper':''}" style="--x:${layout.slots[i].x}%;--y:${layout.slots[i].top}px;--kit:${kit.primary};--trim:${kit.trim};--number:${kit.number}" data-action="${action}:pitch:${i}" data-pitch-slot="${i}" draggable="${draggable&&Boolean(p)}" aria-label="${e(label)}" aria-pressed="${sel}" title="${e(label)}"><b>${e(p?.number??t.positions[i])}</b><small class="shirt-name">${e(p?.short??t.positions[i])}</small>${p?`<small class="slot-strength">${strength(t.effective[i],2)}</small><small>${availability?number(availability.get(p.id)?.grade)+' · '+number(availability.get(p.id)?.fitness,0)+'%':e(p.positions.join('/'))}</small>${availability?playerPositions(p):''}`:''}${p?.armband?'<span class="armband">©</span>':''}${role?.role?`<small class="role-arrow">${role.duty==='attack'?'↑':role.duty==='hold'?'↓':role.duty==='press'?'↗':''}</small>`:''}</button>`;
   });
-  return `<div style="height:${layout.height}px" class="pitch team-pitch ${editing?'editing':''}"><div class="midline"></div><div class="circle"></div><div class="box upper"></div><div class="box lower"></div>${parts.join('')}</div>`;
+  return `<div style="height:${layout.height}px" class="pitch team-pitch ${availability?'live-pitch':''} ${editing?'editing':''}"><div class="midline"></div><div class="circle"></div><div class="box upper"></div><div class="box lower"></div>${parts.join('')}</div>`;
 }
 function reserve(zone,key,p){
   const value=encodeURIComponent(key);
   const selected=view.selected?.[0]===zone&&view.selected[1]===value;
-  return btn(p?`<b>${e(p.number)}</b> ${e(p.short)}<small>${e(p.pos)} · ${strength(p.rating)}${p.unavailable?' · Ausfall':''}</small>`:'Freier Platz',
+  return btn(p?`${reservePlayerName(p)}${playerPositions(p)}<small> ${strength(p.rating)}${p.unavailable?' · Ausfall':''}</small>`:'Freier Platz',
     `pick-slot:${zone}:${value}`,{attrs:`draggable="${Boolean(p)}" aria-pressed="${selected}" aria-label="${e(p?.name||'Freier Platz')}"`,className:'reserve-player'});
 }
 function tactics(tab) {
