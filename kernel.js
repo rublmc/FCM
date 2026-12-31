@@ -5,7 +5,7 @@ import { copyPreviousLiveStorage } from './live-migration.js';
 // Generated from FCM-TEST 91237f8 by reports/v4.0.0/extract.cjs
 import {assertPlayableClub,clubCompetitionCountry,isUefaClubCountry,isWorldClubId,initializeWorldPlayer,playerFlagCode,hasRosterFlagCode,readLegacyWorldPlayers,unifyDatabasePlayers,validateWorldDatabase,legacyClubIdentity,legacyClubSlug as slugify,migrateWorldClubs,resolveClubName} from './world-clubs.js';
 // v4.1.1 changes are maintained against the v4.0.2 candidate.
-const FCM_TEST_MODE=false, FCM_TEST_BUILD='4530';
+const FCM_TEST_MODE=false, FCM_TEST_BUILD='4504';
 function setStatus(message){window.dispatchEvent(new CustomEvent('fcm-status',{detail:message}))}
 
 // utils.js
@@ -2351,7 +2351,7 @@ const SoundFX = {
 };
 
 // data.js
-const GAME_VERSION = "4.5.3";
+const GAME_VERSION = "4.5.4";
 const FORMATIONS = {
     "4-4-2":   ["TW", "LV", "IV", "IV", "RV", "LM", "ZM", "ZM", "RM", "ST", "ST"],
     "4-3-3":   ["TW", "LV", "IV", "IV", "RV", "ZM", "ZM", "OM", "LA", "ST", "RA"],
@@ -17218,11 +17218,14 @@ function startLiveSessionInner(opts) {
 function addLiveTickerEntry(minLabel, side, type, text, soundEvent) {
     if (!liveMatchState) return;
     liveMatchState.tickerLog.unshift({
+        highlight:soundEvent==="chance",
         minLabel,
         side,
         type,
         text
     });
+    if(type==='goal'||type==='opp-goal')
+        window.dispatchEvent(new CustomEvent('fcm-goal',{detail:{side,own:type==='goal'}}));
     if (!PackageAudio.ticker(type, side, text, soundEvent)) SoundFX.playTickerEvent(type, text);
 }
 function showLiveInAppAlert(alertObj) {
@@ -18550,6 +18553,7 @@ function finalizeLiveMatchdayInner() {
             awayGoals: um.awayGoals,
             et: Boolean(um.et),
             pens: um.pens || null,
+            aggregate:returnScore(st),winnerId:um.winnerId,
             events: um.events.map(ev => ({ minute: ev.minute, side: ev.side, type: ev.type, playerName: ev.playerName })),
             isHome: um.homeId === club.id,
             neutral: Boolean(um.neutral),
@@ -22678,7 +22682,7 @@ function nextMatch(club){
     return {...f,label:league?g.leagues[club.leagueId].name+' · '+league[1]+'. Spieltag':f.label,
         date:formatGameDate(f.date,true),time:match?.kickoffTime,crest:clubCrestById(other,f.opp)};
 }
-function dashboard(){
+function dashboard(headerOnly=false){
     if(GameState.natCtx){
         const {clubs,meta,natCtx}=GameState;
         const c=clubs[natCtx.realClubId];
@@ -22688,17 +22692,19 @@ function dashboard(){
             unread:getUnreadInboxCount(),messages:[],events:[],tasks:[]};
     }
     const g=GameState,c=g.clubs[g.activeClubId],cap=Number(c.stadium.capacity);
-    const standings=computeLeagueStandings(c.leagueId),rank=standings.findIndex(r=>r.clubId===c.id);
-    const first=Math.max(0,Math.min(rank-3,standings.length-7));
-    return {
+    const header={
         name:c.name,manager:g.meta.managerName,league:g.leagues[c.leagueId].name,season:g.meta.season,
         day:g.meta.matchday,total:getLeagueTotalMatchdays(c.leagueId),date:formatGameDate(g.meta.currentDate,true),
-        crest:clubCrestSource(c),count:getClubPlayers().length,budget:formatMoneyShort(c.budget),budgetValue:c.budget,
+        crest:clubCrestSource(c),unread:getUnreadInboxCount()};
+    if(headerOnly)return header;
+    const standings=computeLeagueStandings(c.leagueId),rank=standings.findIndex(r=>r.clubId===c.id);
+    const first=Math.max(0,Math.min(rank-3,standings.length-7));
+    return {...header,count:getClubPlayers().length,budget:formatMoneyShort(c.budget),budgetValue:c.budget,
         stadium:{name:getStadiumDisplayName(c),capacity:cap,roof:Boolean(c.stadium.roof),standing:c.stadium.standing,rings:cap<12000?1:cap<30000?2:cap<60000?3:4,
             sides:cap<6000?1:cap<15000?2:4,image:PackageStore.image('stadiums',c.id)},
         next:nextMatch(c),lastResult:g.lastMatchReport?.match?fixtureProjection(g.lastMatchReport.match):null,rank:rank-first,table:standings.slice(first,first+7).map((r,i)=>[first+i+1,r.name,r.played,r.gf+':'+r.ga,r.points,clubCrestById(r.clubId,r.name)]),
         tasks:buildActionItems().map(t=>({text:t.text.replace(/<\/?strong>/g,''),target:t.goto||t.act,sub:t.sub,filter:t.filter,group:t.group,reminder:t.reminder})),
-        unread:getUnreadInboxCount(),groups:INBOX_GROUPS,messages:g.inbox.map((m,index)=>({index,group:inboxGroupOf(m),title:m.title,text:m.text,date:m.date,read:m.read,action:m.action?.type,reminder:m.reminder})),
+        groups:INBOX_GROUPS,messages:g.inbox.map((m,index)=>({index,group:inboxGroupOf(m),title:m.title,text:m.text,date:m.date,read:m.read,action:m.action?.type,reminder:m.reminder})),
         events:getUpcomingOverview().map(e=>({date:formatGameDate(e.iso,true),iso:e.iso,text:e.text}))
     };
 }
@@ -22850,7 +22856,7 @@ export const core={
             SoundFX.syncAmbience();
         }
     },
-    snapshot:()=>sessionSlot?dashboard():null,
+    snapshot:()=>sessionSlot?dashboard():null, header:()=>sessionSlot?dashboard(true):null,
     clearRead(){
         if(!sessionSlot||matchBusy())return;
         GameState.inbox=GameState.inbox.filter(m=>!m.read);
@@ -22920,10 +22926,13 @@ function tacticView() {
     const ids = list => list.map(id => id == null ? null : String(id));
     const lineup = ids(t.lineup), bench = ids(t.bench);
     const c = GameState.clubs[GameState.activeClubId];
+    const members=new Map(getClubPlayers().map(p=>[p.id,p]));
+    const slots=getFormationSlots();
     return {
-        effective:t.lineup.map((id,i)=>calculateSlotEffectiveRating(getClubPlayers().find(p=>p.id===id),getFormationSlots()[i])),
+        effective:t.lineup.map((id,i)=>calculateSlotEffectiveRating(members.get(id),slots[i])),
+        fit:t.lineup.map((id,i)=>id==null?'empty':positionFitKind(members.get(id),slots[i])),
         national:Boolean(GameState.natCtx),squad, lineup, bench, stands: squad.filter(p=>p.selection==='Tribüne'),
-        coords:structuredClone(getFormationCoords()), positions:getFormationSlots().slice(),
+        coords:structuredClone(getFormationCoords()), positions:slots.slice(),
         kits:[kitPalette(c),kitPalette(c,{goalkeeper:true})], status:getLineupStatus(),
         formation:t.formation,customName:t.customName, formations:[...Object.keys(FORMATIONS), ...(hasCustomFormation()?['custom']:[])],
         mentality:t.mentality, mentalities, aggression:t.aggression, aggressionLevels,
@@ -23277,6 +23286,21 @@ function liveTableProjection(state, scores) {
     }
     return cache.rows;
 }
+function returnScore(st){
+    const cup=st.cupCtx;
+    if(!st.userMatch||!cup||cup.intl||GameState.cups?.comps?.[cup.compId]?.rounds?.[cup.roundIdx]?.stage!=='leg2')return null;
+    const {leg1,hg,ag}=liveKoAggregate();
+    return leg1?{firstHome:leg1.awayGoals,firstAway:leg1.homeGoals,hg,ag}:null;
+}
+function tickerHighlights(log){
+    const rows=[];
+    for(const row of log){
+        if(row.highlight||!['info','coach','press','drama','action','opp-tactic'].includes(row.type)||
+           /chance|abschluss|latte|pfosten|elfmeter|abpfiff|abseits|aluminium|schlusspfiff|verletz|platzverweis/i.test(row.text))rows.push(row);
+        if(rows.length===8)break;
+    }
+    return rows;
+}
 function currentLive(section='') {
     const st=liveMatchState;
     if(!st)return null;
@@ -23303,6 +23327,7 @@ function currentLive(section='') {
     // The original rating method draws and stores grade noise on first use.
     // Reading the panel must never draw from the simulation RNG.
     const liveGrade=p=>{
+        if(!st.minute||st.phase==='PREMATCH')return null;
         if(Object.hasOwn(st.gradeSnap||{},p.id))return st.gradeSnap[p.id];
         const slot=ownLineup.indexOf(p.id);
         // Preview the formula with zero noise until the simulation draws the real value.
@@ -23310,7 +23335,7 @@ function currentLive(section='') {
         return slot>=0?computeLiveGradeFor(p,positions[slot],st.minutesPlayedMap[p.id]||0,preview):null;
     };
     return {
-        match:fixtureProjection(match), fixtureKey:JSON.stringify([st.confKey,st.dateISO,match?.homeId,match?.awayId]),
+        match:match?{...fixtureProjection(match),aggregate:returnScore(st),winnerId:match.winnerId}:null, fixtureKey:JSON.stringify([st.confKey,st.dateISO,match?.homeId,match?.awayId]),
         phase:st.phase, label:st.label, date:st.dateISO, minute:getLiveClockInfo(st).clockDisplay,
         pause:st.isPaused, reason:st.pauseReason, speed:st.speed, halfWaiting:st.halfAudioWaiting,
         extraTime:Boolean(st.etStage), extraHalfDone:Boolean(st.etHalfDone), extraBreak:st.etBreak, penalties:Boolean(st.penState),
@@ -23325,8 +23350,8 @@ function currentLive(section='') {
         penaltyPick:structuredClone(st.penState?.userPick||[]), talk:st.phase==='PREMATCH'?PRE_TALK_OPTIONS:st.phase==='HALFTIME'?TEAM_TALK_OPTIONS:st.etBreak?ET_TALKS:[],
         opponent:tactics&&match?((st.xiCache?.[match.homeId===GameState.activeClubId?match.awayId:match.homeId])||[]).map(p=>[p.pos,p.name]):[],
         selected:st.phase==='PREMATCH'?st.preTalk?.id:st.teamTalkId,
-        events:st.tickerLog.slice(0,events).map(row=>({...row,club:getTickerClubLabel(row,st)?.name})),
-        stats:classicMatchStatisticsHtml(stats,begun?st.metrics:null),
+        events:(events===8?tickerHighlights(st.tickerLog):st.tickerLog.slice(0,events)).map(row=>({...row,club:getTickerClubLabel(row,st)?.name})),
+        stats:statistics?classicMatchStatisticsHtml(stats,begun?st.metrics:null):'',
         scorers:match?matchReportScorersHtml(match,st.tickerLog):'',
         decision:match?matchReportDecisionHtml(match):'',
         conference:conference.map(fixtureProjection),
@@ -23376,7 +23401,7 @@ function liveSub(pitch,bench) {
 function historyReports(){
     return (GameState.matchReports||[]).slice().reverse().map(r=>{
         const m=r.match;
-        return {match:fixtureProjection(m), label:r.label||'Spieltag '+(r.matchday||''), date:r.date,
+        return {match:m?{...fixtureProjection(m),aggregate:m.aggregate,winnerId:m.winnerId}:null, label:r.label||'Spieltag '+(r.matchday||''), date:r.date,
             cancelled:r.cancelled?.line, stats:classicMatchStatisticsHtml(r.stats,r.analysis?.metrics),
             decision:m?matchReportDecisionHtml(m):'', scorers:m?matchReportScorersHtml(m,r.highlights):'',
             events:(r.highlights||[]).map(h=>({minute:h.min,text:h.text,type:h.type})),grades:(r.grades||[]).map(row=>({...row,label:gradeLabel(row.grade)})),

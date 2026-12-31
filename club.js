@@ -92,7 +92,10 @@ function finances(tab){
        choose('Laufzeit','years',[[1,'1 Jahr'],[2,'2 Jahre'],[3,'3 Jahre'],[4,'4 Jahre']],draft?.years??2)+
        action('Kredit aufnehmen','credit','',{primary:true,attrs:f.embargo?'disabled':''}));
   const ledger=(data)=>cellRows(['Buchung','Betrag'],Object.entries(data).map(([k,v])=>[f.labels[k]||k,money(v)]));
-  const balance=panel('Finanzen · '+e(f.ledger.season),items([['Kontostand',money(f.budget)],['Saisonbeginn',money(f.ledger.openingBalance)],
+  const sum=entries=>Object.values(entries).reduce((a,b)=>a+b,0);
+  const incoming=sum(f.ledger.incomeItems),outgoing=sum(f.ledger.expenseItems);
+  const balance=panel('Finanzen · '+e(f.ledger.season),items([['Kontostand',money(f.budget)],['Einnahmen',money(incoming)],['Ausgaben',money(outgoing)],
+      ['Saisonbilanz',money(incoming+outgoing)],...(f.ledger.grossHistoryIncomplete?[['Hinweis','Ältere Buchungen teilweise saldiert']]:[]),['Saisonbeginn',money(f.ledger.openingBalance)],
       ['Finanzlage',f.status.label],...(f.prior?[['Vorsaison',f.prior.season]]:[])]),{symbol:'coins'});
   if(tab==='Einnahmen')return balance+panel('Einnahmen',ledger(f.ledger.incomeItems),{symbol:'coins'});
   if(tab==='Ausgaben')return balance+panel('Ausgaben',ledger(f.ledger.expenseItems),{symbol:'coins'});
@@ -334,3 +337,4 @@ export function connectClub({show,go,refresh,currentView}){
     return true;
   };
 }
+export {state as marketView};

@@ -99,9 +99,9 @@ function shirtLayout(coords, live){
   for(const slot of slots) slot.top*=scale;
   return {slots,height:height*scale};
 }
-export function playerPositions(player){
+export function playerPositions(player,bench=false){
   return '<span class="player-positions"><strong>'+e(player.pos)+'</strong>'+
-    player.positions.filter(pos=>pos!==player.pos).map(pos=>' <span>/ '+e(pos)+'</span>').join('')+'</span>';
+    (bench?'<i>':'')+player.positions.filter(pos=>pos!==player.pos).map(pos=>' <span>/ '+e(pos)+'</span>').join('')+(bench?'</i>':'')+'</span>';
 }
 export const reservePlayerName=p=>`<b>${e(p.number)}</b> <span>${e(p.short)}</span>`;
 export function pitch(t,players,{selected=view.selected, editing=view.editing, arrows=view.arrows,
@@ -111,18 +111,29 @@ export function pitch(t,players,{selected=view.selected, editing=view.editing, a
     const p=players.get(t.lineup[i]);
     const kit=t.kits[i===0?1:0];
     const note=status.get(p?.id)||'';
-    const label=[p?.name||'Freier Platz',p?.positions.join(' / ')||t.positions[i],note].filter(Boolean).join(' · ');
+    const fit=t.fit[i];
+    const suitability=fit==='main'?'Hauptposition':fit==='second'?'Nebenposition':'Fremdposition';
+    const mark=fit==='main'?'✓':fit==='second'?'◇':'!';
+    const live=availability?.get(p?.id);
+    const flag=live?.red?'🟥':live?.injured?'✚':live?.yellow?'🟨':p?.unavailable?'!':'';
+    const label=[p?.name||'Freier Platz',p?.positions.join(' / ')||t.positions[i],p&&[t.positions[i],suitability,strength(t.effective[i],2)].join(' '),note].filter(Boolean).join(' · ');
     const sel=selected?.[0]==='pitch'&&selected[1]===String(i);
     const role=arrows?t.roles.find(r=>r.slot===i):null;
-    return `<button class="shirt-player ${i===0?'keeper':''}" style="--x:${layout.slots[i].x}%;--y:${layout.slots[i].top}px;--kit:${kit.primary};--trim:${kit.trim};--number:${kit.number}" data-action="${action}:pitch:${i}" data-pitch-slot="${i}" draggable="${draggable&&Boolean(p)}" aria-label="${e(label)}" aria-pressed="${sel}" title="${e(label)}"><b>${e(p?.number??t.positions[i])}</b><small class="shirt-name">${e(p?.short??t.positions[i])}</small>${p?`<small class="slot-strength">${strength(t.effective[i],2)}</small><small>${availability?number(availability.get(p.id)?.grade)+' · '+number(availability.get(p.id)?.fitness,0)+'%':e(p.positions.join('/'))}</small>${availability?playerPositions(p):''}`:''}${p?.armband?'<span class="armband">©</span>':''}${role?.role?`<small class="role-arrow">${role.duty==='attack'?'↑':role.duty==='hold'?'↓':role.duty==='press'?'↗':''}</small>`:''}</button>`;
+    return `<button class="shirt-player ${i===0?'keeper':''}" style="--x:${layout.slots[i].x}%;--y:${layout.slots[i].top}px;--kit:${kit.primary};--trim:${kit.trim};--number:${kit.number}" data-action="${action}:pitch:${i}" data-pitch-slot="${i}" draggable="${draggable&&Boolean(p)}" aria-label="${e(label)}" aria-pressed="${sel}" title="${e(label)}"><b>${e(p?.number??t.positions[i])}</b><span class="kit-label" data-fit="${fit}"><small class="shirt-name">${e(p?.short??t.positions[i])}</small>${p?`<small class="slot-strength"><span>${mark}${e(t.positions[i])}</span> ${strength(t.effective[i],2)}</small><small class="listed">${availability?playerPositions(p):e(p.positions.join('/'))}</small>${live?'<small>'+(live.grade==null?'':'N '+number(live.grade)+' · ')+number(live.fitness,0)+'%</small>':''}`:''}</span>${flag?'<span class="kit-flag">'+flag+'</span>':''}${p?.armband?'<span class="armband">©</span>':''}${role?.role?`<small class="role-arrow">${role.duty==='attack'?'↑':role.duty==='hold'?'↓':role.duty==='press'?'↗':''}</small>`:''}</button>`;
   });
-  return `<div style="height:${layout.height}px" class="pitch team-pitch ${availability?'live-pitch':''} ${editing?'editing':''}"><div class="midline"></div><div class="circle"></div><div class="box upper"></div><div class="box lower"></div>${parts.join('')}</div>`;
+  return `<p class="fit-key">✓ Hauptposition · ◇ Nebenposition · ! Fremdposition<br>Einsatz und wirksame Stärke · darunter alle Positionen</p><div style="height:${layout.height}px" class="pitch team-pitch ${availability?'live-pitch':''} ${editing?'editing':''}"><div class="midline"></div><div class="circle"></div><div class="box upper"></div><div class="box lower"></div>${parts.join('')}</div>`;
+}
+export const benchHeader='<div class="bench-row bench-head"><span>Pos</span><span>Nr.</span><span>Name</span><span>Neben</span><span>St.</span><span>Fit.</span></div>';
+export function benchCells(p,status){
+  if(!p)return 'Freier Platz';
+  return '<span class="reserve-name">'+reservePlayerName(p).replace('</span>',(p.armband?' ©':'')+'</span>')+'</span>'+playerPositions(p,true)+
+    '<span class="bench-rating">'+strength(p.rating)+'</span><small>' +e(status??(Math.round(p.fitness)+' %'+(p.unavailable?' · Ausfall':'')))+'</small>';
 }
 function reserve(zone,key,p){
   const value=encodeURIComponent(key);
   const selected=view.selected?.[0]===zone&&view.selected[1]===value;
-  return btn(p?`${reservePlayerName(p)}${playerPositions(p)}<small> ${strength(p.rating)}${p.unavailable?' · Ausfall':''}</small>`:'Freier Platz',
-    `pick-slot:${zone}:${value}`,{attrs:`draggable="${Boolean(p)}" aria-pressed="${selected}" aria-label="${e(p?.name||'Freier Platz')}"`,className:'reserve-player'});
+  return btn(zone==='bench'?benchCells(p):p?`${reservePlayerName(p)}${playerPositions(p)}<small> ${strength(p.rating)}${p.unavailable?' · Ausfall':''}</small>`:'Freier Platz',
+    `pick-slot:${zone}:${value}`,{attrs:`draggable="${Boolean(p)}" aria-pressed="${selected}" aria-label="${e(p?.name||'Freier Platz')}"`,className:zone==='bench'?'reserve-player bench-row':'reserve-player'});
 }
 function tactics(tab) {
   const t=team.tactics();
@@ -159,7 +170,7 @@ function tactics(tab) {
       btn('Nur Ergebnis','match-nat-fixture:simulate')+btn('Zurück','match-nat-fixture:back')+'</div>',{symbol:'pitch'});
     const lineup=panel('Startelf · '+t.status.onPitch+'/11',formation+
       btn('Beste Elf','tactic-action:auto')+pitch(t,players),{symbol:'pitch'});
-    const bench=panel('Ersatzbank','<div class="reserves">'+t.bench.map((id,i)=>reserve('bench',String(i),players.get(id))).join('')+
+    const bench=panel('Ersatzbank',benchHeader+'<div class="reserves bench-table">'+t.bench.map((id,i)=>reserve('bench',String(i),players.get(id))).join('')+
       '</div>',{symbol:'team'});
     const stands=panel('Tribüne','<div class="reserves">'+t.stands.map(p=>reserve('stands',p.id,p)).join('')+
       '</div>',{symbol:'team'});
@@ -171,7 +182,7 @@ function tactics(tab) {
       check('Co-Trainer stellt vor Pflichtspielen auf','preference:coLineup',t.delegateLineup)+
       (view.editing?'<p>Feldposition mit Finger oder Maus verschieben. Der Torwart bleibt fest.</p>':'')+
       (!t.status.ok?'<p>'+e(t.status.reason||'Startelf unvollständig')+'</p>':'')+pitch(t,players),{symbol:'pitch'}),
-    bench:panel('Ersatzbank · '+t.bench.filter(Boolean).length+'/'+t.bench.length,'<div class="reserves">'+t.bench.map((id,i)=>reserve('bench',String(i),players.get(id))).join('')+'</div>',{symbol:'team'}),
+    bench:panel('Ersatzbank · '+t.bench.filter(Boolean).length+'/'+t.bench.length,benchHeader+'<div class="reserves bench-table">'+t.bench.map((id,i)=>reserve('bench',String(i),players.get(id))).join('')+'</div>',{symbol:'team'}),
     stands:panel('Tribüne · '+t.stands.length,'<div class="reserves">'+t.stands.map(p=>reserve('stands',p.id,p)).join('')+
       (selected&&selected[0]!=='stands'?btn('Auf die Tribüne','pick-slot:stands:'):'')+'</div>',{symbol:'team'}),
     approach,roles:rolePanel,standards,captain:cap,

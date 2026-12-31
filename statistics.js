@@ -123,3 +123,5 @@ export function connectStatistics(refresh) {
     document.querySelector('[data-statistics-search] input')?.focus({preventScroll:true});
   });
 }
+
+export {filters as statView};

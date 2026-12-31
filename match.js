@@ -1,5 +1,5 @@
 import {core, team, matchOps, restOps} from './kernel.js';
-import {pitch,playerPositions,reservePlayerName} from './team.js';
+import {pitch,benchHeader,benchCells} from './team.js';
 import {strength,btn, clubLabel, crest, escape as e, exactEuro, flag, grid, icon, link, panel, row, table} from './ui.js';
 
 export const matchRoutes=['prep','live','report','league','calendar','interview','career-block'];
@@ -9,8 +9,11 @@ const options=(label,key,items,value,attrs)=>choice(label,key,Object.entries(ite
 const advance=(label,kind='normal')=>btn(e(label),'match-go:'+kind,{primary:true,className:'wide',icon:'play'});
 function result(m,status=''){
   if(!m)return status?'<p>'+e(status)+'</p>':'';
+  const a=m.aggregate;
+  const winner=m.winnerId===m.homeId?m.homeName:m.winnerId===m.awayId?m.awayName:null;
   const team=(name,image)=>`<div>${crest(image)}<b>${e(name)}</b></div>`;
   return `<div class="match"><div class="duel">${team(m.homeName,m.homeCrest)}<strong>${m.homeGoals==null?'VS':e(m.homeGoals)+' : '+e(m.awayGoals)}</strong>${team(m.awayName,m.awayCrest)}</div>
+    ${a?`<p class="match-meta">Hinspiel ${a.firstHome}:${a.firstAway} · Rückspiel ${m.homeGoals}:${m.awayGoals} · Gesamt ${a.hg}:${a.ag}${winner?'<br>Weiter: '+e(winner):''}</p>`:''}
     ${status?'<p class="match-meta">'+e(status)+'</p>':''}</div>`;
 }
 function prep(){
@@ -45,7 +48,7 @@ function eventList(events,ownPerspective=true){
     const clean=text.replace(/^⚽\s*/u,'');
     const score=clean.match(/\s+(\(\d+\s*:\s*\d+\)|\d+\s*:\s*\d+)[.!]?\s*$/u);
     const description=score?clean.slice(0,score.index):clean;
-    const label=kind==='own'?'Eigenes Tor':kind==='against'?'Gegentor':'Tor';
+    const label=kind==='own'?'Tor':kind==='against'?'Gegentor':'Tor';
     const club=l.club&&!description.toLocaleLowerCase('de-DE').includes(String(l.club).toLocaleLowerCase('de-DE'))?l.club:'';
     return `<li class="ticker-goal ticker-goal--${kind}"><time>${e(l.minLabel||l.minute)}</time><span class="ticker-ball" aria-hidden="true">⚽</span><span class="ticker-goal-content"><span class="ticker-goal-heading"><strong>${label}</strong>${score?`<strong class="ticker-goal-score">${e(score[1])}</strong>`:''}</span>${club?'<small>'+e(club)+'</small>':''}<span>${e(description)}</span></span></li>`;
   }).join('')}</ol>`;
@@ -75,8 +78,8 @@ function tacticsLive(live){
   const reserves=t.bench.map((id,i)=>{
     const p=players.get(id), state=availability.get(id);
     if(!p)return '<div class="reserve-empty">Freier Platz</div>';
-    return btn(`<span class="reserve-name">${reservePlayerName(p)}${p.armband?'<span aria-label="Kapitän"> ©</span>':''}</span>${playerPositions(p)}<span>${e(strength(p.rating))}</span><small>${e(status.get(id))}</small>`,
-      'match-pick:bench:'+i,{className:'reserve-player',attrs:`aria-label="Einwechseln: ${e(p?.name||'Freier Platz')} ${e(status.get(id))}" aria-pressed="${sel?.zone==='bench'&&sel.slot===String(i)}" ${!p||locked||state?.unavailable||state?.injured||state?.red||state?.subbed?'disabled':''}`});
+    return btn(benchCells(p,status.get(id)),
+      'match-pick:bench:'+i,{className:'reserve-player bench-row',attrs:`aria-label="Einwechseln: ${e(p?.name||'Freier Platz')} ${e(status.get(id))}" aria-pressed="${sel?.zone==='bench'&&sel.slot===String(i)}" ${!p||locked||state?.unavailable||state?.injured||state?.red||state?.subbed?'disabled':''}`});
   });
   const departed=live.playerStatus.filter(([,state])=>state.subbed||state.red).map(([id])=>
     `<li>${e(name(id))} · ${e(status.get(id))}</li>`).join('');
@@ -85,7 +88,7 @@ function tacticsLive(live){
     (sel?`<div class="toolbar"><p>${e(name(sel.id))} ausgewählt</p>${btn('Abbrechen','match-cancel-pick')}</div>`:''),
     {symbol:'pitch'})+
     panel('Ersatzbank',`<p>${e(live.subUsed)} / ${e(live.maxSubs)} Wechsel</p>`+
-     '<div class="live-reserves">'+reserves.join('')+'</div>'+
+     benchHeader+'<div class="live-reserves bench-table">'+reserves.join('')+'</div>'+
      (departed?'<ul>'+departed+'</ul>':''),
      {symbol:'arrows'})+
     panel('Live-Taktik',
@@ -482,3 +485,5 @@ export function connectMatch({show,refresh}){
     return true;
   };
 }
+
+export {ui as matchView};

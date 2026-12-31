@@ -524,3 +524,37 @@ html{scroll-padding-bottom:calc(70px + env(safe-area-inset-bottom))}
 .data-table.fixtures .cell-value{display:block;text-align:center}
 .data-table.fixtures .text-button{justify-content:center;white-space:nowrap;padding:2px;width:100%}
 .data-table.fixtures small{display:block;white-space:normal}
+.bench-table,.live-team .bench-table{display:grid;grid-template-columns:1fr;gap:2px;min-width:0}
+.bench-head,.bench-table button.reserve-player.bench-row{display:grid;grid-template-columns:2.4em 2em minmax(0,1fr) 4em 2.8em 3.6em;gap:2px;align-items:center;padding:5px 2px;font-size:clamp(12px,3.3vw,16px);text-align:center;line-height:1.2;font-variant-numeric:tabular-nums}
+.bench-head{color:#bbd2df}
+.bench-table .reserve-name,.bench-table .player-positions{display:contents}
+.bench-table .reserve-name b{grid-area:1/2}
+.bench-table .reserve-name span{grid-area:1/3;text-align:left;overflow-wrap:anywhere;white-space:normal}
+.bench-table .player-positions strong{grid-area:1/1}
+.bench-table .player-positions i{grid-area:1/4;font-style:normal}
+.bench-table .player-positions span{display:inline-block}
+.bench-table .bench-rating{grid-area:1/5}
+.bench-table .bench-row small{grid-area:1/6;font-size:inherit;white-space:normal;overflow-wrap:anywhere}
+[data-live-score] .duel{position:relative}
+#app[data-goal]{--flash:#85ff52}
+#app[data-goal="GEGENTOR!"]{--flash:#ff817a}
+#app[data-goal] [data-live-score] .duel::after{content:attr(data-flash);position:absolute;inset:auto 0 0;margin:auto;width:max-content;background:#021520;color:var(--flash);font-weight:900;padding:2px 8px;border:1px solid;border-radius:6px;pointer-events:none}
+#app[data-goal="TOOOOR!"] [data-live-score] .duel::after{content:"TOOOOR!"}
+#app[data-goal="GEGENTOR!"] [data-live-score] .duel::after{content:"GEGENTOR!"}
+#app[data-goal] [data-live-score] strong,#app[data-scoring=home] .duel>div:first-child,#app[data-scoring=away] .duel>div:last-child{color:var(--flash)}
+.team-pitch{background:linear-gradient(115deg,#14433833,#03281940),repeating-linear-gradient(#22674b,#22674b 12.5%,#205f45 12.5%,#205f45 25%)}
+.team-pitch :is(.midline,.box,.circle){border-color:#d4ffff99}
+.fit-key{font-size:.84em;color:#c5dbe6;text-align:center;margin:3px 0 7px}
+.kit-label{--fit:#80ed95;display:grid;grid-template-columns:minmax(0,1fr);width:100%;border:1px solid var(--fit);background:#041b21f5;border-radius:5px;padding:1px 0}
+.kit-label[data-fit=second]{--fit:#ffdc54}
+.kit-label:is([data-fit=keeper],[data-fit=foreign],[data-fit=related]){--fit:#ff8883}
+.team-pitch .shirt-player .kit-label small,.team-pitch .kit-label .player-positions{line-height:12px;padding:0;background:transparent;text-align:center;font-size:clamp(10px,2.7vw,12px);color:white}
+.team-pitch .kit-label .shirt-name{font-weight:bold}
+.team-pitch .slot-strength span{color:var(--fit)}
+.team-pitch .shirt-player .kit-label .listed{white-space:normal;overflow-wrap:anywhere;line-height:11px;max-height:22px}
+.team-pitch .shirt-player .kit-label .listed,.team-pitch .kit-label .player-positions{font-size:10px;color:#c0dae4}
+.team-pitch .kit-label .player-positions strong{color:inherit}
+.kit-flag{position:absolute;left:1px;top:3px;font-size:12px;background:#071929}
+.data-table{font-variant-numeric:tabular-nums}
+.page-title [data-action=back]{margin-inline-start:0;flex:none;font-size:1.35rem}
+#dialog-body [data-shortcut]{width:100%;margin-bottom:6px}
