@@ -5,7 +5,7 @@ import { copyPreviousLiveStorage } from './live-migration.js';
 // Generated from FCM-TEST 91237f8 by reports/v4.0.0/extract.cjs
 import {assertPlayableClub,clubCompetitionCountry,isUefaClubCountry,isWorldClubId,initializeWorldPlayer,playerFlagCode,hasRosterFlagCode,readLegacyWorldPlayers,unifyDatabasePlayers,validateWorldDatabase,legacyClubIdentity,legacyClubSlug as slugify,migrateWorldClubs,resolveClubName} from './world-clubs.js';
 // v4.1.1 changes are maintained against the v4.0.2 candidate.
-const FCM_TEST_MODE=false, FCM_TEST_BUILD='4504';
+const FCM_TEST_MODE=false, FCM_TEST_BUILD='4505';
 function setStatus(message){window.dispatchEvent(new CustomEvent('fcm-status',{detail:message}))}
 
 // utils.js
@@ -2351,7 +2351,7 @@ const SoundFX = {
 };
 
 // data.js
-const GAME_VERSION = "4.5.4";
+const GAME_VERSION = "4.5.5";
 const FORMATIONS = {
     "4-4-2":   ["TW", "LV", "IV", "IV", "RV", "LM", "ZM", "ZM", "RM", "ST", "ST"],
     "4-3-3":   ["TW", "LV", "IV", "IV", "RV", "ZM", "ZM", "OM", "LA", "ST", "RA"],
@@ -3351,11 +3351,12 @@ const PackageZip = (() => {
 
 // package_audio.js
 const PACKAGE_AUDIO_CATEGORIES = {
-    teamTalk:'Kabinenansprachen', negotiation:'Verhandlungen', ambience:'Stadionatmosphäre',
+    interview:'Interviews', teamTalk:'Kabinenansprachen', negotiation:'Verhandlungen', ambience:'Stadionatmosphäre',
     chants:'Fangesänge', announcer:'Stadionsprecher', events:'Spielereignisse', ui:'Benutzeroberfläche'
 };
 const PACKAGE_AUDIO_EVENTS = {
     teamTalk: ['praise','praiseStrong','overconfidence','motivate','calm','encourage','dissatisfied','performanceCriticism','effort','wakeUp','disappointed','defenceCriticism','midfieldCriticism','finishingCriticism','noChances','slowStart','timid','goodAttack','goodMidfield','protectLead','invitePressure','fullThrottle','tactical','humor'],
+    interview: ['serious','funny','provocative','angry','humble','cool','yes','no','dodge'],
     negotiation: ['rejected','lowOffer','positive','accepted'],
     ambience: ['stadium.loop'],
     chants: ['chant','cheer','clap','drums','victory','defeat','title','leagueTitle','cupTitle','protest','poorPerformance'],
@@ -3487,48 +3488,56 @@ const PackageAudio = (() => {
     function select(category,events,ctx) {
         if (!enabled(category)) return null;
         const now=Date.now();
+        const speech=category==='teamTalk'||category==='interview';
+        const seen=new Set();
         const matches=installed().flatMap(sound=>{
+            if(category==='interview'&&sound.reviewed!==true)return [];
+            if(category==='teamTalk'&&sound.phaseHint){
+                const phase=normalize(sound.phaseHint);
+                if(!['any','all','neutral','both','general','unspecified',ctx.talkPhase].includes(phase))return [];
+            }
             if (!sound.enabled || !isSupportedPackageSound(sound)) return [];
             const route=packageSoundRoute(sound);
             if (route.category!==category || !events.includes(route.event) || (route.size && route.size!==ctx.stadiumSize) ||
                 (route.side && route.side!==ctx.side) || (sound.opponentClubId && sound.opponentClubId!==ctx.opponentClubId) ||
                 !hasClub(sound,route,ctx) || !matchesConditions(sound,ctx) ||
-                (category!=='ambience' && cooldowns.has(sound.id) && now-cooldowns.get(sound.id)<(sound.cooldownMs??2500))) return [];
+                (!speech && category!=='ambience' && cooldowns.has(sound.id) && now-cooldowns.get(sound.id)<(sound.cooldownMs??2500))) return [];
             const specificity=(sound.clubId||sound.clubName||route.hint?5:1)*(route.side?2:1)*(route.size?2:1);
-            return [{sound,priority:(sound.priority??0)*specificity,weight:specificity*(1+(sound.priority??0)/24)}];
+            const identity=sound.file||sound.id;
+            if(category!=='ambience'&&seen.has(identity))return [];
+            seen.add(identity);
+            return [{sound,identity,priority:(sound.priority??0)*specificity,weight:specificity*(1+(sound.priority??0)/24)}];
         });
         if (!matches.length) return null;
-        const key=[category,events.join(','),ctx.clubId,ctx.side,ctx.stadiumSize].join('|');
+        const key=speech?'speech':category;
         if (category==='ambience') {
             const option=getSetting('stadiumSound242');
             const chosen=matches.find(x=>x.sound.id===option) || matches.find(x=>sound242(x.sound));
             if (chosen) return {...chosen,key,restart:false};
         }
-        let bag=bags.get(key);
-        let pool=matches.filter(x=>!bag?.has(x.sound.id));
+        const bag=bags.get(key);
+        let pool=matches.filter(x=>!bag?.has(x.identity));
         const restart=!pool.length;
-        if (restart) pool=matches;
-        if (pool.length>1) pool=pool.filter(x=>x.sound.id!==previous.get(key));
+        if(restart)pool=matches;
+        if(pool.length>1)pool=pool.filter(x=>x.identity!==previous.get(key));
         let draw=random()*pool.reduce((sum,x)=>sum+x.weight,0);
         const choice=pool.find(x=>(draw-=x.weight)<0) || pool.at(-1);
-        return {...choice,key,restart};
+        return {...choice,key,restart,cycle:restart?matches.map(x=>x.identity):[]};
     }
 
     function remember(choice) {
-        if (!bags.has(choice.key) && bags.size>=256) {
-            const first=bags.keys().next().value;
-            bags.delete(first);
-            previous.delete(first);
-        }
-        if (choice.restart || !bags.has(choice.key)) bags.set(choice.key,new Set());
-        bags.get(choice.key).add(choice.sound.id);
-        previous.set(choice.key,choice.sound.id);
+        if(!bags.has(choice.key))bags.set(choice.key,new Set());
+        const bag=bags.get(choice.key);
+        if(choice.restart)for(const id of choice.cycle)bag.delete(id);
+        bag.add(choice.identity);
+        if(bag.size>2500)bag.delete(bag.values().next().value);
+        previous.set(choice.key,choice.identity);
         cooldowns.set(choice.sound.id,Date.now());
         if (cooldowns.size>2500) cooldowns.delete(cooldowns.keys().next().value);
     }
     function duck() {
         const bed=active.get('ambience');
-        if (bed) bed.setLevel(bed.volume * (['events','chants','announcer','teamTalk'].some(channel=>active.has(channel)) ? 0.32 : 1));
+        if (bed) bed.setLevel(bed.volume * (['events','chants','announcer','teamTalk','interview'].some(channel=>active.has(channel)) ? 0.32 : 1));
     }
     function stopAll(resumeTalk=false) {
         clearTimeout(chantTimer);
@@ -3539,7 +3548,7 @@ const PackageAudio = (() => {
     }
     function resetPackage() { cachedLoop=null;
         stopAll(true);
-        bags.clear(); previous.clear(); cooldowns.clear();
+        cooldowns.clear();
     }
     function play(category,events,ctx,options={}) {
         const choice=select(category,events,ctx);
@@ -3600,7 +3609,7 @@ const PackageAudio = (() => {
             options.onDone?.(reason);
         }
         active.set(channel,{volume,priority:choice.priority,finish,setLevel});
-        remember(choice);
+        audio.addEventListener('playing',()=>{if(!done)remember(choice)},{once:true});
         if (!options.loop) {
             const updateTimeout=()=>{
                 const seconds=Number.isFinite(audio.duration)&&audio.duration>0?audio.duration:60;
@@ -3770,7 +3779,7 @@ const PackageAudio = (() => {
     }
 
     function half(talkId,done) {
-        const ctx=context(null);
+        const ctx=context(null,{talkPhase:'halftime'});
         const specialized={
             praise:['praise',...(ctx.goalDifference>=2?['praiseStrong']:[]),
                 ...(ctx.ownShots>=8&&ctx.score!=='trailing'?['goodAttack']:[]),...(ctx.possession>=58?['goodMidfield']:[])],
@@ -3787,7 +3796,7 @@ const PackageAudio = (() => {
     }
     function prematch(talkId) {
         const events={motivate:['motivate','fullThrottle','encourage'],calm:['calm'],tactics:['tactical'],fire:['wakeUp','effort','fullThrottle'],humor:['humor']};
-        return events[talkId] && play('teamTalk',events[talkId],context(null));
+        return events[talkId] && play('teamTalk',events[talkId],context(null,{talkPhase:'prematch'}));
     }
     function syncAmbience(st,shouldRun) {
         if (!shouldRun || !enabled('ambience')) {
@@ -4185,6 +4194,11 @@ const PackageStore = (() => {
                     requireValue(sound[key] === undefined || (Number.isFinite(sound[key]) && sound[key]>=min && sound[key]<=max), 'Ungültiger Soundwert: '+key);
                 }
                 await loadMedia(sound.file,'audio/',['mp3','wav']);
+                if(sound.sha256!==undefined){
+                    const digest=await crypto.subtle.digest('SHA-256',files[sound.file].bytes);
+                    const hex=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+                    requireValue(typeof sound.sha256==='string'&&hex===sound.sha256.toLowerCase(),'Ungültige Audio-Prüfsumme: '+sound.id);
+                }
                 const filename=sound.file.split('/').pop();
                 if (forbiddenAudio.test(filename) || (/^trainer\.mp3$/i.test(filename) && sound.reviewed!==true)) warnings.push(sound.id+': ausgeschlossen');
                 else if (typeof isSupportedPackageSound === 'function' && !isSupportedPackageSound(sound)) warnings.push(sound.id+': Ereignis oder Kategorie wird nicht unterstützt');
@@ -10847,7 +10861,7 @@ function chooseInterviewAnswer(ansIdx) {
     if (m) getClubPlayers().forEach(pl => adjustPlayerMotivation(pl, Math.round(m / 2)));
     st.reaction = INTERVIEW_REACTIONS[style][Math.floor(Math.random() * INTERVIEW_REACTIONS[style].length)];
     st.lastEff = { b, f, p, m };
-    SoundFX.playNegotiation(style === 'funny' ? 'happy' : (style === 'angry' ? 'angry' : (style === 'provocative' ? 'skeptical' : 'positive')));
+    PackageAudio.play('interview',[style],PackageAudio.context(null));
 }
 function nextInterviewStep() {
     const st = interviewState;

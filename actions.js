@@ -221,7 +221,7 @@ export function connect({show,go,render}){
     'mail-filter'(group){selectInbox(group);render()},
     'clear-read'(){if(confirm('Alle gelesenen Nachrichten aus allen Kategorien löschen?')){core.clearRead();render()}},
     'mark-read'(){core.read(-1);render()},
-    about(){show('FC Manager 27','<p>4.5.4 · Build 4504 · Individuelle Stadien</p><p>Lokale Spielstände und Datenpakete.</p>')},
+    about(){show('FC Manager 27','<p>4.5.5 · Build 4505 · Individuelle Stadien</p><p>Lokale Spielstände und Datenpakete.</p>')},
     offline:()=>showAppPanel(),
     'app-check':()=>appAction(async()=>await checkAppUpdate()?'Ein Update steht zur Installation bereit.':'Die installierte Version ist aktuell.'),
     'app-offline':()=>appAction(async()=>{await prepareOffline();return 'Die App ist offline verfügbar.'}),
