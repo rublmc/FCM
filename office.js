@@ -17,7 +17,8 @@ export function officeReports(){
   const room=panel('Kabine',o.decision?'<p>'+o.decision.players.map(e).join(', ')+' möchten mehr Einsatzzeit.</p>'+
     btn('Einzelgespräche','office:team:talk')+' '+btn('Leistung einfordern','office:team:discipline'):'<p>Keine offene Mannschaftsentscheidung.</p>',{symbol:'team'});
   const archive=panel('Karrierehistorie',(c.wallet?.support?'<p>Vereinsunterstützung insgesamt '+e(exactEuro(c.wallet.support))+'</p>'+link('Private Buchungen','wealth/Kontoauszüge'):'')+(seasons.length?table(['Saison','Verein','Wettbewerb','Platz'],seasons.map(x=>
-    [x.season,x.club||x.clubName,x.league||x.leagueName,x.rank].map(e))):'<p>Keine abgeschlossene Saison.</p>')+
+    [x.season,x.club||x.clubName,x.league||x.leagueName,[x.rank,x.promoted?'Aufstieg':x.relegated?'Abstieg':''].filter(Boolean).join(' · ')].map(e))):'<p>Keine abgeschlossene Saison.</p>')+
+    (seasons.some(x=>x.cups?.length)?'<details><summary>Pokalwege</summary>'+seasons.filter(x=>x.cups?.length).map(x=>'<p>'+e([x.season,x.club||x.clubName,...x.cups].join(' · '))+'</p>').join('')+'</details>':'')+
     (titles.length?table(['Saison','Titel'],titles.map(x=>[e(x.season),e(x.name)])):''),
     {symbol:'cup'});
   return moodPanel(true)+info+`<div class="grid office-governance">${board}${room}</div>`+archive;
@@ -77,7 +78,7 @@ export function moodPanel(detail=false){
     const history=!detail?'':key==='squad'?'<p>Durchschnittliche Motivation des aktuellen Kaders.</p>':
       log.length?'<ul>'+log.map(l=>'<li>'+e(l.date?l.date.split('-').reverse().join('.')+' · ':'')+e(l.reason)+' <b>'+e(Number.isFinite(l.d)?signed(l.d):'')+'</b></li>').join('')+'</ul>':'<p>Noch keine Einträge.</p>';
     return '<div class="mood-item" data-mood="'+key+'"><div><b>'+label+'</b><strong>'+value.toLocaleString('de-DE')+' %</strong></div>'+
-      '<div class="mood-track"><i style="background:'+(['Ultimatum','Fan-Proteste!','Verrissen'].includes(text)?'#ff856b':value<60?'#ffd267':'#88e636')+';width:'+value+'%"></i></div><div>'+e(text)+hint+'</div>'+(detail?history:'')+'</div>';
+      '<div class="mood-track"><i style="background:'+(['Ultimatum','Fan-Proteste!','Verrissen'].includes(text)?'#ff856b':value<60?'#ffd267':'#88e636')+';width:'+value+'%"></i></div><div>'+e(text)+hint+'</div>'+(detail?history:last?.reason?'<small>'+e(last.reason)+'</small>':'')+'</div>';
   }).join('');
   return panel(detail?'Managerbewertung':'Stimmung','<div class="mood-grid">'+body+'</div>'+
     (detail?'<p>Impulse zeigen die protokollierten Einflüsse in Punkten. Grenzwerte und wöchentliche Anpassungen können die tatsächliche Änderung beeinflussen.</p>':''),

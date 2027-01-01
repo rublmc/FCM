@@ -45,7 +45,10 @@ function mailbox(g){
     '</div>'+messages({messages:sorted},Infinity);
 }
 function messages(g,n){
-  return g.messages.slice(0,n).map((m,i)=>row((m.read?'':'<strong class="new-dot">● </strong>')+e(m.title),(m.reminder?'Vereinsgeschäftsstelle · '+e(m.reminder.status)+' · ':'')+e(String(m.text||'').slice(0,n===3?36:68))+(m.text?.length>(n===3?36:68)?'…':''),'message:'+(m.index??i),'mail',n===3?'›':e(m.date)).replace('class="', 'class="message-row ')).join('')||'<p>Keine Nachrichten.</p>';
+  const priority=m=>!m.read&&m.group==='important'&&!m.reminder;
+  const list=n===3?g.messages.filter(priority).slice(0,3):[];
+  if(n===3&&list.length<3)for(const m of g.messages){if(!priority(m))list.push(m);if(list.length===3)break}
+  return (n===3?list:g.messages).map((m,i)=>row((m.read?'':'<strong class="new-dot">● </strong>')+e(m.title),(m.reminder?'Vereinsgeschäftsstelle · '+e(m.reminder.status)+' · ':'')+e(String(m.text||'').slice(0,n===3?36:68))+(m.text?.length>(n===3?36:68)?'…':''),'message:'+(m.index??i),'mail',n===3?'›':e(m.date)).replace('class="', 'class="message-row ')).join('')||'<p>Keine Nachrichten.</p>';
 }
 function tasks(g){
   const targets={inbox:'go:office/Nachrichten',contracts:'go:market/Verträge',sponsors:'go:sponsor/Angebote',
@@ -74,7 +77,7 @@ function settings(){
   }).join('');
 }
 function settingsPanels(){
-  const s=core.profile(), p=core.reminderPreferences();
+  const s=core.profile(), p=core.reminderPreferences(),assistant=core.assistant();
   const manager=p?panel('Manager-Erinnerungen',toggle('Erinnerungen aktiviert','reminder:enabled',p.enabled)+
     options('reminder:display','Anzeige',[['tasks','Nur Aufgaben'],['inbox','Nur Posteingang'],['both','Aufgaben und Posteingang']],p.display)+
     '<details><summary>Intervalle und Vertragsfristen</summary>'+Object.entries(reminderKinds).map(([kind,def])=>
@@ -85,6 +88,8 @@ function settingsPanels(){
     toggle('Interviews','interviews',s.interviews)+toggle('Vorbesprechung','preTalk',s.preTalk)+toggle('Transfernachrichten','transferNews',s.transferNews)+
     toggle('Bildschirm eingeschaltet lassen','wakeLock',s.wakeLock)+toggle('Schlussphase langsamer','dramaSlow',s.dramaSlow)+
     toggle('Co-Trainer stellt auf','coLineup',s.coLineup)+
+    toggle('Rollen vor Pflichtspielen delegieren','coRoles',s.coRoles)+
+    (assistant===null?'':'<p>'+ (assistant?'Co-Trainer · '+e(assistant):'Kein Co-Trainer verfügbar. Elf und Rollen bleiben manuell. '+link('Personal ›','market/Personal'))+'</p>')+
     options('weekPlan','Wochenplanung',[['always','Immer'],['needed','Bei Bedarf'],['co','Co-Trainer']],s.weekPlan)+
     options('matchPrep','Spielvorbereitung',[['always','Immer'],['needed','Bei Bedarf'],['co','Co-Trainer']],s.matchPrep),{symbol:'gear'}),
     panel('Sound',toggle('Sound','sound',s.sound)+Object.entries(core.categories).map(([k,label])=>{
@@ -94,15 +99,15 @@ function settingsPanels(){
       [[0,'Nach Paketangabe'],[220,'220 ms'],[400,'400 ms']],Number(s.stadiumCrossfade)||0)+
       '<p>Lautstärke und Soundart können getrennt eingestellt werden.</p>',{symbol:'play'}),
     panel('Daten & Import',row('Daten importieren','Datenbank-, Grafik-, Sound- und Stadionpakete','import','arrows')+row('Spielstände','Laden, speichern und JSON-Backup','load','file')+row('App & Offline','Spielupdates und Offline-Status','offline','power'),{symbol:'file'}),
-    manager,panel('Schnellaktionen',btn('Bearbeiten','shortcuts')),panel('Über FC Manager 27',row('Version 4.7.1','Individuelle Stadien','about','shield'),{symbol:'shield'}));
+    manager,panel('Schnellaktionen',btn('Bearbeiten','shortcuts')),panel('Über FC Manager 27',row('Version 4.9.0','Individuelle Stadien','about','shield'),{symbol:'shield'}));
 }
 export function careerPage(route,tab,g){
   if(route==='settings')return settings();
   if(route==='start'){
     const last=core.slots().find(s=>s.id===(core.current||core.last()));
-    return `<section class="start-hero"><div class="start-brand">FC MANAGER <em>27</em><small>4.7.1</small></div>${crest()}<div class="start-actions">
+    return `<section class="start-hero"><div class="start-brand">FC MANAGER <em>27</em><small>4.9.0</small></div>${crest()}<div class="start-actions">
       ${last?row('Spielstand fortsetzen',e(last.club)+' · '+e(last.manager),'continue','play'):''}
-      ${row('Neue Karriere','Datenbank und Verein auswählen','career','play')}${row('Spielstand laden','Spielstände und JSON-Backups','load','file')}${row('Daten importieren','Datenbank, Grafik, Sound und Stadien','import','arrows')}${row('Einstellungen','Spiel, Anzeige und Daten','go:settings','gear')}${row('Über das Spiel','Version 4.7.1','about','shield')}
+      ${row('Neue Karriere','Datenbank und Verein auswählen','career','play')}${row('Spielstand laden','Spielstände und JSON-Backups','load','file')}${row('Daten importieren','Datenbank, Grafik, Sound und Stadien','import','arrows')}${row('Einstellungen','Spiel, Anzeige und Daten','go:settings','gear')}${row('Über das Spiel','Version 4.9.0','about','shield')}
     </div></section>`;
   }
   if(!g)return panel('Keine Karriere geöffnet',row('Neue Karriere','Verein auswählen','career','play')+row('Spielstand laden','Lokale Spielstände','load'));
@@ -115,17 +120,18 @@ export function careerPage(route,tab,g){
     return panel('Nachrichten',mailbox(g),{symbol:'mail'});
   }
   const s=g.stadium;
+  const urgent=g.tasks.some(t=>t.severity>=2);
   const recent=g.lastResult;
   const recap=recent?`<p class="live-recap"><a href="#report">Letztes Spiel · ${e(recent.homeName)} ${e(recent.homeGoals)}:${e(recent.awayGoals)} ${e(recent.awayName)}</a></p>`:'';
   const blocks={
     next:panel('Nächstes Spiel',next(g)+recap+btn(e(matchOps.advanceLabel()),'match-go:normal',{icon:'play',primary:true,className:'wide'}),{symbol:'calendar'}),
     table:panel('Ligatabelle',table(['#','Verein','Sp.','Pkt.'],g.table.map(([pos,name,played,,points,source])=>[e(pos),`<span class="standings-crest">${crest(source,name)}</span>`,e(played),e(points)]),g.rank,{compact:true}),{symbol:'cup',side:link('›','league/Tabelle'),classes:'standings'}),
     news:panel('Aktuelle Nachrichten',messages(g,3),{symbol:'mail',classes:'latest-news'}),
-    tasks:panel('Aufgaben ('+g.tasks.length+')',tasks(g),{symbol:'check'})
+    tasks:panel('Aufgaben ('+g.tasks.length+')',tasks({...g,tasks:g.tasks.slice(0,3)}),{symbol:'check',side:g.tasks.length>3?link('Alle ›','office/Aufgaben'):''})
   };
   const metrics=tile('Kader',g.count+' Spieler','team','squad')+tile('Finanzen',moneyCell(g.budgetValue),'coins','finance')+tile('Stadion',s.capacity.toLocaleString('de-DE')+' Plätze','stadium','stadium')+tile('Spielzeit',e(g.date),'calendar','calendar');
   return `<section class="club-hero">${stadium(s)}<small class="venue-name">${e(s.name)} · ${e(g.manager)}</small><div class="shortcuts metrics">${metrics}</div></section>`+
-    grid(...Object.values(blocks))+moodPanel();
+    grid(...(urgent?[blocks.next,blocks.tasks,blocks.table,blocks.news]:Object.values(blocks)))+moodPanel();
 }
 
 export {group as inboxGroup};

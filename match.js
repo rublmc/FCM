@@ -354,7 +354,7 @@ export function matchPage(route,tab){
   if(route==='interview')return interview();
   const career=matchOps.careerOffers();
   return panel('Trainervertrag',(career.block?'<p>'+e(career.block)+'</p>':'')+
-    career.offers.map(o=>`<div class="list-row"><span><b>${e(o.name)}</b><small>${e(o.league)} · ${e(o.years)} Jahr(e) · ${e(o.salary)} · ${e(o.goal)}</small></span>${btn('Annehmen','match-offer:'+encodeURIComponent(o.id),{attrs:career.block?'disabled':''})}</div>`).join('')||'<p>Keine Angebote verfügbar.</p>',{symbol:'shield'});
+    career.offers.map(o=>`<div class="list-row"><span><b>${e(o.name)}</b><small>${e(o.league)} · ${e(o.years)} Jahr(e) · ${e(o.salary)} · ${e(o.goal)}</small><small>${e(o.reason||"")}</small></span>${btn('Annehmen','match-offer:'+encodeURIComponent(o.id),{attrs:career.block?'disabled':''})}</div>`).join('')||'<p>Keine Angebote verfügbar.</p>',{symbol:'shield'});
 }
 export function connectMatch({show,refresh}){
   let agendaDate, bookingWeek;
