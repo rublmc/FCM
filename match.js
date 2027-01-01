@@ -16,8 +16,10 @@ function result(m,status=''){
     ${a?`<p class="match-meta">Hinspiel ${a.firstHome}:${a.firstAway} · Rückspiel ${m.homeGoals}:${m.awayGoals} · Gesamt ${a.hg}:${a.ag}${winner?'<br>Weiter: '+e(winner):''}</p>`:''}
     ${status?'<p class="match-meta">'+e(status)+'</p>':''}</div>`;
 }
+let visibleRotation;
 function prep(){
   const p=matchOps.prep(),club=core.snapshot(),t=team.tactics();
+  visibleRotation=p.rotationToken;
   const next=p.fixture;
   let fixture=next?{homeName:club.name,awayName:next.opp,homeCrest:club.crest,awayCrest:next.crest}:null;
   if(fixture&&next.isHome===false) fixture={homeName:next.opp,awayName:club.name,homeCrest:next.crest,awayCrest:club.crest};
@@ -30,8 +32,8 @@ function prep(){
       (p.opponent?`<p>${e(p.opponent.name)} · Platz ${e(p.opponent.rank||'–')}<br>${form(p.opponent.form)}</p><p>${e(p.opponent.style||'')} · ${e(next?.isHome?p.venue:p.opponent.stadium)}</p>`:''),{symbol:'chart'}))+
     (p.prediction?panel('Erwartete Aufstellung',`<p>${e(p.prediction.formation)} · Ø Stärke ${strength(p.prediction.strength,2)}</p>`+
       table(['Position','Spieler'],p.prediction.players.map(x=>[e(x.pos),e(x.name)])),{symbol:'team'}):'')+
-    (p.rotations.length?panel('Rotation',p.rotations.map(r=>`<p>${e(r.pos)} · ${e(r.outName)} → ${e(r.inName)}</p>`).join('')+
-      btn('Rotation des Co-Trainers übernehmen','match-rotation'),{symbol:'team'}):'')+
+    (p.rotations.length?panel('Rotation',p.rotations.map((r,i)=>'<label class="toggle"><span><b>'+e(r.pos)+' · '+e(r.outName)+' → '+e(r.inName)+'</b><br>Frische '+r.outFit+' % → '+r.inFit+' % · Belastung senken</span><input type="checkbox" data-rotation="'+i+'"></label>').join('')+
+      '<div class="toolbar">'+btn('Alle auswählen','match-all')+btn('Keine auswählen','match-none')+'</div>'+btn('Auswahl übernehmen','match-rotation',{primary:true,attrs:'disabled'}),{symbol:'team'}):'')+
     (p.phase==='season'?panel('Vorbereitung',btn('Co-Trainer stellt auf','match-coach')+
       options('Pressing','prep-pressing',t.pressingLevels,t.pressing)+
       options('Vorbereitung künftig','prep-mode',{always:'Vor jedem Spiel',needed:'Bei Bedarf',co:'Co-Trainer'},p.prepMode),{symbol:'pitch'}):'')+
@@ -294,34 +296,46 @@ function seasonalFanCalendar(){
       btn(event.booked?'Stornieren':'Buchen','match-fan:'+event.id+':'+(event.booked?'cancel':'book'),
         {attrs:event.reason?'disabled':''})+'</div>').join(''),{symbol:'calendar'});
 }
+const labels=['Spielbetrieb','Training','Verein','Persönlich','Bildung','Fristen & Finanzen'];
+const slots=[['am','Vormittag'],['pm','Nachmittag']];
+let selectedDay,weekOffset=0,slot='pm';
 function calendar(tab){
-  const m=matchOps.calendar(ui.month?.year,ui.month?.month);
-  const title=new Intl.DateTimeFormat('de-DE',{month:'long',year:'numeric'}).format(new Date(m.year,m.month,1));
-  const gridDays=['Mo','Di','Mi','Do','Fr','Sa','So'].map(day=>'<small>'+day+'</small>').join('')+
-    '<span></span>'.repeat(m.offset)+m.days.map(d=>btn(d.day+(d.items.length?' ·':''),'match-day:'+d.date,{attrs:d.today?'aria-current="date"':''})).join('');
-  const dayRows=days=>days.map(d=>row(e(d.date),d.items.map(e).join(' · '),'match-day:'+d.date,'calendar')).join('');
-  const termPanel=panel('Termine',dayRows(m.days.filter(d=>d.items.length))||'<p>Keine Termine eingetragen.</p>',{symbol:'clock'});
-  if(tab==='Termine')return termPanel+seasonalFanCalendar();
-  if(tab==='Woche'){
-    const current=matchOps.calendar();
-    const start=current.days.findIndex(d=>d.today);
-    const following=matchOps.calendar(current.year,current.month+1);
-    const week=current.days.slice(start,start+7).concat(following.days.slice(0,Math.max(0,start+7-current.days.length)));
-    const run=current.lastRun;
-    return advance(matchOps.advanceLabel())+panel('Die nächsten sieben Tage',dayRows(week),{symbol:'calendar'})+
-      (run?panel('Letzter Tagesablauf',run.days.map(d=>'<h3>'+e(d.iso)+'</h3><ul>'+d.items.map(i=>'<li>'+e(i.text)+'</li>').join('')+'</ul>').join(''),{symbol:'clock'}):'');
-  }
-  if(tab==='Übersicht'){
-    const current=matchOps.calendar();
-    return advance(matchOps.advanceLabel())+breakPlanner()+panel('Kalenderübersicht',
-      dayRows(current.days.filter(d=>d.today))+
-      '<div class="toolbar">'+link('Zum Monatskalender','calendar/Monat')+
-      link('Nächste sieben Tage','calendar/Woche')+link('Terminliste','calendar/Termine')+'</div>',{symbol:'calendar'});
-  }
-  return grid(panel(title,`<div class="month-grid">${gridDays}</div>`,{symbol:'calendar',side:btn('‹','match-month:-1',{attrs:'aria-label="Voriger Monat"'})+btn('›','match-month:1',{attrs:'aria-label="Nächster Monat"'})}),
-    panel('Terminverwaltung','<p>Im Kalender einen Tag auswählen, um seine Termine zu öffnen oder zu planen.</p>'+
-      link('Alle Termine des Monats','calendar/Termine'),{symbol:'clock'}));
+ const m=matchOps.calendar(ui.month?.year,ui.month?.month),today=m.today;
+ const hidden=core.profile().hiddenDates||[];
+ const visible=d=>d.list.filter(a=>!hidden.includes(a.group));
+ const entries=d=>visible(d).map(a=>'<p class="appointment c'+a.group+'">'+(a.slot==='am'?'VM · ':a.slot==='pm'?'NM · ':'')+e(a.text)+'</p>').join('');
+ const filters='<details class="panel"><summary class="panel-heading">Kategorien einblenden</summary>'+labels.map((n,i)=>'<label class="toggle appointment c'+i+'">'+n+'<input type="checkbox" data-match-change="filter:'+i+'" '+(hidden.includes(i)?'':'checked')+'></label>').join('')+'</details>';
+ const common='<div class="toolbar">'+btn('Heute','match-today')+btn('Veranstaltung vereinbaren','match-day:'+shift(today,1),{primary:true})+'</div>'+filters;
+ const dateTitle=new Intl.DateTimeFormat('de-DE',{month:'long',year:'numeric'}).format(new Date(m.year,m.month,1));
+ const controls=key=>btn('‹',key+':-1',{attrs:'aria-label="Zurückblättern"'})+btn('›',key+':1',{attrs:'aria-label="Weiterblättern"'});
+ const planner=breakPlanner()+seasonalFanCalendar();
+ const run=m.lastRun;
+ const last=run?panel('Letzter Tagesablauf',run.days.map(d=>'<h3>'+e(d.iso)+'</h3><ul>'+d.items.map(i=>'<li>'+e(i.text)+'</li>').join('')+'</ul>').join(''),{symbol:'clock'}):'';
+ if(tab==='Woche'){
+  const first=shift(today,weekOffset*7),months=new Map();
+  const body=Array.from({length:7},(_,i)=>{
+   const date=shift(first,i),key=date.slice(0,7);
+   if(!months.has(key))months.set(key,matchOps.calendar(+key.slice(0,4),+key.slice(5)-1));
+   const d=months.get(key).days[+date.slice(8)-1];
+   return '<div class="week-row"><b>'+date+'</b>'+entries(d)+'<div class="halves">'+slots.map(([k,label])=>{
+    const busy=d.list.some(a=>a.slot===k||a.slot==='all');
+    return btn(label+'<br><small>'+(busy?'Belegt · prüfen':date<=today?'Ansehen':'Planen')+'</small>','match-day:'+date+':'+k);
+   }).join('')+'</div></div>';
+  }).join('');
+  return common+panel('Sieben Tage',body,{side:controls('match-week')})+last;
+ }
+ if(tab==='Termine'){
+  const days=m.days.concat(matchOps.calendar(m.year,m.month+1).days).filter(d=>d.date>=today&&visible(d).length);
+  return common+panel('Liste ab '+dateTitle,days.map(d=>'<div class="week-row">'+btn(d.date,'match-day:'+d.date)+entries(d)+'</div>').join('')||'<p>Keine Termine im gewählten und folgenden Monat.</p>',{side:controls('match-month')})+planner;
+ }
+ const current=m.days.find(d=>d.date===selectedDay)||m.days.find(d=>d.today)||m.days[0];
+ const days=['Mo','Di','Mi','Do','Fr','Sa','So'].map(day=>'<small>'+day+'</small>').join('')+
+  '<span></span>'.repeat(m.offset)+m.days.map(d=>btn(d.day+'<span class="dots">'+[...new Set(visible(d).map(a=>a.group))].map(i=>'<i class="c'+i+'"></i>').join('')+'</span>','match-day:'+d.date,{attrs:d.today?'aria-current="date"':''})).join('');
+ return common+grid(panel(dateTitle,'<div class="month-grid">'+days+'</div>',{side:controls('match-month')}),
+  panel(current.date,(entries(current)||'<p>Keine eingeblendeten Termine.</p>')+btn('Tag öffnen','match-day:'+current.date)))+
+  advance(matchOps.advanceLabel())+planner+last;
 }
+function shift(day,n){return new Date(Date.parse(day)+n*86400000).toISOString().slice(0,10)}
 function interview(){
   const i=matchOps.interview();
   if(!i)return '';
@@ -348,21 +362,34 @@ export function connectMatch({show,refresh}){
     const [year,month]=iso.split('-').map(Number);
     const day=matchOps.calendar(year,month-1).days.find(d=>d.date===iso);
     if(!day)return;
-    const agenda=matchOps.calendarAgenda(iso);
+    selectedDay=iso;
+    const agenda=matchOps.calendarAgenda(iso,slot,ui.agendaType);
     const selected=agenda.types.find(t=>t.key===ui.agendaType);
     const typePicker=choice('Terminart','agendaType',[['','Auswählen'],...agenda.types.map(t=>[t.key,t.label])],ui.agendaType);
-    const actions=agenda.blocked?'<p>'+e(agenda.blocked)+'</p>':typePicker+(selected?
-      '<p>'+e(selected.desc)+'</p>'+(selected.blocked?'<p>'+e(selected.blocked)+'</p>':
+    const actions=agenda.blocked?'<p>'+e(agenda.blocked)+'</p>':choice('Zeitfenster','slot',slots,slot)+typePicker+(selected?
+      '<p>'+e(selected.desc)+'</p><p>'+e(selected.participants)+(selected.sub?' · Vertretung im Training durch '+e(selected.sub):'')+'</p>'+
+      '<p>Bei Durchführung · '+exactEuro(selected.cost)+' · Absage vorher kostenlos</p>'+
+      (selected.blocked?'<p>'+e(selected.blocked)+'</p>'+btn('Alternativtermin suchen','match-suggest'):
         (selected.targets?choice('Person','agenda-target',[['','Auswählen'],...selected.targets],''):'')+
-        btn('Termin eintragen','match-agenda-add:'+iso,{primary:true,attrs:selected.targets&&!selected.targets.length?'disabled':''})):'');
-    show('Termine · '+iso,(day.items.length?day.items.map(item=>'<p>'+e(item)+'</p>').join(''):'<p>Keine Termine.</p>')+
-      agenda.editable.map(([id,label])=>btn('Absagen · '+e(label),'match-agenda-remove:'+encodeURIComponent(id))).join('')+actions);
+        btn('Termin bestätigen','match-agenda-add:'+iso,{primary:true,attrs:selected.targets&&!selected.targets.length?'disabled':''})):'');
+    show('Termine · '+iso,day.list.map(a=>'<p class="appointment c'+a.group+'">'+e((slots.find(s=>s[0]===a.slot)?.[1]||labels[a.group])+' · '+a.text)+'</p>').join('')+
+      agenda.editable.map(([id,label,time])=>'<p>'+e(label)+'</p>'+btn('Verschieben','match-move:'+encodeURIComponent(id)+':'+time)+btn('Absagen','match-agenda-remove:'+encodeURIComponent(id))).join('')+actions+
+      '<div class="toolbar">'+link('Weiterbildung','manager/Trainerlehrgänge')+link('Personal','market/Personal')+'</div>');
   }
   document.addEventListener('change',ev=>{
     const ctrl=ev.target;
+    if(ctrl.hasAttribute('data-rotation')){
+      document.querySelector('[data-action=match-rotation]').disabled=!document.querySelector('[data-rotation]:checked');return;
+    }
     if(!ctrl.dataset.matchChange)return;
     const [key,field]=ctrl.dataset.matchChange.split(':');
     switch(key){
+      case 'filter':{
+        const hidden=new Set(core.profile().hiddenDates||[]);
+        if(ctrl.checked)hidden.delete(+field);else hidden.add(+field);
+        core.preference('hiddenDates',[...hidden]).then(()=>{refresh();document.querySelector('#content details').open=true}).catch(err=>show('Filter',e(err.message)));return;
+      }
+      case 'slot':slot=ctrl.value;showDay(agendaDate);return;
       case 'agenda-target':return;
       case 'booking-category':show('Termin buchen',bookingDialog(bookingWeek,ctrl.value));return;
       case 'agendaType':ui.agendaType=ctrl.value;showDay(agendaDate);return;
@@ -405,7 +432,10 @@ export function connectMatch({show,refresh}){
         case 'match-offer':
           if(confirm('Den Trainervertrag annehmen?'))matchOps.acceptOffer(decodeURIComponent(arg)).catch(err=>show('Trainervertrag','<p>'+e(err.message)+'</p>'));
           break;
-        case 'match-rotation':matchOps.rotation();break;
+        case 'match-all':case 'match-none':
+          document.querySelectorAll('[data-rotation]').forEach(x=>x.checked=key==='match-all');
+          document.querySelector('[data-action=match-rotation]').disabled=key!=='match-all';break;
+        case 'match-rotation':matchOps.rotation(visibleRotation,Array.from(document.querySelectorAll('[data-rotation]:checked'),x=>+x.dataset.rotation));refresh();break;
         case 'match-national':
           if(!['resign','clear'].includes(arg)||confirm(arg==='resign'?'Als Nationaltrainer zurücktreten?':'Nationalkader leeren?')){
             restOps.nationalAction(arg,decodeURIComponent(val||''));refresh();
@@ -450,10 +480,24 @@ export function connectMatch({show,refresh}){
         }
         case 'match-plan-fan':{
           const day=matchOps.planFanDay();
-          agendaDate=day.iso;ui.agendaType=day.type;showDay(day.iso);break;
+          slot='pm';agendaDate=day.iso;ui.agendaType=day.type;showDay(day.iso);break;
         }
+        case 'match-today':ui.month=null;selectedDay=null;weekOffset=0;refresh();break;
+        case 'match-week':weekOffset+=Number(arg);refresh();break;
         case 'match-day':
-          agendaDate=arg;ui.agendaType='';showDay(arg);break;
+          agendaDate=arg;slot=val||'pm';ui.agendaType='';showDay(arg);break;
+        case 'match-suggest':{
+          const next=matchOps.suggest(ui.agendaType,slot);
+          if(!next)throw Error('Kein geeigneter Termin in den nächsten sechs Wochen.');
+          [agendaDate,slot]=next;showDay(agendaDate);break;
+        }
+        case 'match-move':
+          show('Verschieben','<label class="field">Datum<input type="date" id="new-day" value="'+agendaDate+'"></label>'+choice('Zeitfenster','agenda-target',slots,val)+btn('Verschiebung bestätigen','match-moved:'+arg));break;
+        case 'match-moved':{
+          const date=document.querySelector('#new-day').value;
+          matchOps.reschedule(decodeURIComponent(arg),date,document.querySelector('[data-match-change=agenda-target]').value);
+          agendaDate=date;showDay(date);refresh();break;
+        }
         case 'match-booking':
           bookingWeek=arg;
           if(arg!=='camp')matchOps.openFriendlyCalendarOffers();
@@ -470,7 +514,7 @@ export function connectMatch({show,refresh}){
         case 'match-agenda-add': {
           const target=document.querySelector('[data-match-change=agenda-target]')?.value;
           if(target===''){show('Termin','<p>Bitte zuerst eine Person auswählen.</p>');break;}
-          if(matchOps.addAgenda(arg,ui.agendaType,target)){refresh();showDay(arg);}
+          if(matchOps.addAgenda(arg,ui.agendaType,target,slot)){ui.agendaType='';refresh();showDay(arg);}
           break;
         }
         case 'match-fan':

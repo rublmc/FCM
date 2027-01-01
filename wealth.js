@@ -1,3 +1,4 @@
+import {calendarYear} from './season.js';
 import * as personal from './personal.js';
 // One calendar and one journal per manager, independent of the match RNG.
 export const kinds=['Immobilien','Fahrzeuge','Luxusgegenstände'];
@@ -68,12 +69,13 @@ function month(w,date){
 }
 export function annual(g){
  const s=g.coach?.salary;
- return g.activeClubId&&g.coach&&g.coach.untilYear+'-06-30'>=g.meta.currentDate&&positive(s)?s:0;
+ return g.activeClubId&&g.coach&&g.coach.untilYear+(calendarYear(g.meta.profile)?'-12-31':'-06-30')>=g.meta.currentDate&&positive(s)?s:0;
 }
 // Cursor is the first unpaid day. Split at month boundaries, including short months.
 export function accrue(g,to,announce=()=>{}){
  const w=g.career.wallet??=init(g.meta.currentDate||to);
  if(w.personal?.retired)return;
+ for(const a of w.assets)if(a.imageId==null||a.imageId==='')a.imageId=artwork(a);
  const legacy=!w.personal&&!!w.history.length;
  personal.initialize(w);
  if(!w.history.length)startSeason(w,g.meta.season);
@@ -84,7 +86,7 @@ export function accrue(g,to,announce=()=>{}){
   const last=Math.min(next,Date.parse(to));
   const part=(last-start)/(next-Date.UTC(Math.floor(m/12),m%12,1));
   if(!Number.isFinite(part)||part<=0)throw Error('Ungültiger Abrechnungszeitraum.');
-  if(g.activeClubId&&positive(g.coach?.salary)&&w.cursor<=g.coach.untilYear+'-06-30')w.pay+=g.coach.salary*part/12;
+  if(g.activeClubId&&positive(g.coach?.salary)&&w.cursor<=g.coach.untilYear+(calendarYear(g.meta.profile)?'-12-31':'-06-30'))w.pay+=g.coach.salary*part/12;
   w.maintenance+=sum(w.assets,'cost')*part;
   w.rent+=sum(w.assets.filter(a=>a.use==='Vermietet'),'rent')*part;
   if(last===next){
@@ -106,6 +108,22 @@ function startSeason(w,season){
  w.history.push({season,start,receipts:0,spending:0});
  if(w.history.length>40)w.history.shift();
 }
+// The first component of the immutable offer ID is the original calendar month.
+export function artwork({id,index,group}){
+ const month=Number(String(id).split('-')[0]);
+ if(!Number.isSafeInteger(month)||month<0||!catalogue[group]?.[index])return '';
+ if(group===0)return 'immobilien/'+(4*index+month%4+1);
+ if(group===1){
+  // Contiguous blocks in catalogue order. Append only to preserve existing IDs.
+  const ranges=[[1,3],[4,5],[9,6],[15,5],[20,5],[25,4],[29,4],[33,2],[35,4],[39,2]];
+  const [first,count]=ranges[index];
+  return 'fahrzeuge/'+(first+month%count);
+ }
+ if(group!==2)return '';
+ if(index===0)return 'uhren/'+(1+month%10);
+ const [dir,start,count]=[null,['schmuck',1,10],['kunst',1,10],['sammlerstuecke',1,15],['boote',1,8],['boote',9,7]][index];
+ return dir+'/'+(start+month%count);
+}
 export function offers(w){
  const m=period(w.cursor);
  return catalogue.flatMap((list,group)=>list.map((kindName,index)=>{
@@ -113,7 +131,7 @@ export function offers(w){
   const price=Math.round(prices[group][index]*(90+(k*11)%21)/100);
   const land=[3,4,5,6,8,9].includes(index);
   const title=group===0?kindName+' · '+cities[k%cities.length]:group===1?models[index]+' '+(k%90+10):kindName+' № '+(k%900+100);
-  return {id,index,group,kind:kinds[group],title,kindName,price,
+  return {id,index,group,imageId:artwork({id,index,group}),kind:kinds[group],title,kindName,price,
    cost:Math.round(price*(group===0?.0015:group===1?.003:index>=4?.005:0)),
    rent:group===0?Math.round(price*.004):0,
    ...(group===0?{area:[32,70,153,140,110,260,480,57,100,490][index]+k%10,land:land?300+k%700:0}:{}),

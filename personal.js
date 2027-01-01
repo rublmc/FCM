@@ -1,3 +1,4 @@
+import {grades,tracks,fees,stages} from './development.js';
 // Private calendar. All money amounts are whole euros, including the quoted price.
 export const terms=[[3,1.5],[6,2],[12,3],[24,3.25],[36,3.5]];
 export const banks=['Talbogen Sparhaus','Nordquell Kontor','Uferstern Kasse'];
@@ -148,28 +149,27 @@ export function deal(w,q,entry,profile){
  return careerDeal(p,q,a,book);
 }
 export const charities=['Kinder- und Jugendförderung','Soziale Einrichtungen','Bildung','Gesundheitsförderung','Umweltschutz','Tierschutz','Gemeinnütziger Sport'].map((purpose,i)=>purpose+' · '+['Spielinseln','Brückenhof','Buchlicht','Gesundpfad','Waldmorgen','Pfotenhafen','Teamwiese'][i]+' (fiktiv)');
-export const courses=['Trainingssteuerung','Taktik','Spielanalyse','Mannschaftsführung','Nachwuchsförderung','Medienkompetenz','Sportpsychologie','Internationale Fortbildung','Vereinsmanagement'];
-export const topics=['Belastung planen','Spielsysteme vergleichen','Partien auswerten','Konflikte moderieren','Talente begleiten','Interviews üben','Druck bewältigen','Trainerpraxis im Ausland','Vereinsabläufe verstehen'];
+export const courses=tracks;
+export const topics=['Taktische Mannschaftswerte im Training','Übungen, Regeneration und Nachwuchsentwicklung','Positive Ansprachen und Spielergespräche','Eigener Vertrag, persönliche Sponsoren und positive Pressearbeit'];
 export const languages=['Deutsch','Englisch','Spanisch','Französisch','Italienisch','Portugiesisch','Niederländisch'];
 export const levels=['Keine Kenntnisse','Grundkenntnisse','Fortgeschritten','Fließend'];
 export const partners=['Sportbekleidung','Fahrzeuge','Luxusuhren','Versicherungen','Technologie','Freizeit','Fitness','Fruchtsäfte','Tourismus'].map((sector,i)=>({sector,name:['Flankengarn','Kurvenwind','Taktgold','Polarisbogen','Linsenfunke','Wegfest','Kraftquellum','Fruchtkurve','Reisefeld'][i]}));
 const unique=(rows,key)=>new Set(rows.map(a=>a[key])).size===rows.length;
 function validCareer(p,cursor){
  return bounded(p.sponsors,3)&&p.sponsors.every(s=>s&&valid(s.index)&&s.start<=cursor&&s.next>cursor&&valid(s.months)&&partners[s.index]&&positive(s.amount)&&date(s.start)&&date(s.next)&&date(s.end)&&s.next<=s.end&&(!s.renewal||s.renewal.index===s.index&&s.renewal.start===s.end&&positive(s.renewal.amount)&&date(s.renewal.end)&&s.renewal.end>s.end))&&unique(p.sponsors,'index')&&
- bounded(p.courses,2)&&p.courses.every(a=>a&&a.start<=cursor&&a.due>cursor)&&bounded(p.completed,30)&&[...p.courses,...p.completed].every(c=>c&&positive(c.cost)&&date(c.due)&&date(c.start)&&['language','course'].includes(c.op)&&typeof c.label==='string')&&unique(p.courses,'op')&&
+ bounded(p.courses,2)&&p.courses.every(a=>a&&a.start<=cursor&&a.due>cursor)&&bounded(p.completed,42)&&[...p.courses,...p.completed].every(c=>c&&positive(c.cost)&&date(c.due)&&date(c.start)&&['language','course'].includes(c.op)&&typeof c.label==='string')&&unique(p.courses,'op')&&
  p.levels&&Object.values(p.levels).every(v=>valid(v)&&v<=3)&&p.declined&&p.badges&&
  [p.declined,p.badges,p.levels].every(m=>typeof m==='object'&&!Array.isArray(m))&&
  [...p.gifts,...p.closed,...p.news,...p.trades].every(r=>r&&typeof r==='object')&&
  (!p.retired||p.retired===p.retiredAt);
 }
 export function study(p,op,index,d){
- const lang=op==='language',level=lang?(p.levels[index]||0):0;
+ const lang=op==='language',level=lang?(p.levels[index]||0):grades(p)[index];
  const name=(lang?languages:courses)[index];
- if(!name||level>=3||p.completed.some(c=>c.op===op&&c.index===index&&c.level===level))return null;
- const days=lang?[42,84,126][level]:28+index*7;
- const cost=lang?[450,900,1650][level]:600+index*350;
- const required=!lang&&index===7&&!p.completed.some(c=>c.op==='course'&&c.index===0);
- return {op,index,level,label:name+(lang?' · '+levels[level+1]:''),days,cost,start:d,due:iso(day(d)+days),required};
+ if(!name||level>=3)return null;
+ const days=lang?[42,84,126][level]:30*(level+1);
+ const cost=lang?[450,900,1650][level]:fees[level];
+ return {op,index,...(lang?{}:{track:index}),level,label:name+' · '+(lang?levels:stages)[level+1],days,cost,start:d,due:iso(day(d)+days)};
 }
 export function sponsorship(w,i,profile,years=1,demand=1){
  const p=w.personal,current=p.sponsors.find(s=>s.index===i),partner=partners[i];
@@ -177,7 +177,7 @@ export function sponsorship(w,i,profile,years=1,demand=1){
  const start=current?.end||w.cursor,end=plus(start,years*12);
  const base=Math.round((120+profile.rep**2*.45)*(1+i*.025)/10)*10;
  return {index:i,start,end,amount:Math.round(base*demand),years,demand,renew:!!current,
-  accepted:profile.score(demand,years)>=1/(1+(profile.rep+i*11)%16/100)};
+  accepted:profile.score(demand,years,current?.meeting)>=1/(1+(profile.rep+i*11)%16/100)};
 }
 function careerQuote(w,q,profile,spend){
  const {op,index:i,amount}=q,p=w.personal;
@@ -221,7 +221,7 @@ function careerDay(p,d,book,announce){
   book('Werbung',name,a.amount);p.paid+=a.amount;
   a.next=plus(a.start,++a.months+1);
   if(d===a.end&&a.renewal){
-   const next=a.renewal;delete a.renewal;
+   const next=a.renewal;delete a.renewal;delete a.meeting;
    Object.assign(a,next,{next:plus(d,1),months:0});
   }
  }

@@ -1,5 +1,6 @@
+import {stages} from './development.js';
 import {personalPage,investments} from './personal-view.js';
-import {kinds} from './wealth.js';
+import {kinds,artwork} from './wealth.js';
 import {contractTerm} from './contracts-display.js';
 import {showStadiumViewer} from './stadium-viewer.js';
 import {core,clubOps} from './kernel.js';
@@ -22,7 +23,7 @@ function playerRows(players,{own=false,loan=false,today}={}){
   const columns=['Pos.', 'Spieler', ...(!own?[loan?'Leihverein':'Verein']:[]), ['Alt.','Alter'], 'St.',
     own?'Gehalt':'Marktwert',loan?'Leihe bis':today?['Rest','Vertragsrestlaufzeit']:['Vertr.','Vertrag bis']];
   const rows=players.map(p=>{
-    const term=today?contractTerm(p.until,today):null;
+    const term=today?contractTerm(p.until,today,clubOps.annual()):null;
     const end=term?.end?'<small>'+e(term.end)+'</small>':'';
     const expiry=term?`<span class="contract-term ${term.tone}">${e(term.text)}${end}</span>`:e((loan?p.loanUntil:p.until)||'–');
     return [e(p.pos),actionPlayer(p)+(loan?`<small class="loan-direction">${e(p.direction)}</small>`:''),...(!own?[clubBadge(loan?p.loanClub:p)]:[]),
@@ -160,12 +161,23 @@ function sponsor(tab){
     panel('Sponsorenübersicht','<p>'+s.slots.filter(slot=>slot.deal).length+' von '+s.slots.length+' Plätzen belegt.</p>',
       {symbol:'chart'}));
 }
+const enrollment=new Map(),visitDates=new Map();
+function employeeCourse(r){
+ const q=r.course;
+ if(!q)return '';
+ enrollment.set(r.id,q.token);
+ const next=q.level+1;
+ return '<details><summary>Weiterbildung · '+stages[q.level]+'</summary>'+
+ items([['Fachgebiet',q.topic],['Aktiv','+'+q.level*2+' %']])+
+ (q.active?items([['Läuft seit',q.active.start],['Abschluss',q.active.due],['Fortschritt',Math.floor(100*(Date.parse(q.start)-Date.parse(q.active.start))/(Date.parse(q.active.due)-Date.parse(q.active.start)))+' %']]):
+ next<=3?items([['Nächste Stufe',stages[next]],['Wirkung','bis +'+next*2+' %'],['Dauer',next*30+' Tage'],['Vereinskosten',money(q.cost)],['Abschluss',q.due]])+action('Kurs prüfen','educate',r.id):'')+'</details>';
+}
 function staff(){
   const roles=clubOps.staff();
   return '<div class="staff-list">'+grid(...roles.map(r=>{
     const cur=r.employee;
     const body='<p>'+e(r.description)+'</p>'+(cur?items([['Mitarbeiter',cur.name],['Qualität',cur.quality],
-      ['Vertrag bis',cur.untilYear],['Gehalt pro Jahr',money(cur.salary)]])+'<div class="toolbar sponsor-actions">'+action('Verlängern','staff-renew',r.id)+action('Entlassen','staff-fire',r.id)+'</div>':
+      ['Vertrag bis',cur.untilYear],['Gehalt pro Jahr',money(cur.salary)]])+'<div class="toolbar sponsor-actions">'+action('Verlängern','staff-renew',r.id)+action('Entlassen','staff-fire',r.id)+'</div>'+employeeCourse(r):
       r.offers.map(o=>'<div class="list-row"><span><b>'+e(o.name)+'</b><small>'+e(money(o.salary))+' / Jahr</small></span>'+
         action('Verhandeln','staff',o.id,{attrs:o.blocked?'disabled':''})+'</div>').join('')||'<p>Keine Bewerber vorhanden.</p>');
     return panel(e(r.label),body,{symbol:'team'});
@@ -245,9 +257,15 @@ export function negotiationAt(route,tab){
 const filters={};
 const journalTypes=['Alle','Festgeld','Zinsen','Aktien','Gebühr','Dividende','Werbung','Bildung','Spende','Gehalt','Immobilien','Fahrzeuge','Luxusgegenstände','Unterhalt','Miete','Verein'];
 const compact=v=>Math.abs(v)>=1e6?compactEuro(v).replace(/^(\d+)(,\d)? /,(_,n,d)=>n+(d?d+'0':',00')+' '):compactEuro(v);
+function preview(a,large=false){
+  const key=artwork(a);
+  if(!key||a.imageId!=null&&a.imageId!==''&&a.imageId!==key)return '';
+  return '<img class="object-preview'+(large?' large':'')+'" loading="lazy" decoding="async" alt="" src="./assets/privatleben/'+key+'.webp">';
+}
 function propertyRow(a,owned){
+  const image=preview(a, false);
   return row(e(a.title),e(a.kindName+(owned&&a.group===0?' · '+a.use:'')),
-    'club:asset:'+encodeURIComponent(a.id),'coins',e(compact(owned?a.value:a.price)));
+    'club:asset:'+encodeURIComponent(a.id),'coins',e(compact(owned?a.value:a.price))).replace('<span>',image+'<span>');
 }
 function wealthPage(tab){
   if(['Festgeld','Aktienmarkt','Mein Depot','Persönliche Sponsoren','Spenden'].includes(tab))return personalPage(tab);
@@ -289,7 +307,7 @@ function assetDialog(a,owned){
   if(a.area)fields.push(['Wohnfläche',a.area+' m²'],...(a.land?[['Grundstück',a.land+' m²']]:[]),['Miete / Monat',money(a.rent)]);
   if(a.year)fields.push(['Baujahr',a.year]);
   if(owned)fields.push(['Erworben',a.date],['Aktueller Wert',money(a.value)]);
-  return items(fields)+(owned?
+  return preview(a,true)+items(fields)+(owned?
     (a.group===0?choose('Nutzung','private-use',['Selbst genutzt','Vermietet','Leer'],a.use)+action('Nutzung speichern','use'):'')+
     action('Verkaufen für '+money(a.value),'sell'):
     choose('Kaufangebot','private-bid',[90,95,100].map(v=>[v,money(Math.round(a.price*v/100))]),100)+
@@ -357,6 +375,15 @@ export function connectClub({show,go,refresh,currentView}){
     const [,key,encoded='',value='']=command.split(':');
     const id=decodeURIComponent(encoded);
     try{
+      if(key==='educate'){
+        const q=clubOps.staff().find(a=>a.id===id)?.course;
+        if(!q||q.active||q.token!==enrollment.get(id))throw Error('Personalansicht bitte neu öffnen.');
+        const v=clubOps.visit(id,'am');visitDates.set(id,v.iso);
+        show('Weiterbildung · '+e(q.topic),'<p>Pflichttermin '+e(v.iso)+' vormittags</p>'+'<p>'+money(q.cost)+' vom Verein · '+(q.level+1)*30+' Tage bis '+q.due+'. Berufsbegleitend. Keine Erstattung bei Abgang.</p>'+action('Verbindlich buchen','enroll',id));return true;
+      }
+      if(key==='enroll'){
+        clubOps.staffEnroll(id,enrollment.get(id),visitDates.get(id));modal().close();refresh();return true;
+      }
       if(currentView()[0]==='wealth'){
         if(key==='asset'||key==='aid'){
           const w=clubOps.wealth(key==='asset');
@@ -368,7 +395,7 @@ export function connectClub({show,go,refresh,currentView}){
           }else{
             const owned=w.assets.find(a=>a.id===id),a=owned||w.offers.find(a=>a.id===id);
             if(!a)throw Error('Angebot nicht mehr verfügbar.');
-            pending.amount=owned?a.value:a.price;pending.title=a.title;
+            pending.amount=owned?a.value:a.price;pending.title=a.title;pending.picture=preview(a,true);
             show(a.title,assetDialog(a,owned));
           }
           return true;
@@ -378,7 +405,7 @@ export function connectClub({show,go,refresh,currentView}){
           const request={...pending,op:key};
           if(key==='sell'&&!pending.confirmed){
             pending.confirmed=true;
-            show('Verkauf bestätigen','<p>'+e(pending.title)+' · Verkaufserlös '+e(money(request.amount))+'</p>'+action('Verkauf abschließen','sell'));
+            show('Verkauf bestätigen',pending.picture+'<p>'+e(pending.title)+' · Verkaufserlös '+e(money(request.amount))+'</p>'+action('Verkauf abschließen','sell'));
             return true;
           }
           if(key==='use')request.use=document.querySelector('[data-setting=club-private-use]').value;

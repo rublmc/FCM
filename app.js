@@ -20,7 +20,7 @@ const symbol=id=>routes[id]?.[1]||'shield';
 const primaryGroup={training:'squad',prep:'prep',live:'prep',report:'prep',league:'prep',statistics:'prep',calendar:'prep',academy:'club',finance:'club',manager:'club',wealth:'club',sponsor:'club',office:'club',stadium:'club',settings:'club'};
 const navItem=([id,label],active)=>`<a href="#${id}" ${active?'aria-current="page"':''}>${icon(symbol(id))}<span>${label}</span></a>`;
 const menu=()=>groups.map(([label,ids])=>`<section class="menu-group"><h3>${label}</h3><div>${ids.map(id=>link(name(id),id,{icon:symbol(id)})).join('')}</div></section>`).join('');
-const brand=`<a class="brand" href="#start">FC MANAGER <em>27</em><small>4.7.0</small></a>`;
+const brand=`<a class="brand" href="#start">FC MANAGER <em>27</em><small>4.7.1</small></a>`;
 const defaults=['squad','tactics','training','market','academy/Scouting','stadium'];
 function shortcuts(edit=false,settings=core.profile()){
   const choices=quickRegistry(),saved=Array.isArray(settings.shortcuts)?settings.shortcuts:[],ids=[];
@@ -66,7 +66,7 @@ function visit(){
   }
   render(true,context);
   if(entry.expanded){
-    document.querySelectorAll('#content details').forEach((d,i)=>{if(i<entry.expanded.length)d.open=entry.expanded[i]});
+    document.querySelectorAll('#content details:not(.prefs)').forEach((d,i)=>{if(i<entry.expanded.length)d.open=entry.expanded[i]});
     scrollTo(0,entry.y);
   }
 }
@@ -114,7 +114,7 @@ function render(scroll=false,header) {
       ${btn(icon('menu'),'menu',{className:'icon-button',attrs:'aria-label="Menü öffnen"'})}${brand}${notification(snapshot?.unread||0)}</header>
       ${route==='start'?'':clubbar(snapshot)}</div>
       <main id="main">${route==='start'?'':`<header class="page-title">${trail.has(entry?.back)&&!matchOps.livePhase()&&!matchOps.interview()&&!matchOps.nationalFixture()?btn('←','back',{className:'icon-button',attrs:'aria-label="Zurück"'}):icon(symbol(route))}<h1>${name(route)}</h1></header>`}
-       ${tabs[route]?`<nav class="tabs" aria-label="Unteransichten">${tabs[route].map((t,i)=>btn(t,'tab:'+i,{attrs:`aria-pressed="${t===currentTab()}"`})).join('')}</nav>`:''}
+       ${tabs[route]?`<nav class="tabs" aria-label="Unteransichten">${tabs[route].map((t,i)=>btn(route==="calendar"&&t==="Termine"?"Liste":t,'tab:'+i,{attrs:`aria-pressed="${t===currentTab()}"`})).join('')}</nav>`:''}
        <div id="game-status" role="status"></div><div id="content"></div></main>
        <nav class="dock" aria-label="Hauptnavigation">${direct.map(item=>navItem(item,item[0]===active)).join('')}</nav>
     </div>`;
@@ -152,7 +152,11 @@ function routeFromHash() {
   remember();
   const [id,encodedTab='']=location.hash.substring(1).split('/');
   const index=tabs[id]?.findIndex(tab=>encodeURIComponent(tab)===encodedTab||tab===encodedTab);
-  if(index>=0)activeTabs[id]=index;
+  if(id==='calendar'){
+    const saved=core.profile().calendarTab;
+    activeTabs.calendar=index>=0?index:Math.max(0,tabs.calendar.indexOf(saved));
+    if(index>=0&&saved!==tabs.calendar[index])core.preference('calendarTab',tabs.calendar[index]).catch(err=>show('Kalender',escape(err.message)));
+  }else if(index>=0)activeTabs[id]=index;
   teamView.selected=null;teamView.editing=false;teamView.philosophy=null;
   const live=matchOps.livePhase();
   if(!core.current&&id==='live'){location.replace('#start');return}
@@ -163,7 +167,19 @@ function routeFromHash() {
   if(dialog.open)dialog.close();
   visit();
 }
+function saveSections(){
+ const open=Array.from(document.querySelectorAll('details.prefs[open]'),el=>el.dataset.pref);
+ if(JSON.stringify(core.profile().settingsOpen||[])!==JSON.stringify(open))
+  core.preference('settingsOpen',open).catch(err=>show('Speichern fehlgeschlagen',escape(err.message)));
+}
+document.addEventListener('toggle',event=>{
+ if(event.target.matches?.('details.prefs')&&event.target.isConnected)saveSections();
+},true);
 function act(action) {
+  if(action==='settings-open'||action==='settings-close'){
+    document.querySelectorAll('details.prefs').forEach(el=>el.open=action==='settings-open');
+    saveSections();return;
+  }
   const split=action.indexOf(':');
   const key=split<0?action:action.slice(0,split), value=split<0?'':action.slice(split+1);
   if(key==='back'){if(!matchOps.livePhase()&&trail.has(entry?.back))history.back();return;}
@@ -284,3 +300,4 @@ try{
   show('Start fehlgeschlagen','<p>'+escape(err.message)+'</p><a class="button" href="./">Erneut versuchen</a>');
 }
 registerAppWorker().catch(error=>console.warn(error));
+document.addEventListener('error',ev=>{if(ev.target.matches?.('img.object-preview'))ev.target.remove()},true);

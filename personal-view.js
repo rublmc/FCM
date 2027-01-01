@@ -1,3 +1,4 @@
+import {stages,speech,boost} from './development.js';
 import {terms,banks,partners,sponsorship,study,courses,topics,languages,levels,charities,firms,risks,portfolio,day} from './personal.js';
 import {escape as e,exactEuro as euro,compactEuro as short,btn,panel,select,link,row} from './ui.js';
 import {clubOps,core} from './kernel.js';
@@ -51,15 +52,26 @@ function ads(w,end=false){
  const offer=sponsorship(w,i,w.profile);return offer&&!offer.renew?row(a.name,a.sector+' · '+euro(offer.amount)+'/Monat','personal:partner:'+i,'hand'):'';
  }).join('')||'<p>Keine weiteren Angebote für diesen Monat.</p>'));
 }
+function qualifications(w){
+ const l=w.license,p=w.p;
+ return facts([['Lizenz',l.name],...(p.license?[['Verliehen',p.license.date]]:[]),...(l.next?[[l.next+' · fehlt',l.missing.join(' · ')]]:[]),
+ ...courses.map((c,i)=>[c,stages[l.lv[i]]+' · +'+2*l.lv[i]+' %']),
+ ...w.effects,...languages.flatMap((c,i)=>p.levels[i]?[[c,levels[p.levels[i]]+' · '+w.reach[i]+' im Kader · +'+speech[p.levels[i]]+' %']]:[]),
+ ...p.courses.map(c=>[c.label,'bis '+c.due])]);
+}
 function lessons(w,lang){
  const p=w.p,op=lang?'language':'course',active=p.courses.find(a=>a.op===op);
- return block(lang?'Sprachen':'Trainerlehrgänge',(active?'<p>Läuft bis '+e(active.due)+' · '+e(active.label)+'</p>':'')+
- '<p>Persönliche Qualifikation ohne Spielbonus. Eine Teilnahme je Kursart gleichzeitig.</p>'+
- (lang?languages:courses).map((label,i)=>{
- const a=study(p,op,i,w.cursor);
- return group(label+(lang?' · '+levels[p.levels[i]||0]:'')+(a?'':' ✓'),a?
- '<p>'+e(lang?'Ziel: '+a.label:topics[i])+'</p>'+facts([['Dauer',a.days+' Tage'],['Kosten',euro(a.cost)],['Abschluss',a.due],['Voraussetzung',a.required?courses[0]:'Keine weiteren']])+(!active&&!a.required?action('Teilnehmen',op+':'+i):''):'<p>Abgeschlossen</p>');
- }).join(''));
+ const course=(label,i)=>{
+  const a=study(p,op,i,w.cursor),count=w.reach[i];
+  const title=label+' · '+(lang?levels[p.levels[i]||0]+' · '+count+' im Kader':stages[w.license.lv[i]]);
+  if(!a)return group(title,'<p>Abgeschlossen</p>');
+  return group(title,'<p>'+e(lang?'Kommunikation bei positiven Gesprächen und Ansprachen · bis +'+speech[a.level+1]+' %':topics[i]+' · bis +'+2*(a.level+1)+' %')+'</p>'+
+    facts([['Nächste Stufe',a.label],['Dauer',a.days+' Tage'],['Privatkosten',euro(a.cost)],['Bei Beginn heute',a.due]])+
+    (!active?action('Teilnehmen',op+':'+i):''));
+ };
+ return block(lang?'Sprachkurse':'Weiterbildung',(!lang?qualifications(w)+link('Sprachkurse','manager/Sprachkurse'):'<p>Individuelle Angaben zuerst, sonst Näherung nach Fußballnation. Nur der höchste passende Sprachbonus zählt.</p>')+
+ (active?'<p>'+e(active.label+' · läuft bis '+active.due+(active.visit?' · Präsenz '+active.visit.iso+(active.visit.slot==='am'?' VM':' NM'):''))+'</p>':'')+'<p>Berufsbegleitend im Selbststudium. Nur die jeweils höchste Stufe wirkt.</p>'+
+ (lang?languages.map((l,i)=>w.reach[i]?course(l,i):'').join('')+(w.reach.some(n=>!n)?group('Weitere Sprachen',languages.map((l,i)=>!w.reach[i]?course(l,i):'').join('')):''):courses.map(course).join('')));
 }
 function achievements(w){
  return block('Karriereerfolge',w.badges.map(([key,title,value,goal=1])=>'<p><b>'+e((w.p.badges[key]?'✓ ':'○ ')+title)+'</b><br>'+e(w.p.badges[key]||(goal>1?(key.startsWith('million')?short(value):value)+' / '+(key.startsWith('million')?short(goal):goal):'Noch offen'))+'</p>').join(''));
@@ -70,7 +82,7 @@ function profile(w){
  group('Stationen und Titel',st.map(a=>'<p>'+e(a.club+' · '+a.from+' – '+(a.to||end||'heute'))+'</p>').join('')+
  w.titles.filter(t=>t.type!=='promo').map(t=>'<p>'+e(t.season+' · '+t.name)+'</p>').join('')+
  (w.nation?'<p>Nationalteam · '+e(w.nation)+'</p>':'')+w.international.map(t=>'<p>'+e(t)+'</p>').join(''))+
- group('Qualifikationen und Sprachen',p.completed.map(a=>'<p>'+e(a.due+' · '+a.label)+'</p>').join('')+facts(languages.map((l,i)=>[l,levels[p.levels[i]||0]]))+
+ qualifications(w)+group('Qualifikationen und Sprachen',p.completed.map(a=>'<p>'+e(a.due+' · '+a.label)+'</p>').join('')+facts(languages.map((l,i)=>[l,levels[p.levels[i]||0]]))+
  p.courses.map(a=>'<p>'+e(a.label+' · begonnen '+a.start)+'</p>').join(''))+earnings(w)+btn('JSON-Backup','backup-current'));
  return end?info+block('Besitz',facts([['Privatkonto',euro(w.cash)],['Offene Kosten',euro(w.debt)],...w.assets.map(a=>[a.title,euro(a.value)])]))+deposits(p,true)+depot(w,true)+ads(w,true)+achievements(w)+link('Zum Startbildschirm','start'):
  info+block('Karriereabschluss',action('In den Ruhestand gehen','retire'));
@@ -115,7 +127,12 @@ export function connectPersonal({show,refresh,render,dialog}){
   }else if(op==='partner'||op==='decline'){
    rows=[[op==='decline'?'Angebot ablehnen':'Werbepartner',partners[q.index].name],['Monatlich',euro(a.amount)],['Laufzeit',a.start+' – '+a.end]];
   }else{
-   delta=-(a.cost||a.amount);rows=[['Zweck',a.label],a.due?['Abschluss',a.due]:['Spende','Unwiderruflich']];
+   delta=-(a.cost||a.amount);rows=[['Zweck',a.label],...(a.days?[['Dauer',a.days+' Tage']]:[]),a.due?['Abschluss',a.due]:['Spende','Unwiderruflich']];
+  }
+  if(a.days){
+    q.half=value('half')===1?'pm':'am';
+    const v=clubOps.visit('boss',q.half);q.visitDate=v.iso;
+    rows.push(['Pflichttermin',v.iso+' · '+(v.slot==='am'?'Vormittag':'Nachmittag')],['Training',v.sub||'Kein Vertretungsbedarf']);
   }
   if(delta)rows.push(['Buchung',euro(delta)],['Verbleibend',euro(cash+delta)]);
   order={...q,token:JSON.stringify(a)};
@@ -157,6 +174,8 @@ export function connectPersonal({show,refresh,render,dialog}){
    }else if(op==='retire'){
     show('Karriere beenden','<p>Die Simulation stoppt dauerhaft. Besitz bleibt erhalten. Künftige Zahlungen entfallen.</p>'+
      facts([['Trainervertrag',w.coach?.untilYear||'–'],['Werbeverträge',p.sponsors.length],['Offenes Festgeld',p.deposits.length],['Aktienpositionen',portfolio(p).count],['Kurse',p.courses.length],['Offene Erfolge',w.badges.filter(([k])=>!p.badges[k]).length]])+btn('JSON-Backup','backup-current')+action('Weiter zum Abschluss','last'));
+    }else if(op==='course'||op==='language'){
+    show('Ein Präsenztermin','<p>Sonst flexibles Selbststudium. Bei Spielverlegung wird der Termin kostenlos verschoben.</p>'+field('Zeitfenster','half',[[0,'Vormittag'],[1,'Nachmittag']],0)+check());
    }else review(op);
   }catch(err){show('Bitte prüfen',e(err.message))}
   return true;

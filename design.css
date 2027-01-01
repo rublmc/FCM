@@ -559,3 +559,19 @@ html{scroll-padding-bottom:calc(70px + env(safe-area-inset-bottom))}
 .page-title [data-action=back]{margin-inline-start:0;flex:none;font-size:1.35rem}
 #dialog-body [data-shortcut]{width:100%;margin-bottom:6px}
 @media(max-width:640px){.staff-list>.grid{grid-template-columns:1fr}}
+
+/* Kalender und Optionen */
+.prefs summary,.panel>summary{cursor:pointer;min-height:44px}
+.panel>summary::before{content:'▸';margin-right:.5rem}
+.panel[open]>summary::before{content:'▾'}
+.c0{--cat:#94e61a}.c1{--cat:#4dd7ff}.c2{--cat:#f8bf60}.c3{--cat:#ddacff}.c4{--cat:#3de9b2}.c5{--cat:#ff9890}
+.dots{display:flex;gap:2px;justify-content:center;flex-wrap:wrap;min-height:5px}
+.dots i{width:4px;height:4px;border-radius:50%;background:var(--cat)}
+.month-grid button{display:block;min-width:0;padding:4px}
+.appointment{border-inline-start:3px solid var(--cat);padding-left:7px;overflow-wrap:anywhere;margin:5px 0}
+.week-row{padding:10px 0;border-bottom:1px solid #335064}
+.halves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.halves button{display:block;white-space:normal;min-width:0}
+.object-preview{width:clamp(48px,15vw,86px);height:46px;object-fit:contain;background:#041823;border-radius:4px}
+.object-preview.large{width:100%;height:min(30vh,244px)}
+.list-row:has(.object-preview) .icon{display:none}

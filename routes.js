@@ -29,7 +29,7 @@ export const tabs = {
   sponsor:['Verträge','Angebote','Verhandlungen'],
   stadium:['Übersicht','Ausbau','Einnahmen','Wartung'],
   academy:['Übersicht','Jugend','Scouting','Talente'],
-  calendar:['Übersicht','Monat','Woche','Termine']
+  calendar:['Monat','Woche','Termine']
 };
 
 // Explicit opt-in. Registered modules never change the user's six selected slots.
@@ -38,10 +38,10 @@ export function quickRegistry(source=routes){
  for(const [id,[name,icon,quick]] of Object.entries(source)){
   if(!quick||quick.available?.()===false)continue;
   const add=(target,label)=>result[target]={label,icon,category:quick.category,target};
-  add(id,quick.label||name);
+  add(id,id==='manager'?'Trainerprofil':quick.label||name);
   for(const tab of tabs[id]||[]){
    if(!quick.tabs?.includes(tab))continue;
-   add(id+'/'+tab,tab==='Chronik'?'Karrierehistorie':tab);
+   add(id+'/'+tab,tab==='Chronik'?'Karrierehistorie':tab==='Trainerlehrgänge'?'Weiterbildung':tab==='Termine'&&id==='calendar'?'Kalenderliste':tab);
   }
  }
  return result;
