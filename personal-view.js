@@ -1,7 +1,7 @@
-import {stages,speech,boost} from './development.js';
-import {terms,banks,partners,sponsorship,study,courses,topics,languages,levels,charities,firms,risks,portfolio,day} from './personal.js';
+import {stages,speech} from './development.js';
+import {terms,banks,partners,sponsorship,study,courses,topics,languages,levels,charities,firms,risks,portfolio} from './personal.js';
 import {escape as e,exactEuro as euro,compactEuro as short,btn,panel,select,link,row} from './ui.js';
-import {clubOps,core} from './kernel.js';
+import {clubOps} from './kernel.js';
 const action=(text,id,primary=false)=>btn(text,'personal:'+id,{primary});
 const facts=pairs=>'<dl class="facts">'+pairs.map(([k,v])=>'<dt>'+e(k)+'</dt><dd>'+e(v)+'</dd>').join('')+'</dl>';
 const block=(title,body)=>panel(e(title),body,{symbol:'coins',classes:'personal'});

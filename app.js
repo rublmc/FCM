@@ -1,5 +1,5 @@
 import {personalPage,connectPersonal} from './personal-view.js';
-import {registerAppWorker} from './app-update.js';
+import {monitorUpdates} from './app-update.js';
 import {statView,connectStatistics,statisticsPage} from './statistics.js';
 import {marketView,clubPage,clubRoutes,connectClub,negotiationAt} from './club.js';
 import {matchOps} from './kernel.js';
@@ -20,7 +20,7 @@ const symbol=id=>routes[id]?.[1]||'shield';
 const primaryGroup={training:'squad',prep:'prep',live:'prep',report:'prep',league:'prep',statistics:'prep',calendar:'prep',academy:'club',finance:'club',manager:'club',wealth:'club',sponsor:'club',office:'club',stadium:'club',settings:'club'};
 const navItem=([id,label],active)=>`<a href="#${id}" ${active?'aria-current="page"':''}>${icon(symbol(id))}<span>${label}</span></a>`;
 const menu=()=>groups.map(([label,ids])=>`<section class="menu-group"><h3>${label}</h3><div>${ids.map(id=>link(name(id),id,{icon:symbol(id)})).join('')}</div></section>`).join('');
-const brand=`<a class="brand" href="#start">FC MANAGER <em>27</em><small>4.9.0</small></a>`;
+const brand=`<a class="brand" href="#start">FC MANAGER <em>27</em><small>4.9.1 · 4901</small></a>`;
 const defaults=['squad','tactics','training','market','academy/Scouting','stadium'];
 function shortcuts(edit=false,settings=core.profile()){
   const choices=quickRegistry(),saved=Array.isArray(settings.shortcuts)?settings.shortcuts:[],ids=[];
@@ -302,5 +302,5 @@ try{
   console.error(err);
   show('Start fehlgeschlagen','<p>'+escape(err.message)+'</p><a class="button" href="./">Erneut versuchen</a>');
 }
-registerAppWorker().catch(error=>console.warn(error));
+monitorUpdates();
 document.addEventListener('error',ev=>{if(ev.target.matches?.('img.object-preview'))ev.target.remove()},true);

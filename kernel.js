@@ -10,7 +10,7 @@ import { copyPreviousLiveStorage } from './live-migration.js';
 // Generated from FCM-TEST 91237f8 by reports/v4.0.0/extract.cjs
 import {assertPlayableClub,clubCompetitionCountry,isUefaClubCountry,isWorldClubId,initializeWorldPlayer,playerFlagCode,hasRosterFlagCode,readLegacyWorldPlayers,unifyDatabasePlayers,validateWorldDatabase,legacyClubIdentity,legacyClubSlug as slugify,migrateWorldClubs,resolveClubName} from './world-clubs.js';
 // v4.1.1 changes are maintained against the v4.0.2 candidate.
-const FCM_TEST_MODE=false, FCM_TEST_BUILD='4900';
+const FCM_TEST_MODE=false, FCM_TEST_BUILD='4901';
 function setStatus(message){window.dispatchEvent(new CustomEvent('fcm-status',{detail:message}))}
 
 // utils.js
@@ -300,9 +300,6 @@ function getSlotIndex() {
 function getActiveSlotId() {
     const id = storeGet(ACTIVE_SLOT_KEY);
     return id && getSlotIndex().some(s => s.id === id) ? id : null;
-}
-function setActiveSlotId(id) {
-    return queueSlotWrite(() => id ? storeSet(ACTIVE_SLOT_KEY, id) : storeRemove(ACTIVE_SLOT_KEY));
 }
 function createSlotId() { const base = 's' + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36); let id=base; while(storeGet(slotKey(id))!=null || getSlotIndex().some(s=>s.id===id)) id=base+crypto.getRandomValues(new Uint32Array(2)).join(""); return id; }
 function buildSlotMeta(gs) {
@@ -2357,7 +2354,7 @@ const SoundFX = {
 };
 
 // data.js
-const GAME_VERSION = "4.9.0";
+const GAME_VERSION = "4.9.1";
 const FORMATIONS = {
     "4-4-2":   ["TW", "LV", "IV", "IV", "RV", "LM", "ZM", "ZM", "RM", "ST", "ST"],
     "4-3-3":   ["TW", "LV", "IV", "IV", "RV", "ZM", "ZM", "OM", "LA", "ST", "RA"],
@@ -4131,7 +4128,7 @@ const PackageStore = (() => {
             'Manifest fehlt oder ist ungültig.');
         const type = manifest.packageType;
         requireValue(!expected || expected === type, 'Dieser Pakettyp passt hier nicht.');
-        const currentCompatibility=compatible(manifest.compatibleGameVersions,'4.8.0')||compatible(manifest.compatibleGameVersions,'4.7.1')||compatible(manifest.compatibleGameVersions,'4.7.0')||compatible(manifest.compatibleGameVersions,'4.6.0')||compatible(manifest.compatibleGameVersions)||compatible(manifest.compatibleGameVersions,'4.5.5')||
+        const currentCompatibility=compatible(manifest.compatibleGameVersions,'4.9.0')||compatible(manifest.compatibleGameVersions,'4.8.0')||compatible(manifest.compatibleGameVersions,'4.7.1')||compatible(manifest.compatibleGameVersions,'4.7.0')||compatible(manifest.compatibleGameVersions,'4.6.0')||compatible(manifest.compatibleGameVersions)||compatible(manifest.compatibleGameVersions,'4.5.5')||
             (type==='stadiums'&&['4.2.3','4.2.1','4.2.0'].some(version=>compatible(manifest.compatibleGameVersions,version)));
         const previousVersions=['4.3.0','4.2.3','4.2.1','4.2.0','4.1.1','4.0.2','4.0.1','4.0.0','3.6.3','3.6.2','3.6.1','3.6.0','3.5.0',
             '3.4.0','3.3.0','3.2.0','3.1.0','2.3.3','2.3.2','2.3.1','2.3.0','2.2.1','2.2.0','2.1.0'];
@@ -4355,7 +4352,7 @@ const PackageStore = (() => {
         a.remove();
         setTimeout(()=>URL.revokeObjectURL(href),30000);
     }
-    return { init, install, remove, inspect, image, url, stadiumPhoto, download, types, migrateLegacyCrests,
+    return { get busy(){return busy}, init, install, remove, inspect, image, url, stadiumPhoto, download, types, migrateLegacyCrests,
         clubColors:id=>records.get('graphics')?.data.clubColors?.[id] || null,
         all:()=>[...records.values()], get:key=>records.get(key) };
 })();
@@ -4870,6 +4867,7 @@ function finishAiProjects(date){
         }
     }
 }
+let pendingDayRun = null;
 function syncGameClock() {
     const newISO = getCurrentGameDate();
     const oldISO = GameState.meta.currentDate;
@@ -7150,8 +7148,6 @@ function updateFansAfterMatch(st, um, mode) {
     const isHome = um.homeId === club.id;
     const my = isHome ? um.homeGoals : um.awayGoals;
     const opp = isHome ? um.awayGoals : um.homeGoals;
-    const won = um.winnerId ? um.winnerId === club.id : my > opp;
-    const lost = um.winnerId ? um.winnerId !== club.id : my < opp;
     // Ergebnis -> Präsidium, Fans & Öffentlichkeit (erwartungsabhängig, siehe interview.js)
     const compType = st?.cupCtx ? GameState.cups?.comps?.[st.cupCtx.compId]?.type||null : null;
     const rep = applyResultReputation(um, mode, compType, st);
@@ -8451,7 +8447,6 @@ function runAiTransferRound(windowKey, intensity = 0.08) {
         const fromId = target.clubId;
         let fee = 0;
         if (fromId !== 'free') {
-            const seller = getTransferClub(fromId);
             const sSquad = [...squadOf(fromId)].sort((x, y) => y.rating - x.rating);
             const rank = sSquad.indexOf(target) + 1;
             const acceptChance = target.aiListed ? 0.95 : (rank <= 3 ? 0.4 : (rank <= 6 ? 0.6 : 0.85));
@@ -8885,7 +8880,6 @@ function exerciseLoanOption(p) {
 }
 function loanOutPlayer(p, share) {
     const uid = GameState.activeClubId;
-    const w = getTransferWindow();
     if (getClubPlayers().length <= MIN_SQUAD_SIZE) return { ok: false, msg: `Dein Kader darf nicht unter ${MIN_SQUAD_SIZE} Spieler fallen.` };
     if (p.loanFrom || p.pendingMove) return { ok: false, msg: 'Dieser Spieler ist bereits verliehen oder hat einen Wechsel vereinbart.' };
     const fee = Math.max(25000, Math.round(loanBaseFee(p) * (0.55 + 0.45 * share) * (0.85 + Math.random() * 0.3) / 25000) * 25000);
@@ -11040,62 +11034,6 @@ function finishInterview() {
     saveGame();
     if (typeof after === 'function') after();
     else switchToView('office');
-}
-function renderInterviewView(viewport) {
-    const st = interviewState;
-    if (!st) { switchToView('office'); return; }
-    const titleCtx = st.ctx.kind === 'pre' ? 'VOR DEM SPIEL' : 'NACH DEM SPIEL';
-    if (st.done) {
-        const t = st.totals;
-        viewport.innerHTML = `
-            <h2 class="section-title"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#mic"/></svg> INTERVIEW BEENDET</h2>
-            <div class="bmh-box">
-                <p data-ui="text-caption mb-6">Das war's! ${st.reporter} bedankt sich. So kamen deine Antworten an:</p>
-                <div class="iv-meters">
-                    <div class="iv-meter ${t.b >= 0 ? 'pos' : 'neg'}">🏛️ PRÄSIDIUM<br><strong>${t.b >= 0 ? '+' : ''}${t.b}</strong></div>
-                    <div class="iv-meter ${t.f >= 0 ? 'pos' : 'neg'}">📣 FANS<br><strong>${t.f >= 0 ? '+' : ''}${Math.round(t.f * 0.8)}</strong></div>
-                    <div class="iv-meter ${t.p >= 0 ? 'pos' : 'neg'}">📰 ÖFFENTLICHKEIT<br><strong>${t.p >= 0 ? '+' : ''}${t.p}</strong></div>
-                </div>
-                <p data-ui="text-caption margin-8-0">Deine Antworten: ${Object.keys(st.counts).filter(k => st.counts[k] > 0).map(k => `${INTERVIEW_STYLES[k].icon} ${INTERVIEW_STYLES[k].label} ×${st.counts[k]}`).join(' • ')}</p>
-                <button id="btn-interview-finish" type="button" class="bmh-btn primary" data-ui="width-100pct p-10">${st.ctx.kind === 'pre' ? '⚽ ZUM ANPFIFF ▶' : '🏢 INS BÜRO ▶'}</button>
-            </div>`;
-        document.getElementById('btn-interview-finish').addEventListener('click', () => finishInterview());
-        return;
-    }
-    const q = INTERVIEW_BANK[st.questions[st.idx]];
-    const picked = st.picked;
-    viewport.innerHTML = `
-        <h2 class="section-title"><svg class="ui-symbol" aria-hidden="true"><use href="symbols.svg#mic"/></svg> PRESSEKONFERENZ ${titleCtx} (${st.idx + 1}/${st.questions.length})</h2>
-        <div class="bmh-box">
-            <div class="iv-reporter">📸 ${st.reporter} ${st.fuIds && st.fuIds.includes(st.questions[st.idx]) ? 'hakt nach:' : 'fragt:'}</div>
-            ${st.fuIds && st.fuIds.includes(st.questions[st.idx]) ? '<span class="iv-followup">↪ NACHFRAGE</span>' : (st.cbInfo && st.cbInfo[st.questions[st.idx]] ? '<span class="iv-followup">🗂️ DIE PRESSE ERINNERT SICH</span>' : '')}
-            <p class="iv-question">„${(st.dynQ && st.dynQ[st.questions[st.idx]]) || q.q}“</p>
-            ${st.answers[st.idx].map((a, i) => {
-                const s = INTERVIEW_STYLES[a[0]];
-                const isPicked = picked === i;
-                return `
-                    <button type="button" class="iv-answer ${a[0]} ${isPicked ? 'picked' : ''} ${picked !== null && !isPicked ? 'dim' : ''}" data-ans="${i}" ${picked !== null ? 'disabled' : ''}>
-                        <span class="iv-tag">${s.icon} ${s.label.toUpperCase()}</span>
-                        <span>${a[1]}</span>
-                    </button>`;
-            }).join('')}
-            ${picked !== null ? `
-                <div class="iv-feedback">
-                    <p data-ui="text-caption">${st.reaction}</p>
-                    <div class="iv-meters" data-ui="mt-6">
-                        <div class="iv-meter ${st.lastEff.b >= 0 ? 'pos' : 'neg'}">🏛️ PRÄSIDIUM<br><strong>${st.lastEff.b >= 0 ? '+' : ''}${st.lastEff.b}</strong></div>
-                        <div class="iv-meter ${st.lastEff.f >= 0 ? 'pos' : 'neg'}">📣 FANS<br><strong>${st.lastEff.f >= 0 ? '+' : ''}${Math.round(st.lastEff.f * 0.8)}</strong></div>
-                        <div class="iv-meter ${st.lastEff.p >= 0 ? 'pos' : 'neg'}">📰 ÖFFENTL.<br><strong>${st.lastEff.p >= 0 ? '+' : ''}${st.lastEff.p}</strong></div>
-                    </div>
-                    <button id="btn-interview-next" type="button" class="bmh-btn gold-btn" data-ui="width-100pct mt-8">${st.idx + 1 >= st.questions.length ? '✅ INTERVIEW ABSCHLIESSEN' : 'NÄCHSTE FRAGE ▶'}</button>
-                </div>` : '<p data-ui="text-caption fg-muted mt-6">Wähle klug: Witz kommt bei Fans gut an, provokante Sprüche spalten, Ärger kostet Sympathien.</p>'}
-        </div>`;
-    viewport.querySelectorAll('.iv-answer').forEach(btn => btn.addEventListener('click', (e) => {
-        chooseInterviewAnswer(parseInt(e.currentTarget.dataset.ans, 10));
-        renderInterviewView(viewport);
-    }));
-    const nextBtn = document.getElementById('btn-interview-next');
-    if (nextBtn) nextBtn.addEventListener('click', () => { nextInterviewStep(); renderInterviewView(viewport); });
 }
 function expectedResultScore(myStr, oppStr, isHome, neutral) {
     const adv = neutral ? 0 : 0.35;
@@ -13957,7 +13895,6 @@ function intlCheckTournamentHoliday(p, iso) {
     delete p.tFatRet;
     return false;
 }
-let intlLastStageResults = null;
 function natSquadLimit() {
     const t = GameState.intl;
     return t.tour && !t.tour.done && t.user && t.tour.teams.includes(t.user.nat) && !t.tour.squads ? 26 : 23;
@@ -14136,7 +14073,6 @@ function natCtxSimulate() {
         const res = natPlayTourStage(false);
         if (res.some(match => match.h === c.me || match.a === c.me)) recordOwnMatchForBackup();
         res.label = NAT_STAGE_LABEL[c.stage];
-        intlLastStageResults = res;
         UI.intlSubTab = 'tour';
     }
     natAfterMatchNavigation();
@@ -14272,7 +14208,6 @@ function finalizeIntlLive() {
         const res = natPlayTourStage(false);
         if (res.some(match => match.h === c.me || match.a === c.me)) recordOwnMatchForBackup();
         res.label = NAT_STAGE_LABEL[c.stage];
-        intlLastStageResults = res;
         UI.intlSubTab = 'tour';
     }
     addInbox('🌍', `Länderspiel: ${natName(c.h)} ${um.homeGoals}:${um.awayGoals}${um.pens ? ` (i.E. ${um.pens})` : (um.et ? ' n.V.' : '')} ${natName(c.a)}`,
@@ -16246,7 +16181,7 @@ function finishSeasonAndAdvanceInner() {
     chronicleSeasonEnd({ rank: myRank, size: standings.length, row: standings[myRank - 1], promoted: userPromoted, relegated: userRelegated, titles, league: league ? league.name : '' });   // v1.34: Vereinschronik
 
     // Leihspieler kehren zu ihren Vereinen zurück (vor Stärkeentwicklung & Vertragsprüfung)
-    const loansBack = returnLoanedPlayers();
+    returnLoanedPlayers();
     const wagePlans=new Map();
     for (const c of Object.values(GameState.clubs)) {
         const plan=aiWagePlan(c,getClubPlayers(c.id),moves.relegated.includes(c.id));
@@ -18625,7 +18560,6 @@ function finalizeLiveMatchdayInner() {
     const um = st.userMatch;
     const squad = getClubPlayers();
     const minMap = st.minutesPlayedMap || {};
-    const benchAllSet = new Set(getActiveBench().filter(Boolean));
     let ticketIncome = 0;
     let visitors = 0;
     let sponsorIncome = 0;
@@ -19676,7 +19610,6 @@ const AGENDA_TYPES = {
     scouting: { group: 'club', icon: '🔍', label: 'Talentsichtung', cost: 90000, cooldownDays: 28, desc: 'Sichtungstag für Jugendspieler: Ein zusätzliches Talent kommt ins Nachwuchs-Camp.' }
 };
 const WEEKDAY_SHORT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-let pendingDayRun = null;
 function ensureAgenda() {
     if (!Array.isArray(GameState.agenda)) GameState.agenda = [];
     return GameState.agenda;
@@ -19806,7 +19739,7 @@ function agendaConflict(d,slot,type,except,planned){
  const occupied=active.flatMap(a=>peopleFor(a.type));
  for(const v of visits())if(v.id!==except&&v.iso===d&&v.slot===slot)occupied.push(v.role);
  if(people.includes('youth')&&youthGame(d))return {blocked:'Jugendspiel hat Vorrang.'};
- 
+
  if(people.includes('boss')&&people.includes('team')&&occupied.includes('team'))return {blocked:'Mannschaft bereits gebucht.'};
  const plan=planned||getUpcomingTrainingDays(14).find(a=>a.iso===d);
  const training=plan?plan[slot]&&plan[slot]!=='frei':GameState.training?.mode==='co'||manualPlanFor(d)[slot]!=='frei';
@@ -22604,23 +22537,16 @@ function ensureValidSquadAssignment() {
     GameState.tactics.bench = Array.from({ length: MAX_BENCH_SIZE }, (_, i) => oldBench[i] || null);
 
     const seen = new Set();
-    GameState.tactics.lineup = GameState.tactics.lineup.map(id => {
+    const eligible = id => {
         const p = id ? squadMap.get(id) : null;
         if (p && !isPlayerUnavailable(p) && !seen.has(id)) {
             seen.add(id);
             return id;
         }
         return null;
-    });
-
-    GameState.tactics.bench = GameState.tactics.bench.map(id => {
-        const p = id ? squadMap.get(id) : null;
-        if (p && !isPlayerUnavailable(p) && !seen.has(id)) {
-            seen.add(id);
-            return id;
-        }
-        return null;
-    });
+    };
+    GameState.tactics.lineup = GameState.tactics.lineup.map(eligible);
+    GameState.tactics.bench = GameState.tactics.bench.map(eligible);
 
     if (GameState.tactics.lineup.filter(Boolean).length === 0 && !GameState.tactics.bench.some(Boolean) && squad.some(p => !isPlayerUnavailable(p))) {
         autoPickBestLineup(false);
@@ -23113,6 +23039,7 @@ export function managerMood(){
     return rows;
 }
 export const core={
+    get release(){return GAME_VERSION+' · Build '+FCM_TEST_BUILD},
     get retired(){return sessionSlot&&GameState.career?.wallet?.personal?.retired},
     reminderPreferences:()=>sessionSlot?reminderPreferences(GameState.managerReminders):null,
     reminderAction:changeManagerReminder,
@@ -23125,12 +23052,12 @@ export const core={
     get current(){return sessionSlot},last:getActiveSlotId,slots:getSlotIndex,
     open:id=>activate(id),save:async()=>{if(sessionSlot)checked(await saveGameNow())},
     async saveBeforeAppUpdate(){
-        if(matchBusy()||activating)throw Error('Bitte schließe zuerst das Spiel oder den laufenden Vorgang ab.');
+        if(matchBusy()||activating||PackageStore.busy||saveInFlight)throw Error('Bitte schließe zuerst das Spiel oder den laufenden Vorgang ab.');
         const pendingSaved=saveInFlight?await saveInFlight.promise:true;
         const saved=sessionSlot?await saveGameNow():true;
         const settled=await storeFlush();
         checked(pendingSaved&&saved&&settled);
-        if(matchBusy()||activating||hasPendingSave())throw Error('Weitere Änderungen stehen noch aus. Bitte versuche es erneut.');
+        if(matchBusy()||activating||PackageStore.busy||hasPendingSave())throw Error('Weitere Änderungen stehen noch aus. Bitte versuche es erneut.');
     },
     async remove(id){if(matchBusy())throw Error('Bitte die aktuelle Begegnung abschließen.');await flush();checked(await deleteSlot(id));if(id===sessionSlot){sessionSlot=null;GameState=JSON.parse(initialState)}},
     async export(id, confirmSaved = () => false){
@@ -24067,10 +23994,8 @@ export const matchOps={
             const stage=t.tour.stages[t.tour.stage];
             const results=natPlayTourStage(false);
             results.label=NAT_STAGE_LABEL[stage];
-            intlLastStageResults=results;
         }else if(action==='simulate'){
             natSimulateRestOfTournament(false, true);
-            intlLastStageResults=null;
         }else return;
         saveGame();
         queueMatchUpdate();
@@ -25156,7 +25081,7 @@ function submitLoanPlayer(values){
 
 // squad.js · renderContractsView
 function submitContract(values){
-const club=managedClub(),squad=getClubPlayers(),seasonEnd=getCurrentSeasonEndYear();
+const club=managedClub(),squad=getClubPlayers();
 
                 const player = squad.find(p => p.id === activeNegotiation.targetId);
                 if (!club || !player) return;

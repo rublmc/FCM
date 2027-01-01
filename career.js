@@ -1,10 +1,12 @@
 import {reminderKinds,dayIntervals,monthIntervals} from './manager-reminders.js';
 import {moodPanel,officeReports,pressReports,clubArchive} from './office.js';
 import {matchOps} from './kernel.js';
+import {updateNotice} from './app-update.js';
 import {core} from './kernel.js';
 import {btn,link,grid,panel,tile,table,row,icon,crest,stadiumGraphic,moneyCell,escape as e} from './ui.js';
 
 export function notification(count){
+  const update=updateNotice();if(update&&!update.later)count++;
   return `<a class="icon-button notification" href="#office/Nachrichten" aria-label="${count} ungelesene Nachrichten">${icon('mail')}${count?`<sup aria-hidden="true">${count>99?'99+':count}</sup>`:''}</a>`;
 }
 
@@ -31,12 +33,28 @@ function next(g){
 }
 let group='all';
 export function selectInbox(value){group=value}
+function systemMail(){
+  const m=updateNotice();
+  if(!m)return '';
+  return '<section class="setup" id="update-mail"><small>System · '+e(m.date)+'</small><h3>Neues Spielupdate verfügbar</h3>'+
+    '<p>Eine neue Version des FC MANAGER 27 steht zum Download bereit.</p>'+
+    '<p>Installiert: '+e(core.release)+'<br>Verfügbar: '+e(m.version)+' · Build '+e(m.build)+'</p>'+
+    '<ul>'+m.changes.map(text=>'<li>'+e(text)+'</li>').join('')+'</ul>'+
+    '<p>Spielstände und Pakete bleiben erhalten. Erstelle zur Sicherheit ein JSON-Backup. Nach dem Speichern startet das Spiel neu.</p>'+
+    btn('Jetzt aktualisieren','app-install',{primary:true})+(m.later?'<small>Auf später verschoben</small>':btn('Später aktualisieren','app-later'))+'</section>';
+}
 function mailbox(g){
-  const messagesForGroup=g.messages.filter(m=>group==='all'||group===m.group);
-  const pinned=m=>!m.read&&m.action&&m.action!=='newspaper';
-  const sorted=messagesForGroup.filter(pinned).concat(messagesForGroup.filter(m=>!pinned(m)));
+  const counts=new Map(),important=[],others=[];
+  for(const m of g.messages){
+    if(!m.read)counts.set(m.group,(counts.get(m.group)||0)+1);
+    if(group==='all'||group===m.group){
+      const pinned=!m.read&&m.action&&m.action!=='newspaper';
+      (pinned?important:others).push(m);
+    }
+  }
+  const sorted=important.concat(others);
   const filters=Object.entries({all:{label:'Alle'},...g.groups}).map(([id,{label}])=>{
-    const unread=g.messages.filter(m=>!m.read&&(id==='all'||m.group===id)).length;
+    const unread=id==='all'?g.unread:counts.get(id)||0;
     return btn(e(label)+(unread?' ('+unread+')':''),'mail-filter:'+id,{attrs:'aria-pressed="'+(group===id)+'"'});
   });
   return '<div class="toolbar mail-groups">'+filters.join('')+'</div><div class="toolbar">'+
@@ -99,15 +117,15 @@ function settingsPanels(){
       [[0,'Nach Paketangabe'],[220,'220 ms'],[400,'400 ms']],Number(s.stadiumCrossfade)||0)+
       '<p>Lautstärke und Soundart können getrennt eingestellt werden.</p>',{symbol:'play'}),
     panel('Daten & Import',row('Daten importieren','Datenbank-, Grafik-, Sound- und Stadionpakete','import','arrows')+row('Spielstände','Laden, speichern und JSON-Backup','load','file')+row('App & Offline','Spielupdates und Offline-Status','offline','power'),{symbol:'file'}),
-    manager,panel('Schnellaktionen',btn('Bearbeiten','shortcuts')),panel('Über FC Manager 27',row('Version 4.9.0','Individuelle Stadien','about','shield'),{symbol:'shield'}));
+    manager,panel('Hilfe & Benutzerhandbuch',row('Handbuch öffnen',core.release,'manual','file')),panel('Schnellaktionen',btn('Bearbeiten','shortcuts')),panel('Über FC Manager 27',row(core.release,'Über das Spiel','about','shield'),{symbol:'shield'}));
 }
 export function careerPage(route,tab,g){
   if(route==='settings')return settings();
   if(route==='start'){
     const last=core.slots().find(s=>s.id===(core.current||core.last()));
-    return `<section class="start-hero"><div class="start-brand">FC MANAGER <em>27</em><small>4.9.0</small></div>${crest()}<div class="start-actions">
+    return `<section class="start-hero"><div class="start-brand">FC MANAGER <em>27</em><small>4.9.1 · 4901</small></div>${crest()}<div class="start-actions">
       ${last?row('Spielstand fortsetzen',e(last.club)+' · '+e(last.manager),'continue','play'):''}
-      ${row('Neue Karriere','Datenbank und Verein auswählen','career','play')}${row('Spielstand laden','Spielstände und JSON-Backups','load','file')}${row('Daten importieren','Datenbank, Grafik, Sound und Stadien','import','arrows')}${row('Einstellungen','Spiel, Anzeige und Daten','go:settings','gear')}${row('Über das Spiel','Version 4.9.0','about','shield')}
+      ${row('Neue Karriere','Datenbank und Verein auswählen','career','play')}${row('Spielstand laden','Spielstände und JSON-Backups','load','file')}${row('Daten importieren','Datenbank, Grafik, Sound und Stadien','import','arrows')}${row('Einstellungen','Spiel, Anzeige und Daten','go:settings','gear')}${row('Über das Spiel',core.release,'about','shield')}
     </div></section>`;
   }
   if(!g)return panel('Keine Karriere geöffnet',row('Neue Karriere','Verein auswählen','career','play')+row('Spielstand laden','Lokale Spielstände','load'));
@@ -117,7 +135,7 @@ export function careerPage(route,tab,g){
     if(tab==='Berichte')return officeReports();
     if(tab==='Presse')return pressReports();
     if(tab==='Chronik')return clubArchive();
-    return panel('Nachrichten',mailbox(g),{symbol:'mail'});
+    return panel('Nachrichten',systemMail()+mailbox(g),{symbol:'mail'});
   }
   const s=g.stadium;
   const urgent=g.tasks.some(t=>t.severity>=2);

@@ -575,3 +575,4 @@ html{scroll-padding-bottom:calc(70px + env(safe-area-inset-bottom))}
 .object-preview{width:clamp(48px,15vw,86px);height:46px;object-fit:contain;background:#041823;border-radius:4px}
 .object-preview.large{width:100%;height:min(30vh,244px)}
 .list-row:has(.object-preview) .icon{display:none}
+#chapters button,#dialog-body .sample{white-space:normal;overflow-wrap:anywhere;min-width:0;text-align:left;line-height:1.4;padding:10px}
