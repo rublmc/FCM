@@ -1,3 +1,5 @@
+import * as personal from './personal.js';
+import * as wealth from './wealth.js';
 import {FUNDING_RULES,rememberFundingSeason,projectContribution,acceptedContribution} from './fan-funding.js';
 import {reminderIsDue,reconcileReminders,reminderCommand,reminderPreferences,addDays as reminderDate} from './manager-reminders.js';
 import {contractEndISO} from './contracts-display.js';
@@ -5,7 +7,7 @@ import { copyPreviousLiveStorage } from './live-migration.js';
 // Generated from FCM-TEST 91237f8 by reports/v4.0.0/extract.cjs
 import {assertPlayableClub,clubCompetitionCountry,isUefaClubCountry,isWorldClubId,initializeWorldPlayer,playerFlagCode,hasRosterFlagCode,readLegacyWorldPlayers,unifyDatabasePlayers,validateWorldDatabase,legacyClubIdentity,legacyClubSlug as slugify,migrateWorldClubs,resolveClubName} from './world-clubs.js';
 // v4.1.1 changes are maintained against the v4.0.2 candidate.
-const FCM_TEST_MODE=false, FCM_TEST_BUILD='4505';
+const FCM_TEST_MODE=false, FCM_TEST_BUILD='4700';
 function setStatus(message){window.dispatchEvent(new CustomEvent('fcm-status',{detail:message}))}
 
 // utils.js
@@ -440,6 +442,7 @@ async function writeBackupFile(slot, save, confirmSaved) {
 function validateSaveObject(gs) {
     if (!gs || typeof gs !== 'object' || Array.isArray(gs)) return 'Der Spielstand ist leer oder hat ein falsches Format.';
     if (!gs.meta || typeof gs.meta !== 'object') return 'Im Spielstand fehlen die Grunddaten (meta).';
+    if (!wealth.validWallet(gs.career?.wallet)) return 'Ungültige private Kontodaten.';
     if (!gs.activeClubId) return 'Im Spielstand ist kein eigener Verein hinterlegt.';
     if (!gs.clubs || typeof gs.clubs !== 'object') return 'Im Spielstand fehlen die Vereinsdaten.';
     if (!gs.clubs[gs.activeClubId]) return 'Der eigene Verein fehlt in den Vereinsdaten des Spielstands.';
@@ -2351,7 +2354,7 @@ const SoundFX = {
 };
 
 // data.js
-const GAME_VERSION = "4.5.5";
+const GAME_VERSION = "4.7.0";
 const FORMATIONS = {
     "4-4-2":   ["TW", "LV", "IV", "IV", "RV", "LM", "ZM", "ZM", "RM", "ST", "ST"],
     "4-3-3":   ["TW", "LV", "IV", "IV", "RV", "ZM", "ZM", "OM", "LA", "ST", "RA"],
@@ -3048,6 +3051,7 @@ const WEATHER_COMMENTS = {
     thunder: ["Donnergrollen über dem Stadion!"]
 };
 const FINANCE_CATEGORIES = {
+    managerAid: {label:"Private Vereinsunterstützung",icon:"🤝"},
       tickets:   { label: "Zuschauereinnahmen", icon: "🎟️" },
     sponsors:  { label: "Sponsoren", icon: "💼" },
     tv:        { label: "TV-Gelder (Raten je Spieltag)", icon: "📺" },
@@ -4124,7 +4128,7 @@ const PackageStore = (() => {
             'Manifest fehlt oder ist ungültig.');
         const type = manifest.packageType;
         requireValue(!expected || expected === type, 'Dieser Pakettyp passt hier nicht.');
-        const currentCompatibility=compatible(manifest.compatibleGameVersions)||
+        const currentCompatibility=compatible(manifest.compatibleGameVersions,'4.6.0')||compatible(manifest.compatibleGameVersions)||compatible(manifest.compatibleGameVersions,'4.5.5')||
             (type==='stadiums'&&['4.2.3','4.2.1','4.2.0'].some(version=>compatible(manifest.compatibleGameVersions,version)));
         const previousVersions=['4.3.0','4.2.3','4.2.1','4.2.0','4.1.1','4.0.2','4.0.1','4.0.0','3.6.3','3.6.2','3.6.1','3.6.0','3.5.0',
             '3.4.0','3.3.0','3.2.0','3.1.0','2.3.3','2.3.2','2.3.1','2.3.0','2.2.1','2.2.0','2.1.0'];
@@ -4500,7 +4504,7 @@ function natSaveView() {
     return { ...GameState, activeClubId: c.realClubId, tactics: c.realTactics, natCtx: null, clubs, players: GameState.players.filter(p => !p.virtual) };
 }
 function serializeGameState() {
-    refreshManagerReminders();
+    if(!GameState.career?.wallet?.personal?.retired)refreshManagerReminders();
     return encodeSaveState(natSaveView(), compactPlayerTuple);
 }
 let saveWarnedFull = false;
@@ -4622,6 +4626,7 @@ function loadGame(saved) {
         GameState.board = parsed.board || null;
         GameState.press = parsed.press || null;
         GameState.interviews = parsed.interviews || null;
+        GameState.career = parsed.career || null;
         GameState.coach = parsed.coach || null;
         setStatus("Spielstand geladen.");
     } catch (e) {
@@ -4786,9 +4791,15 @@ function getCurrentGameDate() {
     if (pending.length > 0) return pending[0].date;
     return toISODate(addDaysDate(fromISODate(getMatchdayDate(lid, total)), 2));
 }
+function privateMessage(title,text,date){
+    const p=GameState.career.wallet.personal;
+    p.notice=(p.notice||0)+1;
+    addInbox('💼',title,text,'private',date,null,'wallet_'+date+'_'+p.notice);
+}
 function syncGameClock() {
     const newISO = getCurrentGameDate();
     const oldISO = GameState.meta.currentDate;
+    if(GameState.career)wealth.accrue(GameState,oldISO&&oldISO>newISO?oldISO:newISO,privateMessage);
     if (oldISO && newISO > oldISO) processBirthdays(oldISO, newISO);
     if (oldISO && newISO > oldISO) advanceRowClubs(oldISO, newISO);
     if (oldISO && newISO > oldISO) intlPrepare(newISO);      // Kader für Länderspiele berufen
@@ -4862,10 +4873,10 @@ const INBOX_DIGESTS = [
     { key: 'wd', icon: '⌛', cat: 'transfer', title: 'Zurückgezogene Angebote', test: (icon, title, cat) => cat === 'transfer' && /^Angebot zurückgezogen/.test(title || '') },
     { key: 'bd', icon: '🎂', cat: 'birthday', title: 'Geburtstage der Woche', test: (icon, title, cat) => cat === 'birthday' }
 ];
-function appendInbox(icon, title, text, cat = 'info', dateISO = null, action = null) {
+function appendInbox(icon, title, text, cat = 'info', dateISO = null, action = null, messageId = null) {
     if (!Array.isArray(GameState.inbox)) GameState.inbox = [];
     const date = dateISO || GameState.meta.currentDate || getCurrentGameDate();
-    const dg = !action && INBOX_DIGESTS.find(d => d.test(icon, title, cat));
+    const dg = !messageId && !action && INBOX_DIGESTS.find(d => d.test(icon, title, cat));
     if (dg) {
         if (dg.setting && typeof getSetting === 'function' && getSetting(dg.setting) === false) return;
         const wk = `${dg.key}:${fromISODate(date).getFullYear()}-${getIsoWeek(fromISODate(date))}`;
@@ -4883,7 +4894,7 @@ function appendInbox(icon, title, text, cat = 'info', dateISO = null, action = n
         return;
     }
     GameState.inbox.unshift({
-        id: `msg_${Date.now()}_${Math.floor(Math.random() * 1e6)}`,
+        id: messageId ?? `msg_${Date.now()}_${Math.floor(Math.random() * 1e6)}`,
         date,
         icon, title, text, cat,
         action,
@@ -5728,6 +5739,7 @@ const NEGO_QUOTES = {
 };
 function negoStart(cfg) {
     activeNegotiation = {
+        clubId:GameState.activeClubId,
         kind: cfg.kind,                 // 'transfer' | 'contract' | 'staff' | 'sponsor'
         voice: cfg.voice || 'player',
         key: cfg.key,
@@ -11083,6 +11095,7 @@ function startCoachNegotiation() {
     }
     let maxMult = rollCoachMaxMult();
     const cp = ensureCoachInitialized();
+    if(cp.untilYear>=getCurrentSeasonEndYear()+5)return alert('Maximale Vertragslaufzeit erreicht.');
     if ((cp.talkPrepUntil || -1) >= (GameState.meta.tick || 0)) maxMult += 0.04;     // v1.29: Termin mit dem Präsidium
     negoStart({
         kind: 'coach', voice: 'board', key: 'coach', targetId: 'coach', name: 'Präsidium',
@@ -16035,6 +16048,7 @@ function finishSeasonAndAdvanceInner() {
     if (myRank === 1 && !hasChampPlayoff) recordCareerTitle('league', `Meister ${league ? league.name : 'der Liga'}`);
     if (champWin) recordCareerTitle('league', `${champWin.name}-Sieger ${GameState.meta.season}`);
     recordCareerSeason(myRank, standings.length, userPromoted, userRelegated, league ? league.name : '');
+    wealth.accrue(GameState,seasonEnd+'-07-01',privateMessage);
     processCoachContractAtSeasonEnd(seasonEnd);
     chronicleSeasonEnd({ rank: myRank, size: standings.length, row: standings[myRank - 1], promoted: userPromoted, relegated: userRelegated, titles, league: league ? league.name : '' });   // v1.34: Vereinschronik
 
@@ -22630,9 +22644,9 @@ async function activate(id, draft){
             restoreMissingWorldRoster();
             restoreMissingWorldFlags();
         }
-        initGameWorld();
+        if(!GameState.career?.wallet?.personal?.retired)initGameWorld();
         managerReminderCache=null;
-        const snapshot=dashboard();
+        const snapshot=dashboard(!!GameState.career?.wallet?.personal?.retired);
         const current=serializeGameState();
         checked(await saveSlotAtomic(id,current,GameState,{
             activate:true, origin:draft?'local':undefined, expected:draft?null:text
@@ -22744,6 +22758,7 @@ export function managerMood(){
     return rows;
 }
 export const core={
+    get retired(){return sessionSlot&&GameState.career?.wallet?.personal?.retired},
     reminderPreferences:()=>sessionSlot?reminderPreferences(GameState.managerReminders):null,
     reminderAction:changeManagerReminder,
     reminderCanSnooze(kind,ref){
@@ -22901,6 +22916,7 @@ function ownPlayer(id) {
     return player;
 }
 function requireCareer() {
+    if(core.retired)throw Error('Diese Karriere ist abgeschlossen.');
     if (!sessionSlot || activating) throw Error('Bitte zuerst eine Karriere öffnen.');
 }
 function roster() {
@@ -23874,7 +23890,47 @@ function clubPlayerProjection(id){
         canScout:getScoutLevel(p)<2&&!scout.jobs.some(j=>j.pid===p.id),scoutCost:scoutPlayerCost(p),
         blocked:p.clubId===GameState.activeClubId?contractExtensionBlockReason(p):null,transferBlocked:isTransferBlocked(p.id)};
 }
+function privateProfile(){
+    return {...careerProfile(GameState.career),steps:SPONSOR_DEMAND_STEPS,score:sponsorScore};
+}
 export const clubOps={
+    personal(){
+        const g=GameState,c=g.career,w=c.wallet;
+        const view=this.wealth();
+        return {...view,profile:privateProfile(),date:w.cursor,
+            manager:g.meta.managerName,coach:g.coach,stations:c.stations,titles:c.titles,
+            international:(g.intl?.history||[]).filter(t=>t.user?.[0]).map(t=>t.comp+' '+t.year+' · '+natName(t.user[0])),
+            nation:g.intl?.user?.nat?natName(g.intl.user.nat):null,
+            badges:personal.milestones(g,view.net)};
+    },
+    quote(request){
+        requireClubAction();
+        return personal.quote(GameState.career.wallet,request,privateProfile());
+    },
+    async retire(slot,seq){
+        requireClubAction();
+        const g=GameState,w=g.career.wallet,p=w.personal;
+        if(slot!==sessionSlot||seq!==w.seq||activeNegotiation?.status==='open')throw Error('Bitte aktuelle Karriere und offene Verhandlungen prüfen.');
+        p.retired=p.retiredAt=w.cursor;
+        try{checked(await saveGameNow(),slot)}
+        catch(e){p.retired=p.retiredAt=null;throw e}
+    },
+    wealth(market=false){
+        const g=GameState,w=g.career.wallet,c=managedClub();
+        return {...wealth.summary(g),p:w.personal,slot:sessionSlot,clubName:c?.name,budget:c?.budget,
+            allowed:!!c&&wealth.annual(g)>0&&g.career.dismissal?.clubId!==g.activeClubId,
+            offers:market?wealth.offers(w):[]};
+    },
+    privateDeal(request){
+        requireClubAction();
+        if(request.slot!==sessionSlot||GameState.natCtx)throw Error('Bitte die aktuelle Karriere öffnen.');
+        const result=wealth.transact(GameState,request,amount=>bookMoney('managerAid',amount),privateProfile());
+        if(['buy','partner'].includes(request.op))PackageAudio.play('negotiation',[result?'accepted':'lowOffer'],PackageAudio.context(null));
+        if(!result)return false;
+        if(typeof result==='string')privateMessage(result,'Privatkonto · '+GameState.career.wallet.cash.toLocaleString('de-DE')+' €',GameState.meta.currentDate);
+        saveClubChange();
+        return true;
+    },
     finance:financeProjection,stadium:stadiumProjection,sponsors:sponsorProjection,academy:academyProjection,
     scouts:scoutProjection,market:marketProjection,player:clubPlayerProjection,staff:staffProjection,
     action(action,id,values={}){
@@ -23981,7 +24037,7 @@ function sponsorAction(action,slot,id){
     if(action==='terminate'){
         if(!deal)return;
         const penalty=getSponsorTerminationPenalty(slot);
-        if(!confirm(`Vertrag mit ${deal.name} bis ${deal.untilYear} kündigen? Vertragsstrafe: ${formatMoneyShort(penalty)}.`))return;
+        if(!confirm(`Vertrag mit ${deal.name} bis ${deal.renewal?.untilYear??deal.untilYear} kündigen? Vertragsstrafe: ${formatMoneyShort(penalty)}.`))return;
         bookMoney('sponsors',-penalty);
         s[slot]=null;
         noteManagerAction('sponsors');
@@ -23991,14 +24047,23 @@ function sponsorAction(action,slot,id){
             `Der Vertrag mit ${deal.name} wurde vorzeitig beendet. Vertragsstrafe: ${formatMoneyShort(penalty)}. Neue Angebote für den freien Platz liegen vor.`,'sponsor');
         saveClubChange();return;
     }
+    if(action==='renew'&&deal?.renewal)return;
     const offer=action==='renew'?createSponsorRenewalOffer(slot):(s[pool]||[]).find(o=>o.id===id);
     if(!offer||(deal&&!offer.renewalOf))return;
     const max=action==='renew'?Math.max(1,negoRandomReservation(1,1.15)+(getSponsorFormFactor()-1)*0.5):
         negoRandomReservation(1.02,1.24)+(offer.style==='Erfolg'?0.04:0);
     negoStart({kind:'sponsor',voice:'sponsor',key:'sponsor:'+offer.name,targetId:offer.id,
-        name:offer.name,reservation:1/max,maxReservation:1,extra:{slot}});
+        name:offer.name,reservation:1/max,maxReservation:1,extra:{slot,renewDeal:deal||null}});
 }
 const negotiationDrafts=new WeakMap();
+function staffPartner(n){
+    if(!n.extra.renewRole)return GameState.staffOffers.find(o=>o.id===n.targetId);
+    const c=GameState.staff[n.extra.renewRole];
+    return c && c.id===n.targetId && c.untilYear===n.extra.until && c.salary===n.extra.salary ? c : null;
+}
+function extensionBase(year){
+    return Math.max(getCurrentSeasonEndYear(),Number(year)||0);
+}
 function dealForm(){
     const n=activeNegotiation;
     if(!n)return null;
@@ -24009,8 +24074,10 @@ function dealForm(){
     const contract=p&&['contract','transfer'].includes(n.kind);
     let form=[], details=[];
     if(contract){
-        const years=n.kind==='contract'?[1,2,3,4]:[2,3,4];
-        form=[number('nego-years','Laufzeit',years,n.sel.years??(n.kind==='contract'?2:3),v=>`${v} J. · bis ${end+v}`),
+        const extend=n.kind==='contract';
+        const years=extend?(p.age>=35?[1,2]:[1,2,3,4]):[2,3,4];
+        const base=extend?extensionBase(p.contractUntil):end;
+        form=[number('nego-years',extend?'Verlängerung':'Laufzeit',years,n.sel.years??(n.kind==='contract'?2:3),v=>`${extend?'+':''}${v} J. · bis ${base+v}`),
             choice('nego-salary','Gehalt pro Jahr',SALARY_STEPS.map(s=>[s.value,formatMoneyShort(salaryForStep(p,s.value))]),n.sel.salary??1),
             money('nego-bonus','Handgeld',[0,250000,750000,1500000,3000000],n.sel.bonus??0)];
         if(x.asking>0)details.push('Ablöserichtwert '+formatMoneyShort(x.asking));
@@ -24031,7 +24098,7 @@ function dealForm(){
         const slot=x.slot;
         const offer=(GameState.sponsors[sponsorPoolKey(slot)]||[]).find(o=>o.id===n.targetId);
         form=[choice('nego-sp-demand','Forderung',SPONSOR_DEMAND_STEPS,n.sel.demand??1),
-            number('nego-sp-years','Laufzeit',slot==='naming'?[2,3,5]:[1,2,3],n.sel.years??2,v=>`${v} J.`)];
+            number('nego-sp-years',offer?.renewalOf?'Verlängerung':'Laufzeit',slot==='naming'?[2,3,5]:[1,2,3],n.sel.years??2,v=>`${offer?.renewalOf?'+':''}${v} J. · bis ${(offer?.renewalOf?extensionBase(GameState.sponsors[slot]?.untilYear):end-1)+v}`)];
         if(slot==='kit')form.push(choice('nego-sp-share','Fanartikel-Erlösanteil',KIT_SHARE_STEPS,n.sel.share??0.1));
         if(offer)details=[clubSponsorSlots[slot],'Fix '+formatMoneyShort(offer.perMatch),'Antritt '+formatMoneyShort(offer.signOnBonus),
             'Siegprämie '+formatMoneyShort(offer.winBonus),offer.stadiumName];
@@ -24039,15 +24106,15 @@ function dealForm(){
         const base=Math.max(ensureCoachInitialized().untilYear,end);
         form=[choice('nego-coach-salary','Gehalt pro Jahr',COACH_SALARY_STEPS.map(s=>
             [s.value,formatMoneyShort(Math.round(n.extra.market*s.value/10000)*10000)]),n.sel.salary??1),
-            number('nego-coach-years','Verlängerung',[1,2,3,4],n.sel.years??2,v=>`+${v} J. · bis ${base+v}`),
+            number('nego-coach-years','Verlängerung',[1,2,3,4].filter(y=>base+y<=end+5),Math.min(n.sel.years??2,end+5-base),v=>`+${v} J. · bis ${base+v}`),
             choice('nego-coach-goal','Saisonziel',Object.entries(COACH_GOALS).map(([k,v])=>[k,v.label]),n.sel.goal||'mid')];
     }else if(n.kind==='staff'){
-        const candidate=GameState.staffOffers.find(o=>o.id===n.targetId);
+        const candidate=staffPartner(n);
         if(candidate){
             form=[choice('nego-staff-salary','Gehalt pro Jahr',STAFF_SALARY_STEPS.map(s=>
                 [s.value,formatMoneyShort(Math.round(candidate.salary*s.value/10000)*10000)]),n.sel.salary??1),
-                number('nego-staff-years','Laufzeit',[1,2,3],n.sel.years??candidate.prefYears??2,v=>`${v} J.`)];
-            details=[STAFF_ROLES[candidate.role].title,`${candidate.quality} Sterne`];
+                number('nego-staff-years',x.renewRole?'Verlängerung':'Laufzeit',[1,2,3],n.sel.years??candidate.prefYears??2,v=>`${x.renewRole?'+':''}${v} J. · bis ${(x.renewRole?extensionBase(candidate.untilYear):end-1)+v}`)];
+            details=[STAFF_ROLES[candidate.role].title,`${candidate.quality} Sterne`,'Gehalt ab Abschluss'];
         }
     }else if(n.kind==='youth'){
         const y=GameState.youthAcademy.players.find(y=>y.id===x.yid);
@@ -24137,6 +24204,15 @@ Object.assign(clubOps,{
             if(y&&!getYouthPromotionBlock(y)&&!isNegoBlocked('youth:'+id))startYouthNegotiation(y);
             break;
           }
+          case 'staff-renew':{
+            const c=GameState.staff[id];
+            if(!c||!Object.hasOwn(STAFF_ROLES,id))return;
+            if(isNegoBlocked('staff:'+c.id))throw Error('Der Mitarbeiter ist noch nicht gesprächsbereit.');
+            negoStart({kind:'staff',voice:'staff',key:'staff:'+c.id,targetId:c.id,name:c.name,
+                extra:{renewRole:id,until:c.untilYear,salary:c.salary},
+                reservation:negoRandomReservation(0.90,1.08)+0.02*(c.quality-3)});
+            break;
+          }
           case 'staff':{
             const candidate=GameState.staffOffers.find(o=>o.id===id);
             if(candidate&&!GameState.staff[candidate.role]&&!isNegoBlocked('staff:'+id))negoStart({
@@ -24195,11 +24271,16 @@ Object.assign(clubOps,{
         requireClubAction();
         const n=activeNegotiation;
         if(!n||n.status!=='open')return;
+        if(n.clubId!==GameState.activeClubId)return;
+        if(n.kind==='sponsor'){
+            const d=GameState.sponsors[n.extra.slot];
+            if((d||null)!==n.extra.renewDeal||d?.renewal)return;
+        }
         const form=dealForm().form;
         if(!form.length||form.some(f=>!f.options.some(([value])=>String(value)===values[f.key])))return;
         if(n.kind==='staff'){
-            const candidate=GameState.staffOffers.find(o=>o.id===n.targetId);
-            if(!candidate||GameState.staff[candidate.role])return;
+            const candidate=staffPartner(n);
+            if(!candidate||(!n.extra.renewRole&&GameState.staff[candidate.role]))return;
         }
         if(n.kind==='sponsor'&&GameState.sponsors[n.extra.slot]&&
             !(GameState.sponsors[sponsorPoolKey(n.extra.slot)]||[]).some(o=>o.id===n.targetId&&o.renewalOf))return;
@@ -24695,7 +24776,7 @@ const club=managedClub(),squad=getClubPlayers(),seasonEnd=getCurrentSeasonEndYea
                 if (n.status === 'accepted') {
                     bookMoney('transfersOut', -sel.bonus);
                     player.salary = newSalary;
-                    player.contractUntil = seasonEnd + sel.years;
+                    player.contractUntil = extensionBase(player.contractUntil) + sel.years;
                     noteManagerAction('players');
                     adjustPlayerMotivation(player, 6);
                     setStatus(`✍️ ${player.name} verlängert bis ${player.contractUntil} (${formatMoneyShort(newSalary)}/J.)!`);
@@ -24791,7 +24872,7 @@ function submitCoach(values){
 function submitStaff(values){
 const club=managedClub();
 
-                const cand = GameState.staffOffers.find(o => o.id === activeNegotiation.targetId);
+                const cand = staffPartner(activeNegotiation);
                 if (!cand || !club) return;
                 const salMult = parseFloat(values["nego-staff-salary"]) || 1.0;
                 const years = parseInt(values["nego-staff-years"], 10) || 2;
@@ -24803,13 +24884,21 @@ const club=managedClub();
                     return step ? `Bei ${years} J. Laufzeit wäre er mit ${formatMoneyShort(Math.round(cand.salary * step.value / 10000) * 10000)}/J. dabei.` : 'Er erwartet mehr, als du maximal bieten kannst – versuche eine längere Laufzeit.';
                 });
                 if (n.status === 'accepted') {
+                    if(n.extra.renewRole){
+                        cand.untilYear=extensionBase(cand.untilYear)+years;
+                        cand.salary=salary;
+                        noteManagerAction('staff');
+                        addInbox('🤝','Personalvertrag verlängert',cand.name+' bis '+cand.untilYear+' · ab sofort '+formatMoneyShort(salary)+'/J.','staff');
+                        setStatus(cand.name+' verlängert bis '+cand.untilYear);
+                        saveGame();renderHeader();return;
+                    }
                     GameState.staff[cand.role] = { ...cand, salary, untilYear: getCurrentSeasonEndYear() + years - 1 };
                     noteManagerAction('staff');
                     GameState.staffOffers = GameState.staffOffers.filter(o => o.id !== cand.id);
                     ensureStaffOffersInitialized();
                     addInbox(STAFF_ROLES[cand.role].icon, `Neuer ${STAFF_ROLES[cand.role].title}`, `${cand.name} (${'★'.repeat(cand.quality)}) hat unterschrieben: ${formatMoneyShort(salary)}/J. bis ${getCurrentSeasonEndYear() + years - 1}.`, 'staff');
                     setStatus(`🤝 ${cand.name} eingestellt!`);
-                } else if (n.status === 'aborted') {
+                } else if (n.status === 'aborted' && !n.extra.renewRole) {
                     GameState.staffOffers = GameState.staffOffers.filter(o => o.id !== cand.id);
                     ensureStaffOffersInitialized();                 // freie Stelle: Bewerberliste wird wieder aufgefüllt
                 }
@@ -24842,17 +24931,17 @@ const club=managedClub(),seasonEnd=getCurrentSeasonEndYear();
                 });
                 if (n.status === 'accepted' && offer.renewalOf && GameState.sponsors[slot]) {
                     noteManagerAction('sponsors');
-                    // v1.30: Verlängerung – gilt ab nächster Saison (Antrittsprämie bei Inkrafttreten)
+                    const base=extensionBase(GameState.sponsors[slot].untilYear);
                     const mult = demand * sponsorYearsMult(years);
                     GameState.sponsors[slot].renewal = {
-                        years, untilYear: seasonEnd + years,
+                        years, untilYear: base + years,
                         perMatch: Math.round((offer.perMatch * mult) / 5000) * 5000,
                         winBonus: Math.round((offer.winBonus * mult) / 5000) * 5000,
                         signOnBonus: Math.round((offer.signOnBonus * mult) / 5000) * 5000,
                         successBonus: offer.successBonus || 0, share: share !== null ? share : GameState.sponsors[slot].share
                     };
                     GameState.sponsors[poolKey] = GameState.sponsors[poolKey].filter(o => o.id !== offer.id);
-                    addInbox('💼', `Verlängerung: ${offer.name}`, `${offer.name} verlängert bis ${seasonEnd + years}. Ab nächster Saison: ${formatMoneyShort(GameState.sponsors[slot].renewal.perMatch)} je Spiel, Antrittsprämie ${formatMoneyShort(GameState.sponsors[slot].renewal.signOnBonus)}.`, 'sponsor');
+                    addInbox('💼', `Verlängerung: ${offer.name}`, `${offer.name} verlängert bis ${base + years}. Ab Sommer ${base}: ${formatMoneyShort(GameState.sponsors[slot].renewal.perMatch)} je Spiel, Antrittsprämie ${formatMoneyShort(GameState.sponsors[slot].renewal.signOnBonus)}.`, 'sponsor');
                     setStatus(`🔁 Vertrag mit ${offer.name} verlängert!`);
                 } else if (n.status === 'accepted') {
                     if (GameState.sponsors[slot]) { alert('Dieser Werbeplatz ist bereits vergeben. Kündige zuerst den laufenden Vertrag.'); return; }

@@ -9,14 +9,14 @@ export function officeReports(){
     (o.identity?`<p>${e(o.identity.label)} · Saisonerwartung Platz ${e(o.identity.rank||'–')}/${e(o.identity.size||'–')}</p>`:'')+
     (o.profile?.rep!=null?`<p>Trainerruf ${e(o.profile.rep)}/100 · Vorstandsziel Platz ${e(o.expectation||'–')}</p>`:'')+
     (o.contract?.untilYear?`<p>Vertrag bis ${e(o.contract.untilYear)}</p>`:'')+
-    btn('Eigenen Trainervertrag verhandeln','club:coach:')+' '+link('Vereinsangebote','career-block')+' '+link('Spielauswertung','report'),{symbol:'shield'});
+    btn('Eigenen Trainervertrag verhandeln','club:coach:')+' '+link('Privatvermögen','wealth')+' '+link('Vereinsangebote','career-block')+' '+link('Spielauswertung','report'),{symbol:'shield'});
   const board=panel('Präsidium',(m.active?'<p>'+e(m.active.label)+'</p>':'')+
     m.history.slice(0,5).map(x=>'<p>'+e(x.season)+' · '+e(x.label)+' · '+(x.success==null?'Ohne Bewertung':x.success?'Erfüllt':'Verfehlt')+'</p>').join('')+
     o.options.map(x=>btn(e(x.label),'office:board:'+x.key,{attrs:x.blocked?'disabled':''})+
       (x.blocked?'<p>Für diese Zusage wird ein U21-Spieler im Kader benötigt.</p>':'')).join(''),{symbol:'shield'});
   const room=panel('Kabine',o.decision?'<p>'+o.decision.players.map(e).join(', ')+' möchten mehr Einsatzzeit.</p>'+
     btn('Einzelgespräche','office:team:talk')+' '+btn('Leistung einfordern','office:team:discipline'):'<p>Keine offene Mannschaftsentscheidung.</p>',{symbol:'team'});
-  const archive=panel('Karrierehistorie',(seasons.length?table(['Saison','Verein','Wettbewerb','Platz'],seasons.map(x=>
+  const archive=panel('Karrierehistorie',(c.wallet?.support?'<p>Vereinsunterstützung insgesamt '+e(exactEuro(c.wallet.support))+'</p>'+link('Private Buchungen','wealth/Kontoauszüge'):'')+(seasons.length?table(['Saison','Verein','Wettbewerb','Platz'],seasons.map(x=>
     [x.season,x.club||x.clubName,x.league||x.leagueName,x.rank].map(e))):'<p>Keine abgeschlossene Saison.</p>')+
     (titles.length?table(['Saison','Titel'],titles.map(x=>[e(x.season),e(x.name)])):''),
     {symbol:'cup'});
