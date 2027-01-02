@@ -1,4 +1,4 @@
-import {profiles,calendarYear,registration} from './season.js';
+import {profiles,calendarYear,registration,midweekRounds} from './season.js';
 import * as dev from './development.js';
 import {absence,reason} from './excuses.js';
 import * as personal from './personal.js';
@@ -10,7 +10,7 @@ import { copyPreviousLiveStorage } from './live-migration.js';
 // Generated from FCM-TEST 91237f8 by reports/v4.0.0/extract.cjs
 import {assertPlayableClub,clubCompetitionCountry,isUefaClubCountry,isWorldClubId,initializeWorldPlayer,playerFlagCode,hasRosterFlagCode,readLegacyWorldPlayers,unifyDatabasePlayers,validateWorldDatabase,legacyClubIdentity,legacyClubSlug as slugify,migrateWorldClubs,resolveClubName} from './world-clubs.js';
 // v4.1.1 changes are maintained against the v4.0.2 candidate.
-const FCM_TEST_MODE=false, FCM_TEST_BUILD='4901';
+const FCM_TEST_MODE=false, FCM_TEST_BUILD='4902';
 function setStatus(message){window.dispatchEvent(new CustomEvent('fcm-status',{detail:message}))}
 
 // utils.js
@@ -2354,7 +2354,7 @@ const SoundFX = {
 };
 
 // data.js
-const GAME_VERSION = "4.9.1";
+const GAME_VERSION = "4.9.2";
 const FORMATIONS = {
     "4-4-2":   ["TW", "LV", "IV", "IV", "RV", "LM", "ZM", "ZM", "RM", "ST", "ST"],
     "4-3-3":   ["TW", "LV", "IV", "IV", "RV", "ZM", "ZM", "OM", "LA", "ST", "RA"],
@@ -4128,7 +4128,7 @@ const PackageStore = (() => {
             'Manifest fehlt oder ist ungültig.');
         const type = manifest.packageType;
         requireValue(!expected || expected === type, 'Dieser Pakettyp passt hier nicht.');
-        const currentCompatibility=compatible(manifest.compatibleGameVersions,'4.9.0')||compatible(manifest.compatibleGameVersions,'4.8.0')||compatible(manifest.compatibleGameVersions,'4.7.1')||compatible(manifest.compatibleGameVersions,'4.7.0')||compatible(manifest.compatibleGameVersions,'4.6.0')||compatible(manifest.compatibleGameVersions)||compatible(manifest.compatibleGameVersions,'4.5.5')||
+        const currentCompatibility=compatible(manifest.compatibleGameVersions,'4.9.1')||compatible(manifest.compatibleGameVersions,'4.9.0')||compatible(manifest.compatibleGameVersions,'4.8.0')||compatible(manifest.compatibleGameVersions,'4.7.1')||compatible(manifest.compatibleGameVersions,'4.7.0')||compatible(manifest.compatibleGameVersions,'4.6.0')||compatible(manifest.compatibleGameVersions)||compatible(manifest.compatibleGameVersions,'4.5.5')||
             (type==='stadiums'&&['4.2.3','4.2.1','4.2.0'].some(version=>compatible(manifest.compatibleGameVersions,version)));
         const previousVersions=['4.3.0','4.2.3','4.2.1','4.2.0','4.1.1','4.0.2','4.0.1','4.0.0','3.6.3','3.6.2','3.6.1','3.6.0','3.5.0',
             '3.4.0','3.3.0','3.2.0','3.1.0','2.3.3','2.3.2','2.3.1','2.3.0','2.2.1','2.2.0','2.1.0'];
@@ -4751,9 +4751,13 @@ function ensureScheduleDates(leagueId) {
     const country=GameState.meta.profile&&getLeagueCountry(leagueId);
     let d = addDaysDate(getPreseasonStartDate(country), 33);
     while (d.getDay() !== 6) d = addDaysDate(d, 1);
+    const end=getCurrentSeasonEndYear()+(calendarYear(country)?'-12-31':'-06-30');
+    const target=addDaysDate(d,7*(total-1+wb+intlBreaks.length+6));
+    const extra=profiles[country]&&total>=42?midweekRounds(total,half,dayDiff(end,toISODate(target))):null;
     sched.matchdays.forEach((md, i) => {
-        md.date = toISODate(d);
-        d = addDaysDate(d, 7);
+        const midweek=extra?.has(i+1);
+        md.date = toISODate(midweek?addDaysDate(d,-3):d);
+        if(!midweek)d = addDaysDate(d, 7);
         if (i + 1 === half && wb > 0) d = addDaysDate(d, 7 * wb);
         if (intlBreaks.includes(i + 1)) d = addDaysDate(d, 7);
     });
@@ -4779,7 +4783,11 @@ function getSlotDate(slot, weekdayOffset = -3) {
 function isBlockedSlot(slot) {
     const lid = getUserLeagueId();
     const half = getFirstHalfLastMatchday(lid);
-    return slot <= 1 || (getWinterBreakWeeks(lid) > 0 && slot === half + 1);
+    const days=GameState.schedule[lid]?.matchdays;
+    // Do not assign a cup or catch-up fixture in either half of a double week.
+    const short=slot>1&&slot<=days?.length&&days[slot-1].date&&days[slot-2].date&&
+        dayDiff(days[slot-2].date,days[slot-1].date)<7;
+    return short || slot <= 1 || (getWinterBreakWeeks(lid) > 0 && slot === half + 1);
 }
 function getWinterWeekDate(week) {
     const wb = GameState.winterBreak;
@@ -8264,7 +8272,8 @@ function runAiTransferRound(windowKey, intensity = 0.08) {
     const uid = GameState.activeClubId;
     const seasonEnd = getCurrentSeasonEndYear();
     const sellers=getTransferClubs().filter(c=>c.id!==uid);
-    const aiClubs=sellers.filter(c=>getTransferWindow(registrationDate,c.id).open);
+    const windows=new Map(sellers.map(c=>[c.id,getTransferWindow(registrationDate,c.id)]));
+    const aiClubs=sellers.filter(c=>windows.get(c.id).open);
     if (aiClubs.length === 0) return [];
 
     // Lokaler Index Verein -> Spieler (wird bei Wechseln mitgepflegt)
@@ -8296,11 +8305,14 @@ function runAiTransferRound(windowKey, intensity = 0.08) {
 
     // Positionen ändern sich während einer Transferrunde nicht. Listen behalten die
     // ursprüngliche Reihenfolge und spielen weiterhin dieselben Zulassungsregeln durch.
-    const moveMarker = GameState.meta.season + windowKey;
+    // The manager's window and the weekly caller's label can differ from
+    // the receiving association's window, even during the same registration.
+    const marker=id=>GameState.meta.season+(windows.get(id)?.key||windowKey);
+    const moved=p=>p.lastMoveSeason===marker(p.clubId);
     const marketByGroup = new Map();
     for (const p of GameState.players) {
         if (p.clubId === uid || p.pendingMove || p.loanFrom ||
-            (p.clubId !== 'free' && !getTransferClub(p.clubId)) || p.lastMoveSeason === moveMarker) continue;
+            (p.clubId !== 'free' && !getTransferClub(p.clubId)) || moved(p)) continue;
         const group = POS_GROUP_OF[p.pos];
         if (!marketByGroup.has(group)) marketByGroup.set(group, []);
         marketByGroup.get(group).push(p);
@@ -8335,7 +8347,7 @@ function runAiTransferRound(windowKey, intensity = 0.08) {
         if ((seller.budget || 0) >= limit || Math.random() > 0.35) return;
         const sq = squadOf(seller.id);
         if (sq.length <= 18) return;
-        const p = [...sq].filter(x => !x.pendingMove && !x.loanFrom && x.lastMoveSeason !== moveMarker && aiCanSparePlayer(sq,x))
+        const p = [...sq].filter(x => !x.pendingMove && !x.loanFrom && !moved(x) && aiCanSparePlayer(sq,x))
             .sort((x, y) => calculateMarketValue(y) - calculateMarketValue(x))[0];
         if (!p) return;
         const fee = Math.round(calculateTransferFee(p) * (0.8 + Math.random() * 0.15) / 50000) * 50000;
@@ -8348,7 +8360,7 @@ function runAiTransferRound(windowKey, intensity = 0.08) {
         buyer.budget = (buyer.budget || 0) - fee;
         seller.budget = (seller.budget || 0) + fee;
         movePlayer(p, buyer.id);
-        p.lastMoveSeason = GameState.meta.season + windowKey;
+        p.lastMoveSeason = marker(buyer.id);
         p.contractUntil = seasonEnd + 2 + Math.floor(Math.random() * 3);
         p.salary = salary;
         recordTransferNews(p, seller.id, buyer.id, fee);
@@ -8392,7 +8404,7 @@ function runAiTransferRound(windowKey, intensity = 0.08) {
 
         const cands = [],loanCandidates=[];
         for (const p of marketByGroup.get(need.g) || []) {
-            if (p.lastMoveSeason === moveMarker || p.pendingMove || p.loanFrom) continue;
+            if (moved(p) || p.pendingMove || p.loanFrom) continue;
             if (p.rating < minR || p.rating > maxR) continue;
             if (p.clubId === buyer.id || (p.age || 25) > 31) continue;
             if (youthMode && (p.age || 25) > 21) continue;
@@ -8463,7 +8475,7 @@ function runAiTransferRound(windowKey, intensity = 0.08) {
             seller.budget=(seller.budget||0)+fee;
         }
         movePlayer(target, buyer.id);
-        target.lastMoveSeason = GameState.meta.season + windowKey;
+        target.lastMoveSeason = marker(buyer.id);
         target.contractUntil = seasonEnd + term;
         target.salary = salary;
         recordTransferNews(target, fromId, buyer.id, fee);
@@ -8493,7 +8505,7 @@ function runAiTransferRound(windowKey, intensity = 0.08) {
     if (relevant.length > 0) {
         const lines = relevant.slice(0, 8).map(t => `${t.p.name} (${t.p.pos}, ${t.p.rating.toFixed(1)}): ${t.fromId === 'free' ? 'vereinslos' : getAnyClubName(t.fromId)} → ${getAnyClubName(t.toId)} • ${t.fee > 0 ? formatMoneyShort(t.fee) : 'ablösefrei'}`);
         const total = done.reduce((s, t) => s + t.fee, 0);
-        addInbox('📰', `Transfer-Ticker (${windowKey === 'winter' ? 'Winterfenster' : 'Sommerfenster'})`, `${done.length} Wechsel diese Woche (Ablösen gesamt ${formatMoneyShort(total)}). Die wichtigsten:\n${lines.join('\n')}${relevant.length > 8 ? `\n… und ${relevant.length - 8} weitere (👥 KADER → TRANSFERMARKT → Letzte Transfers).` : ''}`, 'transfer');
+        addInbox('📰', `Transfer-Ticker (international)`, `${done.length} Wechsel diese Woche (Ablösen gesamt ${formatMoneyShort(total)}). Die wichtigsten:\n${lines.join('\n')}${relevant.length > 8 ? `\n… und ${relevant.length - 8} weitere (👥 KADER → TRANSFERMARKT → Letzte Transfers).` : ''}`, 'transfer');
     }
     return done;
 }
@@ -12423,7 +12435,7 @@ const CAREER_CLUB_META = ['welcomedClubId','lastSeasonTitles','lastSeasonTitlesS
 function careerSwitchBlockReason() {
     const s = GameState;
     if (s.natCtx || (typeof liveMatchState !== 'undefined' && liveMatchState)) return 'Beende zuerst das laufende Spiel.';
-    if (s.meta.phase !== 'preseason' || (s.meta.preseasonWeek || 1) !== 1) return 'Vereinswechsel sind zum Beginn der Sommervorbereitung möglich.';
+    if (s.meta.phase !== 'preseason' || (s.meta.preseasonWeek || 1) !== 1) return 'Vereinswechsel sind zum Beginn der Saisonvorbereitung möglich.';
     if (s.career?.lastSwitchSeason === s.meta.season) return 'Du hast in dieser Saison bereits einen neuen Vertrag unterschrieben.';
     if (!careerProfile(s.career).seasons) return 'Der erste Trainerwechsel ist nach einer abgeschlossenen Saison möglich.';
     if ((s.preseason?.weeks || []).some(w=>w.booking || w.completed) || (s.preseason?.camps || []).length) return 'Zuerst gebuchte Vorbereitungstermine stornieren.';
@@ -16105,8 +16117,11 @@ function finishSeasonAndAdvanceInner() {
         season: finishedSeasonLabel,
         winners: GameState.cups ? Object.fromEntries(Object.values(GameState.cups.comps).map(c => [c.id, c.winner ? getAnyClubName(c.winner) : null])) : {}
     };
-    const nextStart = seasonEnd;
-    const nextEndShort = String(seasonEnd + 1).slice(-2);
+    // A calendar-year bridge closes in December. The July of that year
+    // is already past. Start the next complete cycle without a second settlement.
+    const nextProfile = getLeagueCountry(getUserLeagueId());
+    const nextStart = seasonEnd + Number(calendarYear(GameState.meta.profile) && !calendarYear(nextProfile));
+    const nextEndShort = String(nextStart + 1).slice(-2);
     const nextSeasonLabel = `${nextStart}/${nextEndShort}`;
 
     // 1. Tabellenplatz & TV-Prämie berechnen
@@ -16298,7 +16313,7 @@ function finishSeasonAndAdvanceInner() {
     ensureSquadsPlayable();
     // 5. Neue Saison in der SAISONVORBEREITUNG (4 Wochen) starten!
     GameState.meta.season = nextSeasonLabel;
-    GameState.meta.profile=getLeagueCountry(getUserLeagueId());
+    GameState.meta.profile=nextProfile;
     GameState.meta.phase = "preseason";
     GameState.meta.preseasonWeek = 1;
     GameState.meta.matchday = 1;

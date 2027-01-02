@@ -24,11 +24,29 @@ export const profiles={
  SA:['07-15',3,'01-01/01-31','07-01/09-10']
 };
 export const calendarYear=c=>profiles[c]?.[0]?.startsWith('01')||false;
+// Dated exceptions never recur in another year. Existing signed moves
+// retain their stored executeFrom, even when the rules change.
+const datedWindows={US:{2026:['01-26/03-26','07-13/09-02']}};
 export function registration(c,iso){
  const year=+iso.slice(0,4),windows=(profiles[c]||profiles.DE).slice(2);
- for(const y of [year,year+1])for(const [i,range] of windows.entries()){
+ for(const y of [year,year+1])for(const [i,range] of (datedWindows[c]?.[y]||windows).entries()){
   const [a,b]=range.split('/').map(x=>y+'-'+x);
   if(iso<a)return {open:false,key:null,label:'geschlossen',nextOpenISO:a,closesISO:null};
   if(iso<=b)return {open:true,key:y+(i?'S':'W'),label:(calendarYear(c)?!i:i)?'Hauptfenster':'Zwischenfenster',nextOpenISO:null,closesISO:b};
  }
+}
+
+// Keep six weekends after the last league match for the existing cup finals.
+// Each Wednesday/Saturday pair saves one week. Leave the international gaps
+// after rounds 4, 8 and 12 and the middle break intact.
+export function midweekRounds(total,half,excessDays){
+ const rounds=new Set();
+ let needed=Math.ceil(excessDays/7);
+ for(let md=14;needed>0&&md<total;md+=4){
+  if(md===half||md===half+1)continue;
+  rounds.add(md);
+  needed--;
+ }
+ if(needed>0&&total>=46)rounds.add(44);
+ return rounds;
 }

@@ -72,19 +72,20 @@ function tacticsLive(live){
   const availability=new Map(live.playerStatus);
   const players=new Map(t.squad.map(p=>[p.id,p]));
   const status=new Map(live.playerStatus.map(([id,p])=>[id,[
-    p.fitness==null?'':Math.round(p.fitness)+'\u00a0%',p.yellow?'Gelb':'',p.red?'Platzverweis':'',
+    p.yellow?'Gelb':'',p.red?'Platzverweis':'',
     p.injured?'Verletzt':'',p.subbed?'Ausgewechselt':'',p.unavailable?'Nicht verfügbar':'',
     p.grade==null?'':'Note '+p.grade.toLocaleString('de-DE',{minimumFractionDigits:1})
   ].filter(Boolean).join(' · ')]));
+  const details=id=>[Math.round(availability.get(id)?.fitness??players.get(id)?.fitness)+' %',status.get(id)].filter(Boolean).join(' · ');
   const locked=live.phase!=='PREMATCH'&&live.subUsed>=live.maxSubs;
   const reserves=t.bench.map((id,i)=>{
     const p=players.get(id), state=availability.get(id);
     if(!p)return '<div class="reserve-empty">Freier Platz</div>';
-    return btn(benchCells(p,status.get(id)),
-      'match-pick:bench:'+i,{className:'reserve-player bench-row',attrs:`aria-label="Einwechseln: ${e(p?.name||'Freier Platz')} ${e(status.get(id))}" aria-pressed="${sel?.zone==='bench'&&sel.slot===String(i)}" ${!p||locked||state?.unavailable||state?.injured||state?.red||state?.subbed?'disabled':''}`});
+    return btn(benchCells(p,status.get(id),state?.fitness),
+      'match-pick:bench:'+i,{className:'reserve-player bench-row',attrs:`aria-label="Einwechseln: ${e(p?.name||'Freier Platz')} ${e(details(id))}" aria-pressed="${sel?.zone==='bench'&&sel.slot===String(i)}" ${!p||locked||state?.unavailable||state?.injured||state?.red||state?.subbed?'disabled':''}`});
   });
   const departed=live.playerStatus.filter(([,state])=>state.subbed||state.red).map(([id])=>
-    `<li>${e(name(id))} · ${e(status.get(id))}</li>`).join('');
+    `<li>${e(name(id))} · ${e(details(id))}</li>`).join('');
   return '<div class="live-team">'+panel('Spielfeld',pitch(t,players,{selected:sel?[sel.zone,sel.slot]:null,editing:false,arrows:false,
     action:'match-pick',draggable:false,status,availability})+
     (sel?`<div class="toolbar"><p>${e(name(sel.id))} ausgewählt</p>${btn('Abbrechen','match-cancel-pick')}</div>`:''),

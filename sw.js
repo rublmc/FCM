@@ -5,7 +5,7 @@ const files={
   "app-icon-512.png": "48ccdb08c2de227a92a574e9d96fb689a831b656763c0ccf089d9b21c9a040c2",
   "app-icon-maskable-512.png": "a8b2428f3886d56d241b6068d1d7f1cc32ca371813871fbc37f70994f7acd134",
   "app-update.js": "9be6e6d7e606db3b916f0512f5cbd5118380c131fc31bfcd87d2d32507653dda",
-  "app.js": "e029520399dd78bd789dcd7138c3634c3f32735711756c50ea459cfce98ca13d",
+  "app.js": "e131df1c823263bf47b8f710563bcb8bcd4305d67fc7837ac6bed5a4e611e528",
   "assets/CondBold.woff": "2957318ea20dc5c1686a49118caea7b019ebb44428bdd35f86603f19f836e3bd",
   "assets/ExtraBoldItalic.woff": "02e1c9ccac1d8bbc6c4dc77cc0c50afed8361cfae8bbe353697390963511c2bb",
   "assets/LICENSE.txt": "f80fe4ae92b3121c26e720dacd631316960a3d28ce3550d38fee934884e9ab84",
@@ -150,33 +150,33 @@ const files={
   "assets/privatleben/uhren/7.webp": "d35cb7fe725a28d15f01f0a60ab7bb735540fce4ff25d657424fd876ecc81f98",
   "assets/privatleben/uhren/8.webp": "4e6c9bef285be974829ae4f9585c49a874a9e02a683588d161944909ac4739f0",
   "assets/privatleben/uhren/9.webp": "de7b2d1d4df2ac070d76e89ff859b9658c0b798733676774bb58a73be6f3a0cb",
-  "career.js": "5921dab16eef27c0e117efe366ea53542f3e0b03ca6ad1e3ff783e074fccc27e",
+  "career.js": "e35b5ddce0a80fd6e969f3aba4c74e06319e5d85afe2992b84c6db49f758acb4",
   "club.js": "c42ba8824a3708531f69127da915fb26661acc28ffc258919d4f6d87398e5c00",
   "contracts-display.js": "7d8c541832e554b17f478e6693fd4d51f239891b16f5888fcfc758be7bd100d5",
-  "design.css": "53791585c312448f89ceab5cd87219b4dc4243b7558873fba924a63cf0a176a3",
+  "design.css": "0d25be5723f343b56f39c44310b91c7d37237877add944d1b6e5df7c0e808a75",
   "development.js": "9ee055d1e66ee03cbc75dcf97885ce1b30214f8265f1fdf87eb9792ab3dda90b",
   "excuses.js": "1739489d29d2112d8e3df2d9b536149c9390bd3822d5521688ffcbd3c74f0986",
   "fan-funding.js": "f9151023f5da9a6a32da28551eb91a76c56a7439892827a1ab7160cc14fc0cfd",
   "formation-editor.js": "78169e6c78181d3904400548b1fc0a4f3a5204b00b56251c247c115d1df4c5a3",
-  "index.html": "2802f7d93874014b201d20c472af266fafbd9f6df4b34ae13bb7a4b31b35f67f",
-  "kernel.js": "5e88139fefd0ec695b577741391416ac65c04d22ba83bc197f214055c3bbb076",
+  "index.html": "b87ea1facb9c7feac3705c3e2ffb173af59a66fc3754089e9b3e991ed98dc417",
+  "kernel.js": "1fa98ee78b80d311c1001c71dfb6704ec07ca5df282015007edec859132f912f",
   "live-migration.js": "c8703b068d26089056af255ff38bd2422befde04e96c2b59062f3b38855fdf34",
   "manager-reminders.js": "2a9aae0b315cf557210c5cc7f9eaaafe7c1c39fff844c02cec86d41bbb92525f",
   "manifest.webmanifest": "95e071f09eb5d4f859126d8906e5b716f23171e09dcf59d11447cb9b36b6553f",
-  "manual.js": "051632cb8df438a7f32c3a95238169ee5cef9422702ae7a06076198c59bd3d5b",
-  "match.js": "87a895a7bc87dde3b88cd600b9663708d4d683da3feb73d52f9b90684e1e836d",
+  "manual.js": "173992c8f19f478dafc0bc9636a63af68d92129245300f0ffb6c15aef2d0147b",
+  "match.js": "5ebec26fcef710ebcbd2f6d1ea4a2cb67126cfdc35f5ca8755473fde4f0634b9",
   "office.js": "de20c2ce7b26e5ba21e615004a06797c10bd7b2399386fd0fc44ad1157fecf9c",
   "personal-view.js": "06cc033ef276b00ae9f56848a377406c15f6589a4672b8f95f859b149125ae06",
   "personal.js": "9e32f1fdcd3f8102264c262c661a8323cbdb9930d3243a330eafff66d84cf265",
-  "release.js": "b08f63ebe3806f2230bbd38f580180197b27f8217df801c4912907bb354f5fdf",
+  "release.js": "43f4d332aeff0e263f590954566ab2a96d707e0532381d4c999f50befe0a08e8",
   "routes.js": "893c8a095388ec4ebcb995d57c879962e8fbc730b28f4655051da9d0006ebad0",
-  "season.js": "760dda54214af947dcade893a01d514acea647afbe8a4f615fe92835b7ab7c40",
+  "season.js": "8cec2f94ece950490d335578fc7d4e862d1b95b91eac4f40e36cc9f2cc52722c",
   "stadium-scene.js": "e92696fd98586801cfbe4d9c72ec2f892ca7697ddc8559c4493878eb42dad279",
   "stadium-viewer.js": "574191fe230a7b9c6bc52d614a3d0f3587fb09a7b1dd7df7ca7eaa8a026bad89",
-  "start.html": "2802f7d93874014b201d20c472af266fafbd9f6df4b34ae13bb7a4b31b35f67f",
+  "start.html": "b87ea1facb9c7feac3705c3e2ffb173af59a66fc3754089e9b3e991ed98dc417",
   "statistics.js": "187ffafd44e3df30eebc96945cf2e48cc3e2613c0e8488174cd32c518510f4b5",
   "team-actions.js": "90fb22ca7893f66a167c8ddac09fab82f471efbdfe6088fbab7830cd4abaab46",
-  "team.js": "b57a770401265672c0300ec80504594dbe0e05d15a28b81ef9a14d6ea2d78c68",
+  "team.js": "57ab097968998e2f3cc2c3168c892e793d8a4fcf798d0eb9a4db7e0eb794deea",
   "ui.js": "48349f596f0c1f68d52a5bb5055fa0fdaf3fc9d893f0e763fc86d3957a27961b",
   "vendor/pako-LICENSE.txt": "a04665b3b2de56c66730c1f720f528175739e4104f79073614aa611da1e85539",
   "vendor/pako-inflate.js": "2ca27e9a8dae569cdeac42752ed1aed1afeff7f19282d3cc12c0aaa54a08bc04",
@@ -185,8 +185,8 @@ const files={
   "world-clubs.js": "422b8b661c542bf45839f292dfd36c02d327cdae46450e814b05b40951097145"
 };
 const prefix="fcm-live-4:"+self.registration.scope+":";
-const version=prefix+"1f658adb15c8bb8a";
-const APP_VERSION='4.9.1';
+const version=prefix+"6b9c5fe7d4b7c40e";
+const APP_VERSION='4.9.2';
 const scope=self.registration.scope;
 
 async function cacheStatus() {
@@ -218,8 +218,8 @@ function prepareOffline() {
   })().finally(()=>{preparation=null;});
 }
 
-const release={version:APP_VERSION,build:'4901',channel:'LIVE',date:'2027-01-01',
- changes:['Offline-Handbuch und vier Musterpakete','Updates direkt aus dem Postfach']};
+const release={version:APP_VERSION,build:'4902',channel:'LIVE',date:'2027-01-01',
+ changes:['Fitness auf dem Spielfeld und in der Halbzeit','Gemeinsame Tabellen für Ersatzbank und Tribüne','Internationale Saisonabläufe und Transferfenster']};
 // A waiting worker may take control when all windows close. Keep serving the
 // approved shell until the user explicitly accepts the fully verified cache.
 const pointer=new URL('./.approved',scope).href;
@@ -292,10 +292,7 @@ self.addEventListener('message',event=>{
   })().catch(fail));
  }else if(type==='FCM_ACTIVATE_UPDATE'){
   event.waitUntil((async()=>{
-   const legacy=event.data.target===undefined&&!await selected()&&
-     await caches.has(prefix+'f3978d9cad26d4cf');
-   if((!legacy&&event.data.target!==release.version+'-'+release.build)||!await intact())
-     return reply({accepted:false,reason:'incomplete'});
+   if(event.data.target!==release.version+'-'+release.build||!await intact())return reply({accepted:false,reason:'incomplete'});
    const windows=(await self.clients.matchAll({type:'window',includeUncontrolled:true})).filter(c=>c.url.startsWith(scope));
    if(windows.length>1)return reply({accepted:false,reason:'other-clients'});
    if(windows.length!==1||(event.source?.id&&windows[0].id!==event.source.id))return reply({accepted:false,reason:'unknown-client'});

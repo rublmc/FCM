@@ -1,5 +1,5 @@
 // Fixed installation channel. Network data cannot choose a script, URL or store.
-export const installed={version:'4.9.1',build:'4901',channel:'LIVE'};
+export const installed={version:'4.9.2',build:'4902',channel:'LIVE'};
 const versionPattern=/^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
 const buildPattern=/^([1-9]\d{0,8})([a-z]?)$/;
 export function newer(a,b=installed){

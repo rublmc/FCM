@@ -576,3 +576,14 @@ html{scroll-padding-bottom:calc(70px + env(safe-area-inset-bottom))}
 .object-preview.large{width:100%;height:min(30vh,244px)}
 .list-row:has(.object-preview) .icon{display:none}
 #chapters button,#dialog-body .sample{white-space:normal;overflow-wrap:anywhere;min-width:0;text-align:left;line-height:1.4;padding:10px}
+
+/* Fitness is independent of positional suitability. */
+.condition{font-variant-numeric:tabular-nums;white-space:nowrap;color:#82ef9e}
+.condition[data-level=medium]{color:#ffe478}
+.condition[data-level=low]{color:#ffac59}
+.condition[data-level=critical]{color:#ff8989}
+.bench-row[aria-pressed=true] .condition{color:inherit}
+.bench-row .reserve-status{grid-column:1/-1;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.team-pitch .shirt-player .kit-label :is(.shirt-name,.listed,.slot-strength){white-space:normal;overflow-wrap:anywhere;max-height:none;overflow:visible}
+.team-pitch .kit-label .condition{font-size:clamp(9px,2.65vw,12px)}
+@media(max-width:370px){.team-pitch .shirt-player .kit-label small{font-size:9px}}
