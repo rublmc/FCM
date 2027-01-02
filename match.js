@@ -1,3 +1,4 @@
+import {periods,overlaps,periodName} from './development.js';
 import {core, team, matchOps, restOps} from './kernel.js';
 import {pitch,benchHeader,benchCells} from './team.js';
 import {strength,btn, clubLabel, crest, escape as e, exactEuro, flag, grid, icon, link, panel, row, table} from './ui.js';
@@ -298,13 +299,14 @@ function seasonalFanCalendar(){
         {attrs:event.reason?'disabled':''})+'</div>').join(''),{symbol:'calendar'});
 }
 const labels=['Spielbetrieb','Training','Verein','Persönlich','Bildung','Fristen & Finanzen'];
-const slots=[['am','Vormittag'],['pm','Nachmittag']];
+const slots=periods.map(([id,label,a,b])=>[id,label+' · '+String(a).padStart(2,'0')+'–'+b+' Uhr']);
+const timeLabel=a=>a.slots?a.slots.map(periodName).join(' + '):periodName(a.slot);
 let selectedDay,weekOffset=0,slot='pm';
 function calendar(tab){
  const m=matchOps.calendar(ui.month?.year,ui.month?.month),today=m.today;
  const hidden=core.profile().hiddenDates||[];
  const visible=d=>d.list.filter(a=>!hidden.includes(a.group));
- const entries=d=>visible(d).map(a=>'<p class="appointment c'+a.group+'">'+(a.slot==='am'?'VM · ':a.slot==='pm'?'NM · ':'')+e(a.text)+'</p>').join('');
+ const entries=d=>visible(d).map(a=>'<p class="appointment c'+a.group+'">'+(timeLabel(a)?timeLabel(a)+' · ':'')+e(a.text)+'</p>').join('');
  const filters='<details class="panel"><summary class="panel-heading">Kategorien einblenden</summary>'+labels.map((n,i)=>'<label class="toggle appointment c'+i+'">'+n+'<input type="checkbox" data-match-change="filter:'+i+'" '+(hidden.includes(i)?'':'checked')+'></label>').join('')+'</details>';
  const common='<div class="toolbar">'+btn('Heute','match-today')+btn('Veranstaltung vereinbaren','match-day:'+shift(today,1),{primary:true})+'</div>'+filters;
  const dateTitle=new Intl.DateTimeFormat('de-DE',{month:'long',year:'numeric'}).format(new Date(m.year,m.month,1));
@@ -318,8 +320,8 @@ function calendar(tab){
    const date=shift(first,i),key=date.slice(0,7);
    if(!months.has(key))months.set(key,matchOps.calendar(+key.slice(0,4),+key.slice(5)-1));
    const d=months.get(key).days[+date.slice(8)-1];
-   return '<div class="week-row"><b>'+date+'</b>'+entries(d)+'<div class="halves">'+slots.map(([k,label])=>{
-    const busy=d.list.some(a=>a.slot===k||a.slot==='all');
+   return '<div class="week-row"><b>'+date+'</b>'+entries(d)+'<div class="halves">'+periods.map(([k,label])=>{
+    const busy=d.list.some(a=>overlaps(a,k));
     return btn(label+'<br><small>'+(busy?'Belegt · prüfen':date<=today?'Ansehen':'Planen')+'</small>','match-day:'+date+':'+k);
    }).join('')+'</div></div>';
   }).join('');
@@ -373,7 +375,7 @@ export function connectMatch({show,refresh}){
       (selected.blocked?'<p>'+e(selected.blocked)+'</p>'+btn('Alternativtermin suchen','match-suggest'):
         (selected.targets?choice('Person','agenda-target',[['','Auswählen'],...selected.targets],''):'')+
         btn('Termin bestätigen','match-agenda-add:'+iso,{primary:true,attrs:selected.targets&&!selected.targets.length?'disabled':''})):'');
-    show('Termine · '+iso,day.list.map(a=>'<p class="appointment c'+a.group+'">'+e((slots.find(s=>s[0]===a.slot)?.[1]||labels[a.group])+' · '+a.text)+'</p>').join('')+
+    show('Termine · '+iso,day.list.map(a=>'<p class="appointment c'+a.group+'">'+e((timeLabel(a)||labels[a.group])+' · '+a.text)+'</p>').join('')+
       agenda.editable.map(([id,label,time])=>'<p>'+e(label)+'</p>'+btn('Verschieben','match-move:'+encodeURIComponent(id)+':'+time)+btn('Absagen','match-agenda-remove:'+encodeURIComponent(id))).join('')+actions+
       '<div class="toolbar">'+link('Weiterbildung','manager/Trainerlehrgänge')+link('Personal','market/Personal')+'</div>');
   }
@@ -481,7 +483,7 @@ export function connectMatch({show,refresh}){
         }
         case 'match-plan-fan':{
           const day=matchOps.planFanDay();
-          slot='pm';agendaDate=day.iso;ui.agendaType=day.type;showDay(day.iso);break;
+          slot=day.slot;agendaDate=day.iso;ui.agendaType=day.type;showDay(day.iso);break;
         }
         case 'match-today':ui.month=null;selectedDay=null;weekOffset=0;refresh();break;
         case 'match-week':weekOffset+=Number(arg);refresh();break;
@@ -496,7 +498,8 @@ export function connectMatch({show,refresh}){
           show('Verschieben','<label class="field">Datum<input type="date" id="new-day" value="'+agendaDate+'"></label>'+choice('Zeitfenster','agenda-target',slots,val)+btn('Verschiebung bestätigen','match-moved:'+arg));break;
         case 'match-moved':{
           const date=document.querySelector('#new-day').value;
-          matchOps.reschedule(decodeURIComponent(arg),date,document.querySelector('[data-match-change=agenda-target]').value);
+          slot=document.querySelector('[data-match-change=agenda-target]').value;
+          matchOps.reschedule(decodeURIComponent(arg),date,slot);
           agendaDate=date;showDay(date);refresh();break;
         }
         case 'match-booking':

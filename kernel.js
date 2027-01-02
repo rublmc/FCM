@@ -10,7 +10,7 @@ import { copyPreviousLiveStorage } from './live-migration.js';
 // Generated from FCM-TEST 91237f8 by reports/v4.0.0/extract.cjs
 import {assertPlayableClub,clubCompetitionCountry,isUefaClubCountry,isWorldClubId,initializeWorldPlayer,playerFlagCode,hasRosterFlagCode,readLegacyWorldPlayers,unifyDatabasePlayers,validateWorldDatabase,legacyClubIdentity,legacyClubSlug as slugify,migrateWorldClubs,resolveClubName} from './world-clubs.js';
 // v4.1.1 changes are maintained against the v4.0.2 candidate.
-const FCM_TEST_MODE=false, FCM_TEST_BUILD='4902';
+const FCM_TEST_MODE=false, FCM_TEST_BUILD='4903';
 function setStatus(message){window.dispatchEvent(new CustomEvent('fcm-status',{detail:message}))}
 
 // utils.js
@@ -2354,7 +2354,7 @@ const SoundFX = {
 };
 
 // data.js
-const GAME_VERSION = "4.9.2";
+const GAME_VERSION = "4.9.3";
 const FORMATIONS = {
     "4-4-2":   ["TW", "LV", "IV", "IV", "RV", "LM", "ZM", "ZM", "RM", "ST", "ST"],
     "4-3-3":   ["TW", "LV", "IV", "IV", "RV", "ZM", "ZM", "OM", "LA", "ST", "RA"],
@@ -4128,7 +4128,7 @@ const PackageStore = (() => {
             'Manifest fehlt oder ist ungültig.');
         const type = manifest.packageType;
         requireValue(!expected || expected === type, 'Dieser Pakettyp passt hier nicht.');
-        const currentCompatibility=compatible(manifest.compatibleGameVersions,'4.9.1')||compatible(manifest.compatibleGameVersions,'4.9.0')||compatible(manifest.compatibleGameVersions,'4.8.0')||compatible(manifest.compatibleGameVersions,'4.7.1')||compatible(manifest.compatibleGameVersions,'4.7.0')||compatible(manifest.compatibleGameVersions,'4.6.0')||compatible(manifest.compatibleGameVersions)||compatible(manifest.compatibleGameVersions,'4.5.5')||
+        const currentCompatibility=compatible(manifest.compatibleGameVersions,'4.9.2')||compatible(manifest.compatibleGameVersions,'4.9.1')||compatible(manifest.compatibleGameVersions,'4.9.0')||compatible(manifest.compatibleGameVersions,'4.8.0')||compatible(manifest.compatibleGameVersions,'4.7.1')||compatible(manifest.compatibleGameVersions,'4.7.0')||compatible(manifest.compatibleGameVersions,'4.6.0')||compatible(manifest.compatibleGameVersions)||compatible(manifest.compatibleGameVersions,'4.5.5')||
             (type==='stadiums'&&['4.2.3','4.2.1','4.2.0'].some(version=>compatible(manifest.compatibleGameVersions,version)));
         const previousVersions=['4.3.0','4.2.3','4.2.1','4.2.0','4.1.1','4.0.2','4.0.1','4.0.0','3.6.3','3.6.2','3.6.1','3.6.0','3.5.0',
             '3.4.0','3.3.0','3.2.0','3.1.0','2.3.3','2.3.2','2.3.1','2.3.0','2.2.1','2.2.0','2.1.0'];
@@ -4833,13 +4833,13 @@ function staffCourse(role){
  const token=JSON.stringify([sessionSlot,GameState.activeClubId,role,a.id||[a.name,a.since],level,now]);
  return {level,topic:dev.roles[role],active,token,cost:dev.fees[level],start:now,due:reminderDate(now,30*(level+1))};
 }
-function staffEnroll(role,token,expected){
+function staffEnroll(role,token,expected,slot='am'){
  requireClubAction();
  const a=GameState.staff?.[role],q=staffCourse(role);
  if(!q||q.token!==token||q.active||q.level>=3)throw Error('Personal oder Kurs hat sich geändert.');
  if(Object.values(GameState.staff).filter(v=>v?.workshop).length>=2)throw Error('Bereits zwei laufende Personalweiterbildungen.');
  if(!(managedClub().budget>=q.cost))throw Error('Vereinsguthaben reicht nicht.');
- const visit=visitSlot(role,q.start,'am');
+ const visit=visitSlot(role,q.start,slot);
  if(expected&&expected!==visit.iso)throw Error('Termin geändert. Erneut prüfen.');
  a.id||='staff_'+GameState.activeClubId+'_'+role+'_'+q.start;
  a.workshop={visit:{...visit,id:crypto.randomUUID()},id:a.id,start:q.start,due:q.due,cost:q.cost};
@@ -14977,7 +14977,7 @@ function finalizeFriendlyLive() {
     GameState.lastMatchReport = {
         key: reportKey, matchday: 0, mode: 'friendly', isCatchUp: false, label: st.label, date: st.dateISO,
         match: {
-            leagueId: FRIENDLY_LIVE_KEY, matchday: 0, homeId: um.homeId, awayId: um.awayId, homeName: um.homeName, awayName: um.awayName,
+            kickoffTime:um.kickoffTime, leagueId: FRIENDLY_LIVE_KEY, matchday: 0, homeId: um.homeId, awayId: um.awayId, homeName: um.homeName, awayName: um.awayName,
             homeGoals: um.homeGoals, awayGoals: um.awayGoals, et: false, pens: null,
             events: um.events.map(ev => ({ minute: ev.minute, side: ev.side, type: ev.type, playerName: ev.playerName })),
             isHome, neutral: Boolean(um.neutral), weather: um.weather
@@ -17132,6 +17132,7 @@ function quickSimLiveMatch(lm) {
 function buildLiveMatchObj(key, ref, m, weatherKey) {
     return {
         leagueId: key,
+        kickoffTime:m.kickoffTime,
         ref,
         homeId: m.homeId,
         awayId: m.awayId,
@@ -17187,7 +17188,7 @@ function startLiveSessionInner(opts) {
         const b = opts.booking;
         const oppId = ensureFriendlyOpponent(b);
         const atHome = b.venue !== 'away' && b.venue !== 'camp';
-        const fm = { homeId: atHome ? club.id : oppId, awayId: atHome ? oppId : club.id, neutral: b.venue === 'camp' };
+        const fm = { kickoffTime:b.kickoffTime,homeId: atHome ? club.id : oppId, awayId: atHome ? oppId : club.id, neutral: b.venue === 'camp' };
         const weatherKey = rollWeather(dateISO, getLeagueCountry(club.leagueId), false);
         userMatchRef = buildLiveMatchObj(FRIENDLY_LIVE_KEY, { friendly: true, breakKey: opts.breakKey, week: opts.week }, fm, weatherKey);
         leaguesMatches[FRIENDLY_LIVE_KEY] = [userMatchRef];
@@ -17206,6 +17207,7 @@ function startLiveSessionInner(opts) {
         }
         const weatherKey = rollWeather(dateISO, getLeagueCountry(cu.leagueId), false);
         userMatchRef = buildLiveMatchObj(cu.leagueId, { md: cu.md, idx: cu.idx }, orig, weatherKey);
+        userMatchRef.kickoffTime=cu.kickoffTime;
         leaguesMatches[cu.leagueId] = [userMatchRef];
         label = `📅 NACHHOLSPIEL • ${GameState.leagues[cu.leagueId]?.name || 'Liga'} (ST ${cu.md})`;
         shortLabel = 'NACHHOL.';
@@ -18717,6 +18719,7 @@ function finalizeLiveMatchdayInner() {
         label: st.label,
         date: st.dateISO,
         match: um ? {
+            kickoffTime:um.kickoffTime,
             leagueId: um.leagueId,
             matchday: currentMd,
             homeId: um.homeId,
@@ -19629,8 +19632,18 @@ function ensureAgenda() {
     if (!Array.isArray(GameState.agenda)) GameState.agenda = [];
     return GameState.agenda;
 }
+function agendaTitle(a){
+ const label=dev.periodName(a.slot);
+ return (label?label+' · ':'')+a.title;
+}
 function getUserMatchDates(fromISO, toISO) {
     const out = {};
+    function add(iso,d,icon,cup=false){
+        const {slots,when}=dev.gameTime(d.time,cup?150:120);
+        const text=when+' · '+d.title+(d.opp?': '+(d.isHome?'vs. ':'bei ')+d.opp:'');
+        const prev=out[iso];
+        out[iso]=prev?{icon,text:prev.text+' / '+text,slots:[...new Set([...prev.slots,...slots])]}:{icon,text,slots};
+    }
     const uid = GameState.activeClubId;
     const club = GameState.clubs[uid];
     if (!club) return out;
@@ -19641,11 +19654,11 @@ function getUserMatchDates(fromISO, toISO) {
         if (iso > toISO) break;
         if (iso < fromISO) continue;
         const d = describeUserEvent({ type: 'league', slot: md, date: iso, user: true });
-        if (d && d.opp) out[iso] = { icon: '⚽', text: `${d.title}: ${d.isHome ? 'vs.' : 'bei'} ${d.opp}` };
+        if(d?.opp)add(iso,d,'⚽');
     }
     (getPendingEvents() || []).filter(e => e.user && e.date >= fromISO && e.date <= toISO).forEach(e => {
         const d = describeUserEvent(e);
-        if (d) out[e.date] = { icon: e.type === 'cup' ? '🏆' : '⚽', text: `${d.title}${d.opp ? `: ${d.isHome ? 'vs.' : 'bei'} ${d.opp}` : ''}` };
+        if(d)add(e.date,d,e.type==='cup'?'🏆':'⚽',e.type==='cup');
     });
     return out;
 }
@@ -19686,7 +19699,7 @@ function visits(){
  return courses.filter(a=>a?.visit).map(a=>a.visit);
 }
 function visitSlot(role,start,slot,except=null){
- if(!['am','pm'].includes(slot))throw Error('Zeitfenster fehlt.');
+ if(!dev.slots.includes(slot))throw Error('Zeitfenster fehlt.');
  for(let n=1;n<=28;n++){
   const iso=reminderDate(start,n);
   const check=agendaConflict(iso,slot,'learn/'+role,except);
@@ -19706,13 +19719,13 @@ function attend(until){
    continue;
   }
   let next;
-  for(const slot of [v.slot,v.slot==='am'?'pm':'am']){
+  for(const slot of dev.slotOrder(v.slot)){
    try{next=visitSlot(v.role,until,slot,v.id);break}catch{}
   }
   if(next)Object.assign(v,next);
   else {v.iso=reminderDate(until,1);v.sub=''}
   if(course.due<v.iso)course.due=v.iso;
-  privateMessage('Präsenztermin verschoben',check.blocked+' Neuer Termin '+v.iso+' · '+(v.slot==='am'?'Vormittag':'Nachmittag')+' ohne weitere Kosten.',until);
+  privateMessage('Präsenztermin verschoben',check.blocked+' Neuer Termin '+v.iso+' · '+dev.periodName(v.slot)+' ohne weitere Kosten.',until);
  }
 }
 function personalPartner(id,date){
@@ -19750,17 +19763,19 @@ function youthGame(d){
 function agendaConflict(d,slot,type,except,planned){
  const people=peopleFor(type);
  const b=getBreakBookingOn(d)?.booking;
- const active=ensureAgenda().filter(a=>!a.done&&a.id!==except&&a.iso===d&&(!a.slot||a.slot===slot));
+ const active=ensureAgenda().filter(a=>!String(a.result||'').toLowerCase().startsWith('abgesagt')&&a.id!==except&&a.iso===d&&dev.overlaps(a,slot));
  const occupied=active.flatMap(a=>peopleFor(a.type));
- for(const v of visits())if(v.id!==except&&v.iso===d&&v.slot===slot)occupied.push(v.role);
+ for(const v of visits())if(v.id!==except&&v.iso===d&&dev.overlaps(v,slot))occupied.push(v.role);
  if(people.includes('youth')&&youthGame(d))return {blocked:'Jugendspiel hat Vorrang.'};
 
  if(people.includes('boss')&&people.includes('team')&&occupied.includes('team'))return {blocked:'Mannschaft bereits gebucht.'};
+ const fixture=getUserMatchDates(d,d)[d]||getPastResultsByDate()[d];
  const plan=planned||getUpcomingTrainingDays(14).find(a=>a.iso===d);
- const training=plan?plan[slot]&&plan[slot]!=='frei':GameState.training?.mode==='co'||manualPlanFor(d)[slot]!=='frei';
+ const training=!fixture&&slot!=='ev'&&(plan?plan[slot]&&plan[slot]!=='frei':GameState.training?.mode==='co'||manualPlanFor(d)[slot]!=='frei');
  const away=!!absenceOn(d);
  const cover=['co','fitness'].filter(r=>GameState.staff?.[r]);
- const game=!!getUserMatchDates(d,d)[d]||nationalDay(d)||b?.category==='friendly'||!!getPastResultsByDate()[d];
+ const game=!!(fixture&&dev.overlaps(fixture,slot))||nationalDay(d)||
+   (b?.category==='friendly'&&dev.overlaps(dev.gameTime(b.kickoffTime),slot));
  if(type==='contract'&&training)return {blocked:'Spieler im Mannschaftstraining.'};
  const blocked=dev.slotCheck({game,camp:!!getCampForDate(d)||b?.category==='event',training,occupied,people,cover,away});
  const sub=training&&people.includes('boss')&&!blocked&&cover.find(r=>!(away&&r==='co')&&!occupied.includes(r)&&!people.includes(r));
@@ -19791,12 +19806,12 @@ function financeDates(day){
 function reschedule(id,d,slot){
  requireClubAction();
  const a=ensureAgenda().find(x=>x.id===id&&!x.done);
- if(!a||!['am','pm'].includes(slot)||!/^\d{4}-\d\d-\d\d$/.test(d)||toISODate(fromISODate(d))!==d)throw Error('Ungültiger Termin.');
+ if(!a||!dev.slots.includes(slot)||!/^\d{4}-\d\d-\d\d$/.test(d)||toISODate(fromISODate(d))!==d)throw Error('Ungültiger Termin.');
  if(a.type==='personalAd'&&personalPartner(a.playerId,d)?.start!==a.adStart)throw Error('Außerhalb des Sponsorvertrags.');
  if(a.type==='contract'&&(!playerById(a.playerId)||isPlayerInjured(playerById(a.playerId))||isPlayerOnIntlDuty(playerById(a.playerId),d)))throw Error('Spieler nicht verfügbar.');
  const why=agendaDayBlockReason(d)||agendaTypeBlockReason(d,a.type,id)||agendaConflict(d,slot,a.type,id).blocked;
  if(why)throw Error(why);
- Object.assign(a,{iso:d,slot,reminded:false});ensureAgenda().sort((a,b)=>a.iso.localeCompare(b.iso));saveGame();
+ Object.assign(a,{iso:d,slot,reminded:false,plan:null,clash:null,cover:null});ensureAgenda().sort(dev.byPeriod);saveGame();
 }
 function agendaDayBlockReason(iso) {
     const today = GameState.meta.currentDate || getCurrentGameDate();
@@ -19823,7 +19838,7 @@ function agendaTypeBlockReason(iso, type, except) {
     return '';
 }
 function addAgendaItem(iso, type, playerId = null,slot='pm') {
-    if(!['am','pm'].includes(slot))return false;
+    if(!dev.slots.includes(slot))return false;
     const why = agendaDayBlockReason(iso) || agendaTypeBlockReason(iso, type)||agendaConflict(iso,slot,type).blocked;
     if (why) { alert(why); return false; }
     const T = AGENDA_TYPES[type];
@@ -19839,7 +19854,7 @@ function addAgendaItem(iso, type, playerId = null,slot='pm') {
     const cand = T.pick === 'staff' ? (GameState.staffOffers || []).find(o => o.id === playerId) : null;
     const who = ad?personal.partners[ad.index].name:p ? p.name : (cand ? `${cand.name} (${(STAFF_ROLES[cand.role] || {}).title || cand.role})` : '');
     ensureAgenda().push({ id: crypto.randomUUID(), slot,adStart:ad?.start,clubId:GameState.activeClubId,iso,type, playerId, season: GameState.meta.season, title: T.label + (who ? `: ${who}` : ''), done: false });
-    ensureAgenda().sort((a, b) => a.iso.localeCompare(b.iso));
+    ensureAgenda().sort(dev.byPeriod);
     saveGame();
     setStatus(`📅 Termin am ${formatGameDate(iso, true)}: ${T.label}${who ? ' – ' + who : ''}`);
     return true;
@@ -19852,7 +19867,7 @@ function processAgenda(fromISO, toISO) {
     const club = GameState.clubs[GameState.activeClubId];
     if (!club) return;
     for(const a of ensureAgenda())if(!a.done&&!a.reminded&&a.iso>toISO&&a.iso<=reminderDate(toISO,3)){
-        a.reminded=true;privateMessage('Termin in Kürze',a.title+' · '+a.iso,toISO);
+        a.reminded=true;privateMessage('Termin in Kürze',agendaTitle(a)+' · '+a.iso,toISO);
     }
     const due = ensureAgenda().filter(a => !a.done && a.iso > fromISO && a.iso <= toISO);
     due.forEach(a => {
@@ -19864,7 +19879,7 @@ function processAgenda(fromISO, toISO) {
           agendaConflict(a.iso,a.slot||'pm',a.type,a.id,a.plan||{am:'frei',pm:'frei'}).blocked);
         if(clash){
           a.result='Abgesagt ohne Kosten · '+clash;
-          privateMessage(a.title,a.result,a.iso);return;
+          privateMessage(agendaTitle(a),a.result,a.iso);return;
         }
         if (T.cost > 0 && club.budget < T.cost) {
             a.result = 'abgesagt – Budget reichte nicht';
@@ -19984,7 +19999,7 @@ function buildDayRun(fromISO, toISO) {
             const a = TRAINING_UNITS[tr.am], b = TRAINING_UNITS[tr.pm];
             items.push({ icon: '🏋️', text: tr.am === 'frei' && tr.pm === 'frei' ? 'Trainingsfrei' : `${a.icon} ${a.short} / ${b.icon} ${b.short}` });
         }
-        ensureAgenda().filter(a => a.iso === iso).forEach(a => items.push({ icon: (AGENDA_TYPES[a.type] || {}).icon || '📅', text: a.title, strong: true }));
+        ensureAgenda().filter(a => a.iso === iso).forEach(a => items.push({ icon: (AGENDA_TYPES[a.type] || {}).icon || '📅', text: agendaTitle(a), strong: true }));
         const bb = getBreakBookingOn(iso);
         if (bb) items.push({ icon: bb.booking.icon || '📅', text: bb.booking.title, strong: true });
         const campI = getCampForDate(iso);
@@ -20007,7 +20022,7 @@ function getPastResultsByDate() {
         const home = typeof m.isHome === 'boolean' ? m.isHome : m.homeId === uid;
         const gf = home ? m.homeGoals : m.awayGoals, ga = home ? m.awayGoals : m.homeGoals;
         const opp = home ? m.awayName : m.homeName;
-        out[r.date] = { res: gf > ga ? 'S' : (gf < ga ? 'N' : 'U'), text: `${r.mode === 'friendly' ? 'Testspiel' : (r.label || 'Spiel')}: ${gf}:${ga} ${home ? 'vs.' : 'bei'} ${opp}`, friendly: r.mode === 'friendly' };
+        out[r.date] = { ...dev.gameTime(m.kickoffTime,r.mode==='cup'?150:120), res: gf > ga ? 'S' : (gf < ga ? 'N' : 'U'), text: `${r.mode === 'friendly' ? 'Testspiel' : (r.label || 'Spiel')}: ${gf}:${ga} ${home ? 'vs.' : 'bei'} ${opp}`, friendly: r.mode === 'friendly' };
     });
     return out;
 }
@@ -22798,8 +22813,8 @@ function buildActionItems() {
     if (squad.length < 18) items.push({ sev: 2, icon: '👥', text: `Kader zu klein (<strong>${squad.length}</strong> Spieler)`, goto: 'squadmarket' });
     const today = GameState.meta.currentDate || getCurrentGameDate();
     const soon = ensureAgenda().filter(a => !a.done && a.iso >= today && a.iso <= toISODate(addDaysDate(fromISODate(today), 3)));
-    soon.sort((a,b)=>a.iso.localeCompare(b.iso)||String(a.slot||'').localeCompare(String(b.slot||'')));
-    if (soon.length) items.push({ sev: soon[0].iso===today?2:0, icon: '📅', text: `${soon.length === 1 ? 'Termin' : soon.length + ' Termine'}: ${soon.slice(0, 2).map(a => `${formatGameDate(a.iso)} ${escHtml(a.title)}`).join(' • ')}`, goto: 'calendar' });
+    soon.sort(dev.byPeriod);
+    if (soon.length) items.push({ sev: soon[0].iso===today?2:0, icon: '📅', text: `${soon.length === 1 ? 'Termin' : soon.length + ' Termine'}: ${soon.slice(0, 2).map(a => `${formatGameDate(a.iso)} ${escHtml(agendaTitle(a))}`).join(' • ')}`, goto: 'calendar' });
     for (const reminder of refreshManagerReminders()) items.push({
         sev:reminder.deadline?2:1, text:reminder.label, reminder
     });
@@ -22814,7 +22829,7 @@ function getUpcomingOverview(days = 21, max = 5) {
     const list = [];
     const matches = getUserMatchDates(today, end);
     Object.keys(matches).forEach(iso => list.push({ iso, icon: matches[iso].icon, text: matches[iso].text }));
-    ensureAgenda().filter(a => !a.done && a.iso >= today && a.iso <= end).forEach(a => list.push({ iso: a.iso, icon: (AGENDA_TYPES[a.type] || {}).icon || '📅', text: a.title }));
+    ensureAgenda().filter(a => !a.done && a.iso >= today && a.iso <= end).forEach(a => list.push({ iso: a.iso, icon: (AGENDA_TYPES[a.type] || {}).icon || '📅', text: agendaTitle(a),slot:a.slot }));
     getAllActiveCamps().filter(c => c.status !== 'done' && c.status !== 'cancelled' && c.startISO <= end && c.endISO >= today)
         .forEach(c => list.push({ iso: c.startISO < today ? today : c.startISO, icon: c.icon || '🏔️', text: `Trainingslager bis ${formatGameDate(c.endISO)}` }));
     const ph = GameState.meta.phase;
@@ -22827,11 +22842,11 @@ function getUpcomingOverview(days = 21, max = 5) {
         });
     }
     for(const v of visits()){
-        if(!v.done&&v.iso>=today&&v.iso<=end)list.push({iso:v.iso,text:'Präsenz · '+participant(v.role)+' · '+(v.slot==='am'?'vormittags':'nachmittags')+(v.sub?' · Vertretung '+v.sub:'')});
+        if(!v.done&&v.iso>=today&&v.iso<=end)list.push({iso:v.iso,slot:v.slot,text:'Präsenz · '+participant(v.role)+' · '+dev.periodName(v.slot)+(v.sub?' · Vertretung '+v.sub:'')});
     }
     const iw = GameState.intl && Array.isArray(GameState.intl.windows) ? GameState.intl.windows.find(w => w.d && w.d[0] >= today && w.d[0] <= end) : null;
     if (iw) list.push({ iso: iw.d[0], icon: '🌍', text: 'Länderspielpause beginnt' });
-    return list.sort((a, b) => a.iso.localeCompare(b.iso)).slice(0, max);
+    return list.sort(dev.byPeriod).slice(0, max);
 }
 
 // club.js
@@ -23875,13 +23890,16 @@ function calendarMonth(year,month) {
         const day=toISODate(new Date(year,month,i));
         const list=[],add=(group,text,slot='all')=>list.push({group,text,slot});
         const f=matches[day]||past[day],nat=nationalDay(day);
-        if(f)add(0,f.text);
+        if(f)list.push({group:0,text:f.text,slots:f.slots,slot:f.slots[0]});
         if(nat)add(0,'Nationalspiel · Trainer');
         else if(getIntlWindowOn(day))add(0,'Länderspielfenster','info');
         const camp=getCampForDate(day);
         if(camp)add(1,'Trainingslager · '+camp.title);
         const b=getBreakBookingOn(day)?.booking;
-        if(b)add(b.category==='friendly'?0:2,b.title);
+        if(b?.category==='friendly'){
+          const {slots,when}=dev.gameTime(b.kickoffTime);
+          list.push({group:0,text:when+' · '+b.title,slots,slot:slots[0]});
+        }else if(b)add(2,b.title);
         const window=getTransferWindow(day),previous=getTransferWindow(reminderDate(day,-1));
         if(window.open&&!previous.open)add(5,window.label+' geöffnet','info');
         if(day===window.closesISO)add(5,window.label+' schließt','info');
@@ -23895,9 +23913,10 @@ function calendarMonth(year,month) {
         if(absent)add(2,'Co-Trainer abwesend','info');
         if(planned&&!f&&!b)for(const slot of ['am','pm'])if(planned[slot]!=='frei'&&units[planned[slot]])add(1,units[planned[slot]].label,slot);
         for(const a of agenda.filter(a=>a.iso===day)){
-          const busy=!a.done&&(f||nat||b)&&peopleFor(a.type).includes('boss');
+          const busy=!a.done&&!!agendaConflict(day,a.slot||'pm',a.type,a.id,planned).blocked;
           add(AGENDA_TYPES[a.type]?.group==='talks'?3:2,(busy?'Konflikt · ':'')+a.title+(a.done?' · '+(a.result||'Erledigt'):''),a.slot||'all');
         }
+        list.sort(dev.byPeriod);
         days.push({date:day,day:i,items:list.map(a=>a.text),list,today:day===iso});
     }
     return {year,month,offset:(first.getDay()+6)%7,days,today:iso,lastRun:structuredClone(GameState.meta.lastDayRun)};
@@ -23969,9 +23988,11 @@ export const matchOps={
         for(let offset=1; offset<=42; offset++){
             const iso=reminderDate(today,offset);
             if(agendaDayBlockReason(iso))continue;
+            for(const slot of dev.slotOrder('pm')){
             const type=Object.keys(AGENDA_TYPES).find(key=>AGENDA_TYPES[key].group==='fans'&&
-                managedClub().budget>=AGENDA_TYPES[key].cost&&!agendaTypeBlockReason(iso,key)&&!agendaConflict(iso,'pm',key).blocked);
-            if(type)return {iso,type};
+                managedClub().budget>=AGENDA_TYPES[key].cost&&!agendaTypeBlockReason(iso,key)&&!agendaConflict(iso,slot,key).blocked);
+            if(type)return {iso,type,slot};
+            }
         }
         throw Error('Im Kalender ist derzeit kein geeigneter Fan-Termin verfügbar.');
     },
@@ -24028,7 +24049,7 @@ export const matchOps={
         for(let i=1;i<=42;i++){
             const d=reminderDate(GameState.meta.currentDate,i);
             if(agendaTypeBlockReason(d,type,except))continue;
-            for(const s of [slot,slot==='pm'?'am':'pm'])if(!agendaConflict(d,s,type,except).blocked)return [d,s];
+            for(const s of dev.slotOrder(slot))if(!agendaConflict(d,s,type,except).blocked)return [d,s];
         }
         return null;
     },

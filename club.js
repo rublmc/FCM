@@ -1,3 +1,4 @@
+import {slots as visitSlots,periodName} from './development.js';
 import {stages} from './development.js';
 import {personalPage,investments} from './personal-view.js';
 import {kinds,artwork} from './wealth.js';
@@ -378,11 +379,13 @@ export function connectClub({show,go,refresh,currentView}){
       if(key==='educate'){
         const q=clubOps.staff().find(a=>a.id===id)?.course;
         if(!q||q.active||q.token!==enrollment.get(id))throw Error('Personalansicht bitte neu öffnen.');
-        const v=clubOps.visit(id,'am');visitDates.set(id,v.iso);
-        show('Weiterbildung · '+e(q.topic),'<p>Pflichttermin '+e(v.iso)+' vormittags</p>'+'<p>'+money(q.cost)+' vom Verein · '+(q.level+1)*30+' Tage bis '+q.due+'. Berufsbegleitend. Keine Erstattung bei Abgang.</p>'+action('Verbindlich buchen','enroll',id));return true;
+        const time=visitSlots.includes(value)?value:'am';
+        const v=clubOps.visit(id,time);visitDates.set(id,v);
+        const picker=visitSlots.map(k=>btn(periodName(k),'club:educate:'+encodeURIComponent(id)+':'+k,{primary:k===time})).join('');
+        show('Weiterbildung · '+e(q.topic),'<div class="toolbar">'+picker+'</div><p>Pflichttermin '+e(v.iso)+' · '+periodName(time)+'</p>'+'<p>'+money(q.cost)+' vom Verein · '+(q.level+1)*30+' Tage bis '+q.due+'. Berufsbegleitend. Keine Erstattung bei Abgang.</p>'+action('Verbindlich buchen','enroll',id));return true;
       }
       if(key==='enroll'){
-        clubOps.staffEnroll(id,enrollment.get(id),visitDates.get(id));modal().close();refresh();return true;
+        const v=visitDates.get(id);clubOps.staffEnroll(id,enrollment.get(id),v.iso,v.slot);modal().close();refresh();return true;
       }
       if(currentView()[0]==='wealth'){
         if(key==='asset'||key==='aid'){

@@ -74,3 +74,20 @@ export function rotate(t,chosen,pool){
  const all=[...start,...bench].filter(Boolean);
  return new Set(all).size===all.length?{lineup:start,bench}:null;
 }
+
+// Half-open intervals. Keep saved am/pm keys and the two training units.
+export const periods=[
+ ['am','Vormittags',8,12],['pm','Nachmittags',12,18],['ev','Abends',18,22]
+];
+export const slots=periods.map(([id])=>id);
+export const periodName=id=>periods.find(p=>p[0]===id)?.[1]||'';
+export const slotOrder=id=>[id,...slots.filter(x=>x!==id)];
+export const byPeriod=(a,b)=>(a.iso||'').localeCompare(b.iso||'')||slots.indexOf(a.slot)-slots.indexOf(b.slot);
+export const overlaps=(event,id)=>!id||id==='all'||(event.slots?event.slots.includes(id):!event.slot||event.slot==='all'||event.slot===id);
+export function gameTime(time,minutes=120){
+ const parts=/^([01]?\d|2[0-3]):([0-5]\d)(?: Uhr)?$/.exec(time);
+ if(!parts)return {slots,when:'Anstoß offen'};
+ const from=Number(parts[1])*60+Number(parts[2]);
+ const occupied=periods.filter(([,,a,b])=>from<b*60&&from+minutes>a*60).map(([id])=>id);
+ return {slots:occupied,when:parts[1]+':'+parts[2]+' Uhr'};
+}

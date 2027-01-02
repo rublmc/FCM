@@ -5,7 +5,7 @@ const files={
   "app-icon-512.png": "48ccdb08c2de227a92a574e9d96fb689a831b656763c0ccf089d9b21c9a040c2",
   "app-icon-maskable-512.png": "a8b2428f3886d56d241b6068d1d7f1cc32ca371813871fbc37f70994f7acd134",
   "app-update.js": "9be6e6d7e606db3b916f0512f5cbd5118380c131fc31bfcd87d2d32507653dda",
-  "app.js": "e131df1c823263bf47b8f710563bcb8bcd4305d67fc7837ac6bed5a4e611e528",
+  "app.js": "1a3db449e20a40e1f4075f3269bdd049672a0cedb8367244eb23f5f1009470f7",
   "assets/CondBold.woff": "2957318ea20dc5c1686a49118caea7b019ebb44428bdd35f86603f19f836e3bd",
   "assets/ExtraBoldItalic.woff": "02e1c9ccac1d8bbc6c4dc77cc0c50afed8361cfae8bbe353697390963511c2bb",
   "assets/LICENSE.txt": "f80fe4ae92b3121c26e720dacd631316960a3d28ce3550d38fee934884e9ab84",
@@ -150,30 +150,30 @@ const files={
   "assets/privatleben/uhren/7.webp": "d35cb7fe725a28d15f01f0a60ab7bb735540fce4ff25d657424fd876ecc81f98",
   "assets/privatleben/uhren/8.webp": "4e6c9bef285be974829ae4f9585c49a874a9e02a683588d161944909ac4739f0",
   "assets/privatleben/uhren/9.webp": "de7b2d1d4df2ac070d76e89ff859b9658c0b798733676774bb58a73be6f3a0cb",
-  "career.js": "e35b5ddce0a80fd6e969f3aba4c74e06319e5d85afe2992b84c6db49f758acb4",
-  "club.js": "c42ba8824a3708531f69127da915fb26661acc28ffc258919d4f6d87398e5c00",
+  "career.js": "5bcac0425ab49d6d9e8130d1d5dcbca70fe0e9b815ac36bae20a81bceea97884",
+  "club.js": "cc61f7184656401427dcd8367495176a8d17c9f608c4a68244a86a471d3b67b4",
   "contracts-display.js": "7d8c541832e554b17f478e6693fd4d51f239891b16f5888fcfc758be7bd100d5",
-  "design.css": "0d25be5723f343b56f39c44310b91c7d37237877add944d1b6e5df7c0e808a75",
-  "development.js": "9ee055d1e66ee03cbc75dcf97885ce1b30214f8265f1fdf87eb9792ab3dda90b",
+  "design.css": "7579d1dacd5b6fb7207e02243e581d94d1375a11fe0ba7584f03ea3a82cb92b5",
+  "development.js": "2d8dfbbb6ece70a6aac91afe3992705f9718296ae94060dde55a8f466574432f",
   "excuses.js": "1739489d29d2112d8e3df2d9b536149c9390bd3822d5521688ffcbd3c74f0986",
   "fan-funding.js": "f9151023f5da9a6a32da28551eb91a76c56a7439892827a1ab7160cc14fc0cfd",
   "formation-editor.js": "78169e6c78181d3904400548b1fc0a4f3a5204b00b56251c247c115d1df4c5a3",
-  "index.html": "b87ea1facb9c7feac3705c3e2ffb173af59a66fc3754089e9b3e991ed98dc417",
-  "kernel.js": "1fa98ee78b80d311c1001c71dfb6704ec07ca5df282015007edec859132f912f",
+  "index.html": "8c1bb1bdc93bc8b77cbfadb0322634cf6bec3cd74e68b41e1c0cd9c4919e1fd0",
+  "kernel.js": "794e58fa214531f467f4ebccd4472f4456a13f0f44dcb66b872ca00d6b0b9d20",
   "live-migration.js": "c8703b068d26089056af255ff38bd2422befde04e96c2b59062f3b38855fdf34",
   "manager-reminders.js": "2a9aae0b315cf557210c5cc7f9eaaafe7c1c39fff844c02cec86d41bbb92525f",
   "manifest.webmanifest": "95e071f09eb5d4f859126d8906e5b716f23171e09dcf59d11447cb9b36b6553f",
-  "manual.js": "173992c8f19f478dafc0bc9636a63af68d92129245300f0ffb6c15aef2d0147b",
-  "match.js": "5ebec26fcef710ebcbd2f6d1ea4a2cb67126cfdc35f5ca8755473fde4f0634b9",
+  "manual.js": "228033157c9d8d280095469fb61b1a19cea3db138b27b3aa77a17a073d6b66e0",
+  "match.js": "6f83b5c844f86a84175ff6793920b6d30cc9f904eaa4379da6c68ec823c1d424",
   "office.js": "de20c2ce7b26e5ba21e615004a06797c10bd7b2399386fd0fc44ad1157fecf9c",
-  "personal-view.js": "06cc033ef276b00ae9f56848a377406c15f6589a4672b8f95f859b149125ae06",
+  "personal-view.js": "e990aba88e467ce20cd77227a45a827291a3c1bdceba2fe659b938746d56a722",
   "personal.js": "9e32f1fdcd3f8102264c262c661a8323cbdb9930d3243a330eafff66d84cf265",
-  "release.js": "43f4d332aeff0e263f590954566ab2a96d707e0532381d4c999f50befe0a08e8",
+  "release.js": "0b5bc115a2db503cb24e28ae9e7a80520fa2962ee65f64d9d8ea9fb47223261b",
   "routes.js": "893c8a095388ec4ebcb995d57c879962e8fbc730b28f4655051da9d0006ebad0",
   "season.js": "8cec2f94ece950490d335578fc7d4e862d1b95b91eac4f40e36cc9f2cc52722c",
   "stadium-scene.js": "e92696fd98586801cfbe4d9c72ec2f892ca7697ddc8559c4493878eb42dad279",
   "stadium-viewer.js": "574191fe230a7b9c6bc52d614a3d0f3587fb09a7b1dd7df7ca7eaa8a026bad89",
-  "start.html": "b87ea1facb9c7feac3705c3e2ffb173af59a66fc3754089e9b3e991ed98dc417",
+  "start.html": "8c1bb1bdc93bc8b77cbfadb0322634cf6bec3cd74e68b41e1c0cd9c4919e1fd0",
   "statistics.js": "187ffafd44e3df30eebc96945cf2e48cc3e2613c0e8488174cd32c518510f4b5",
   "team-actions.js": "90fb22ca7893f66a167c8ddac09fab82f471efbdfe6088fbab7830cd4abaab46",
   "team.js": "57ab097968998e2f3cc2c3168c892e793d8a4fcf798d0eb9a4db7e0eb794deea",
@@ -185,8 +185,8 @@ const files={
   "world-clubs.js": "422b8b661c542bf45839f292dfd36c02d327cdae46450e814b05b40951097145"
 };
 const prefix="fcm-live-4:"+self.registration.scope+":";
-const version=prefix+"6b9c5fe7d4b7c40e";
-const APP_VERSION='4.9.2';
+const version=prefix+"795b79ffb28718ad";
+const APP_VERSION='4.9.3';
 const scope=self.registration.scope;
 
 async function cacheStatus() {
@@ -218,8 +218,8 @@ function prepareOffline() {
   })().finally(()=>{preparation=null;});
 }
 
-const release={version:APP_VERSION,build:'4902',channel:'LIVE',date:'2027-01-01',
- changes:['Fitness auf dem Spielfeld und in der Halbzeit','Gemeinsame Tabellen für Ersatzbank und Tribüne','Internationale Saisonabläufe und Transferfenster']};
+const release={version:APP_VERSION,build:'4903',channel:'LIVE',date:'2027-01-02',
+ changes:['Abendtermine in Kalender und Managerzentrale','Drei Zeitfenster für Veranstaltungen und Kurspräsenz','Spielzeiten und Vertretung bei Terminkonflikten']};
 // A waiting worker may take control when all windows close. Keep serving the
 // approved shell until the user explicitly accepts the fully verified cache.
 const pointer=new URL('./.approved',scope).href;

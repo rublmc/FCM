@@ -570,8 +570,8 @@ html{scroll-padding-bottom:calc(70px + env(safe-area-inset-bottom))}
 .month-grid button{display:block;min-width:0;padding:4px}
 .appointment{border-inline-start:3px solid var(--cat);padding-left:7px;overflow-wrap:anywhere;margin:5px 0}
 .week-row{padding:10px 0;border-bottom:1px solid #335064}
-.halves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
-.halves button{display:block;white-space:normal;min-width:0}
+.halves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.halves button{display:block;padding:7px 1px;font-size:clamp(11px,3vw,14px);overflow-wrap:anywhere;white-space:normal;min-width:0}
 .object-preview{width:clamp(48px,15vw,86px);height:46px;object-fit:contain;background:#041823;border-radius:4px}
 .object-preview.large{width:100%;height:min(30vh,244px)}
 .list-row:has(.object-preview) .icon{display:none}
